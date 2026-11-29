@@ -26,31 +26,35 @@
 - 已接进 CI：`ci-debug.yml` 的 `sandbox-tests` job 用**同一份脚本**，与 `android-ci` 并行
   ⇒ 本地绿 ⇒ CI 不会红在同一件事上。
 
-## 🧪 最新开发预览（2026-11-29 · UI Moments 借鉴白名单）
+## 🧪 最近一次开发预览（2026-11-29 · 复制反馈移除）
 
-- 提交 `d2461a37`，只推 `main`，**未合 `rele`、未发 stable**。
-- 内容：借鉴真源 `conventions/8.13` + 独立生成器复制改走安全剪贴板（保留一次性 Toast）+ 附件下载中 18dp 内联转圈 + 四项防退化静态测试。
-  **可实机观察的变化主要是附件下载忙碌态**；PIN 与密码强度条刻意不改视觉。
-- CI：Android run `46255783089` **success**（lint / test / debug build；sandbox unit tests 也 success），docs run `46255783094` **success**。
-- preview：`v0.13.12-dev-d2461a3`，`Vaultix-d2461a3.apk`（36.0 MB）：
-  https://github.com/Chaniug/Vaultix/releases/download/preview/Vaultix-d2461a3.apk
-  签名指纹 `7e6c8c07…c1fd8`，与 v0.13.12 一致；与上个 preview 同签名，可直接覆盖安装。
-- 真机待验：附件下载中忙碌态是否清晰；生成器「使用」后自动清除是否按设置生效。
+- 提交 `95018376`（已随 v0.13.13 合入 `rele`）。
+- 内容：移除独立生成器复制 Toast（实机反馈被底栏遮住）+ `conventions/8.13` 规范同步 + 防退化测试补强。
+- CI：Android run `46263546719` **success**（1982 例单测全通过），docs run `46263546740` **success**。
+- preview：`v0.13.12-dev-9501837`，`Vaultix-9501837.apk`（36.0 MB）：
+  https://github.com/Chaniug/Vaultix/releases/download/preview/Vaultix-9501837.apk
+  签名指纹 `7e6c8c07…c1fd8`，与 v0.13.13 一致，可直接覆盖安装。
 
-## 🎉 最新正式版 v0.13.12（2026-11-28 发布）
+## 🎉 最新正式版 v0.13.13（2026-11-29 发布）
 
-- **发布结论（真实 run）**：用户 `发一个release` + 确认 `0.13.12 并合 rele`。`VERSION`
-  `0.13.11 → 0.13.12`，手写 `Docs/release-notes/v0.13.12.md`。沿用等价纯 git：
+- **发布结论（真实 run）**：用户 `复制反馈被底栏遮住 → 去掉，修复后合 rele 发新版`。
+  `VERSION` `0.13.12 → 0.13.13`，手写 `Docs/release-notes/v0.13.13.md`。沿用等价纯 git：
   本地 `rele-release` 合并 `origin/main`（`--no-ff`）推 `origin rele-release:rele`。
-  `Android Stable Release` run `46133685466` **success**（Build & Publish 单 job 一次过），
-  tag `v0.13.12` 与 `rele` 同指 `954461ec`，Release **Latest**、非 prerelease / 非 draft。
-- **产物**：`Vaultix-v0.13.12.apk`（6.71 MB，混淆开启）、`checksums-sha256.txt`；
-  APK SHA-256 `389550ff…29d77`，签名指纹 `7e6c8c07…c1fd8`
-  （**与 v0.13.11 一致，可覆盖安装**），下载 HTTP 200 已核实。
-- **发布内容** = 附件 P0/P1/P2（Bitwarden 上传删除 + KDBX 导出新增删除 + 敏感缓存清理）
-  + 附件区 UI 务实档改版 + 默认折叠 + 100MB 前置 SIZE 预检 + detekt 拆分修复。
+  `Android Stable Release` run `46264628033` **success**（Build & Publish 单 job 6m10s），
+  tag `v0.13.13` 与 `rele` 同指 `2e7961c4`，Release **Latest**、非 prerelease / 非 draft。
+- **产物**：`Vaultix-v0.13.13.apk`（6.7 MB，混淆开启）、`checksums-sha256.txt`；
+  APK SHA-256 `deaa0e28…558955`，签名指纹 `7e6c8c07…c1fd8`
+  （**与 v0.13.12 一致，可覆盖安装**）。
+- **发布内容** = UI Moments 借鉴白名单（生成器复制改走安全剪贴板 + 附件下载 18dp 忙碌态
+  + 四项防退化测试）+ **实机反馈移除生成器复制 Toast**（底栏遮挡）。
 - **只推 rele 触发发布，文档回填仍只在 main**（不再推 rele ⇒ 不二次发版）。
 - ⚠️ 附件新增/删除路径**尚未真机逐项验收**，release notes 已如实写明，建议升级后先小附件走通。
+
+### 历史正式版 v0.13.12（2026-11-28 发布）
+
+- `Android Stable Release` run `46133685466` success，tag `v0.13.12` / `rele` 同指 `954461ec`。
+- 内容 = 附件 P0/P1/P2 + 附件区 UI 务实档改版 + 默认折叠 + 100MB 前置 SIZE 预检。
+- APK SHA-256 `389550ff…29d77`，签名指纹 `7e6c8c07…c1fd8`（与 v0.13.13 一致）。
 
 ## 🕐 最新状态（2026-11-28 · 附件区默认折叠 + 100MB 前置预检）
 
