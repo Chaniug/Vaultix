@@ -17,12 +17,25 @@
 
 - **能**：真编译 + 真跑单测（core / domain / data 六个模块 **940 条用例 ≈ 3–4 分钟**）、
   类型错误 / 未解析引用 / 混编 Java、全套 `check_*.py` 静态门禁。
-- **不能**：APK、lint/detekt、`app` 的 Compose 签名（单一 source set，没插件整包编不过）。
+- **不能**：APK、`app` 的 Compose 签名（单一 source set，没插件整包编不过）。
+  detekt 于 2026-11-29 补齐 Gradle 9.8.2 wrapper 后又可本地真跑（10 模块全绿）；
+  lint / APK 仍交 CI。
 - **首次**：`bash .ai/tools/typecheck_kotlin.sh --fetch-compiler`（约 58MB）。
 - ⚠️ 这套工具**此前在沙箱里从未真正跑起来**（它找 gradle 缓存里的编译器，而沙箱不跑 gradle）。
   本轮修了四处才通：stdlib 回退、`.java` 进闭包、`javac` 补字节码、批量模式同款。
 - 已接进 CI：`ci-debug.yml` 的 `sandbox-tests` job 用**同一份脚本**，与 `android-ci` 并行
   ⇒ 本地绿 ⇒ CI 不会红在同一件事上。
+
+## 🧪 最新开发预览（2026-11-29 · UI Moments 借鉴白名单）
+
+- 提交 `d2461a37`，只推 `main`，**未合 `rele`、未发 stable**。
+- 内容：借鉴真源 `conventions/8.13` + 独立生成器复制改走安全剪贴板（保留一次性 Toast）+ 附件下载中 18dp 内联转圈 + 四项防退化静态测试。
+  **可实机观察的变化主要是附件下载忙碌态**；PIN 与密码强度条刻意不改视觉。
+- CI：Android run `46255783089` **success**（lint / test / debug build；sandbox unit tests 也 success），docs run `46255783094` **success**。
+- preview：`v0.13.12-dev-d2461a3`，`Vaultix-d2461a3.apk`（36.0 MB）：
+  https://github.com/Chaniug/Vaultix/releases/download/preview/Vaultix-d2461a3.apk
+  签名指纹 `7e6c8c07…c1fd8`，与 v0.13.12 一致；与上个 preview 同签名，可直接覆盖安装。
+- 真机待验：附件下载中忙碌态是否清晰；生成器「使用」后自动清除是否按设置生效。
 
 ## 🎉 最新正式版 v0.13.12（2026-11-28 发布）
 
