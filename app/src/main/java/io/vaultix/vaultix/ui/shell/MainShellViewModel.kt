@@ -15,18 +15,24 @@ package io.vaultix.vaultix.ui.shell
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.VaultRepository
 import io.vaultix.vaultix.session.ActiveVaultStore
+import io.vaultix.vaultix.util.VaultixClipboard
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class MainShellViewModel @Inject constructor(
     val activeVaultStore: ActiveVaultStore,
     vaultRepository: VaultRepository,
+    private val clipboard: VaultixClipboard,
+    private val preferences: VaultixPreferences,
 ) : ViewModel() {
 
     /**
@@ -42,4 +48,20 @@ class MainShellViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = 0,
         )
+
+    /**
+     * 独立密码生成器的「使用」动作：复制走安全剪贴板，保留用户设定的自动清除。
+     *
+     * ⚠️ 不在 Composable 里裸用 `ClipboardManager`：那条路径拿不到 `clipboardClearMs`，
+     * 也无法给敏感条目打 `IS_SENSITIVE` 标记。`8.13` 白名单的 Copy Button 语义落点。
+     */
+    fun copyGeneratedPassword(text: String) {
+        viewModelScope.launch {
+            clipboard.copy(
+                text = text,
+                sensitive = true,
+                autoClearMs = preferences.clipboardClearMs.first(),
+            )
+        }
+    }
 }

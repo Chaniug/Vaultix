@@ -447,6 +447,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
             },
             // 页内主动锁定：交回根入口（若已全锁，RootNavState 会自己弹解锁页）
             onLocked = { navController.navigateToRoot(VaultListRoute) },
+            // 独立生成器「使用」：复制走安全剪贴板，自动清除跟随用户偏好。
+            onCopyGeneratedPassword = shellBridge::copyGeneratedPassword,
             // 切换密码库 → 「我的密码库」页（列出全部库，未解锁项可点进去输密码）。
             onSwitchVault = if (vaultCount > 1) {
                 { navController.navigate(VaultListRoute) }

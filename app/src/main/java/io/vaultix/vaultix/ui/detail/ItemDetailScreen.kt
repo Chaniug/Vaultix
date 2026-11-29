@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -2038,6 +2039,9 @@ private fun AttachmentExpandedCard(
  * 类型图标用统一的 [Icons.Filled.AttachFile] 放在 `secondaryContainer` 淡底圆角方块里：
  * 不按扩展名分类型（会引入一整套 mime→图标映射和未知类型的兜底，收益低），
  * 目的只是给每行一个稳定的视觉锚点，让文件名不再直接贴在卡片左边。
+ *
+ * ⚠️ 下载中用 18dp 内联转圈替图标（`8.13` 的 Download Ring 降级实现）：
+ * 当前只有布尔忙碌态、没有字节级进度，因此不伪造百分比环，也不把 48dp 波浪塞进行内。
  */
 @Composable
 private fun AttachmentRow(
@@ -2087,11 +2091,19 @@ private fun AttachmentRow(
             }
         }
         IconButton(onClick = onDownload, enabled = !downloading && !changing) {
-            Icon(
-                Icons.Filled.Download,
-                contentDescription = stringResource(R.string.attachment_download),
-                modifier = Modifier.size(UiSize.InlineIcon),
-            )
+            if (downloading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(UiSize.InlineProgress),
+                    strokeWidth = UiSize.InlineProgressStroke,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                Icon(
+                    Icons.Filled.Download,
+                    contentDescription = stringResource(R.string.attachment_download),
+                    modifier = Modifier.size(UiSize.InlineIcon),
+                )
+            }
         }
         IconButton(onClick = onRemove, enabled = !changing && !downloading) {
             Icon(

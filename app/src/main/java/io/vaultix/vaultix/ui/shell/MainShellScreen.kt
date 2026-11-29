@@ -113,6 +113,13 @@ fun MainShellScreen(
      */
     onUnlockActiveVault: () -> Unit = {},
     onLocked: () -> Unit,
+    /**
+     * 独立密码生成器「使用」动作的复制出口。
+     *
+     * ⚠️ 不给默认值：漏接线应编译不过，避免复制路径退回裸 `ClipboardManager`
+     * （见 [`8.13`](../../../../../../../.ai/conventions/8.13-UI-Moments-借鉴清单.md)）。
+     */
+    onCopyGeneratedPassword: (String) -> Unit,
     onSwitchVault: (() -> Unit)? = null,
     /**
      * 底栏液态玻璃（设置页「主题模式 → 液态玻璃底栏」）。
@@ -345,6 +352,9 @@ fun MainShellScreen(
         )
     }
     if (showGenerator) {
-        StandalonePasswordGeneratorDialog(onDismiss = { showGenerator = false })
+        StandalonePasswordGeneratorDialog(
+            onCopyGeneratedPassword = onCopyGeneratedPassword,
+            onDismiss = { showGenerator = false },
+        )
     }
 }
