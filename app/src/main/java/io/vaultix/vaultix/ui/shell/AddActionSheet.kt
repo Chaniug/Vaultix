@@ -76,10 +76,6 @@
  */
 package io.vaultix.vaultix.ui.shell
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,7 +108,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -732,24 +727,22 @@ private fun GlyphSsh(accent: Color, line: Color) {
 
 /**
  * 独立生成器（不在条目表单里）。复用现有 `PasswordGeneratorDialog`，
- * 「使用」在没有表单可回填时改为**复制到剪贴板**并给一次可见反馈。
+ * 「使用」在没有表单可回填时改为**安静复制到剪贴板**。
  *
- * ⚠️ 用 Android 原生 ClipboardManager / Toast，不引入任何 Compose alpha API；
- *    生成逻辑本身一行未改，仍是表单里那一份。
+ * ⚠️ 复制走宿主注入的安全剪贴板出口（[onCopyGeneratedPassword]），不在 Composable 里
+ *    裸用 `ClipboardManager` —— 那条路径拿不到 `clipboardClearMs` 偏好，也无法给
+ *    API 33+ 的剪贴条目打 `IS_SENSITIVE` 标记（见 `8.13` 白名单 Copy Button）。
+ * ⚠️ 不再给复制动作显示 Toast / Snackbar：2026-11-29 实机反馈短提示会被底部导航栏
+ *    遮住；字段复制本就安静，生成器「使用」也回归安静，不与底栏抢位置。
  */
 @Composable
-fun StandalonePasswordGeneratorDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
+fun StandalonePasswordGeneratorDialog(
+    onCopyGeneratedPassword: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     PasswordGeneratorDialog(
         onUse = { generated ->
-            val clipboard =
-                context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Vaultix password", generated))
-            Toast.makeText(
-                context,
-                R.string.dock_add_password_copied,
-                Toast.LENGTH_SHORT,
-            ).show()
+            onCopyGeneratedPassword(generated)
             onDismiss()
         },
         onDismiss = onDismiss,
