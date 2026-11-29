@@ -38,6 +38,10 @@ class UiMomentsBorrowRulesTest {
             "生成器的「使用」必须把复制交给宿主注入的安全出口",
             addSheet.contains("onCopyGeneratedPassword(generated)"),
         )
+        assertFalse(
+            "生成器复制不得弹 Toast / Snackbar：会被底部导航栏遮住（2026-11-29 实机反馈）",
+            addSheet.contains("Toast.makeText") || addSheet.contains("Snackbar"),
+        )
 
         val shellVm = stripComments(File(uiDir, "shell/MainShellViewModel.kt").readText())
         assertTrue("安全出口必须调用 VaultixClipboard.copy", shellVm.contains("clipboard.copy("))
