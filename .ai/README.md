@@ -11,6 +11,8 @@
 - `.ai/MEMORY.md`：接力顺序校正（补 `8.13` 指针 + 正文导航），正文长期判据不动。
 - `Docs/README.md`：§3 速查表补 `8.13` 指针。
 - **只改文档**，未动生产代码 / `VERSION` / `rele`；当前状态真源仍是下方「🎉 最新正式版 v0.13.13」。
+- 本地门禁：md links / issues index / no-fix register 及三条自测全绿；
+  推送后 `AI docs consistency` run `46400308791` **success**（13s，6 步全过）。
 
 > 🗺 **找"东西在哪 / 该信哪份文档"** → [`conventions/8.10-架构与目录地图.md`](./conventions/8.10-架构与目录地图.md)
 > （模块依赖图 · 三层钥匙图 · 模块/目录/包地图 · **`Docs/` 是设计期蓝图、已滞后于实现**）
