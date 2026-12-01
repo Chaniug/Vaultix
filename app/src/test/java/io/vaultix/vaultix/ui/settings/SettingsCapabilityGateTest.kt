@@ -44,7 +44,7 @@ class SettingsCapabilityGateTest {
         )
         assertTrue(
             "「已开启」文案必须由非空 true 分支独占，不能落在 else 兜底里",
-            screen.contains("liquidGlassDock -> stringResource(R.string.setting_liquid_glass_desc)"),
+            screen.contains("liquidGlassDock == true -> stringResource(R.string.setting_liquid_glass_desc)"),
         )
     }
 
