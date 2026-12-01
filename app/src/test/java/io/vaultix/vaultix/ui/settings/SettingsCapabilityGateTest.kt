@@ -42,6 +42,8 @@ class SettingsCapabilityGateTest {
             "液态玻璃副标题必须在 null 时返回 null（#84 三态契约），否则首帧显示「已开启」是假答案",
             screen.contains("liquidGlassDock == null -> null"),
         )
+        // ⚠️ 必须显式 `== true`：liquidGlassDock 是 collectAsStateWithLifecycle() 委托属性，
+        // Kotlin 不会因前面的 null 判断就把它智能转换为非空（CI 编译实证，run 46693879425）。
         assertTrue(
             "「已开启」文案必须由非空 true 分支独占，不能落在 else 兜底里",
             screen.contains("liquidGlassDock == true -> stringResource(R.string.setting_liquid_glass_desc)"),
