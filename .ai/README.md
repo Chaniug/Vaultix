@@ -9,7 +9,8 @@
 - 银行卡字段微调：有效期月/年并排、CVV 独立行 + Key 图标；类型筹码下方补「创建后不可更改」。
 - 新增 `ItemFormLayoutRulesTest` 静态防退化（分组按字段定位 / 12dp 未变 / 提示存在）。
 - **未动**：类型枚举（仍 5 种、对齐 Bitwarden `CipherType`）、`VERSION`、`rele`、release notes。
-- 本地 detekt 10 模块全绿；Android 单测交 CI（本地无 SDK）。CI 结论待回填。
+- 本地 detekt 10 模块全绿；推送后 Android run `46690098307` **success**
+  （detekt / 单测硬门禁 / sandbox typecheck / debug APK / preview 全过），docs run `46690098227` **success**。
 
 ## 📝 上轮收工（2026-11-29 · 项目文档清理）
 
