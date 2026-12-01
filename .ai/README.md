@@ -2,6 +2,32 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
+## 📝 本轮收工（2026-12-02 · 设置页开关修正 + 表单打磨）
+
+- **设置页两处 bug**（详见 [`.ai/SESSION-2026-12-02.md`](./SESSION-2026-12-02.md) §6）：
+  液态玻璃开关在偏好未读出时冒充「已开启」（首帧假开）、在系统不支持模糊时仍可拨动
+  （静默降级）⇒ 副标题改四分支、行与开关各补 `enabled = blurSupported`。
+  新增 `SettingsCapabilityGateTest` 三条防退化；动态取色（#285 正确样例）未动。
+- 表单打磨：身份 18 字段切 4 个语义组（姓名 / 地址 / 联系方式 / 证件与账号），**只加小标题**，
+  字段清单 / 顺序 / 索引 / 12dp 间距 / 写路径一概未动（详见 [`.ai/SESSION-2026-12-02.md`](./SESSION-2026-12-02.md)）。
+- 银行卡字段微调：有效期月/年并排、CVV 独立行 + Key 图标；类型筹码下方补「创建后不可更改」。
+- 新增 `ItemFormLayoutRulesTest` 静态防退化（分组按字段定位 / 12dp 未变 / 提示存在）。
+- **未动**：类型枚举（仍 5 种、对齐 Bitwarden `CipherType`）、`VERSION`、`rele`、release notes。
+- 本地 detekt 10 模块全绿；推送后 Android run `46690098307` **success**
+  （detekt / 单测硬门禁 / sandbox typecheck / debug APK / preview 全过），docs run `46690098227` **success**。
+
+## 📝 上轮收工（2026-11-29 · 项目文档清理）
+
+- 根 `README.md`：门禁数 `25 → 31`，补齐附件（新增 / 下载 / 删除、默认折叠、100 MB 预检）、
+  安全剪贴板、反馈克制（安静复制 / 附件忙碌态）功能条目。
+- `Docs/progress/next-steps.md`：顶部状态推进到 **v0.13.13**、门禁数 31；
+  历史真机验收整段标注「只读留痕、非待办真源」；`current-status.md` 归档条目收敛为已完成。
+- `.ai/MEMORY.md`：接力顺序校正（补 `8.13` 指针 + 正文导航），正文长期判据不动。
+- `Docs/README.md`：§3 速查表补 `8.13` 指针。
+- **只改文档**，未动生产代码 / `VERSION` / `rele`；当前状态真源仍是下方「🎉 最新正式版 v0.13.13」。
+- 本地门禁：md links / issues index / no-fix register 及三条自测全绿；
+  推送后 `AI docs consistency` run `46400308791` **success**（13s，6 步全过）。
+
 > 🗺 **找"东西在哪 / 该信哪份文档"** → [`conventions/8.10-架构与目录地图.md`](./conventions/8.10-架构与目录地图.md)
 > （模块依赖图 · 三层钥匙图 · 模块/目录/包地图 · **`Docs/` 是设计期蓝图、已滞后于实现**）
 
@@ -26,33 +52,37 @@
 - 已接进 CI：`ci-debug.yml` 的 `sandbox-tests` job 用**同一份脚本**，与 `android-ci` 并行
   ⇒ 本地绿 ⇒ CI 不会红在同一件事上。
 
-## 🧪 最新开发预览（2026-11-29 · UI Moments 借鉴白名单）
+## 🧪 最近一次开发预览（2026-11-29 · 复制反馈移除）
 
-- 提交 `d2461a37`，只推 `main`，**未合 `rele`、未发 stable**。
-- 内容：借鉴真源 `conventions/8.13` + 独立生成器复制改走安全剪贴板（保留一次性 Toast）+ 附件下载中 18dp 内联转圈 + 四项防退化静态测试。
-  **可实机观察的变化主要是附件下载忙碌态**；PIN 与密码强度条刻意不改视觉。
-- CI：Android run `46255783089` **success**（lint / test / debug build；sandbox unit tests 也 success），docs run `46255783094` **success**。
-- preview：`v0.13.12-dev-d2461a3`，`Vaultix-d2461a3.apk`（36.0 MB）：
-  https://github.com/Chaniug/Vaultix/releases/download/preview/Vaultix-d2461a3.apk
-  签名指纹 `7e6c8c07…c1fd8`，与 v0.13.12 一致；与上个 preview 同签名，可直接覆盖安装。
-- 真机待验：附件下载中忙碌态是否清晰；生成器「使用」后自动清除是否按设置生效。
+- 提交 `95018376`（已随 v0.13.13 合入 `rele`）。
+- 内容：移除独立生成器复制 Toast（实机反馈被底栏遮住）+ `conventions/8.13` 规范同步 + 防退化测试补强。
+- CI：Android run `46263546719` **success**（1982 例单测全通过），docs run `46263546740` **success**。
+- preview：`v0.13.12-dev-9501837`，`Vaultix-9501837.apk`（36.0 MB）：
+  https://github.com/Chaniug/Vaultix/releases/download/preview/Vaultix-9501837.apk
+  签名指纹 `7e6c8c07…c1fd8`，与 v0.13.13 一致，可直接覆盖安装。
 
-## 🎉 最新正式版 v0.13.12（2026-11-28 发布）
+## 🎉 最新正式版 v0.13.13（2026-11-29 发布）
 
-- **发布结论（真实 run）**：用户 `发一个release` + 确认 `0.13.12 并合 rele`。`VERSION`
-  `0.13.11 → 0.13.12`，手写 `Docs/release-notes/v0.13.12.md`。沿用等价纯 git：
+- **发布结论（真实 run）**：用户 `复制反馈被底栏遮住 → 去掉，修复后合 rele 发新版`。
+  `VERSION` `0.13.12 → 0.13.13`，手写 `Docs/release-notes/v0.13.13.md`。沿用等价纯 git：
   本地 `rele-release` 合并 `origin/main`（`--no-ff`）推 `origin rele-release:rele`。
-  `Android Stable Release` run `46133685466` **success**（Build & Publish 单 job 一次过），
-  tag `v0.13.12` 与 `rele` 同指 `954461ec`，Release **Latest**、非 prerelease / 非 draft。
-- **产物**：`Vaultix-v0.13.12.apk`（6.71 MB，混淆开启）、`checksums-sha256.txt`；
-  APK SHA-256 `389550ff…29d77`，签名指纹 `7e6c8c07…c1fd8`
-  （**与 v0.13.11 一致，可覆盖安装**），下载 HTTP 200 已核实。
-- **发布内容** = 附件 P0/P1/P2（Bitwarden 上传删除 + KDBX 导出新增删除 + 敏感缓存清理）
-  + 附件区 UI 务实档改版 + 默认折叠 + 100MB 前置 SIZE 预检 + detekt 拆分修复。
+  `Android Stable Release` run `46264628033` **success**（Build & Publish 单 job 6m10s），
+  tag `v0.13.13` 与 `rele` 同指 `2e7961c4`，Release **Latest**、非 prerelease / 非 draft。
+- **产物**：`Vaultix-v0.13.13.apk`（6.7 MB，混淆开启）、`checksums-sha256.txt`；
+  APK SHA-256 `deaa0e28…558955`，签名指纹 `7e6c8c07…c1fd8`
+  （**与 v0.13.12 一致，可覆盖安装**）。
+- **发布内容** = UI Moments 借鉴白名单（生成器复制改走安全剪贴板 + 附件下载 18dp 忙碌态
+  + 四项防退化测试）+ **实机反馈移除生成器复制 Toast**（底栏遮挡）。
 - **只推 rele 触发发布，文档回填仍只在 main**（不再推 rele ⇒ 不二次发版）。
 - ⚠️ 附件新增/删除路径**尚未真机逐项验收**，release notes 已如实写明，建议升级后先小附件走通。
 
-## 🕐 最新状态（2026-11-28 · 附件区默认折叠 + 100MB 前置预检）
+### 历史正式版 v0.13.12（2026-11-28 发布）
+
+- `Android Stable Release` run `46133685466` success，tag `v0.13.12` / `rele` 同指 `954461ec`。
+- 内容 = 附件 P0/P1/P2 + 附件区 UI 务实档改版 + 默认折叠 + 100MB 前置 SIZE 预检。
+- APK SHA-256 `389550ff…29d77`，签名指纹 `7e6c8c07…c1fd8`（与 v0.13.13 一致）。
+
+## 🕐 上一轮施工状态（2026-11-28 · 附件区默认折叠 + 100 MB 前置预检，已随 v0.13.12 发布）
 
 - **★ 追加改动（提交 `92eb3579`）**：用户反馈「没必要这么明显，大部分人不看附件」⇒
   附件区改**默认折叠**：平时只画一行「📎 附件 · N」+ 展开箭头（48dp 整行可点），

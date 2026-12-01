@@ -52,7 +52,8 @@
 | 已知坑（现象 → 根因 → 解法） | [`.ai/ISSUES.md`](../.ai/ISSUES.md) 索引 → `.ai/issues/0x-*.md` 分篇 |
 | 模块 / 目录 / 依赖地图 | [`.ai/conventions/8.10-架构与目录地图.md`](../.ai/conventions/8.10-架构与目录地图.md) |
 | 发布产物命名形状 | [`.ai/conventions/8.12-发布产物命名.md`](../.ai/conventions/8.12-发布产物命名.md) |
-| 待办 / 待真机验收 | [`progress/next-steps.md`](./progress/next-steps.md) |
+| UI 借鉴 / 反馈克制纪律（复制安静、忙碌态） | [`.ai/conventions/8.13-UI-Moments-借鉴清单.md`](../.ai/conventions/8.13-UI-Moments-借鉴清单.md) |
+| 待办 / 待真机验收 | [`progress/next-steps.md`](./progress/next-steps.md)（历史真机验收清单只读留痕） |
 | 已冻结的逐轮进度留痕 | [`progress/current-status.md`](./progress/current-status.md)（**只读**） |
 | 已发布版本的变更说明 | [`release-notes/`](./release-notes/)（按版本冻结；当前版本看 `VERSION` / Releases） |
 

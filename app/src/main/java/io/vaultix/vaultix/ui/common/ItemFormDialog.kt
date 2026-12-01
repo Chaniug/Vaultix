@@ -379,22 +379,8 @@ private fun ItemFormBody(
                     onPickApp = onPickApp,
                 )
             }
-            VaultItemType.Card -> TypeFieldsDivider {
-                SectionLabel(
-                    text = stringResource(R.string.section_card),
-                    icon = Icons.Filled.CreditCard,
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                LabeledFields(CARD_LABELS, lists.cardValues)
-            }
-            VaultItemType.Identity -> TypeFieldsDivider {
-                SectionLabel(
-                    text = stringResource(R.string.section_identity),
-                    icon = Icons.Filled.Badge,
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                LabeledFields(IDENTITY_LABELS, lists.identityValues)
-            }
+            VaultItemType.Card -> TypeFieldsDivider { CardFields(lists.cardValues) }
+            VaultItemType.Identity -> TypeFieldsDivider { IdentityFields(lists.identityValues) }
             VaultItemType.SshKey -> TypeFieldsDivider { SshKeyFields(lists.sshValues) }
         }
     }
@@ -787,6 +773,14 @@ private fun FormHeader(
         SectionLabel(text = stringResource(R.string.item_field_type), icon = Icons.Filled.Category)
         Spacer(Modifier.height(Spacing.sm))
         TypePicker(types = selectableTypes, selected = type, onSelect = onTypeSelect)
+        // 类型只在新建时可选：说清"为什么编辑页找不到类型选择器"，
+        // 比让用户对着守恒守卫猜要省事。bodySmall + 次级色，不跟分区标题抢层级。
+        Spacer(Modifier.height(Spacing.xs))
+        Text(
+            text = stringResource(R.string.item_type_locked_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         // A3：被裁剪过的库（KDBX）补一行说明 —— 否则用户只看到两个筹码，
         // 会以为"功能没做完"而不是"这个库只支持这两种"。
         if (selectableTypes.size < VaultItemType.entries.size) {
@@ -1180,24 +1174,95 @@ private fun LoginFields(
 /**
  * 按 [labels] 顺序渲染一组单行输入框，值就地写入 [values]（索引一一对应）。
  * 银行卡与身份字段共用：避免为 18 个字段各声明一个状态变量。
+ *
+ * [range] 用来渲染一个连续子集，索引仍指向 [values] 的原始位置（身份分组用）。
+ * 字段名与顺序的真源始终是 [labels] / [values]，这里只切视窗、不重排。
  */
 @Composable
-private fun LabeledFields(labels: List<Int>, values: SnapshotStateList<String>) {
-    // 身份有 18 个字段：8dp 的间距会把它们挤成"一堵输入框墙"，12dp 才有分组感。
-    // ⚠️ 2026-10-04：12dp **保持不变**。它是阶梯里的「字段 ↔ 字段」第 2 档，
-    //    与「卡内小节↔小节 16」「卡片↔卡片 24」拉开之后，
-    //    12dp 在这一档反而是对的 —— 18 个字段要靠这12dp 分组，不是靠留白大小。
+private fun LabeledFields(
+    labels: List<Int>,
+    values: SnapshotStateList<String>,
+    range: IntRange = labels.indices,
+) {
+    // 12dp 是阶梯里的「字段 ↔ 字段」第 2 档，与「小节↔小节 16」「卡片↔卡片 24」
+    // 拉开后才成立。身份字段现在还有 4 个小节标题承担语义分组，但**字段之间
+    // 仍是 12dp** —— 别因为加了标题就去改这个值（8.4-part1 已论证过）。
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        labels.forEachIndexed { index, labelRes ->
+        range.forEach { index ->
             OutlinedTextField(
                 value = values[index],
                 onValueChange = { values[index] = it },
-                label = { FormFieldLabel(labelRes) },
+                label = { FormFieldLabel(labels[index]) },
                 leadingIcon = { FieldIcon(Icons.Filled.Tune) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/**
+ * 银行卡专属字段。
+ *
+ * 前三项各占整行（卡号是最长的一串，不该被挤窄）；有效期月/年**并排**——
+ * 它们本来就是一个值（MM/YY），拆成两行会被读成两次独立任务。
+ * CVV 单独一行并用 Key 图标，表达"这是安全码"而不是又一个文本字段。
+ */
+@Composable
+private fun CardFields(values: SnapshotStateList<String>) {
+    SectionLabel(text = stringResource(R.string.section_card), icon = Icons.Filled.CreditCard)
+    Spacer(Modifier.height(Spacing.sm))
+    LabeledFields(CARD_LABELS, values, 0..CARD_LAST_SINGLE_LINE_INDEX)
+    Spacer(Modifier.height(Spacing.md))
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        OutlinedTextField(
+            value = values[CARD_EXP_MONTH_INDEX],
+            onValueChange = { values[CARD_EXP_MONTH_INDEX] = it },
+            label = { FormFieldLabel(R.string.card_exp_month) },
+            leadingIcon = { FieldIcon(Icons.Filled.Timer) },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = values[CARD_EXP_YEAR_INDEX],
+            onValueChange = { values[CARD_EXP_YEAR_INDEX] = it },
+            label = { FormFieldLabel(R.string.card_exp_year) },
+            leadingIcon = { FieldIcon(Icons.Filled.Timer) },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(Modifier.height(Spacing.md))
+    OutlinedTextField(
+        value = values[CARD_CVV_INDEX],
+        onValueChange = { values[CARD_CVV_INDEX] = it },
+        label = { FormFieldLabel(R.string.card_cvv) },
+        leadingIcon = { FieldIcon(Icons.Filled.Key) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * 身份字段语义分组：18 个字段按现有顺序切成 4 组，只加小标题。
+ *
+ * 字段清单 [IDENTITY_LABELS]、顺序、索引、写路径**一概不动** —— 分组标题只是
+ * 让读者知道"现在在填哪一类"，不引入 #284 那种"存了读不回来"的新字段。
+ * 组间 16dp 用的是「小节↔小节」那一档；组内仍是 12dp，没有新间距值。
+ */
+@Composable
+private fun IdentityFields(values: SnapshotStateList<String>) {
+    SectionLabel(text = stringResource(R.string.section_identity), icon = Icons.Filled.Badge)
+    Spacer(Modifier.height(Spacing.sm))
+    IDENTITY_GROUPS.forEachIndexed { index, (labelRes, range) ->
+        if (index > 0) Spacer(Modifier.height(Spacing.lg))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        LabeledFields(IDENTITY_LABELS, values, range)
     }
 }
 
@@ -1603,6 +1668,12 @@ private val CARD_LABELS = listOf(
     R.string.card_cvv,
 )
 
+/** [CARD_LABELS] 的索引：前三项整行，月/年并排，CVV 独立成行。顺序与写路径真源一致。 */
+private const val CARD_LAST_SINGLE_LINE_INDEX = 2
+private const val CARD_EXP_MONTH_INDEX = 3
+private const val CARD_EXP_YEAR_INDEX = 4
+private const val CARD_CVV_INDEX = 5
+
 /** 身份可编辑字段标签（顺序 = [identityValuesOf] / [buildIdentity]，Bitwarden canonical）。 */
 private val IDENTITY_LABELS = listOf(
     R.string.identity_title,
@@ -1623,6 +1694,24 @@ private val IDENTITY_LABELS = listOf(
     R.string.identity_username,
     R.string.identity_passport,
     R.string.identity_license,
+)
+
+/**
+ * 身份字段的语义分组边界，用**字段本身**定位而不是硬编码下标：
+ * 将来若调了 [IDENTITY_LABELS] 的顺序，分组视窗会跟着走，不会错位到别的字段上。
+ */
+private fun identityRange(first: Int, last: Int): IntRange =
+    IDENTITY_LABELS.indexOf(first)..IDENTITY_LABELS.indexOf(last)
+
+private val IDENTITY_GROUPS = listOf(
+    R.string.section_identity_name to
+        identityRange(R.string.identity_title, R.string.identity_last_name),
+    R.string.section_identity_address to
+        identityRange(R.string.identity_address1, R.string.identity_country),
+    R.string.section_identity_contact to
+        identityRange(R.string.identity_company, R.string.identity_phone),
+    R.string.section_identity_documents to
+        identityRange(R.string.identity_ssn, R.string.identity_license),
 )
 
 /**
