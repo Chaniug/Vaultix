@@ -1052,17 +1052,26 @@ private fun DisplaySection(
         SettingsRow(
             icon = { Icon(Icons.Filled.BlurOn, contentDescription = null) },
             title = stringResource(R.string.setting_liquid_glass),
-            // 22:37 用户反馈「看不出玻璃效果」：先让状态**一眼可自证**。
-            // 三态分开写，别让用户猜「是开关关了 / 系统不支持 / 还是背后没内容」。
+            // 22:37 用户反馈「看不出玻璃效果」：让状态**一眼可自证**。
+            // ⚠️ 2026-12-02 两处修正（与同页动态取色 / 解锁方式行同一套纪律）：
+            //  ① `null`（偏好未读出）不再落进 else 冒充「已开启」——首帧假开，
+            //     与 #84 三态契约、[unlockMethodSubtitle] 的处理一致：没读到就不说。
+            //  ② 不支持模糊时**整行 + 开关都禁用**。此前只写了「不支持」文案却仍可拨动，
+           //     写进偏好后底层 `shouldApplyBlur` 恒 false（静默降级）——正是
+           //     [SettingsSwitch] KDoc 点名的那个反例。两处 enabled 缺一不可：
+           //     行的 enabled 只管文字变淡，管不到 trailing 槽里的开关。
             subtitle = when {
                 !blurSupported -> stringResource(R.string.setting_liquid_glass_unsupported)
-                liquidGlassDock == false -> stringResource(R.string.setting_liquid_glass_off)
-                else -> stringResource(R.string.setting_liquid_glass_desc)
+                liquidGlassDock == null -> null
+                liquidGlassDock -> stringResource(R.string.setting_liquid_glass_desc)
+                else -> stringResource(R.string.setting_liquid_glass_off)
             },
+            enabled = blurSupported,
             trailing = {
                 SettingsSwitch(
                     value = liquidGlassDock,
                     onCheckedChange = viewModel::setLiquidGlassDock,
+                    enabled = blurSupported,
                 )
             },
         )
