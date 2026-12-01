@@ -1023,6 +1023,9 @@
     <!-- A3：KDBX 库只支持前两种（见 ItemTypePolicy）。表单裁剪后补一行说明，
          否则用户只看到两枚筹码会以为"功能没做完"，而不是"这个库就这两种" -->
     <string name="item_type_kdbx_hint">卡、身份与 SSH 信息会存为条目的自定义字段，在电脑上可于「高级」中查看</string>
+    <!-- 类型只在新建时可选：编辑态改类型会让原类型载荷失去意义，写路径有类型守恒守卫。
+         在筹码下方说清这件事，避免用户编辑时反复去找那个"消失的类型选择器"。 -->
+    <string name="item_type_locked_hint">类型决定下方字段，创建后不可更改</string>
 
     <!-- 条目列表 S7 -->
     <!-- 2026-09-15：库未解锁时的空态。**不能说「还没有保存的密码」**——条目都在，
@@ -1336,8 +1339,14 @@
     <string name="ssh_backup_notice">私钥不可再生，请先备份或立刻使用一次</string>
     <string name="ssh_key_format_note">OpenSSH 新格式私钥，可直接用于 ssh / ssh-keygen</string>
 
-    <!-- 身份信息 详情分区（对齐 Bitwarden identity 17 字段） -->
+    <!-- 身份信息 详情分区（对齐 Bitwarden identity 18 字段） -->
     <string name="section_identity">身份信息</string>
+    <!-- 新建表单的字段分组标题：18 个字段按语义切成 4 组，字段本身与顺序不变。
+         只加标题、不动间距标尺（见 8.4：字段↔字段 12dp / 小节↔小节 16dp）。 -->
+    <string name="section_identity_name">姓名</string>
+    <string name="section_identity_address">地址</string>
+    <string name="section_identity_contact">联系方式</string>
+    <string name="section_identity_documents">证件与账号</string>
     <string name="identity_title">称谓</string>
     <string name="identity_first_name">名</string>
     <string name="identity_middle_name">中间名</string>
