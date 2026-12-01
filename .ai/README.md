@@ -2,6 +2,19 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
+## 🎉 最新正式版 v0.13.14（2026-12-02 发布）
+
+- **发布结论（真实 run）**：用户「设置中还有 bug / UI 需优化，排查修好后发一个 release，版本看着办」。
+  `VERSION` `0.13.13 → 0.13.14`，手写 `Docs/release-notes/v0.13.14.md`，沿用等价纯 git：
+  本地 `rele-release` 合并 `origin/main`（`--no-ff`）推 `origin rele-release:rele`。
+  `Android Stable Release` run `46698538839` **success**；tag `v0.13.14` 与 `rele` 同指
+  `7a950a39`，Release **Latest**、非 prerelease / 非 draft。
+- **产物**：`Vaultix-v0.13.14.apk`（7,038,078 B）、`checksums-sha256.txt`；
+  APK SHA-256 `cc3b3b6d…ef724`，签名指纹 `7e6c8c07…c1fd8`
+  （**与 v0.13.13 一致，可覆盖安装**）。
+- **发布内容** = 设置页液态玻璃开关两处修正 + 新建条目表单打磨 + 两组静态防退化测试（详见下方本轮收工）。
+- **只推 `rele` 触发发布，文档回填仍只在 `main`**（不再推 `rele` ⇒ 不二次发版）。
+
 ## 📝 本轮收工（2026-12-02 · 设置页开关修正 + 表单打磨）
 
 - **设置页两处 bug**（详见 [`.ai/SESSION-2026-12-02.md`](./SESSION-2026-12-02.md) §6）：
@@ -12,9 +25,12 @@
   字段清单 / 顺序 / 索引 / 12dp 间距 / 写路径一概未动（详见 [`.ai/SESSION-2026-12-02.md`](./SESSION-2026-12-02.md)）。
 - 银行卡字段微调：有效期月/年并排、CVV 独立行 + Key 图标；类型筹码下方补「创建后不可更改」。
 - 新增 `ItemFormLayoutRulesTest` 静态防退化（分组按字段定位 / 12dp 未变 / 提示存在）。
-- **未动**：类型枚举（仍 5 种、对齐 Bitwarden `CipherType`）、`VERSION`、`rele`、release notes。
+- **未动**：类型枚举（仍 5 种、对齐 Bitwarden `CipherType`）；`VERSION` / `rele` / release notes
+  已在发版环节处理（见上方 v0.13.14）。
 - 本地 detekt 10 模块全绿；推送后 Android run `46690098307` **success**
   （detekt / 单测硬门禁 / sandbox typecheck / debug APK / preview 全过），docs run `46690098227` **success**。
+  CI 曾两轮红（编译 `46693879425` → 修 `liquidGlassDock == true`；flaky `46695364194` → 复跑
+  `46696951746` success），详见 SESSION §6 / §7。
 
 ## 📝 上轮收工（2026-11-29 · 项目文档清理）
 
@@ -61,7 +77,7 @@
   https://github.com/Chaniug/Vaultix/releases/download/preview/Vaultix-9501837.apk
   签名指纹 `7e6c8c07…c1fd8`，与 v0.13.13 一致，可直接覆盖安装。
 
-## 🎉 最新正式版 v0.13.13（2026-11-29 发布）
+### 历史正式版 v0.13.13（2026-11-29 发布）
 
 - **发布结论（真实 run）**：用户 `复制反馈被底栏遮住 → 去掉，修复后合 rele 发新版`。
   `VERSION` `0.13.12 → 0.13.13`，手写 `Docs/release-notes/v0.13.13.md`。沿用等价纯 git：
