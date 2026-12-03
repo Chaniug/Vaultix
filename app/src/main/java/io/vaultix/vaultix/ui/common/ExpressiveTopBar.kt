@@ -631,6 +631,14 @@ fun VaultixExpressiveTopBar(
             } else {
                 // 可点标题：整块（标题 + 箭头）是一个按钮，箭头方向反映展开态。
                 // 对齐 Bastion —— 标题就是「展开快捷筛选」的开关，不必再多一个图标按钮。
+                // 2026-12-03：展开态此前只靠箭头方向表达，读屏用户拿不到开/关。
+                // 复用分组头同款文案（ItemsScreen 的 stateDescription 范式），不新增字符串。
+                // ⚠️ 文案必须在 semantics lambda **外**算：该尾随 lambda 不是 @Composable，
+                //    直接调 stringResource 会编译失败（CI #602 实证，detekt 抓不到类型错误）。
+                val titleStateDescription = stringResource(
+                    if (titleExpanded) R.string.items_group_expanded
+                    else R.string.items_group_collapsed,
+                )
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(TITLE_CLICK_CORNER_DP.dp))
@@ -638,13 +646,7 @@ fun VaultixExpressiveTopBar(
                         .padding(horizontal = Spacing.xs, vertical = UiSize.HairGap)
                         .semantics {
                             contentDescription = title.spokenLabel(titleClickHint)
-                            // 2026-12-03：展开态此前只靠箭头方向表达，读屏用户拿不到开/关。
-                            // 复用分组头同款文案（ItemsScreen 的 stateDescription 范式），
-                            // 不新增字符串 —— 这套文案本就是给「展开/收起」用的。
-                            stateDescription = stringResource(
-                                if (titleExpanded) R.string.items_group_expanded
-                                else R.string.items_group_collapsed,
-                            )
+                            stateDescription = titleStateDescription
                         },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(UiSize.HairGap),
