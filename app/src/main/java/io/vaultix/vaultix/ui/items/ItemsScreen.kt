@@ -70,7 +70,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -1243,9 +1242,9 @@ private fun BoxScope.ItemsTopBar(
         titleExpanded = titleExpanded,
         titleClickHint = stringResource(R.string.items_quick_filter_hint),
         actions = {
-            // 主操作（2026-12-04 · ① 动作主次）：搜索用淡底；其余按钮保持裸图标。
-            // 只给单个按钮底色，不套整组胶囊 —— 09-21「深色胶囊」用户的教训。
-            FilledTonalIconButton(onClick = onToggleSearch) {
+            // 搜索按钮保持裸图标（透明）：2026-12-04 真机反馈淡底不好看，已回滚主次方案。
+            // 与 09-21「深色胶囊」同一结论 —— 顶栏动作按钮就该直接浮着。
+            IconButton(onClick = onToggleSearch) {
                 Icon(
                     Icons.Filled.Search,
                     contentDescription = stringResource(R.string.items_search),
