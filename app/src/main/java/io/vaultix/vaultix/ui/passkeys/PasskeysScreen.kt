@@ -79,6 +79,7 @@ import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.VaultixSearchTopAppBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.toggleSelection
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -176,8 +177,7 @@ fun PasskeysScreen(
         },
     ) { padding ->
         val listState = rememberLazyListState()
-        val collapse = rememberScrollCollapseFraction(listState)
-        val barPadding = rememberImmersiveBarPadding(collapse)
+        val (collapse, barPadding) = TopBarState.rememberFor(listState)
 
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             // 让位**必须做在滚动内容里**（列表的 `contentPadding.top`），不能做在滚动容器外的

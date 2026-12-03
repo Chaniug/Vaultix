@@ -71,6 +71,7 @@ import io.vaultix.vaultix.ui.items.DisplayOptionsSheet
 import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.TrashAutoDeleteDialog
 import io.vaultix.vaultix.ui.common.trashAutoDeleteLabel
@@ -210,8 +211,7 @@ fun SettingsScreen(
 
     // 沉浸式顶栏：大标题随滚动缩小、状态栏区域由顶栏背景覆盖（对齐 Bastion）。
     val scrollState = rememberScrollState()
-    val collapse = rememberScrollCollapseFraction(scrollState)
-    val barPadding = rememberImmersiveBarPadding(collapse)
+    val (collapse, barPadding) = TopBarState.rememberFor(scrollState)
 
     Scaffold(
         // 顶栏浮在内容之上：Scaffold 不再为它预留高度。

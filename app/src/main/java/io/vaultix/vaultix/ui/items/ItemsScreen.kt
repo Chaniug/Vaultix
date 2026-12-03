@@ -148,6 +148,7 @@ import io.vaultix.vaultix.ui.common.itemTypeLabelRes
 import io.vaultix.vaultix.ui.common.BadgeTone
 import io.vaultix.vaultix.ui.common.TypeBadge
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.MiddleEllipsizedText
 import io.vaultix.vaultix.ui.common.MiddleEllipsizedTextInIntrinsicScope
@@ -602,7 +603,7 @@ fun ItemsScreen(
         state.quickFilter,
         jumpToTop,
     )
-    val barPadding = rememberImmersiveBarPadding(collapse)
+    val (_, barPadding) = TopBarState.rememberFor(collapse)
     // ⚠️ 挤在一行是有意的：主 composable 贴着 detekt `LongMethod ≤150` 的门禁线
     // （2026-09-13 这一批加了「让位走 contentPadding」后曾到 152 行，靠压这行回到 147）。
     val filterRowInset = rememberQuickFilterRowInset(quickFiltersExpanded, organizations.isNotEmpty())

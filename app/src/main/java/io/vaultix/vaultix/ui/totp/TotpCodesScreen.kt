@@ -121,6 +121,7 @@ import io.vaultix.vaultix.ui.common.FullScreenDialogShell
 import io.vaultix.vaultix.ui.common.VaultixSearchTopAppBar
 import io.vaultix.vaultix.ui.common.rememberDiscardGate
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.toggleSelection
 import io.vaultix.vaultix.ui.common.VaultixWavyProgress
@@ -245,8 +246,7 @@ fun TotpCodesScreen(
         },
     ) { padding ->
         val listState = rememberLazyListState()
-        val collapse = rememberScrollCollapseFraction(listState)
-        val barPadding = rememberImmersiveBarPadding(collapse)
+        val (collapse, barPadding) = TopBarState.rememberFor(listState)
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             // ⚠️ 搜索态必须归零：此时 Scaffold 已按 `ScaffoldDefaults.contentWindowInsets`
             // 为搜索顶栏预留了高度，这里再叠一次就是「双重留白」= 纯黑大横幅。

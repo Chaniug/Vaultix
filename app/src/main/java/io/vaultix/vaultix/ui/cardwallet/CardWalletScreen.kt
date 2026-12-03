@@ -72,6 +72,7 @@ import io.vaultix.vaultix.ui.common.PressAndSwipeToDelete
 import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -104,8 +105,7 @@ fun CardWalletScreen(
     /** 「+」被库类型闸门挡下时用一条提示说明原因，不再静默无反应。 */
     var creationBlocked by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val collapse = rememberScrollCollapseFraction(listState)
-    val barPadding = rememberImmersiveBarPadding(collapse)
+    val (collapse, barPadding) = TopBarState.rememberFor(listState)
 
     LaunchedEffect(addRequest) {
         if (addRequest > 0) {
