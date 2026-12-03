@@ -501,6 +501,18 @@ jobs:
         shell: bash
         run: python3 "$GITHUB_WORKSPACE/.ai/tools/tests/selftest_release_naming.py"
 
+      # ★ 2026-12-03：顶栏契约门禁 —— 把 640 行注释里的隐式约束变成机器可校验。
+      #   #62（筛选条随列表滚走）与 #67（让位写外层 padding）是同一类问题两次复发，
+      #   编译器 / detekt 都查不出。钉住：TopBarMetrics 8 个不可动值 + 每个顶栏页的
+      #   rememberImmersiveBarPadding + 合法让位形态 + ItemsScreen 的 matchParentSize 遮罩。
+      - name: Check top bar contract (metrics + inset + overlay)
+        shell: bash
+        run: python3 "$GITHUB_WORKSPACE/.ai/tools/check_topbar_contract.py" "$GITHUB_WORKSPACE"
+
+      - name: Self-test top bar contract checker
+        shell: bash
+        run: python3 "$GITHUB_WORKSPACE/.ai/tools/check_topbar_contract.py" --selftest
+
       # push 时注入仓库固定签名，使 preview(debug) 与 stable release 签名完全一致、可互相覆盖安装。
       # 注意：本步骤与 release.yml 使用同一套 SIGNING_* Secret，密码也复用 Secret（不再硬编码 android），
       # 这是“同一设备 debug/release 覆盖安装”的硬性前提（同 applicationId + 同签名证书）。
