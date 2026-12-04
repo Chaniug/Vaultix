@@ -7,7 +7,8 @@
 - 用户问「M3 有没有更好看的新 UI / 升级方案」→ 选「先评估版本迁移」。
   结论写在 [`EVAL-Material3-1.5.0-stable迁移评估-2026-12-03.md`](./EVAL-Material3-1.5.0-stable迁移评估-2026-12-03.md)：
   **能升但属中等工程量**，真会炸的只有 7 处无参 `menuAnchor()`，高风险在跨 minor 的 foundation 依赖（#239 同款）；
-  建议先做 8.8 的 P1-2 ButtonGroup / P1-3 tonal elevation（零依赖风险），迁移与 AppBar DSL 替换解耦单独立项。
+  P1-2 ButtonGroup 已排除（筛选行 6 项塞不进等宽分段），P1-3 tonal elevation 暂缓；
+  迁移与 AppBar DSL 替换解耦单独立项。
 - **接力提速（用户要求「AI 接力更快更准，语言人类看不懂无所谓」）**：
   ① 本文件 37.8KB→19KB：15 个历史状态块（11-18~11-28）整段原文移至
   [`archive/README-状态块-2026-11-18至28.md`](./archive/README-状态块-2026-11-18至28.md)，原位留指针；
@@ -25,9 +26,14 @@
   三页搜索按钮恢复裸 `IconButton`（透明），删三处 import。**纪律再确认：顶栏动作按钮不加底色、不套容器**
   （与 09-21「深色胶囊」同一条）。`Vaultix-57ffa6a.apk` 仅作否决依据，不是推荐版本。
   详见 [SESSION §7.1](./SESSION-2026-12-03.md)。
-  另有候选布局方案的网页预览待拍板，均在 `/workspace/vaultix-topbar-layout-preview.html`
-  （基线 / 搜索态统一 / 卡片 tonal 分层 / 样式图例 + **ButtonGroup 已排除**：筛选行真实 6 项塞不进等宽分段，
-  见 8.8 §P1-2），**一律未落地、不合 rele**。
+  另有候选布局方案的网页预览，均在 `/workspace/vaultix-topbar-layout-preview.html`
+  （基线 / **B 搜索态统一 · 暂缓** / **C 卡片 tonal 分层 · 暂缓** / 样式图例 +
+  **ButtonGroup 已排除**：筛选行真实 6 项塞不进等宽分段，见 8.8 §P1-2），
+  **一律未落地、不合 rele**。
+- **上游更新借鉴（2026-12-04）**：[`EVAL-上游更新借鉴-2026-12-04.md`](./EVAL-上游更新借鉴-2026-12-04.md)
+  结论：建议先做 **A1 KDBX passkey BE/BS 写 `0/1`** + **B7 重复 UUID 写回门禁**（低风险 / 已登记）；
+  完整身份地址自动填充与分组折叠持久化待拍板；Inter 字体 / 底栏图标 / 归档 / CXP / PRF 等一律不引入。
+  过程见 [`SESSION-2026-12-04.md`](./SESSION-2026-12-04.md)。
 
 ## 🎉 最新正式版 v0.13.14（2026-12-02 发布）
 
