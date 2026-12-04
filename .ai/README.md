@@ -34,6 +34,17 @@
   结论：建议先做 **A1 KDBX passkey BE/BS 写 `0/1`** + **B7 重复 UUID 写回门禁**（低风险 / 已登记）；
   完整身份地址自动填充与分组折叠持久化待拍板；Inter 字体 / 底栏图标 / 归档 / CXP / PRF 等一律不引入。
   过程见 [`SESSION-2026-12-04.md`](./SESSION-2026-12-04.md)。
+- **A1 + B7 已落地（2026-12-04 · 用户「按推荐做」）**：
+  - A1：`KdbxPasskeyCodec.fromCredential` 的 BE/BS 从 `true/false` 改 **`1/0`**（KeePass 生态约定），
+    读侧 `parseBooleanCompat` 本来就兼容 `true/false/1/0/yes/no` ⇒ 老库不退化。
+  - B7：新增 `KdbxItemWriter.duplicateEntryUuids()`（**只扫当前 `entries`、不扫 history** ——
+    历史快照与当前条目同 UUID 是 KeePass 正常语义），在统一入口 `Kdbx.mutateLocked` 的
+    **会话提交之前**拦下重复 UUID，失败即一个字没动（避免三份真相）。
+  - 静态门禁 `check_kdbx_write_integrity.py`（7 组变异全抓）接 CI；新增 4 条单测。
+  - 本地 detekt 10 模块 + typecheck 单测 6 模块全绿（data/kdbx 24 文件 / 290 例）。
+  - Android CI `47351000272` **success**、docs CI `47351000259` **success**；
+    preview 包 `Vaultix-5ca5f05.apk`（CI 自动产出，本地未出包）。
+  - `rele` 真值仍 `7a950a39`（= tag `v0.13.14`），**未动、未合、未发版**。
 
 ## 🎉 最新正式版 v0.13.14（2026-12-02 发布）
 

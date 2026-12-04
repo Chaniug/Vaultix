@@ -375,13 +375,15 @@
 > 「网盘链路 + 错误 / 崩溃可见性」，零次提及功能不足。
 > 全量调研见 `vaultix-upstream-research-2026-11.html`（A 级 5 / B 级 7 / C 级 5），
 > 按实机筛选后的决策见 `vaultix-upstream-targeted-2026-11.html`。
-> **本节只是登记，未动生产代码、未新增测试、未改版本号**；施工需另起一轮走完整链路。
+> **除 A1 / B7 外本节只是登记，未动生产代码、未新增测试、未改版本号**。
+> A1 / B7 已于 2026-12-04 落地（提交 `5ca5f051`，只推 `main`），详见
+> `.ai/SESSION-2026-12-04.md` §4；其余候选施工仍需另起一轮走完整链路。
 
 | 优先级 | 候选 | 落点 / 约束 |
 |---|---|---|
-| 先做 | **A1** KDBX 通行密钥 BE/BS 改 `0/1` | `KdbxPasskeyCodec.kt:193-194` 仍写 `true/false`；KP2A 1.16-pre1 已定为 `0/1`。写侧改、读侧双兼容、补跨工具往返测试。唯一确认的互操作性硬 bug，改动 2 行 |
+| ✅ 已落地 | **A1** KDBX 通行密钥 BE/BS 改 `1/0` | `KdbxPasskeyCodec.fromCredential()` 已写 `1/0`；读侧 `parseBooleanCompat` 保持双兼容老库。原登记：`true/false` 是非规范值，KP2A 1.16-pre1 已定为 `0/1`。完成于 2026-12-04（`5ca5f051`），含读侧三形态兼容单测 |
 | 先做 | **A2** 远端被第三方改动 → 可见且区分成因 | `resolveUsingRemote()` 已有 `stat().versionToken` 与两道脏闸门、`KdbxConflictDialog` 已存在 ⇒ 缺口比全量报告写的窄：只需把文案拆成「别处改过 / 本地未上传 / 两边都改」三种成因，不引入新状态机 |
-| 先做 | **B7** 重复 UUID 写回门禁 | `KdbxItemWriter` 补「写前扫重复 UUID 并拒绝 / 重生成」测试，与 #286 同族，成本极低 |
+| ✅ 已落地 | **B7** 重复 UUID 写回门禁 | `KdbxItemWriter.duplicateEntryUuids()` + `Kdbx.mutateLocked()` 会话提交前拒写（**只扫当前条目、不扫 history**，与 #286 同族）。完成于 2026-12-04（`5ca5f051`），含拒写后会话未改动的行为测试 |
 | 待拍板 | **NEW** 崩溃可取证 | #289/#290 连续两轮靠用户手动导日志；全仓无全局异常兜底实装、`VaultixLog` 无文件 sink，`DeveloperLogsDialog` 只能手动抓 logcat。⚠️ **别撞 D07**（不改门面开关、不让 release 打 DEBUG 日志），须先确认是否走 S6 脱敏诊断包路径 |
 | 回归 | **A2 做深 / A4′ / A5′** | 主动版本基线比对若碰 `KdbxCloudSyncCoordinator`，必须完整回归 #286/#287 三组真机项；A4′ 只补 TOTP 越权行为测试（**C05 已否掉详情页动态验证码，不得顺带做 next-code 预览**）；A5′ 只留「编辑后 autofill 上下文」「`allowCredentials` 归一化」两条自查，**Android 10 inline 崩溃在 SDK 37 真机不触发，降为发版前兼容自查** |
 | 仅登记 | B1 CXP 接口预留 / B3 KDF 1 秒标定 / B4 PRF 预研 / B5 规则数据化 | 依赖 GMS、密码学改造或主线程风险（#289 刚修过主线程 IO），等实测数据再议 |
