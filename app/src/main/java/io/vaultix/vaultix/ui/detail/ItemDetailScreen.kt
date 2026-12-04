@@ -139,6 +139,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.VaultixWavyProgress
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -353,9 +354,7 @@ private fun DetailBodyContent(
             //    转圈只是延迟叠加的视觉信号，占位本身从第 0 帧就在。
             unknown -> DetailUnknownPlaceholder(
                 showProgress = showProgress,
-                barPadding = rememberImmersiveBarPadding(
-                    rememberScrollCollapseFraction(scrollState),
-                ),
+                barPadding = TopBarState.rememberFor(scrollState).barPadding,
                 modifier = Modifier.fillMaxSize(),
             )
             // ② 点删除后**立刻清空内容**：本地写回只有百毫秒，页面不该继续显示
@@ -425,7 +424,7 @@ private fun DetailSections(
 ) {
     // 让位必须做在**滚动内容里**（可滚动的 `Spacer`），不能做成外层容器 padding ——
     // 做在外面，内容就永远到不了顶栏那一条带子里（`.ai/ISSUES.md` #67）。
-    val barPadding = rememberImmersiveBarPadding(rememberScrollCollapseFraction(scrollState))
+    val barPadding = TopBarState.rememberFor(scrollState).barPadding
     Column(
         modifier = Modifier
             .fillMaxSize()

@@ -72,9 +72,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -86,9 +88,39 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.UiSize
 import kotlin.math.roundToInt
 import io.vaultix.vaultix.ui.theme.Spacing
+
+/**
+ * 顶栏不可动 metrics 的**唯一数值锚点**（2026-12-03 · A 档契约显式化）。
+ *
+ * 这些值都是用户多轮反馈后的定稿（26sp 标题 / 156dp 动作预留 / 72dp 栏高 …），
+ * 改任何一个都是**版式变更**而非重构，必须回到 `.ai/conventions/8.8` §4 P2 重新拍板。
+ * `.ai/tools/check_topbar_contract.py` 钉住本 object 的 8 个值，改了 CI 直接红。
+ *
+ * 下方同名 `private` 常量是**向后兼容的别名** —— 正文引用与 KDoc 一字不用动，
+ * 但数值只有这里一份。别绕过别名直接写字面量。
+ */
+internal object TopBarMetrics {
+    const val TitleExpandedSp = 26f // 2026-09-14：32→26（标题贴右侧按钮）
+    const val TitleCollapsedSp = 16f
+    const val TitleTwoLineSp = 20f // 施工单 L2：两行上限，不撑破 72dp 栏
+    const val TitleMinScale = 0.72f // 缩字下限，再小不好读
+    const val TitleSubtitleSp = 14f // 2026-10-04 方案 β：筛选名独立一行
+    val BarExpanded = 72.dp // 列表让位链按它算（itemsTopInset）
+    val BarCollapsed = 48.dp
+    val ActionReserve = 156.dp // 2026-09-14：144→156（标题与按钮的呼吸位）
+
+    /**
+     * 展开态标题块的**高度预算**（dp）：`26×1.2 + 2 + 14×1.2 + 16 = 66 ≤ 72`。
+     * 完整推演见 [TITLE_SUBTITLE_SP] 的 KDoc；这里是给
+     * `.ai/tools/check_topbar_contract.py` 的机器锚点 —— 改字号却不同步预算，
+     * 或预算超出 [BarExpanded]，CI 直接红（防「第一条被顶栏压住」再次悄悄发生）。
+     */
+    const val TitleBlockBudgetDp = 66
+}
 
 /** 收起/展开的判定阈值（首个可见项偏移超过它即视为「已收起」）。 */
 private val COLLAPSE_THRESHOLD = Spacing.sm
@@ -105,10 +137,10 @@ private const val ANIM_MS = 200
  * 收字号而不是裁字数：库名对用户是「我在看哪个库」的唯一线索（KDBX 侧更是文件名），
  * 不能靠省略号牺牲它。
  */
-private const val TITLE_EXPANDED_SP = 26f
+private const val TITLE_EXPANDED_SP = TopBarMetrics.TitleExpandedSp
 
 /** 收起态标题字号（sp）。 */
-private const val TITLE_COLLAPSED_SP = 16f
+private const val TITLE_COLLAPSED_SP = TopBarMetrics.TitleCollapsedSp
 
 /**
  * **两行**排布时的字号上限（施工单 L2，2026-10-01）。
@@ -119,10 +151,10 @@ private const val TITLE_COLLAPSED_SP = 16f
  * 表现就是第一条内容被顶栏压住一点点（很隐蔽，只有长库名的库才有）。
  * 20sp 两行 ≈ 48dp + 16dp = 64dp ⇒ 留在 72dp 里，不需要动栏高、不影响别的页面。
  */
-private const val TITLE_TWO_LINE_SP = 20f
+private const val TITLE_TWO_LINE_SP = TopBarMetrics.TitleTwoLineSp
 
 /** 标题缩放的下限（低于它就宁可走省略号，也不再继续缩 —— 再小就不好读了）。 */
-private const val TITLE_MIN_SCALE = 0.72f
+private const val TITLE_MIN_SCALE = TopBarMetrics.TitleMinScale
 
 /**
  * 副标题（小字）字号（sp）与它与库名之间的间距。
@@ -148,7 +180,7 @@ private const val TITLE_MIN_SCALE = 0.72f
  *   列表顶部让位那条链（`itemsTopInset` / `filterRowInset` / `QUICK_FILTER_ROW_HEIGHT`）
  *   一行都不用改，"加高 18dp 导致列表让位错位"这个风险因此不存在。
  */
-private const val TITLE_SUBTITLE_SP = 14f
+private const val TITLE_SUBTITLE_SP = TopBarMetrics.TitleSubtitleSp
 
 /** 主标题与副标题之间的一行细缝（见下方算式里的那个 `2`）。 */
 private val TITLE_SUBTITLE_SPACING = UiSize.HairGap
@@ -300,8 +332,8 @@ private fun fitTitleLayout(
 private const val LINE_HEIGHT_RATIO = 1.2f
 
 /** 展开态 / 收起态栏高（不含状态栏内边距）。 */
-private val BAR_EXPANDED = 72.dp
-private val BAR_COLLAPSED = 48.dp
+private val BAR_EXPANDED = TopBarMetrics.BarExpanded
+private val BAR_COLLAPSED = TopBarMetrics.BarCollapsed
 
 /**
  * 滚动收起的**快照**进度：0 = 展开，1 = 收起（对齐 Bastion 的 `derivedStateOf` 写法）。
@@ -350,6 +382,48 @@ fun rememberImmersiveBarPadding(collapseFraction: Float): Dp {
         label = "immersive_bar_height",
     )
     return statusBar + barHeight
+}
+
+/**
+ * 顶栏折叠状态 + 列表让位的**统一编排**（2026-12-03 · A 档延伸）。
+ *
+ * 此前每个页面各写两行样板（算 collapse、再算 barPadding），且 collapse 来源各异：
+ * `LazyListState`（列表页）、`ScrollState`（设置/详情）、自定义（ItemsScreen 筛选栏）、
+ * 固定 0f（FoldersScreen）。抽取成 data class 后每页**一行**，且「两个调用绑在一起」只此一份：
+ * ```
+ * val (collapse, barPadding) = TopBarState.rememberFor(listState)
+ * ```
+ * 解构变量名由调用方决定（`collapse` / `barPadding` / `topPadding`），
+ * 页面正文的引用一字不用改 —— **纯重构，值 / 动画 / 行为完全一致**。
+ *
+ * 三个重载分别对应上述三种来源；`.ai/tools/check_topbar_contract.py` 判据 2 钉住
+ * 「顶栏页必须调本工厂」，防 #67「让位漏调 / 写外层」第三次复发。
+ */
+data class TopBarState(
+    val collapseFraction: Float,
+    val barPadding: Dp,
+) {
+    companion object {
+        /** 列表页：由 `LazyColumn` 首项可见偏移驱动折叠。 */
+        @Composable
+        fun rememberFor(listState: LazyListState): TopBarState {
+            val collapse = rememberScrollCollapseFraction(listState)
+            return TopBarState(collapse, rememberImmersiveBarPadding(collapse))
+        }
+
+        /** 滚动页：由 `Column + verticalScroll` 的滚动值驱动折叠。 */
+        @Composable
+        fun rememberFor(scrollState: ScrollState): TopBarState {
+            val collapse = rememberScrollCollapseFraction(scrollState)
+            return TopBarState(collapse, rememberImmersiveBarPadding(collapse))
+        }
+
+        /** 折叠源特殊的页：调用方自己算好 fraction（ItemsScreen / FoldersScreen）。 */
+        @Composable
+        fun rememberFor(collapseFraction: Float): TopBarState {
+            return TopBarState(collapseFraction, rememberImmersiveBarPadding(collapseFraction))
+        }
+    }
 }
 
 /**
@@ -557,12 +631,23 @@ fun VaultixExpressiveTopBar(
             } else {
                 // 可点标题：整块（标题 + 箭头）是一个按钮，箭头方向反映展开态。
                 // 对齐 Bastion —— 标题就是「展开快捷筛选」的开关，不必再多一个图标按钮。
+                // 2026-12-03：展开态此前只靠箭头方向表达，读屏用户拿不到开/关。
+                // 复用分组头同款文案（ItemsScreen 的 stateDescription 范式），不新增字符串。
+                // ⚠️ 文案必须在 semantics lambda **外**算：该尾随 lambda 不是 @Composable，
+                //    直接调 stringResource 会编译失败（CI #602 实证，detekt 抓不到类型错误）。
+                val titleStateDescription = stringResource(
+                    if (titleExpanded) R.string.items_group_expanded
+                    else R.string.items_group_collapsed,
+                )
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(TITLE_CLICK_CORNER_DP.dp))
                         .clickable(role = Role.Button, onClick = onTitleClick)
                         .padding(horizontal = Spacing.xs, vertical = UiSize.HairGap)
-                        .semantics { contentDescription = title.spokenLabel(titleClickHint) },
+                        .semantics {
+                            contentDescription = title.spokenLabel(titleClickHint)
+                            stateDescription = titleStateDescription
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(UiSize.HairGap),
                 ) {
@@ -634,7 +719,7 @@ fun VaultixExpressiveTopBar(
  * ⚠️ 2026-09-21 胶囊删除后这个值**不需要变**：按钮的 48dp 触控目标没动，
  * 变的只是它们外面的那层壳。
  */
-private val ACTIONS_RESERVE = 156.dp
+private val ACTIONS_RESERVE = TopBarMetrics.ActionReserve
 
 /** 可点标题的圆角（dp）与箭头尺寸 —— 与 Bastion 的 8dp / 18-22dp 对齐。 */
 private const val TITLE_CLICK_CORNER_DP = 8

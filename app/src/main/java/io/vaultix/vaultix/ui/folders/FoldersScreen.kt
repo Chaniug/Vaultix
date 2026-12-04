@@ -63,6 +63,7 @@ import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixWavyProgress
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.theme.Spacing
 
 /**
@@ -121,7 +122,7 @@ fun FoldersScreen(
         snackbarHostState.showSnackbar(message)
     }
 
-    val topPadding = rememberImmersiveBarPadding(collapseFraction = 0f)
+    val topPadding = TopBarState.rememberFor(0f).barPadding
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },

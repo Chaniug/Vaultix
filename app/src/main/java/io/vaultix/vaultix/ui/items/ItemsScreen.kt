@@ -148,6 +148,7 @@ import io.vaultix.vaultix.ui.common.itemTypeLabelRes
 import io.vaultix.vaultix.ui.common.BadgeTone
 import io.vaultix.vaultix.ui.common.TypeBadge
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
+import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.MiddleEllipsizedText
 import io.vaultix.vaultix.ui.common.MiddleEllipsizedTextInIntrinsicScope
@@ -602,7 +603,7 @@ fun ItemsScreen(
         state.quickFilter,
         jumpToTop,
     )
-    val barPadding = rememberImmersiveBarPadding(collapse)
+    val (_, barPadding) = TopBarState.rememberFor(collapse)
     // ⚠️ 挤在一行是有意的：主 composable 贴着 detekt `LongMethod ≤150` 的门禁线
     // （2026-09-13 这一批加了「让位走 contentPadding」后曾到 152 行，靠压这行回到 147）。
     val filterRowInset = rememberQuickFilterRowInset(quickFiltersExpanded, organizations.isNotEmpty())
@@ -1241,6 +1242,8 @@ private fun BoxScope.ItemsTopBar(
         titleExpanded = titleExpanded,
         titleClickHint = stringResource(R.string.items_quick_filter_hint),
         actions = {
+            // 搜索按钮保持裸图标（透明）：2026-12-04 真机反馈淡底不好看，已回滚主次方案。
+            // 与 09-21「深色胶囊」同一结论 —— 顶栏动作按钮就该直接浮着。
             IconButton(onClick = onToggleSearch) {
                 Icon(
                     Icons.Filled.Search,

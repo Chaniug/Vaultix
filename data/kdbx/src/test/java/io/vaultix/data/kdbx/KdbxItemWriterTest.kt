@@ -730,6 +730,36 @@ class KdbxItemWriterTest {
         assertThat(updated.content.deletedObjects.map { it.id }).contains(uuid)
     }
 
+    // ------------------------------------------------- B7 · 重复 UUID 门禁（2026-12-04）
+
+    @Test
+    fun `duplicateEntryUuids 抓到同库跨组重复，健康库为空`() {
+        // KeePassDX #2716：外部工具多次编辑 / 删历史后会造出重复 UUID。
+        // 不拦的话 getEntry{uuid==} 命中第一条 ⇒ 改 A 静默改到 B。
+        val duplicated = UUID.randomUUID()
+        val a = entry(uuid = duplicated, title = "A")
+        val b = entry(uuid = duplicated, title = "B")
+        val healthy = entry(uuid = UUID.randomUUID(), title = "OK")
+        val child = Group(uuid = UUID.randomUUID(), name = "子组", entries = listOf(b, healthy))
+        val db = databaseWith(entries = listOf(a), groups = listOf(child))
+
+        assertThat(KdbxItemWriter.duplicateEntryUuids(db)).containsExactly(duplicated)
+        assertThat(KdbxItemWriter.duplicateEntryUuids(databaseWith(entries = listOf(a, healthy)))).isEmpty()
+    }
+
+    @Test
+    fun `duplicateEntryUuids 不把历史快照当重复`() {
+        // 历史快照与当前条目同 UUID 是 KeePass 的正常语义（withHistory 存的就是前一版）。
+        // 把 history 算进去 ⇒ 每条有历史的条目都写不回去，防线自己变成 bug。
+        val uuid = UUID.randomUUID()
+        val withHistory = entry(uuid = uuid, title = "当前").copy(
+            history = listOf(entry(uuid = uuid, title = "旧版")),
+        )
+        val db = databaseWith(entries = listOf(withHistory))
+
+        assertThat(KdbxItemWriter.duplicateEntryUuids(db)).isEmpty()
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private fun databaseWith(

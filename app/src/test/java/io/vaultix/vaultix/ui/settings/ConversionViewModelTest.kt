@@ -58,11 +58,13 @@ import java.util.UUID
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversionViewModelTest {
 
-    private val dispatcher = UnconfinedTestDispatcher()
-
     @Before
     fun setUp() {
-        Dispatchers.setMain(dispatcher)
+        // 每个测试独立 dispatcher / scheduler：不能用类字段共享同一个
+        // UnconfinedTestDispatcher —— awaitUntil 走 Dispatchers.Default 真实线程，
+        // 上一个测试结束后的残留协程异常会累积进共享的 TestCoroutineScheduler，
+        // 下一个 runTest 启动时就抛 UncaughtExceptionsBeforeTest（CI #604 实测）。
+        Dispatchers.setMain(UnconfinedTestDispatcher())
     }
 
     @After

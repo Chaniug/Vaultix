@@ -995,6 +995,39 @@ internal object KdbxItemWriter {
         }
     }
 
+    // ------------------------------------------- 数据完整性门禁（B7 · 2026-12-04）
+
+    /**
+     * 扫出**当前条目之间**重复的 UUID（KeePassDX #2716：多次编辑 / 删历史后，
+     * 外部工具会产出这种库）。
+     *
+     * ## 为什么必须拦
+     *
+     * - `getEntry { it.uuid == target }` 会命中**第一条**：两条不同条目同 UUID 时，
+     *   改 A 会静默改到 B，用户完全看不出；
+     * - 照原样写回等于把外部工具造出的坏状态**固化**，下次别的工具打开继续出问题。
+     *
+     * ## ⚠️ 为什么只扫 `entries`、绝不扫 `history`
+     *
+     * 历史快照与它所属的当前条目 UUID **必然相同** —— 那是 KeePass 的正常语义
+     * （`withHistory` 存的就是同一条的前一版）。把 history 算进去会**每一条有历史的
+     * 条目都误报**，等于让所有编辑都写不回去。
+     *
+     * @return 出现两次及以上的 UUID 集合；空 = 库健康。
+     */
+    internal fun duplicateEntryUuids(database: KeePassDatabase): Set<UUID> {
+        val seen = HashSet<UUID>()
+        val duplicates = LinkedHashSet<UUID>()
+        fun collect(group: Group) {
+            group.entries.forEach { entry ->
+                if (!seen.add(entry.uuid)) duplicates += entry.uuid
+            }
+            group.groups.forEach(::collect)
+        }
+        collect(database.content.group)
+        return duplicates
+    }
+
     // ------------------------------------------------------------------ 解析
 
     /**
