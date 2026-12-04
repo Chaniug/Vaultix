@@ -185,6 +185,45 @@ class KdbxPasskeyWritebackTest {
         ).isNull()
     }
 
+    // ------------------------------------------------------------ A1 · BE/BS 落库值
+
+    /**
+     * A1（2026-12-04）：KeePass 生态约定 `KPEX_PASSKEY_FLAG_BE/BS` 写 `1`/`0`。
+     *
+     * 写 Kotlin 布尔字面量 `true`/`false` 是 `next-steps.md` 已登记的互操作硬 bug：
+     * KeePassXC / KeePassDX 读到非规范值，可能当成"未设置"或解析失败。
+     */
+    @Test
+    fun `flag BE BS are written as one and zero not booleans`() {
+        val on = KdbxPasskeyCodec.fromCredential(credential(), 0)
+        assertThat(on[KdbxPasskeyCodec.FIELD_FLAG_BE]).isEqualTo("1")
+        assertThat(on[KdbxPasskeyCodec.FIELD_FLAG_BS]).isEqualTo("1")
+
+        val off = KdbxPasskeyCodec.fromCredential(
+            credential(), index = 0, backupEligible = false, backedUp = false,
+        )
+        assertThat(off[KdbxPasskeyCodec.FIELD_FLAG_BE]).isEqualTo("0")
+        assertThat(off[KdbxPasskeyCodec.FIELD_FLAG_BS]).isEqualTo("0")
+    }
+
+    /** 老库（Vaultix 自己写过的 true/false）与第三方 yes/no 都必须照常读 —— A1 不许退化读侧。 */
+    @Test
+    fun `flag reading stays backward compatible`() {
+        fun flags(be: String, bs: String) = KdbxPasskeyCodec.fromFieldMap(
+            mapOf(
+                KdbxPasskeyCodec.FIELD_FLAG_BE to be,
+                KdbxPasskeyCodec.FIELD_FLAG_BS to bs,
+            ),
+        )
+
+        assertThat(KdbxPasskeyCodec.isBackupEligible(flags("1", "0"))).isTrue()
+        assertThat(KdbxPasskeyCodec.isBackedUp(flags("1", "0"))).isFalse()
+        assertThat(KdbxPasskeyCodec.isBackupEligible(flags("true", "false"))).isTrue()
+        assertThat(KdbxPasskeyCodec.isBackedUp(flags("true", "false"))).isFalse()
+        assertThat(KdbxPasskeyCodec.isBackupEligible(flags("yes", "no"))).isTrue()
+        assertThat(KdbxPasskeyCodec.isBackedUp(flags("yes", "no"))).isFalse()
+    }
+
     private fun itemWith(credentials: List<VaultFido2Credential>) = VaultItem(
         id = "kdbx-entry:00000000-0000-0000-0000-000000000001",
         title = "Example",

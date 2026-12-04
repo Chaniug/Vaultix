@@ -315,6 +315,16 @@ jobs:
       - name: Self-test KDBX attachment API checker
         run: python3 "$GITHUB_WORKSPACE/.ai/tools/check_kdbx_attachment_api.py" --selftest
 
+      # ★ A1 + B7（2026-12-04）：KDBX 写回完整性。
+      #   A1: passkey BE/BS 必须写 KeePass 生态约定的 1/0，读侧兼容老库；
+      #   B7: 重复 UUID 必须在 mutateLocked 提交会话之前拦下（KeePassDX #2716），
+      #       否则会出现「内存改了、文件没改」的三份真相。配 7 组变异自测。
+      - name: Check KDBX write integrity (A1 + B7)
+        run: python3 "$GITHUB_WORKSPACE/.ai/tools/check_kdbx_write_integrity.py" "$GITHUB_WORKSPACE"
+
+      - name: Self-test KDBX write integrity checker
+        run: python3 "$GITHUB_WORKSPACE/.ai/tools/check_kdbx_write_integrity.py" --selftest
+
       # ★ 附件 P2（2026-11-28）：敏感明文缓存的三条清理链路（锁库 / 删条目 /
       #   登记表齐全 / 下载落点覆盖）。断任何一条都是「明文长期滞留磁盘」，
       #   编译与单测都看不见。配 4 组变异自测。

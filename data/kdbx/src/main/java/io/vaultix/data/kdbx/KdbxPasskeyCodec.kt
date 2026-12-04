@@ -164,7 +164,9 @@ object KdbxPasskeyCodec {
      * 领域凭证 → `KPEX_PASSKEY_*` 字段表（W2 写方向）。
      *
      * @param index 凭证在条目内的序号；0 不带后缀，n≥1 带 `_n`（对齐 bw2keepass）。
-     * @param backupEligible [FIELD_FLAG_BE] / @param backedUp [FIELD_FLAG_BS]。
+     * @param backupEligible 写 [FIELD_FLAG_BE]；@param backedUp 写 [FIELD_FLAG_BS]。
+     *   **落库值恒为 `1`/`0`**（KeePass 生态约定，A1 · 2026-12-04）；读侧兼容
+     *   `true/false/1/0/yes/no`，老库不退化。
      *   ⚠️ **领域模型没有这两个位**（`VaultFido2Credential` 未建模备份态），
      *   故取文档化默认值「可备份且已备份」—— 那正是同步型通行密钥的语义。
      *   代价：第三方写入的 `false` 会被改写成默认真值，**这两位不参与往返保真**
@@ -193,8 +195,12 @@ object KdbxPasskeyCodec {
         put(FIELD_RP_NAME, credential.rpName)
         put(FIELD_USER_DISPLAY_NAME, credential.userDisplayName)
         put(FIELD_CREATION_DATE, credential.creationDate)
-        out[FIELD_FLAG_BE + suffix] = backupEligible.toString()
-        out[FIELD_FLAG_BS + suffix] = backedUp.toString()
+        // A1（2026-12-04）：KeePass 生态的 `KPEX_PASSKEY_FLAG_BE/BS` 约定写 `1`/`0`，不是
+        // Kotlin 的 `true`/`false`。此前写布尔字面量，KeePassXC / KeePassDX 读到的是
+        // 非规范值（`next-steps.md` 已登记的互操作硬 bug）。读侧 parseBooleanCompat
+        // 双兼容 `true/false/1/0/yes/no`，故老库（Vaultix 自己写的 true/false）照常读。
+        out[FIELD_FLAG_BE + suffix] = if (backupEligible) "1" else "0"
+        out[FIELD_FLAG_BS + suffix] = if (backedUp) "1" else "0"
         // 私有扩展：counter 与 discoverable 在 `KPEX_` 里没有位置（见 [FIELD_META]）。
         // 恒写，不"缺省就省"：省掉的话读侧会退回默认值，而默认值是**错的**
         // （counter 归零 / discoverable 翻转），比"没有这个键"更容易误导。

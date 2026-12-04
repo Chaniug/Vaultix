@@ -350,6 +350,51 @@ class KdbxWriteBaselineTest {
         assertThat(KdbxBaseStore.current(VAULT_ID)).isNotEqualTo(write.newFingerprint)
     }
 
+    // ------------------------------------- B7 · 重复 UUID 写回门禁（2026-12-04）
+
+    @Test
+    fun `库里有重复 UUID 时拒写，且会话一个字都没改`() = runBlocking {
+        // KeePassDX #2716 的夹具形态：两条**不同**条目共用一个 UUID。
+        val duplicated = UUID.randomUUID()
+        val created = KeePassDatabase.Ver4x.create(
+            rootName = "Root",
+            meta = Meta(name = "Duplicate"),
+            credentials = CREDENTIALS,
+        )
+        fun row(title: String) = Entry(
+            uuid = duplicated,
+            fields = EntryFields(linkedMapOf(BasicField.Title.key to EntryValue.Plain(title))),
+        )
+        val database = created.copy(
+            content = created.content.copy(
+                group = created.content.group.copy(entries = listOf(row("A"), row("B"))),
+            ),
+        )
+        KdbxSessionStore.put(
+            VAULT_ID,
+            KdbxSession(
+                database = database,
+                content = database.toMappedContent(),
+                credentialLabel = "test",
+                credentials = CREDENTIALS,
+            ),
+        )
+
+        val result = Kdbx.updateItem(
+            VAULT_ID,
+            before = VaultItem(id = itemIdOf(duplicated), title = "A", type = VaultItemType.Login),
+            after = VaultItem(id = itemIdOf(duplicated), title = "A改过", type = VaultItemType.Login),
+        )
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message).contains("重复的条目标识")
+        // ★ 核心：不能出现「内存改了、文件没改」的三份真相 ——
+        //   门禁必须在 mutateLocked 把新会话 put 进去之前拦下。
+        val stored = KdbxSessionStore.get(VAULT_ID)!!.database.content.group.entries
+            .map { it.fields.title?.content }
+        assertThat(stored).containsExactly("A", "B").inOrder()
+    }
+
     // ---------------------------------------------------------------- 夹具
 
     private fun registerSession(entryTitle: String) {

@@ -779,6 +779,31 @@ object Kdbx {
             )
         }
 
+        // ★ B7（2026-12-04）：写回前扫重复 UUID（KeePassDX #2716）。
+        //
+        //   ## 为什么放在这里
+        //   必须在 `KdbxSessionStore.put` **之前**拦下 —— 那时会话还没换成改后那份，
+        //   失败即"一个字都没动"，不需要 rollbackToken 那套事后回滚（那套是给编码失败用的）。
+        //   放得更晚（如 save/verifyWrite）就只剩"已改内存、拒落盘"的三份真相。
+        //
+        //   ## 判据边界
+        //   只扫当前条目、不扫 history：历史快照与当前条目同 UUID 是 KeePass 正常语义，
+        //   扫了会让每条有历史的条目都写不回去（见 duplicateEntryUuids 的 KDoc）。
+        val duplicateUuids = KdbxItemWriter.duplicateEntryUuids(result.database)
+        if (duplicateUuids.isNotEmpty()) {
+            VaultixLog.w(TAG) {
+                "写回前发现重复条目标识：${duplicateUuids.size} 个 uuid 各出现多次，拒绝写回（会话未改动）"
+            }
+            return Result.failure(
+                KdbxFailure(
+                    KdbxOpenError.Unknown(
+                        "密码库里有 ${duplicateUuids.size} 个重复的条目标识，已取消本次保存以保护数据。" +
+                            "请先用 KeePassXC / KeePassDX 打开该库修复重复项后重试。",
+                    ),
+                ),
+            )
+        }
+
         val content = result.database.toMappedContent()
         // ⚠️ 会话必须换成**新的**那一份：后续读（`contentOf`）与下一次写都基于它，
         //    漏掉这一步的表现是"改完界面没变、再改一次又回到老值"（读到的还是旧库）。
