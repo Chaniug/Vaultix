@@ -25,8 +25,9 @@
   三页搜索按钮恢复裸 `IconButton`（透明），删三处 import。**纪律再确认：顶栏动作按钮不加底色、不套容器**
   （与 09-21「深色胶囊」同一条）。`Vaultix-57ffa6a.apk` 仅作否决依据，不是推荐版本。
   详见 [SESSION §7.1](./SESSION-2026-12-03.md)。
-  另有 4 个候选布局方案的网页预览待拍板（ButtonGroup 筛选行 / 搜索态统一 / 标题层级 / 卡片 tonal elevation），
-  均在 `/workspace/vaultix-topbar-layout-preview.html`，**一律未落地、不合 rele**。
+  另有候选布局方案的网页预览待拍板，均在 `/workspace/vaultix-topbar-layout-preview.html`
+  （基线 / 搜索态统一 / 卡片 tonal 分层 / 样式图例 + **ButtonGroup 已排除**：筛选行真实 6 项塞不进等宽分段，
+  见 8.8 §P1-2），**一律未落地、不合 rele**。
 
 ## 🎉 最新正式版 v0.13.14（2026-12-02 发布）
 
