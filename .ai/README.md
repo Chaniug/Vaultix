@@ -2,7 +2,7 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-03 · 评估 + 顶栏工程化）
+## 🔍 本轮（2026-12-03~04 · 评估 + 顶栏工程化 + A1/B7 + 发版）
 
 - 用户问「M3 有没有更好看的新 UI / 升级方案」→ 选「先评估版本迁移」。
   结论写在 [`EVAL-Material3-1.5.0-stable迁移评估-2026-12-03.md`](./EVAL-Material3-1.5.0-stable迁移评估-2026-12-03.md)：
@@ -44,9 +44,27 @@
   - 本地 detekt 10 模块 + typecheck 单测 6 模块全绿（data/kdbx 24 文件 / 290 例）。
   - Android CI `47351000272` **success**、docs CI `47351000259` **success**；
     preview 包 `Vaultix-5ca5f05.apk`（CI 自动产出，本地未出包）。
-  - `rele` 真值仍 `7a950a39`（= tag `v0.13.14`），**未动、未合、未发版**。
+  - 此后按用户要求发版：`main` 提交 `f0899446`，`rele-release` `--no-ff` 合并得 `99e862ce`，
+    推 `origin rele-release:rele` 触发 `v0.13.15`（run `47370474353` success）。详见上方发布块。
 
-## 🎉 最新正式版 v0.13.14（2026-12-02 发布）
+## 🎉 最新正式版 v0.13.15（2026-12-04 发布）
+
+- **发布结论（真实 run）**：用户「发一个 release 吧」。`VERSION` `0.13.14 → 0.13.15`，
+  手写 [`Docs/release-notes/v0.13.15.md`](../Docs/release-notes/v0.13.15.md)；
+  在 `main` 提交 `f0899446 release: 0.13.15`，切 `rele-release`（远端真值 `7a950a39`，
+  用 `ls-remote` 校正被 CDN 污染的 `origin/rele`）`--no-ff` 合并 `origin/main`
+  得 `99e862ce`，推 `origin rele-release:rele`。
+  `Android Stable Release` run `47370474353` **success**（耗时约 5 分钟）；
+  tag `v0.13.15` 与 `rele` 同指 `99e862ce`，Release **Latest**、非 prerelease / 非 draft。
+- **产物**：`Vaultix-v0.13.15.apk`（7,038,082 B）、`checksums-sha256.txt`；
+  APK SHA-256 `6fae3eec6c88c670ad1db89559f7f9a0ee6758afbb93c952b2087daf8266ef40`，
+  签名指纹 `7e6c8c073d0c1a3b8fd8acf6e5d070acd73fdaf2986ca717de27183f395c1fd8`
+  （**与 v0.13.14 一致，可覆盖安装**）。Release body 已带上人工更新说明 + 校验和 + 来源证明。
+- **发布内容** = A1 passkey BE/BS 写 `1/0` + B7 重复 UUID 写回门禁 + 顶栏工程化（零视觉变化）
+  + flaky 测试修复；**无 UI 可见变化、无数据格式变更**。详见 release notes。
+- **只推 `rele` 触发发布，文档回填仍只在 `main`**（不再推 `rele` ⇒ 不二次发版）。
+
+## 📦 上一正式版 v0.13.14（2026-12-02 发布，只读留痕）
 
 - **发布结论（真实 run）**：用户「设置中还有 bug / UI 需优化，排查修好后发一个 release，版本看着办」。
   `VERSION` `0.13.13 → 0.13.14`，手写 `Docs/release-notes/v0.13.14.md`，沿用等价纯 git：
