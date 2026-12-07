@@ -9,8 +9,8 @@ agp = "9.5.0"
 #     2026-09-07 实测：Kotlin 2.4.10 + KSP 2.3.11 组合下，
 #     :app:kspFullDebugKotlin（Hilt 注解处理）与 :app:compileFullDebugKotlin 均通过。
 #     原因：KSP 采用独立版本线（2.3.x 可支持 Kotlin 2.4.x），并非与 Kotlin 一一对应。
-kotlin = "2.4.21"
-ksp = "2.3.14"
+kotlin = "2.5.0"
+ksp = "2.3.15"
 
 # ===== Compose =====
 # ⚠️ composeBom 与 material3 是【硬绑定】，禁止只升级其中一个。
