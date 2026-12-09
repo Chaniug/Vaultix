@@ -1020,6 +1020,23 @@
     <string name="item_type_card">银行卡</string>
     <string name="item_type_identity">身份信息</string>
     <string name="item_type_ssh_key">SSH 密钥</string>
+    <!-- 2026-12-09 WiFi 条目：复用 Login 类型 + 特殊 marker（见 WifiEntry），非独立 VaultItemType。 -->
+    <string name="item_field_wifi_ssid">网络名称 (SSID)</string>
+    <string name="item_field_wifi_password">WiFi 密码</string>
+    <string name="item_field_wifi_auth">加密方式</string>
+    <string name="item_field_wifi_hidden">隐藏网络</string>
+    <string name="item_field_wifi_identity">企业身份（可选）</string>
+    <string name="wifi_scan_qr">扫描 WiFi 二维码</string>
+    <string name="wifi_scan_hint">可扫描手机或路由器上「分享 WiFi」生成的二维码，自动填入网络名、密码与加密方式</string>
+    <string name="wifi_auth_none">开放网络（无密码）</string>
+    <string name="wifi_auth_wep">WEP</string>
+    <string name="wifi_auth_wpa">WPA / WPA2 / WPA3</string>
+    <string name="wifi_auth_enterprise">企业级 (EAP)</string>
+    <string name="wifi_auth_unknown">未知（请手动核对）</string>
+    <string name="wifi_hidden_yes">是</string>
+    <string name="wifi_hidden_no">否</string>
+    <string name="wifi_invalid_qr">这不是有效的 WiFi 分享二维码</string>
+    <string name="section_wifi">WiFi 网络</string>
     <!-- A3：KDBX 库只支持前两种（见 ItemTypePolicy）。表单裁剪后补一行说明，
          否则用户只看到两枚筹码会以为"功能没做完"，而不是"这个库就这两种" -->
     <string name="item_type_kdbx_hint">卡、身份与 SSH 信息会存为条目的自定义字段，在电脑上可于「高级」中查看</string>
@@ -1284,7 +1301,7 @@
     <string name="gen_regenerate">重新生成</string>
     <string name="qr_scan_title">扫描二维码</string>
     <string name="qr_camera_permission_title">需要相机权限</string>
-    <string name="qr_camera_permission_body">扫描 TOTP 二维码需要相机权限。Vaultix 只在本地识别画面内容，不会拍照、不会保存或上传任何图像。</string>
+    <string name="qr_camera_permission_body">扫描二维码需要相机权限。Vaultix 只在本地识别画面内容，不会拍照、不会保存或上传任何图像。</string>
     <string name="qr_grant_permission">授予权限</string>
     <!-- 相机权限被「拒绝且不再询问」后，应用内再申请不会弹框（系统直接回调失败）⇒
          必须给一条去系统设置的路，否则扫码功能对这类用户彻底不可达。 -->
@@ -1870,4 +1887,5 @@
     <string name="dock_add_default_card">新建银行卡</string>
     <string name="dock_add_other_types">其他类型</string>
     <string name="dock_add_generate_password">生成密码（工具）</string>
+    <string name="dock_add_wifi">WiFi 网络</string>
 </resources>

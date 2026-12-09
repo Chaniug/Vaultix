@@ -11,6 +11,8 @@ import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultReprompt
 import io.vaultix.model.VaultSshKey
 import io.vaultix.model.VaultUri
+import io.vaultix.model.VaultWifiMeta
+import io.vaultix.model.WifiEntry
 
 /**
  * 条目表单的**纯逻辑**部分（不含 Compose，便于单测）。
@@ -59,6 +61,8 @@ data class ItemMeta(
  *            ⚠️ 单独成参而**不塞进 [FormValues]**：后者已经有 8 个参数，
  *            正卡在 detekt `allowedConstructorParameters` 的硬上限上
  *            （同 `ItemMeta` 当年被拆出去的理由，见其 KDoc）。
+ * @param wifiMeta WiFi 条目的专属元数据；仅当 [type] 为 Login 且非 null 时写入 marker。
+ *                 非 WiFi 的普通登录条目传 null（默认），marker 不会被添加。
  */
 fun buildSnapshot(
     initial: VaultItem,
@@ -66,7 +70,14 @@ fun buildSnapshot(
     values: FormValues,
     meta: ItemMeta = ItemMeta(),
     ssh: List<String> = emptyList(),
+    wifiMeta: VaultWifiMeta? = null,
 ): VaultItem {
+    // WiFi marker 只在 Login + 非 null 时写入；其余类型/场景保持 customFields 原样。
+    val resolvedFields = if (type == VaultItemType.Login && wifiMeta != null) {
+        WifiEntry.withMeta(meta.customFields, wifiMeta)
+    } else {
+        meta.customFields
+    }
     val base = initial.copy(
         type = type,
         title = values.name.trim(),
@@ -74,7 +85,7 @@ fun buildSnapshot(
         folderId = meta.folderId,
         favorite = meta.favorite,
         reprompt = meta.reprompt,
-        customFields = meta.customFields,
+        customFields = resolvedFields,
     )
     return when (type) {
         VaultItemType.Login -> base.copy(

@@ -97,6 +97,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -208,6 +211,7 @@ private fun glyphPalette(type: VaultItemType): GlyphPalette {
  *   保住「在验证码页按 + 就是新建验证码」这条既有高频路径。
  * @param onDefaultAction 执行当前 Tab 原来的分发逻辑（切 Tab + 递增对应 addRequest）。
  * @param onPickType 新建指定类型的条目；宿主切到密码 Tab 并把类型透传给表单。
+ * @param onPickWifi 新建 WiFi 网络条目（复用 Login 类型 + marker，见 WifiEntry）。
  * @param onGeneratePassword 打开独立生成器（由宿主渲染，见文件头）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -216,6 +220,7 @@ fun AddActionSheet(
     currentTab: VaultixNavItem,
     onDefaultAction: () -> Unit,
     onPickType: (VaultItemType) -> Unit,
+    onPickWifi: () -> Unit,
     onGeneratePassword: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -275,6 +280,11 @@ fun AddActionSheet(
                 types = standaloneTypes(currentTab),
                 onPick = { type -> pick { onPickType(type) } },
             )
+
+            // 2026-12-09 WiFi：复用 Login 类型 + marker（非独立 VaultItemType），
+            // 故作为一张独立 tile 接在类型网格之后，语义上是「快速新建 WiFi 网络」。
+            Spacer(Modifier.height(Spacing.sm))
+            AddWifiTile(onClick = { pick(onPickWifi) })
 
             // 22:20：去掉分隔线，生成器自己成为一张通栏长条卡。
             Spacer(Modifier.height(Spacing.sm))
@@ -451,6 +461,43 @@ private fun AddTypeTile(
             Spacer(Modifier.height(Spacing.sm))
             Text(
                 text = stringResource(itemTypeLabelRes(type)),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+/**
+ * WiFi 快速新建卡：通栏长条，与生成器卡同构。
+ *
+ * 复用 Login 类型 + marker（非独立 VaultItemType），故不进 [AddTypeGrid]，
+ * 单独一张卡接在类型网格之后。配色取 primary fixed 家族，与生成器（tertiary）区分。
+ */
+@Composable
+private fun AddWifiTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.xl)
+            .heightIn(min = GENERATOR_MIN_HEIGHT),
+        shape = VaultixCorner.Panel,
+        color = scheme.primaryFixed,
+        contentColor = scheme.onPrimaryFixed,
+    ) {
+        Row(
+            modifier = Modifier.padding(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.Wifi,
+                contentDescription = null,
+                modifier = Modifier.size(GENERATOR_GLYPH_HEIGHT),
+            )
+            Spacer(Modifier.width(Spacing.md))
+            Text(
+                text = stringResource(R.string.dock_add_wifi),
                 style = MaterialTheme.typography.labelLarge,
             )
         }
