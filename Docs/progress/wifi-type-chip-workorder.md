@@ -153,3 +153,10 @@ Preview `v0.13.15-dev-a45cdff`（`Vaultix-a45cdff.apk` 37.8 MB，签名指纹 7e
 两轮修红：① detekt 三项（LongMethod / MaxLineLength / MagicNumber）；② 编译九项
 （Icons.Filled.Barcode 不存在 → QrCode2、ColumnScope 接收者缺失、remember import、Bitmap? 类型）。
 **待办**：用户真机验收 7 条可见行为（静态绿灯不替代真机）。未推 rele、未发正式版。
+
+### 补做：相册 / 文件选图（2026-12-09 18:42，commit baa10a3e）
+
+真机反馈扫码页没有相册入口 —— 真因是方案图画了按钮但施工漏做（代码里只有相机 RequestPermission）。
+补 `ui/qr/GalleryQrDecoder.kt`（RGBLuminanceSource 解图片码 + 大图降采样），
+`QrScannerContent` 顶栏与无权限页加相册按钮（GetContent "image/*"），解码后复用 onResult / 码制回调。
+WiFi 老条目无亮码按钮一项：用户明确"不管"，未改（按钮挂在 WiFi 分区，老条目 marker 不在所致）。

@@ -7,6 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.Cipher
 
 /**
@@ -38,12 +42,31 @@ class BiometricPrompter(
         onError: (message: String, cancelled: Boolean, systemAbort: Boolean) -> Unit,
     ) {
         val executor = ContextCompat.getMainExecutor(activity)
+        // ★ 一次性收口：成功 / error / 生命周期终止三者谁先到谁生效，绝不重复回调。
+        //   否则锁屏触发 ON_STOP 后系统迟到的 ERROR_CANCELED 会二次调 onError，
+        //   autoPromptAborts 被多计一次，自动弹次数在几次锁屏后被耗尽。
+        val settled = AtomicBoolean(false)
+        // ★ 2026-12-09：锁屏兜底 observer。
+        //   指纹验证弹窗显示时按电源键锁屏 → Activity 进入 STOPPED，BiometricPrompt
+        //   被系统 keyguard 直接撤掉，但 **onAuthenticationError 经常不会回调**
+        //   （宿主已不在 RESUMED，callback 被丢弃）⇒ 调用方 submitting 永远停在 true：
+        //   指纹/主密码按钮双灰、转圈不散、自动弹的 prompted 守卫也不还机会 ⇒ 整页死锁，
+        //   只能杀进程。这里在 ON_STOP 主动收口为 systemAbort，让 VM 复位并把机会还回来。
+        //   ★ 必须先声明 observer 再声明 callback：成功 / error 回调里要 detach 它，
+        //   否则每次认证都残留一个 observer，几次锁屏后累积。
+        lateinit var stopObserver: LifecycleEventObserver
+        val detach = { activity.lifecycle.removeObserver(stopObserver) }
+
         val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                if (!settled.compareAndSet(false, true)) return
+                detach()
                 onSuccess(result.cryptoObject?.cipher ?: cipher)
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                if (!settled.compareAndSet(false, true)) return
+                detach()
                 // 「用户/系统取消」一律安静收起：都是正常的放弃路径，弹错误反而打扰。
                 // ⚠️ ERROR_CANCELED 必须算进来：它是**系统**取消（宿主被切走、弹窗被
                 // 提前撤下），在进程刚冷启动/重启后的首帧发起认证时很常见；
@@ -60,6 +83,17 @@ class BiometricPrompter(
             // onAuthenticationFailed（指纹不匹配）：保持对话框可重试，不回调
         }
         val prompt = BiometricPrompt(activity, executor, callback)
+
+        stopObserver = object : LifecycleEventObserver {
+            override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+                if (event != Lifecycle.Event.ON_STOP) return
+                detach()
+                if (settled.compareAndSet(false, true)) {
+                    onError("", cancelled = true, systemAbort = true)
+                }
+            }
+        }
+        activity.lifecycle.addObserver(stopObserver)
 
         val builder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
