@@ -89,7 +89,8 @@ class BiometricPrompter(
                 if (event != Lifecycle.Event.ON_STOP) return
                 detach()
                 if (settled.compareAndSet(false, true)) {
-                    onError("", cancelled = true, systemAbort = true)
+                    // 函数类型参数不支持命名实参，按 (message, cancelled, systemAbort) 顺序传。
+                    onError("", true, true)
                 }
             }
         }
