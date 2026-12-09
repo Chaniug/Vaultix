@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +26,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Barcode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Delete
@@ -89,7 +89,9 @@ import io.vaultix.common.UriFormat
 import io.vaultix.common.WifiAuthType
 import io.vaultix.common.WifiQrCredentials
 import io.vaultix.common.WifiQrParser
+import io.vaultix.model.BarcodeEntry
 import io.vaultix.model.CustomFieldType
+import io.vaultix.model.VaultBarcodeMeta
 import io.vaultix.model.VaultCustomField
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
@@ -177,14 +179,21 @@ fun ItemFormDialog(
             }
         }
     }
-    // WiFi marker 由 wifiMeta 单独承载，过滤掉避免显示成一坨 JSON。
+    // marker 由 wifiMeta / barcodeMeta 单独承载，过滤掉避免显示成一坨 JSON。
     val customFields = rememberSaveable(initial, saver = CUSTOM_FIELD_LIST_SAVER) {
-        mutableStateListOf<VaultCustomField>().apply { addAll(WifiEntry.withoutMarker(initial.customFields)) }
+        mutableStateListOf<VaultCustomField>().apply {
+            addAll(BarcodeEntry.withoutMarker(WifiEntry.withoutMarker(initial.customFields)))
+        }
     }
     // 2026-12-09 WiFi：模式由 initial 的 marker 决定；stringResource 不能写进扫码回调 lambda，先缓存。
     var wifiEnabled by rememberSaveable(initial) { mutableStateOf(WifiEntry.isWifi(initial)) }
     var wifiMeta by rememberSaveable(initial, saver = WIFI_META_SAVER) {
         mutableStateOf(WifiEntry.metaOf(initial) ?: VaultWifiMeta())
+    }
+    // 2026-12-09 条码：与 WiFi 同构，走 SecureNote + marker。
+    var barcodeEnabled by rememberSaveable(initial) { mutableStateOf(BarcodeEntry.isBarcode(initial)) }
+    var barcodeMeta by rememberSaveable(initial, saver = BARCODE_META_SAVER) {
+        mutableStateOf(BarcodeEntry.metaOf(initial) ?: VaultBarcodeMeta())
     }
     val invalidWifiQrText = stringResource(R.string.wifi_invalid_qr)
     var wifiScanError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -220,6 +229,7 @@ fun ItemFormDialog(
             ),
             ssh = sshValues.toList(),
             wifiMeta = wifiMeta.takeIf { wifiEnabled },
+            barcodeMeta = barcodeMeta.takeIf { barcodeEnabled },
         )
     }
     // ★ 2026-11-10：判脏的基线是「**打开这一份表单时**的快照」，不是 `initial` 本身。
@@ -276,7 +286,13 @@ fun ItemFormDialog(
                 favorite = favorite,
                 onFavoriteChange = { favorite = it },
                 type = type,
-                onTypeChange = { type = it },
+                // 虚拟筹码点击拆成「存储类型 + 两个模式开关」，切走时自动清 marker。
+                onTypeChange = { choice ->
+                    val selection = choice.toSelection()
+                    type = selection.type
+                    wifiEnabled = selection.wifiEnabled
+                    barcodeEnabled = selection.barcodeEnabled
+                },
                 username = username,
                 onUsernameChange = { username = it },
                 password = password,
@@ -310,12 +326,22 @@ fun ItemFormDialog(
                 onScan = { wifiScanError = null; scanning = true },
                 scanError = wifiScanError,
             ),
+            barcode = BarcodeFormState(
+                enabled = barcodeEnabled,
+                meta = barcodeMeta,
+                onMetaChange = { barcodeMeta = it },
+                onScan = { scanning = true },
+            ),
         )
     }
 
     FormDialogHosts(
         scanning = scanning,
-        wifiEnabled = wifiEnabled,
+        scanMode = when {
+            wifiEnabled -> ScanMode.Wifi
+            barcodeEnabled -> ScanMode.Barcode
+            else -> ScanMode.Totp
+        },
         invalidWifiQrText = invalidWifiQrText,
         onWifiFill = { fill ->
             name = fill.ssid
@@ -324,6 +350,10 @@ fun ItemFormDialog(
             wifiScanError = null
         },
         onWifiScanError = { wifiScanError = it },
+        onBarcodeScan = { code, format ->
+            password = code
+            barcodeMeta = VaultBarcodeMeta(format = format)
+        },
         onTotpScan = { totp = it },
         onScanDone = { scanning = false },
         showAppPicker = showAppPicker,
@@ -332,14 +362,18 @@ fun ItemFormDialog(
     )
 }
 
-/** 浮层宿主：扫码（TOTP / WiFi 共用）与应用选择，独立于表单主体以压主函数行数。 */
+/** 扫码结果的路由目标（TOTP / WiFi / 条码三选一）。 */
+private enum class ScanMode { Totp, Wifi, Barcode }
+
+/** 浮层宿主：扫码（TOTP / WiFi / 条码共用）与应用选择，独立于表单主体以压主函数行数。 */
 @Composable
 private fun FormDialogHosts(
     scanning: Boolean,
-    wifiEnabled: Boolean,
+    scanMode: ScanMode,
     invalidWifiQrText: String,
     onWifiFill: (WifiScanFill) -> Unit,
     onWifiScanError: (String) -> Unit,
+    onBarcodeScan: (String, String) -> Unit,
     onTotpScan: (String) -> Unit,
     onScanDone: () -> Unit,
     showAppPicker: Boolean,
@@ -349,15 +383,22 @@ private fun FormDialogHosts(
     QrScannerHost(
         scanning = scanning,
         onResult = { text ->
-            if (wifiEnabled) {
-                val fill = wifiFillOf(text)
-                if (fill != null) onWifiFill(fill) else onWifiScanError(invalidWifiQrText)
-            } else {
-                onTotpScan(text)
+            // onResult 是兼容回调：TOTP / WiFi 只认文本，条码不走这里。
+            when (scanMode) {
+                ScanMode.Wifi -> {
+                    val fill = wifiFillOf(text)
+                    if (fill != null) onWifiFill(fill) else onWifiScanError(invalidWifiQrText)
+                }
+                ScanMode.Totp -> onTotpScan(text)
+                ScanMode.Barcode -> Unit // 条码走 onResultWithFormat，避免重复回填。
             }
             onScanDone()
         },
         onBack = onScanDone,
+        // 条码模式拿到的就是码内容本身，连同 ZXing 识别到的码制一起回填。
+        onResultWithFormat = { text, format ->
+            if (scanMode == ScanMode.Barcode) onBarcodeScan(text, format)
+        },
     )
     AppPickerHost(show = showAppPicker, uris = uris, onDismiss = onAppPickerDismiss)
 }
@@ -392,6 +433,7 @@ private fun ItemFormBody(
     onScanTotp: () -> Unit,
     onPickApp: () -> Unit,
     wifi: WifiFormState,
+    barcode: BarcodeFormState,
 ) {
     // 身份区（P1 第 5 条，2026-11-09）：名称 + 收藏星标**移出卡片**，直接铺在面板上。
     // ⚠️ 此前名称排在卡 1 最下面，和「文件夹」「类型」同级同字号 —— 而它是主标识，
@@ -416,18 +458,21 @@ private fun ItemFormBody(
             folderId = folderId,
             onFolderSelect = onFolderSelect,
             onCreateFolder = onCreateFolder,
-            // WiFi 条目本质是 Login + marker，不允许在表单里切类型（切走会让 marker 语义错乱）。
-            typeEditable = typeEditable && !wifi.enabled,
-            type = fields.type,
-            selectableTypes = selectableTypes,
-            onTypeSelect = fields.onTypeChange,
+            // 虚拟筹码（WiFi/条码）与其它类型同处一行，切走时由 toSelection() 清 marker，
+            // 故不再锁死类型选择——否则用户点 WiFi 后被困住无法切回。
+            typeEditable = typeEditable,
+            selected = selectedChoice(fields.type, wifi.enabled, barcode.enabled),
+            choices = buildChoices(selectableTypes),
+            onChoiceSelect = fields.onTypeChange,
         )
         // 类型专属字段。
         // ⚠️ 安全笔记**没有**专属字段 ⇒ 该分支不出任何内容（否则会留一段空白）。
         // ⚠️ 刻意写成 `when` 而不是「先 `if` 再 `when`」：本函数圈复杂度已顶在
         //    detekt 上限 14，多一个分支就会红 —— 用 `when` 保持分支数不变。
         when (fields.type) {
-            VaultItemType.SecureNote -> Unit
+            // 安全笔记本身无专属字段；条码是它的虚拟子形态，共用这一分支（不增 when 分支数）。
+            // 判断下沉到 [BarcodeOrEmpty]，避免本函数圈复杂度越过 detekt 上限。
+            VaultItemType.SecureNote -> BarcodeOrEmpty(barcode, fields)
             VaultItemType.Login -> TypeFieldsDivider {
                 if (wifi.enabled) {
                     WifiFields(
@@ -482,7 +527,7 @@ private class FormBodyFields(
     val favorite: Boolean,
     val onFavoriteChange: (Boolean) -> Unit,
     val type: VaultItemType,
-    val onTypeChange: (VaultItemType) -> Unit,
+    val onTypeChange: (FormTypeChoice) -> Unit,
     val username: String,
     val onUsernameChange: (String) -> Unit,
     val password: String,
@@ -556,7 +601,12 @@ private fun ItemFormTail(
  * 这样结果可以直接回填 totp 字段，不会因为导航离开而丢失已填的其他内容。
  */
 @Composable
-private fun QrScannerHost(scanning: Boolean, onResult: (String) -> Unit, onBack: () -> Unit) {
+private fun QrScannerHost(
+    scanning: Boolean,
+    onResult: (String) -> Unit,
+    onBack: () -> Unit,
+    onResultWithFormat: ((String, String) -> Unit)? = null,
+) {
     if (!scanning) return
     Dialog(
         onDismissRequest = onBack,
@@ -565,7 +615,11 @@ private fun QrScannerHost(scanning: Boolean, onResult: (String) -> Unit, onBack:
             decorFitsSystemWindows = false,
         ),
     ) {
-        QrScannerContent(onResult = onResult, onBack = onBack)
+        QrScannerContent(
+            onResult = onResult,
+            onBack = onBack,
+            onResultWithFormat = onResultWithFormat,
+        )
     }
 }
 
@@ -829,9 +883,9 @@ private fun FormHeader(
     onFolderSelect: (String?) -> Unit,
     onCreateFolder: ((name: String, onCreated: (String) -> Unit) -> Unit)?,
     typeEditable: Boolean,
-    type: VaultItemType,
-    selectableTypes: List<VaultItemType>,
-    onTypeSelect: (VaultItemType) -> Unit,
+    selected: FormTypeChoice,
+    choices: List<FormTypeChoice>,
+    onChoiceSelect: (FormTypeChoice) -> Unit,
 ) {
     if (folders.isNotEmpty()) {
         SectionLabel(text = stringResource(R.string.item_folder), icon = Icons.Filled.Folder)
@@ -847,7 +901,7 @@ private fun FormHeader(
     if (typeEditable) {
         SectionLabel(text = stringResource(R.string.item_field_type), icon = Icons.Filled.Category)
         Spacer(Modifier.height(Spacing.sm))
-        TypePicker(types = selectableTypes, selected = type, onSelect = onTypeSelect)
+        TypePicker(choices = choices, selected = selected, onSelect = onChoiceSelect)
         // 类型只在新建时可选：说清"为什么编辑页找不到类型选择器"，
         // 比让用户对着守恒守卫猜要省事。bodySmall + 次级色，不跟分区标题抢层级。
         Spacer(Modifier.height(Spacing.xs))
@@ -858,7 +912,7 @@ private fun FormHeader(
         )
         // A3：被裁剪过的库（KDBX）补一行说明 —— 否则用户只看到两个筹码，
         // 会以为"功能没做完"而不是"这个库只支持这两种"。
-        if (selectableTypes.size < VaultItemType.entries.size) {
+        if (choices.size < VaultItemType.entries.size + 2) {
             Text(
                 text = stringResource(R.string.item_type_kdbx_hint),
                 style = MaterialTheme.typography.bodySmall,
@@ -1108,25 +1162,32 @@ private fun FolderPicker(
 /**
  * 新建条目的类型选择：一行可选筹码，选中态即当前类型。
  *
- * @param types 该库可选集（11-07 起 KDBX 也是全量，见 [selectableItemTypes]）。
+ * 2026-12-09：筹码含 WiFi / 条码两枚虚拟项（底层仍是 Login / SecureNote + marker）。
+ * ★ 用等宽网格而非 FlowRow：6~7 枚时字数不同的筹码参差难看（用户真机反馈），
+ *   等宽 2 列对齐且每枚都是完整点击热区。
+ *
+ * @param choices 真实类型 + 两个虚拟筹码（见 [buildChoices]）。
  */
 @Composable
 private fun TypePicker(
-    types: List<VaultItemType>,
-    selected: VaultItemType,
-    onSelect: (VaultItemType) -> Unit,
+    choices: List<FormTypeChoice>,
+    selected: FormTypeChoice,
+    onSelect: (FormTypeChoice) -> Unit,
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        types.forEach { type ->
-            FilterChip(
-                selected = type == selected,
-                onClick = { onSelect(type) },
-                label = { Text(stringResource(itemTypeLabelRes(type))) },
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        choices.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                row.forEach { choice ->
+                    FilterChip(
+                        selected = choice == selected,
+                        onClick = { onSelect(choice) },
+                        label = { Text(stringResource(choice.labelRes())) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                // 奇数枚时补一个空占位，保持最后一枚也是半宽而不是撑满。
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -1141,6 +1202,14 @@ private class WifiFormState(
     val onMetaChange: (VaultWifiMeta) -> Unit,
     val onScan: () -> Unit,
     val scanError: String?,
+)
+
+/** 条码表单的接线容器（值 + 回调打包成单一参数传入 [ItemFormBody]）。 */
+private class BarcodeFormState(
+    val enabled: Boolean,
+    val meta: VaultBarcodeMeta,
+    val onMetaChange: (VaultBarcodeMeta) -> Unit,
+    val onScan: () -> Unit,
 )
 
 /** 扫码结果 → WiFi 元数据（纯函数，便于单测钉死映射）。 */
@@ -1172,6 +1241,112 @@ private fun wifiAuthLabel(auth: String): Int {
         WifiAuthType.ENTERPRISE -> R.string.wifi_auth_enterprise
         WifiAuthType.UNKNOWN -> R.string.wifi_auth_unknown
     }
+}
+
+/** 条码模式的字段区；非条码的普通安全笔记不显示任何专属字段。 */
+@Composable
+private fun BarcodeOrEmpty(barcode: BarcodeFormState, fields: FormBodyFields) {
+    if (!barcode.enabled) return
+    TypeFieldsDivider {
+        BarcodeFields(
+            meta = barcode.meta,
+            onMetaChange = barcode.onMetaChange,
+            password = fields.password,
+            onPasswordChange = fields.onPasswordChange,
+            onScan = barcode.onScan,
+        )
+    }
+}
+
+/**
+ * 条码 / 二维码条目专属字段（SecureNote + marker）。
+ *
+ * 码内容放在 [password]（密码框，默认遮蔽）——条码值常是会员号 / 票据，不该明文示人；
+ * 码制存 marker。扫码回填复用与 TOTP 相同的 [QrScannerHost]，由 scanMode=Barcode 路由。
+ *
+ * @param onScan 打开扫码（条码模式）。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BarcodeFields(
+    meta: VaultBarcodeMeta,
+    onMetaChange: (VaultBarcodeMeta) -> Unit,
+    password: String,
+    onPasswordChange: (String) -> Unit,
+    onScan: () -> Unit,
+) {
+    SectionLabel(text = stringResource(R.string.section_barcode), icon = Icons.Filled.Barcode)
+    Spacer(Modifier.height(Spacing.sm))
+    Text(
+        text = stringResource(R.string.barcode_scan_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.sm))
+    TextButton(onClick = onScan) {
+        Icon(
+            Icons.Filled.QrCodeScanner,
+            contentDescription = null,
+            modifier = Modifier.size(UiSize.InlineIcon),
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        Text(stringResource(R.string.barcode_scan_action))
+    }
+    Spacer(Modifier.height(Spacing.md))
+
+    var reveal by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = password,
+        onValueChange = onPasswordChange,
+        label = { FormFieldLabel(R.string.item_field_barcode_content) },
+        leadingIcon = { FieldIcon(Icons.Filled.Barcode) },
+        singleLine = true,
+        visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            IconButton(onClick = { reveal = !reveal }) {
+                Icon(
+                    imageVector = if (reveal) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = stringResource(R.string.item_reveal_value),
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(Spacing.md))
+
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = barcodeFormatLabelRes(meta.format)
+                ?.let { stringResource(it) } ?: meta.format,
+            onValueChange = {},
+            readOnly = true,
+            label = { FormFieldLabel(R.string.item_field_barcode_format) },
+            leadingIcon = { FieldIcon(Icons.Filled.Barcode) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            BARCODE_FORMATS.forEach { format ->
+                DropdownMenuItem(
+                    text = { Text(barcodeFormatLabelRes(format)?.let { stringResource(it) } ?: format) },
+                    onClick = { onMetaChange(meta.copy(format = format)); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+/** 常用码制（ZXing BarcodeFormat.name）——覆盖扫码能识别的主流一维码 / 二维码。 */
+private val BARCODE_FORMATS = listOf(
+    "QR_CODE", "CODE_128", "CODE_39", "EAN_13", "EAN_8", "UPC_A", "ITF", "PDF_417",
+)
+
+/** 码制名 → 展示文案（ZXing 名保留在括号里，便于核对）。 */
+@androidx.annotation.StringRes
+private fun barcodeFormatLabelRes(format: String): Int? = when (format) {
+    "QR_CODE" -> R.string.barcode_format_qr
+    else -> null
 }
 
 /**
@@ -2016,6 +2191,11 @@ private val WIFI_META_SAVER = listSaver<MutableState<VaultWifiMeta>, String>(
             ),
         )
     },
+)
+
+private val BARCODE_META_SAVER = listSaver<MutableState<VaultBarcodeMeta>, String>(
+    save = { state -> listOf(state.value.format) },
+    restore = { parts -> mutableStateOf(VaultBarcodeMeta(format = parts.getOrElse(0) { BarcodeEntry.DEFAULT_FORMAT })) },
 )
 
 private fun customFieldOf(parts: List<String>): VaultCustomField {

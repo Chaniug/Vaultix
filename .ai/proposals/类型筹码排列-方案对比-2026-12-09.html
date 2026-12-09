@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>类型筹码排列方案 · 2026-12-09</title>
+<style>
+  :root { --ink:#1a1c20; --sub:#5f6672; --line:#e3e6ec; --bg:#f6f7f9; --card:#fff; --blue:#2f6fed; --warm:#e8622c; --good:#18864b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; line-height:1.6; }
+  header { padding:24px 30px 16px; background:#fff; border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 6px; font-size:21px; }
+  header p { margin:0; color:var(--sub); font-size:13px; }
+  .wrap { max-width:1400px; margin:0 auto; padding:22px 20px 56px; }
+  .key { background:#fff8ee; border:1px solid #f0d9b5; border-radius:12px; padding:13px 18px; font-size:13px; margin-bottom:20px; }
+  .key b { color:#9a6410; }
+  .cols { display:flex; gap:16px; align-items:flex-start; overflow-x:auto; padding-bottom:10px; }
+  .plan { flex:0 0 300px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:15px; }
+  .plan.pick { border-color:#9ecfae; box-shadow:0 0 0 2px rgba(24,134,75,.10); }
+  .plan.bad { border-color:#e6b9a8; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:2px 9px; border-radius:99px; margin-bottom:8px; }
+  .tag.now { background:#fdece5; color:var(--warm); }
+  .tag.pick { background:#e7f5ec; color:var(--good); }
+  .tag.alt { background:#edf1f7; color:#48536a; }
+  .plan h2 { font-size:16px; margin:0 0 4px; }
+  .lead { font-size:12px; color:var(--sub); margin:0 0 11px; min-height:36px; }
+  .phone { width:100%; height:400px; border:8px solid #23262c; border-radius:26px; background:#fbfcfd; overflow:hidden; font-size:11px; }
+  .bar { height:26px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 10px; gap:6px; color:var(--sub); }
+  .bar b { color:var(--ink); font-size:11px; }
+  .pad { padding:10px 12px; }
+  .label { color:var(--sub); font-size:10px; margin:0 0 6px; font-weight:600; }
+  .formcard { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .flowrow { display:flex; flex-wrap:wrap; gap:5px; }
+  .chip { padding:5px 9px; border:1px solid #d8dce4; border-radius:99px; color:#6b7484; background:#f7f8fa; white-space:nowrap; }
+  .chip.on { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:700; }
+  .chip.wifi { color:var(--good); border-color:#a8d6b9; background:#f0f9f3; }
+  .chip.wifi.on { background:var(--good); color:#fff; border-color:var(--good); }
+  .equalgrid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .equalgrid .chip { text-align:center; padding:7px 2px; border-radius:8px; }
+  .dropdown { border:1px solid var(--line); border-radius:8px; padding:8px 9px; display:flex; justify-content:space-between; background:#fff; }
+  .dropdown .val { color:var(--ink); font-weight:600; }
+  .dropitem { padding:6px 9px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  .dropitem:last-child { border-bottom:0; }
+  .dropitem.sel { color:var(--blue); font-weight:700; }
+  .scrollrow { display:flex; gap:5px; overflow:hidden; padding-right:18px; }
+  .scrollrow .chip { flex:0 0 auto; }
+  .fade { position:relative; }
+  .fade::after { content:""; position:absolute; right:0; top:0; bottom:0; width:22px; background:linear-gradient(90deg,rgba(255,255,255,0),#fff); }
+  .field { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed var(--line); }
+  .field:last-child { border-bottom:0; }
+  .field span:first-child { color:var(--sub); }
+  .divider { border-top:1px solid var(--line); margin:8px 0; }
+  .sec { font-weight:700; color:var(--good); }
+  .hintline { font-size:10px; color:var(--sub); margin-top:7px; }
+  .pros { margin-top:11px; font-size:12px; }
+  .pros div { padding:4px 0; border-top:1px solid var(--line); }
+  .pros b { color:var(--good); }
+  .pros em { color:var(--warm); font-style:normal; }
+  .note { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 20px; margin-top:20px; font-size:13px; }
+  .note h3 { margin:0 0 8px; font-size:14px; }
+  .note ul { margin:0; padding-left:20px; color:var(--sub); }
+  .note li { margin:5px 0; }
+  code { background:#f0f2f6; padding:1px 5px; border-radius:4px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>类型筹码：6 枚之后怎么排？</h1>
+  <p>2026-12-09 · 接上一份「WiFi 作为类型筹码」方案 A。本图只讨论排列，不涉及数据层。</p>
+</header>
+<div class="wrap">
+<div class="key">
+  <b>先厘清一个前提：</b>这行筹码是<b>封闭集合</b>——<code>VaultItemType</code> 只有 5 个固定值（对应 Bitwarden 的 5 个类型码），
+  加 WiFi 这个虚拟项共 <b>6 枚</b>，不会像标签那样被用户持续添加。所以「为将来更多类型做折叠」的理由不成立；
+  真正的问题是 <b>6 枚在 FlowRow 里长短不一、排成参差两行</b>。
+</div>
+<div class="cols">
+
+  <section class="plan bad">
+    <span class="tag now">现状 + WiFi</span>
+    <h2>平铺 FlowRow（6 枚）</h2>
+    <p class="lead">宽度随文案走：登录很短、SSH 密钥很长，两行长短不齐。</p>
+    <div class="phone">
+      <div class="bar"><b>新建条目</b><span>9:41</span></div>
+      <div class="pad">
+        <div class="formcard">
+          <div class="label">类型</div>
+          <div class="flowrow">
+            <span class="chip on">登录</span>
+            <span class="chip wifi">WiFi 网络</span>
+            <span class="chip">身份信息</span>
+            <span class="chip">安全笔记</span>
+            <span class="chip">银行卡</span>
+            <span class="chip">SSH 密钥</span>
+          </div>
+          <div class="divider"></div>
+          <div class="field"><span>用户名</span><span>［　　］</span></div>
+          <div class="field"><span>密码</span><span>［　　］</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 一眼可见，零点击</div>
+      <div><em>✗</em> 两行参差，长短不一</div>
+    </div>
+  </section>
+
+  <section class="plan pick">
+    <span class="tag pick">推荐 · 方案 A1</span>
+    <h2>等宽网格 2 列 × 3 行</h2>
+    <p class="lead">筹码改成等宽卡片、整齐对齐；仍是平铺，一点就选，不藏 WiFi。</p>
+    <div class="phone">
+      <div class="bar"><b>新建条目</b><span>9:41</span></div>
+      <div class="pad">
+        <div class="formcard">
+          <div class="label">类型</div>
+          <div class="equalgrid">
+            <span class="chip on">登录</span>
+            <span class="chip wifi">WiFi 网络</span>
+            <span class="chip">身份信息</span>
+            <span class="chip">安全笔记</span>
+            <span class="chip">银行卡</span>
+            <span class="chip">SSH 密钥</span>
+          </div>
+          <div class="divider"></div>
+          <div class="field"><span>用户名</span><span>［　　］</span></div>
+          <div class="field"><span>密码</span><span>［　　］</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 对齐整齐，治「不好看」的根因</div>
+      <div><b>✓</b> 6 枚全可见，WiFi 不藏起来</div>
+      <div><b>✓</b> 只改布局，交互不变</div>
+      <div><em>△</em> 比 FlowRow 多占约一行高度</div>
+    </div>
+  </section>
+
+  <section class="plan">
+    <span class="tag alt">方案 A2</span>
+    <h2>折叠下拉（单选）</h2>
+    <p class="lead">一行「类型：登录 ▾」，点开才是列表。最整齐，但 WiFi 藏进二级。</p>
+    <div class="phone">
+      <div class="bar"><b>新建条目</b><span>9:41</span></div>
+      <div class="pad">
+        <div class="formcard">
+          <div class="label">类型</div>
+          <div class="dropdown"><span class="val">登录</span><span>▾</span></div>
+          <div style="border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;background:#fff">
+            <div class="dropitem sel"><span>登录</span><span>✓</span></div>
+            <div class="dropitem"><span>WiFi 网络</span><span></span></div>
+            <div class="dropitem"><span>身份信息</span><span></span></div>
+            <div class="dropitem"><span>安全笔记</span><span></span></div>
+            <div class="dropitem"><span>银行卡</span><span></span></div>
+            <div class="dropitem"><span>SSH 密钥</span><span></span></div>
+          </div>
+          <div class="divider"></div>
+          <div class="field"><span>用户名</span><span>［　　］</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 最省空间，扩展性最强</div>
+      <div><em>✗</em> 多一步点击；与「WiFi 一眼可见」诉求相悖</div>
+      <div><em>✗</em> 与现有类型选择交互不一致（其它表单仍平铺）</div>
+    </div>
+  </section>
+
+  <section class="plan">
+    <span class="tag alt">方案 A3</span>
+    <h2>横向滚动单行</h2>
+    <p class="lead">单行可左右滑，末尾渐隐提示还有更多。省高度，但发现性差。</p>
+    <div class="phone">
+      <div class="bar"><b>新建条目</b><span>9:41</span></div>
+      <div class="pad">
+        <div class="formcard">
+          <div class="label">类型</div>
+          <div class="fade">
+            <div class="scrollrow">
+              <span class="chip on">登录</span>
+              <span class="chip wifi">WiFi 网络</span>
+              <span class="chip">身份信息</span>
+              <span class="chip">安全笔记</span>
+              <span class="chip">银行卡</span>
+            </div>
+          </div>
+          <div class="hintline">← 左右滑动查看更多（SSH 密钥在右侧）</div>
+          <div class="divider"></div>
+          <div class="field"><span>用户名</span><span>［　　］</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 只占一行高度</div>
+      <div><em>✗</em> WiFi 在中间还好，SSH 密钥可能被滑走看不见</div>
+      <div><em>✗</em> 需要提示"可滑动"，否则用户以为只有 5 枚</div>
+    </div>
+  </section>
+
+</div>
+
+<div class="note">
+  <h3>我的建议：A1（等宽网格），现在不做折叠</h3>
+  <ul>
+    <li><b>集合封闭</b>：5 固定类型 + 1 虚拟 WiFi = 6，不会持续膨胀；折叠是为"无限增长"准备的，这里用不上。</li>
+    <li><b>折叠挡路</b>：你刚说的是"WiFi 要放在类型里、一眼能看到"；折叠会把它藏进二级菜单，等于换了一种形式的"独立"。</li>
+    <li><b>对齐才是病因</b>：难看来自 <code>FlowRow</code> 里 chip 宽度随字数变化；等宽网格直接治这个，零新增点击。</li>
+    <li><b>改动可控</b>：只把 <code>TypePicker</code> 的 <code>FlowRow</code> 换成 2 列 <code>LazyVerticalGrid</code>/固定 <code>Row</code> 组合，交互、数据层、marker 逻辑全不动。</li>
+    <li>若将来真出现"类型可自定义 / 用户可添加"，再切 A2 折叠不迟——那时才是数量真增长的时刻。</li>
+  </ul>
+</div>
+</div>
+</body>
+</html>

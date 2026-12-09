@@ -105,4 +105,41 @@ class WifiQrParserTest {
         val partial = WifiQrParser.parse("WIFI:S:Broken\\")
         assertEquals("Broken\\", partial?.ssid)
     }
+
+    // ---- encode（亮码分享）----
+
+    @Test
+    fun `encode生成标准串并可往返`() {
+        val credentials = WifiQrCredentials(
+            ssid = "MyHome", password = "s3cr3t",
+            authType = WifiAuthType.WPA,
+        )
+        val encoded = WifiQrParser.encode(credentials)
+        assertEquals("WIFI:T:WPA;S:MyHome;P:s3cr3t;H:false;;", encoded)
+        val roundTrip = WifiQrParser.parse(encoded)
+        assertEquals(credentials.ssid, roundTrip?.ssid)
+        assertEquals(credentials.password, roundTrip?.password)
+        assertEquals(credentials.authType, roundTrip?.authType)
+    }
+
+    @Test
+    fun `encode转义分号冒号反斜杠并往返`() {
+        val credentials = WifiQrCredentials(
+            ssid = "My;Home:2", password = "p\\a,ss;",
+            authType = WifiAuthType.WPA, hidden = true,
+        )
+        val encoded = WifiQrParser.encode(credentials)
+        val roundTrip = WifiQrParser.parse(encoded)
+        assertEquals(credentials.ssid, roundTrip?.ssid)
+        assertEquals(credentials.password, roundTrip?.password)
+        assertTrue(roundTrip?.hidden ?: false)
+    }
+
+    @Test
+    fun `encode开放网络与空SSID`() {
+        val open = WifiQrCredentials(ssid = "Guest", authType = WifiAuthType.NONE)
+        assertEquals("WIFI:T:nopass;S:Guest;P:;H:false;;", WifiQrParser.encode(open))
+        assertNull(WifiQrParser.encode(WifiQrCredentials(ssid = "")))
+        assertNull(WifiQrParser.encode(WifiQrCredentials(ssid = "   ")))
+    }
 }

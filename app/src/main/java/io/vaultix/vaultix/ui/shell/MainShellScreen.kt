@@ -145,7 +145,6 @@ fun MainShellScreen(
     var showGenerator by rememberSaveable { mutableStateOf(false) }
     var pendingNewType by rememberSaveable { mutableStateOf(VaultItemType.Login) }
     // 2026-12-09 WiFi：新建 WiFi 条目的意图（复用 Login + marker，见 WifiEntry）。
-    var pendingNewWifi by rememberSaveable { mutableStateOf(false) }
     // Tab 离开组合时保存其 rememberSaveable 状态（滚动位置 / 搜索词…），切回来原样恢复。
     val tabStateHolder = rememberSaveableStateHolder()
 
@@ -176,7 +175,6 @@ fun MainShellScreen(
     // 默认动作执行器：保住「在验证码页按 + 就是新建验证码」这条既有高频路径。
     // 面板的 Filled 主按钮调它，其余类型走 runTypedAdd。
     val runDefaultAdd: (VaultixNavItem) -> Unit = { tab ->
-        pendingNewWifi = false
         when (tab.addTarget) {
             VaultixAddTarget.Login -> {
                 currentTab = VaultixNavItem.Passwords
@@ -200,15 +198,6 @@ fun MainShellScreen(
     // 所以这里不需要、也不该再维护一份库类型过滤。
     fun runTypedAdd(type: VaultItemType) {
         pendingNewType = type
-        pendingNewWifi = false
-        currentTab = VaultixNavItem.Passwords
-        passwordsAddRequest++
-    }
-
-    // WiFi 入口：本质仍是 Login 类型，靠 initialNewWifi 让表单预置 marker。
-    fun runWifiAdd() {
-        pendingNewType = VaultItemType.Login
-        pendingNewWifi = true
         currentTab = VaultixNavItem.Passwords
         passwordsAddRequest++
     }
@@ -301,7 +290,6 @@ fun MainShellScreen(
                             onAddConsumed = { passwordsAddRequest = 0 },
                             // 动作面板选中的类型；默认 Login。表单侧已有 fallbackFormType 按库兜底。
                             initialNewItemType = pendingNewType,
-                            initialNewWifi = pendingNewWifi,
                             onBack = {},
                             onLocked = onLocked,
                             onOpenTrash = onOpenTrash,
@@ -360,7 +348,6 @@ fun MainShellScreen(
             currentTab = currentTab,
             onDefaultAction = { runDefaultAdd(currentTab) },
             onPickType = { type -> runTypedAdd(type) },
-            onPickWifi = { runWifiAdd() },
             onGeneratePassword = { showGenerator = true },
             onDismiss = { showAddSheet = false },
         )

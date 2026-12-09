@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi 归属到类型筹码 · 2026-12-09</title>
+<style>
+  :root { --ink:#1a1c20; --sub:#5f6672; --line:#e3e6ec; --bg:#f6f7f9; --card:#fff; --blue:#2f6fed; --warm:#e8622c; --good:#18864b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; line-height:1.6; }
+  header { padding:24px 30px 16px; background:#fff; border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 6px; font-size:21px; }
+  header p { margin:0; color:var(--sub); font-size:13px; }
+  .wrap { max-width:1320px; margin:0 auto; padding:22px 20px 56px; }
+  .cols { display:flex; gap:18px; align-items:flex-start; overflow-x:auto; padding-bottom:10px; }
+  .plan { flex:0 0 350px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .plan.now { border-color:#e6b9a8; }
+  .plan.pick { border-color:#9ecfae; box-shadow:0 0 0 2px rgba(24,134,75,.10); }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:2px 9px; border-radius:99px; margin-bottom:8px; }
+  .tag.now { background:#fdece5; color:var(--warm); }
+  .tag.a { background:#e7f5ec; color:var(--good); }
+  .tag.b { background:#edf1f7; color:#48536a; }
+  .plan h2 { font-size:16px; margin:0 0 4px; }
+  .lead { font-size:12px; color:var(--sub); margin:0 0 12px; min-height:36px; }
+  .phone { width:100%; height:460px; border:8px solid #23262c; border-radius:26px; background:#fbfcfd; overflow:hidden; font-size:11px; }
+  .bar { height:26px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 10px; gap:6px; color:var(--sub); }
+  .bar b { color:var(--ink); font-size:11px; }
+  .pad { padding:10px 12px; }
+  .label { color:var(--sub); font-size:10px; margin-bottom:5px; font-weight:600; }
+  .formcard { background:#fff; border:1px solid var(--line); border-radius:10px; padding:9px; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chip { padding:4px 9px; border:1px solid var(--line); border-radius:99px; color:#6b7484; background:#f7f8fa; }
+  .chip.on { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:700; }
+  .chip.wifi { background:#e7f5ec; border-color:#9ecfae; color:var(--good); font-weight:700; }
+  .chip.wifi.on { background:var(--good); color:#fff; border-color:var(--good); }
+  .field { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed var(--line); }
+  .field:last-child { border-bottom:0; }
+  .field span:first-child { color:var(--sub); }
+  .divider { border-top:1px solid var(--line); margin:7px 0; }
+  .sec { font-weight:700; color:var(--good); margin-bottom:3px; }
+  .wide { background:#fff5f0; border:1px solid #f2c9b6; border-radius:9px; padding:8px; margin-top:8px; color:#9a441a; font-weight:600; text-align:center; }
+  .hero { background:var(--blue); color:#fff; border-radius:10px; padding:10px; margin-bottom:8px; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
+  .tile { background:#fff; border:1px solid var(--line); border-radius:9px; padding:8px; text-align:center; }
+  .pros { margin-top:12px; font-size:12px; }
+  .pros div { padding:4px 0; border-top:1px solid var(--line); }
+  .pros b { color:var(--good); }
+  .pros em { color:var(--warm); font-style:normal; }
+  .note { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 20px; margin-top:20px; font-size:13px; }
+  .note h3 { margin:0 0 8px; font-size:14px; }
+  .note ul { margin:0; padding-left:20px; color:var(--sub); }
+  .note li { margin:5px 0; }
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .flow span { background:#f0f2f6; border-radius:7px; padding:5px 9px; font-size:11px; }
+  .flow i { color:var(--sub); font-style:normal; }
+  code { background:#f0f2f6; padding:1px 5px; border-radius:4px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>WiFi 作为「类型」筹码的一项</h1>
+  <p>2026-12-09 · 修正版：控件是表单归属卡里的类型筹码（登录 / 身份 / 安全笔记…），不是新建面板的卡，也不是独立用途开关。</p>
+</header>
+<div class="wrap">
+<div class="cols">
+
+  <section class="plan now">
+    <span class="tag now">现状 · 你看到的</span>
+    <h2>WiFi 不在类型筹码里</h2>
+    <p class="lead">表单类型行只有 5 枚筹码；WiFi 被做成了新建面板的独立通栏卡。</p>
+    <div class="phone">
+      <div class="bar"><b>新建登录</b><span>9:41</span></div>
+      <div class="pad">
+        <div class="label">名称</div>
+        <div class="formcard" style="padding:6px 9px;margin-bottom:8px">［输入框］</div>
+        <div class="formcard">
+          <div class="field"><span>文件夹</span><span>默认</span></div>
+          <div class="label" style="margin-top:8px">类型</div>
+          <div class="chips">
+            <span class="chip on">登录</span>
+            <span class="chip">身份信息</span>
+            <span class="chip">安全笔记</span>
+            <span class="chip">银行卡</span>
+            <span class="chip">SSH 密钥</span>
+          </div>
+          <div class="divider"></div>
+          <div class="field"><span>用户名</span><span>［　　］</span></div>
+          <div class="field"><span>密码</span><span>［　　］</span></div>
+          <div class="field"><span>网址</span><span>［　　］</span></div>
+          <div class="wide">新建面板另有「📶 WiFi 网络」独立卡</div>
+        </div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><em>✗</em> 类型行看不到 WiFi，只能去新建面板找独立卡</div>
+      <div><em>✗</em> 心智上 WiFi 成了与登录平级的第六类</div>
+    </div>
+  </section>
+
+  <section class="plan pick">
+    <span class="tag a">方案 A · 推荐</span>
+    <h2>类型筹码里加一枚 WiFi</h2>
+    <p class="lead">类型行变 6 枚：登录 / WiFi 网络 / 身份信息 / 安全笔记 / 银行卡 / SSH 密钥。点哪枚就显示哪类字段。</p>
+    <div class="phone">
+      <div class="bar"><b>新建登录</b><span>9:41</span></div>
+      <div class="pad">
+        <div class="label">网络名称 (SSID)</div>
+        <div class="formcard" style="padding:6px 9px;margin-bottom:8px">［输入框］</div>
+        <div class="formcard">
+          <div class="field"><span>文件夹</span><span>默认</span></div>
+          <div class="label" style="margin-top:8px">类型</div>
+          <div class="chips">
+            <span class="chip">登录</span>
+            <span class="chip wifi on">📶 WiFi 网络</span>
+            <span class="chip">身份信息</span>
+            <span class="chip">安全笔记</span>
+            <span class="chip">银行卡</span>
+            <span class="chip">SSH 密钥</span>
+          </div>
+          <div class="divider"></div>
+          <div class="sec">📶 WiFi 网络</div>
+          <div class="field"><span>分享码</span><span>［扫一扫］</span></div>
+          <div class="field"><span>WiFi 密码</span><span>［　　］</span></div>
+          <div class="field"><span>加密方式</span><span>［WPA2 ▾］</span></div>
+          <div class="field"><span>隐藏网络</span><span>［　］</span></div>
+          <div class="field"><span>企业身份</span><span>［　　］</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 所见即所得：类型在哪选，WiFi 就在哪选</div>
+      <div><b>✓</b> 与现有类型 chips 同一交互，零学习成本</div>
+      <div><b>✓</b> 新建面板删掉独立卡，层级干净</div>
+    </div>
+  </section>
+
+  <section class="plan">
+    <span class="tag b">方案 B</span>
+    <h2>登录 chip 下挂 WiFi 子项</h2>
+    <p class="lead">类型仍是 5 枚；选中「登录」后再出现一行子筹码：普通 / WiFi。更保守但藏了一层。</p>
+    <div class="phone">
+      <div class="bar"><b>新建登录</b><span>9:41</span></div>
+      <div class="pad">
+        <div class="formcard">
+          <div class="label">类型</div>
+          <div class="chips">
+            <span class="chip on">登录</span>
+            <span class="chip">身份信息</span>
+            <span class="chip">安全笔记</span>
+            <span class="chip">银行卡</span>
+            <span class="chip">SSH 密钥</span>
+          </div>
+          <div class="divider"></div>
+          <div class="label">登录用途</div>
+          <div class="chips">
+            <span class="chip">普通登录</span>
+            <span class="chip wifi on">📶 WiFi</span>
+          </div>
+          <div class="divider"></div>
+          <div class="sec">📶 WiFi 网络</div>
+          <div class="field"><span>WiFi 密码</span><span>［　　］</span></div>
+          <div class="field"><span>加密方式</span><span>［WPA2 ▾］</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 类型枚举完全不动，改动面最小</div>
+      <div><em>△</em> 两级选择，用户要理解「登录→用途→WiFi」</div>
+      <div><em>△</em> 与你要的「类型里直接有 WiFi」不完全一致</div>
+    </div>
+  </section>
+
+</div>
+
+<div class="note">
+  <h3>方案 A 的关键机制：一枚「虚拟筹码」</h3>
+  <p style="margin:0 0 8px">类型筹码现在直接绑定 <code>VaultItemType</code>（5 个值 = Bitwarden 的 5 个类型码）。要加第 6 枚又不能新增类型码，做法是把筹码的「显示项」与「存储类型」解耦：</p>
+  <div class="flow">
+    <span>点「📶 WiFi 网络」筹码</span><i>→</i>
+    <span>type = Login（存储不变）</span><i>→</i>
+    <span>wifiEnabled = true（marker）</span><i>→</i>
+    <span>字段区显示 WifiFields</span>
+  </div>
+  <ul style="margin-top:12px">
+    <li>筹码列表从 <code>List&lt;VaultItemType&gt;</code> 改为一个 sealed 展示类型：<code>Real(type)</code> 或 <code>Wifi</code>；<code>Real(Login)</code> 与 <code>Wifi</code> 在存储层都是 Login。</li>
+    <li>选中态要同时看 <code>type</code> 与 <code>wifiEnabled</code>：两者都为 Login 时，高亮 WiFi 那枚而不是「登录」那枚，否则两枚会同时亮。</li>
+    <li>编辑已有 WiFi 条目时由 marker 反推选中 WiFi 筹码——现有 <code>WifiEntry.isWifi(initial)</code> 已经做了这件事，可直接复用。</li>
+    <li>当前代码 <code>typeEditable = typeEditable &amp;&amp; !wifi.enabled</code> 把 WiFi 模式下的类型选择禁掉了；方案 A 要放开——用户得能从 WiFi 筹码切回登录或其它类型，切走时清空 marker。</li>
+    <li>新建面板删掉 <code>AddWifiTile</code> 与 <code>onPickWifi</code> 回调，WiFi 入口收敛到表单类型行一处。</li>
+    <li>底层不新增 <code>VaultItemType</code>，marker 仍走 <code>vaultix_wifi_meta</code> ⇒ 双库 Mapper、导出、同步全部零改动。</li>
+  </ul>
+</div>
+</div>
+</body>
+</html>

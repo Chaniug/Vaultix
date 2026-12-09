@@ -150,6 +150,41 @@ object WifiQrParser {
         return -1
     }
 
+    /**
+     * `WIFI:` 分享串生成（[parse] 的逆运算，供「把已有条目亮成二维码给别人扫」）。
+     *
+     * 转义规则与 [parse] 严格对称：值里的 `\ ; , :` 都要加反斜杠，否则解析会错位。
+     * 输出顺序固定 `T;S;P;H;;`，与 ZXing 生态常见格式一致。
+     *
+     * @return SSID 为空返回 null（没有可分享的信息，不假装生成一个能连的码）。
+     */
+    fun encode(credentials: WifiQrCredentials): String? {
+        val ssid = credentials.ssid
+        if (ssid.isBlank()) return null
+        val auth = when (credentials.authType) {
+            WifiAuthType.NONE -> "nopass"
+            WifiAuthType.WEP -> "WEP"
+            WifiAuthType.WPA -> "WPA"
+            WifiAuthType.ENTERPRISE -> "WPA2-EAP"
+            WifiAuthType.UNKNOWN -> credentials.authTypeRaw.ifBlank { "nopass" }
+        }
+        return buildString {
+            append(PREFIX)
+            append("T:").append(escape(auth)).append(';')
+            append("S:").append(escape(ssid)).append(';')
+            append("P:").append(escape(credentials.password)).append(';')
+            append("H:").append(if (credentials.hidden) "true" else "false").append(";;")
+        }
+    }
+
+    /** 把值里可被解释为结构符的字符转义；未知字符原样保留。 */
+    private fun escape(input: String): String = buildString(input.length) {
+        input.forEach { ch ->
+            if (ch in ESCAPABLE) append('\\')
+            append(ch)
+        }
+    }
+
     /** 还原 `\;` `\,` `\:` `\\` 为字面量；未知转义（如 `\x`）保留反斜杠。 */
     private fun unescape(input: String): String {
         val out = StringBuilder(input.length)

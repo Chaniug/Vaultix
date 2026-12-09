@@ -3,6 +3,8 @@ package io.vaultix.vaultix.ui.common
 import io.vaultix.common.CardBrand
 import io.vaultix.common.CardBrandDetector
 import io.vaultix.common.SshFingerprint
+import io.vaultix.model.BarcodeEntry
+import io.vaultix.model.VaultBarcodeMeta
 import io.vaultix.model.VaultCard
 import io.vaultix.model.VaultCustomField
 import io.vaultix.model.VaultIdentity
@@ -63,6 +65,8 @@ data class ItemMeta(
  *            （同 `ItemMeta` 当年被拆出去的理由，见其 KDoc）。
  * @param wifiMeta WiFi 条目的专属元数据；仅当 [type] 为 Login 且非 null 时写入 marker。
  *                 非 WiFi 的普通登录条目传 null（默认），marker 不会被添加。
+ * @param barcodeMeta 条码条目的专属元数据；仅当 [type] 为 SecureNote 且非 null 时写入 marker。
+ *                    普通安全笔记传 null（默认），marker 不会被添加。
  */
 fun buildSnapshot(
     initial: VaultItem,
@@ -71,12 +75,14 @@ fun buildSnapshot(
     meta: ItemMeta = ItemMeta(),
     ssh: List<String> = emptyList(),
     wifiMeta: VaultWifiMeta? = null,
+    barcodeMeta: VaultBarcodeMeta? = null,
 ): VaultItem {
-    // WiFi marker 只在 Login + 非 null 时写入；其余类型/场景保持 customFields 原样。
-    val resolvedFields = if (type == VaultItemType.Login && wifiMeta != null) {
-        WifiEntry.withMeta(meta.customFields, wifiMeta)
-    } else {
-        meta.customFields
+    // marker 只在「类型匹配 + 非 null」时写入；其余类型/场景保持 customFields 原样。
+    // 用 when 而非多个 if：WiFi(Login) 与条码(SecureNote) 互斥，避免两个 marker 同时落盘。
+    val resolvedFields = when {
+        type == VaultItemType.Login && wifiMeta != null -> WifiEntry.withMeta(meta.customFields, wifiMeta)
+        type == VaultItemType.SecureNote && barcodeMeta != null -> BarcodeEntry.withMeta(meta.customFields, barcodeMeta)
+        else -> meta.customFields
     }
     val base = initial.copy(
         type = type,

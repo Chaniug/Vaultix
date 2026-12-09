@@ -43,6 +43,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.Result
 import com.google.zxing.common.HybridBinarizer
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.util.SystemSettingsIntents
@@ -66,6 +67,8 @@ fun QrScannerContent(
     onResult: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 2026-12-09 条码：拿到码内容 + ZXing 码制名（如 QR_CODE / CODE_128）。默认不传。 */
+    onResultWithFormat: ((String, String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var permissionGranted by remember {
@@ -84,7 +87,7 @@ fun QrScannerContent(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (permissionGranted) {
-            CameraPreview(onResult = onResult)
+            CameraPreview(onResult = onResult, onResultWithFormat = onResultWithFormat)
             ScannerTopBar(onBack = onBack)
         } else {
             PermissionRationale(
@@ -157,7 +160,10 @@ private fun PermissionRationale(onRequest: () -> Unit, onBack: () -> Unit) {
 
 /** CameraX 预览 + 逐帧分析；识别到结果即回调一次。 */
 @Composable
-private fun CameraPreview(onResult: (String) -> Unit) {
+private fun CameraPreview(
+    onResult: (String) -> Unit,
+    onResultWithFormat: ((String, String) -> Unit)?,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
@@ -174,7 +180,7 @@ private fun CameraPreview(onResult: (String) -> Unit) {
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
-                    .also { it.setAnalyzer(analyzerExecutor, QrAnalyzer(onResult)) }
+                    .also { it.setAnalyzer(analyzerExecutor, QrAnalyzer(onResult, onResultWithFormat)) }
                 runCatching {
                     provider.unbindAll()
                     provider.bindToLifecycle(
@@ -204,6 +210,7 @@ private fun CameraPreview(onResult: (String) -> Unit) {
  */
 private class QrAnalyzer(
     private val onResult: (String) -> Unit,
+    private val onResultWithFormat: ((String, String) -> Unit)?,
 ) : ImageAnalysis.Analyzer {
 
     private val reader = MultiFormatReader()
@@ -215,9 +222,11 @@ private class QrAnalyzer(
             return
         }
         try {
-            val text = decode(image)
-            if (text != null && consumed.compareAndSet(false, true)) {
-                onResult(text)
+            val result = decode(image)
+            if (result != null && consumed.compareAndSet(false, true)) {
+                // 兼容既有调用点：onResult 永远拿文本；新回调额外带码制。
+                onResult(result.text)
+                onResultWithFormat?.invoke(result.text, result.barcodeFormat.name)
             }
         } catch (ignored: NotFoundException) {
             // 未识别到二维码是**常态**（几乎每一帧都会走到这里），静默忽略。
@@ -230,7 +239,7 @@ private class QrAnalyzer(
         }
     }
 
-    private fun decode(image: ImageProxy): String? {
+    private fun decode(image: ImageProxy): Result? {
         val luma = image.lumaNv21()
         val source = PlanarYUVLuminanceSource(
             luma,
@@ -242,7 +251,7 @@ private class QrAnalyzer(
             image.height,
             false,
         )
-        return reader.decode(BinaryBitmap(HybridBinarizer(source)))?.text
+        return reader.decode(BinaryBitmap(HybridBinarizer(source)))
     }
 }
 

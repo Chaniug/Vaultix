@@ -115,8 +115,6 @@ import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultOrganization
-import io.vaultix.model.VaultWifiMeta
-import io.vaultix.model.WifiEntry
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.AppLabel
 import io.vaultix.vaultix.ui.common.Capability
@@ -578,12 +576,6 @@ fun ItemsScreen(
      * `fallbackFormType` 会按库类型兜底（KDBX 只收 Login / SecureNote）。
      */
     initialNewItemType: VaultItemType = VaultItemType.Login,
-    /**
-     * 2026-12-09 WiFi：是否以 WiFi 模式新建（复用 Login + marker）。默认 false。
-     * 只影响 `CreateItemDialog` 的 blankItem 是否预置 WiFi marker；
-     * 编辑已有 WiFi 条目时由其自身 marker 驱动，与本参数无关。
-     */
-    initialNewWifi: Boolean = false,
     /** 底部叠层悬浮栏占用的高度（宿主给；非内嵌时为 0）——列表要留出它，否则末条被压住。 */
     bottomInset: Dp = 0.dp,
     viewModel: ItemsViewModel = hiltViewModel(),
@@ -758,7 +750,6 @@ fun ItemsScreen(
         folders = folders,
         vaultKind = state.vault?.kind,
         initialType = initialNewItemType,
-        initialWifi = initialNewWifi,
         saving = state.saving,
         onDismiss = { showCreateDialog = false },
         onSave = { item ->
@@ -790,7 +781,6 @@ private fun NewItemDialogHost(
     folders: List<VaultFolder>,
     vaultKind: VaultKind?,
     initialType: VaultItemType,
-    initialWifi: Boolean,
     saving: Boolean,
     onDismiss: () -> Unit,
     onSave: (VaultItem) -> Unit,
@@ -801,7 +791,6 @@ private fun NewItemDialogHost(
         folders = folders,
         vaultKind = vaultKind,
         initialType = initialType,
-        initialWifi = initialWifi,
         saving = saving,
         onDismiss = onDismiss,
         onSave = onSave,
@@ -2181,7 +2170,6 @@ private fun CreateItemDialog(
     folders: List<VaultFolder>,
     vaultKind: VaultKind?,
     initialType: VaultItemType,
-    initialWifi: Boolean,
     saving: Boolean,
     onDismiss: () -> Unit,
     onSave: (VaultItem) -> Unit,
@@ -2189,14 +2177,9 @@ private fun CreateItemDialog(
 ) {
     // 把动作面板选中的类型交给表单：`ItemFormDialog` 从 initial.type 读初始筹码，
     // 且 fallbackFormType 会把它兜到该库支持的第一种，KDBX 不会存出「字段全空」的残骸。
-    // 2026-12-09 WiFi：WiFi 模式预置 marker，表单据 WifiEntry.isWifi(initial) 切专属字段。
-    val blankItem = remember(initialType, initialWifi) {
-        val blank = VaultItem(id = "", title = "", type = initialType)
-        if (initialWifi) {
-            blank.copy(customFields = WifiEntry.withMeta(blank.customFields, VaultWifiMeta()))
-        } else {
-            blank
-        }
+    // 2026-12-09：WiFi / 条码入口已收敛到表单类型筹码行，blankItem 不再预置任何 marker。
+    val blankItem = remember(initialType) {
+        VaultItem(id = "", title = "", type = initialType)
     }
     ItemFormDialog(
         title = stringResource(R.string.items_new_item),

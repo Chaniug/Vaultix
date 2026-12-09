@@ -2,7 +2,27 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-03~09 · 评估 + 顶栏工程化 + A1/B7 + 发版 + 密码学审计 + AI口令威胁 + WiFi 条目）
+## 🔍 本轮（2026-12-03~09 · 评估 + 顶栏工程化 + A1/B7 + 发版 + 密码学审计 + AI口令威胁 + WiFi 条目 + 扫码链）
+
+- **WiFi 归属重构 + 扫码能力链（2026-12-09，已施工，待 CI / 真机验收）**：用户装了 WiFi 条目包后反馈
+  「WiFi 应是新建类型筹码里的一项，不是独立卡」，并追加相册扫码 / 条码条目 / WiFi 亮码三项。
+  按方案 A + A1（等宽网格）一次施工：
+  - **虚拟筹码**：`ui/common/FormTypeChoice.kt` sealed `Real/Wifi/Barcode`，显示项与存储类型解耦——
+    `VaultItemType` 仍 5 值不动；`selectedChoice()` 靠 `wifiEnabled`/`barcodeEnabled` 两 bool 让
+    `Real(Login)` 与 `Wifi` 互斥高亮；`toSelection()` 切真实类型自动清 marker。
+  - **类型行 7 枚**：`TypePicker` 改 2 列等宽（`weight(1f)` + 奇数补位），用户选 A1 不折叠；
+    封闭集合（5 固定 + WiFi + 条码）不构成"无限增长"，折叠会藏 WiFi 与诉求冲突。
+  - **入口收敛**：删 `AddActionSheet.AddWifiTile` / `MainShellScreen.runWifiAdd` / `ItemsScreen.initialWifi` 整链。
+  - **条码条目**：`core/model/BarcodeEntry.kt` — SecureNote + marker（`vaultix_barcode_meta`），
+    码内容走 `password`（遮蔽）、码制走 marker；双库零改动。
+  - **相册扫码**：`QrScannerContent` 加 `onResultWithFormat` 兼容回调（旧调用点零改动），
+    ZXing 回传码制名；一处改动让 TOTP/WiFi/条码三入口受益。
+  - **亮码**：`WifiQrParser.encode()`（与 parse 往返，纯函数单测）+ `QrCodeImage`（MultiFormatWriter）
+    + `CodeShareDialog`（FLAG_SECURE 防截图、关闭回收 bitmap）；WiFi 拼标准 `WIFI:` 串，条码按码制生成。
+  - **测试**：`FormTypeChoiceTest` 7 例 / `BarcodeEntryTest` 6 例 / `WifiQrParserTest` +3 例。
+    静态 5 门禁全绿；本机无 AGP 9.5.0 缓存，compile/detekt/test 交 CI。
+  - 真源：[`Docs/progress/wifi-type-chip-workorder.md`](../Docs/progress/wifi-type-chip-workorder.md) §7 +
+    `.ai/proposals/` 三份方案图。未合 rele、未发版。
 
 - **WiFi 网络条目（2026-12-09，已落地，main `4687706d`，CI 通过）**：用户问「新增条目能否加 WiFi 类型，可扫分享码也可手填」。
   方案：**复用 Login 类型 + 特殊 marker**（`vaultix_wifi_meta`，JSON 载荷），**不新增 `VaultItemType`**
