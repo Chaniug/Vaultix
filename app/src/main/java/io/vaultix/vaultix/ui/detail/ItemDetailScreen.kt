@@ -935,6 +935,7 @@ private fun WifiSection(
                 DetailFieldRow(
                     label = stringResource(R.string.item_field_wifi_auth),
                     value = stringResource(wifiAuthLabelRes(meta.auth)),
+                    onCopy = { onCopyField(meta.auth) },
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(start = Spacing.lg),
@@ -943,6 +944,7 @@ private fun WifiSection(
                 DetailFieldRow(
                     label = stringResource(R.string.item_field_wifi_hidden),
                     value = stringResource(if (meta.hidden) R.string.wifi_hidden_yes else R.string.wifi_hidden_no),
+                    onCopy = { onCopyField(if (meta.hidden) "true" else "false") },
                 )
             }
             if (item.username.isNotBlank()) {

@@ -1205,7 +1205,7 @@ private fun WifiFields(
         Icon(
             Icons.Filled.QrCodeScanner,
             contentDescription = null,
-            modifier = Modifier.size(UiSize.Icon),
+            modifier = Modifier.size(UiSize.InlineIcon),
         )
         Spacer(Modifier.width(Spacing.sm))
         Text(stringResource(R.string.wifi_scan_qr))
