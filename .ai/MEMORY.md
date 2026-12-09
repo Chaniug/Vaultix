@@ -126,6 +126,13 @@ Gradle 9.8.2 / AGP 9.5.0 / Kotlin 2.4.21 / KSP 2.3.13 / Hilt 2.60.1 / compileSdk
   **盖不上 preview 包**（用户只能卸载重装，数据 + Keystore 全丢，伪装成「指纹解锁被清除」）
 - **CI 的 non-blocking 步骤**（`Run unit tests (non-blocking)`）失败**不会**让 run 变红，
   但会留 annotation ⇒ **沉默的债**，需定期巡检
+- **CI 结论只认 API，不认网页文案**（2026-12-09 事故）：判定成败必须查
+  `GET /actions/runs/{id}/jobs` 的 `job.conclusion` 或 `GET /check-runs/{id}/annotations` 的
+  `annotation_level=failure`；**禁止**用网页 HTML 的 `aria-label="completed successfully"` 判断
+  —— 那是页面上其它 run 的状态，曾导致把 failure 误报为通过。
+- **detekt 全绿 ≠ 编译通过**：detekt 不做类型检查，Compose / 泛型 / 类型推断错误
+  只有 Android job 的 `Build Debug APK (build gate)` 能抓。有 Compose / 类型改动时，
+  **必须等 Android job 实测**再下结论；本地 sandbox（纯 JVM 单测）覆盖不到 Compose 编译。
 
 ## 7. 协作文件夹（均已入库，便于 AI 接力）
 
