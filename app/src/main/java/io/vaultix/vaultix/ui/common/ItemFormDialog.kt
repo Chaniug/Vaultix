@@ -60,6 +60,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -1130,8 +1131,6 @@ private fun TypePicker(
     }
 }
 
-/** 登录条目专属字段：用户名 / 密码（含强度条）/ 网址 / TOTP 密钥。 */
-@Composable
 /**
  * WiFi 表单的接线容器（值 + 回调打包成单一参数传入 [ItemFormBody]）。
  * 用普通类而非 data class：只在组合期构造，不参与相等比较。
@@ -1322,6 +1321,7 @@ private fun WifiFields(
     }
 }
 
+/** 登录条目专属字段：用户名 / 密码（含强度条）/ 网址 / TOTP 密钥。 */
 @Composable
 private fun LoginFields(
     username: String,
@@ -2002,14 +2002,18 @@ private val CUSTOM_FIELD_LIST_SAVER = listSaver<SnapshotStateList<VaultCustomFie
     },
 )
 
-/** WiFi 元数据的保存器（3 个字符串：auth / hidden / raw），进程重建后恢复。 */
-private val WIFI_META_SAVER = listSaver<VaultWifiMeta, String>(
-    save = { listOf(it.auth, it.hidden.toString(), it.raw) },
+/** WiFi 元数据的保存器（3 个字符串：auth / hidden / raw），进程重建后恢复。
+ *  ⚠️ 泛型首参必须是 [MutableState]：与 `rememberSaveable { mutableStateOf(...) }` 的
+ *  值类型一致，否则 `by` 委托解包失败（CI #613 的连锁编译错误根因）。 */
+private val WIFI_META_SAVER = listSaver<MutableState<VaultWifiMeta>, String>(
+    save = { state -> listOf(state.value.auth, state.value.hidden.toString(), state.value.raw) },
     restore = { parts ->
-        VaultWifiMeta(
-            auth = parts.getOrElse(0) { "NONE" },
-            hidden = parts.getOrElse(1) { "false" }.toBoolean(),
-            raw = parts.getOrElse(2) { "" },
+        mutableStateOf(
+            VaultWifiMeta(
+                auth = parts.getOrElse(0) { "NONE" },
+                hidden = parts.getOrElse(1) { "false" }.toBoolean(),
+                raw = parts.getOrElse(2) { "" },
+            ),
         )
     },
 )
