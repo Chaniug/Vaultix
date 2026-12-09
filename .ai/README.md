@@ -2,7 +2,19 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-03~05 · 评估 + 顶栏工程化 + A1/B7 + 发版 + 密码学审计 + AI口令威胁）
+## 🔍 本轮（2026-12-03~09 · 评估 + 顶栏工程化 + A1/B7 + 发版 + 密码学审计 + AI口令威胁 + WiFi 条目）
+
+- **WiFi 网络条目（2026-12-09，已落地，main `4687706d`，CI 通过）**：用户问「新增条目能否加 WiFi 类型，可扫分享码也可手填」。
+  方案：**复用 Login 类型 + 特殊 marker**（`vaultix_wifi_meta`，JSON 载荷），**不新增 `VaultItemType`**
+  ——Bitwarden 服务端只有 5 种类型码，独立类型同步必不守恒；marker 走普通 customFields ⇒ 双库 Mapper 零改动。
+  字段映射：SSID→title、密码→password、企业身份→username、加密方式/隐藏网络→marker JSON。
+  - `core/common/WifiQrParser` 解析 `WIFI:T:WPA;S:…;P:…;H:…;;`（转义/开放/企业/异常降级，12 例）；
+    `core/model/WifiEntry` marker 读写往返（8 例）。本地 sandbox 同款 8 组全绿。
+  - 新建入口 `AddActionSheet` 加 WiFi 卡；表单 WiFi 专属字段 + 扫码回填（复用 `QrScannerHost`）；
+    详情 `WifiSection` + WiFi 徽标，marker 字段对用户隐藏。
+  - 门禁：加 `FormDialogHosts` 拆主函数行数过 detekt `LongMethod≤150`。
+  - 真源 [`SESSION-2026-12-09.md`](./SESSION-2026-12-09.md)。未合 rele、未发版。
+  - 待办：真机验证各厂商分享码；快捷筛选维度 / 列表图标 / 取消 WiFi 模式暂缓。
 
 - **AI 口令威胁评估（2026-12-05，只评估未施工）**：用户见「AI 攻破密码」消息担忧项目。
   新闻核实：AI 没破 AES/RSA-2048/SHA-256（RSA-896 用 2048 卡/30 显卡年且不影响 2048；

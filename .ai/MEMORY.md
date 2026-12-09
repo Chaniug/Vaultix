@@ -33,6 +33,12 @@
 - 保真度三级：**无损 / 约定承载**（落 `Vaultix.*` 自定义字段）/ **有损**
   - 强制往返测试：`Bitwarden → VaultItem → KDBX → VaultItem → Bitwarden`
   - 有损字段必须在 `VaultCapabilities` 登记 + UI 提示，**禁止静默丢弃**
+- **「约定承载」实例：WiFi 条目（2026-12-09 定稿）**：不新增 `VaultItemType`，用 `VaultItemType.Login`
+  + marker `vaultix_wifi_meta`（JSON：auth/hidden/raw）承载 WiFi 专属语义。判据：Bitwarden 服务端
+  只有 5 种 cipher type码（1~5，无 WiFi），独立类型同步必类型不守恒；marker 走普通 customFields
+  ⇒ 双库零 Mapper 改动。字段映射 SSID→title / 密码→password / 企业身份→username / 其余→marker。
+  ⚠️ 内部 marker 字段必须对 UI 隐藏（表单 CustomFieldsEditor + 详情 CustomFieldsSection 都过滤），
+  且表单 WiFi 模式锁死类型选择（防 marker 语义错乱）。解析见 `WifiQrParser`，往返见 `WifiEntry`。
 - 对齐 Bitwarden **官方客户端实际行为**（非仅文档）：KDF salt 为 UTF-8 字符串；
   `encKeyValidation` 明文为 UUID（非 `"Bitwarden"`）；Vaultwarden 忽略 `sinceRevisionDate`
 - **DTO 有字段 ≠ 数据不丢**：新增/核对字段必须逐处确认 `toDomain` 读、`toRequest` 写、
