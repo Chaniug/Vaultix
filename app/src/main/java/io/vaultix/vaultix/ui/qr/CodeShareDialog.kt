@@ -27,6 +27,9 @@ import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 
+/** 亮码边长：6 × xxl(32dp) = 192dp，足够扫又不占满屏。 */
+private val SHARE_CODE_SIZE = Spacing.xxl.times(6)
+
 /**
  * 亮码 Dialog：把已有条目内容生成二维码 / 条码给别人扫。
  *
@@ -95,7 +98,7 @@ fun CodeShareDialog(
                 if (bitmap != null) {
                     BarcodeImage(
                         bitmap = bitmap,
-                        modifier = Modifier.size(Spacing.xxl.times(6)),
+                        modifier = Modifier.size(SHARE_CODE_SIZE),
                     )
                 } else {
                     Text(

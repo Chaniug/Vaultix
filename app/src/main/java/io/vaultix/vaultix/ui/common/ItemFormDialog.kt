@@ -211,22 +211,9 @@ fun ItemFormDialog(
         buildSnapshot(
             initial = initial,
             type = type,
-            values = FormValues(
-                name = name,
-                username = username,
-                password = password,
-                notes = notes,
-                totp = totp,
-                uris = uris.toList(),
-                cardValues = cardValues.toList(),
-                identityValues = identityValues.toList(),
-            ),
-            meta = ItemMeta(
-                folderId = folderId,
-                favorite = favorite,
-                reprompt = reprompt,
-                customFields = customFields.toList(),
-            ),
+            // 用 helper 打包，避免本函数越过 detekt LongMethod 上限。
+            values = formValuesOf(name, username, password, notes, totp, uris, cardValues, identityValues),
+            meta = itemMetaOf(folderId, favorite, reprompt, customFields),
             ssh = sshValues.toList(),
             wifiMeta = wifiMeta.takeIf { wifiEnabled },
             barcodeMeta = barcodeMeta.takeIf { barcodeEnabled },
@@ -326,22 +313,13 @@ fun ItemFormDialog(
                 onScan = { wifiScanError = null; scanning = true },
                 scanError = wifiScanError,
             ),
-            barcode = BarcodeFormState(
-                enabled = barcodeEnabled,
-                meta = barcodeMeta,
-                onMetaChange = { barcodeMeta = it },
-                onScan = { scanning = true },
-            ),
+            barcode = BarcodeFormState(barcodeEnabled, barcodeMeta, { barcodeMeta = it }) { scanning = true },
         )
     }
 
     FormDialogHosts(
         scanning = scanning,
-        scanMode = when {
-            wifiEnabled -> ScanMode.Wifi
-            barcodeEnabled -> ScanMode.Barcode
-            else -> ScanMode.Totp
-        },
+        scanMode = scanModeOf(wifiEnabled, barcodeEnabled),
         invalidWifiQrText = invalidWifiQrText,
         onWifiFill = { fill ->
             name = fill.ssid
@@ -364,6 +342,13 @@ fun ItemFormDialog(
 
 /** 扫码结果的路由目标（TOTP / WiFi / 条码三选一）。 */
 private enum class ScanMode { Totp, Wifi, Barcode }
+
+/** 由两个模式开关推出扫码路由（WiFi 优先，避免双真态歧义）。 */
+private fun scanModeOf(wifiEnabled: Boolean, barcodeEnabled: Boolean): ScanMode = when {
+    wifiEnabled -> ScanMode.Wifi
+    barcodeEnabled -> ScanMode.Barcode
+    else -> ScanMode.Totp
+}
 
 /** 浮层宿主：扫码（TOTP / WiFi / 条码共用）与应用选择，独立于表单主体以压主函数行数。 */
 @Composable
@@ -512,6 +497,40 @@ private fun ItemFormBody(
         onRepromptChange = fields.onRepromptChange,
     )
 }
+
+/** 打包表单可编辑值为 [FormValues]（从主函数抽出，压 LongMethod 行数）。 */
+private fun formValuesOf(
+    name: String,
+    username: String,
+    password: String,
+    notes: String,
+    totp: String,
+    uris: SnapshotStateList<String>,
+    cardValues: SnapshotStateList<String>,
+    identityValues: SnapshotStateList<String>,
+): FormValues = FormValues(
+    name = name,
+    username = username,
+    password = password,
+    notes = notes,
+    totp = totp,
+    uris = uris.toList(),
+    cardValues = cardValues.toList(),
+    identityValues = identityValues.toList(),
+)
+
+/** 打包表单元信息为 [ItemMeta]（同上）。 */
+private fun itemMetaOf(
+    folderId: String?,
+    favorite: Boolean,
+    reprompt: VaultReprompt,
+    customFields: SnapshotStateList<VaultCustomField>,
+): ItemMeta = ItemMeta(
+    folderId = folderId,
+    favorite = favorite,
+    reprompt = reprompt,
+    customFields = customFields.toList(),
+)
 
 /**
  * 表单里**可编辑的值**（每个都配一个 `onXxxChange`）。
@@ -2195,7 +2214,11 @@ private val WIFI_META_SAVER = listSaver<MutableState<VaultWifiMeta>, String>(
 
 private val BARCODE_META_SAVER = listSaver<MutableState<VaultBarcodeMeta>, String>(
     save = { state -> listOf(state.value.format) },
-    restore = { parts -> mutableStateOf(VaultBarcodeMeta(format = parts.getOrElse(0) { BarcodeEntry.DEFAULT_FORMAT })) },
+    restore = { parts ->
+        mutableStateOf(
+            VaultBarcodeMeta(format = parts.getOrElse(0) { BarcodeEntry.DEFAULT_FORMAT }),
+        )
+    },
 )
 
 private fun customFieldOf(parts: List<String>): VaultCustomField {
