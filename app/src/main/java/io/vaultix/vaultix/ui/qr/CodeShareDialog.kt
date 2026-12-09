@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +53,7 @@ fun CodeShareDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val bitmap = remember(content, formatName) { encodeBarcode(content, formatName) }
+    val bitmap: Bitmap? = remember(content, formatName) { encodeBarcode(content, formatName) }
 
     // FLAG_SECURE：亮码期间禁止截图 / 录屏，关闭立刻恢复。
     DisposableEffect(Unit) {

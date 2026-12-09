@@ -26,13 +26,13 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Barcode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.StarBorder
@@ -1264,7 +1264,7 @@ private fun wifiAuthLabel(auth: String): Int {
 
 /** 条码模式的字段区；非条码的普通安全笔记不显示任何专属字段。 */
 @Composable
-private fun BarcodeOrEmpty(barcode: BarcodeFormState, fields: FormBodyFields) {
+private fun ColumnScope.BarcodeOrEmpty(barcode: BarcodeFormState, fields: FormBodyFields) {
     if (!barcode.enabled) return
     TypeFieldsDivider {
         BarcodeFields(
@@ -1294,7 +1294,7 @@ private fun BarcodeFields(
     onPasswordChange: (String) -> Unit,
     onScan: () -> Unit,
 ) {
-    SectionLabel(text = stringResource(R.string.section_barcode), icon = Icons.Filled.Barcode)
+    SectionLabel(text = stringResource(R.string.section_barcode), icon = Icons.Filled.QrCode2)
     Spacer(Modifier.height(Spacing.sm))
     Text(
         text = stringResource(R.string.barcode_scan_hint),
@@ -1318,7 +1318,7 @@ private fun BarcodeFields(
         value = password,
         onValueChange = onPasswordChange,
         label = { FormFieldLabel(R.string.item_field_barcode_content) },
-        leadingIcon = { FieldIcon(Icons.Filled.Barcode) },
+        leadingIcon = { FieldIcon(Icons.Filled.QrCode2) },
         singleLine = true,
         visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
@@ -1341,7 +1341,7 @@ private fun BarcodeFields(
             onValueChange = {},
             readOnly = true,
             label = { FormFieldLabel(R.string.item_field_barcode_format) },
-            leadingIcon = { FieldIcon(Icons.Filled.Barcode) },
+            leadingIcon = { FieldIcon(Icons.Filled.QrCode2) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )

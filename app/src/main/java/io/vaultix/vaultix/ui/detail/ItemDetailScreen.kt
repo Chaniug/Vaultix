@@ -23,7 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.QrCode
-import androidx.compose.material.icons.filled.Barcode
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -1064,7 +1064,7 @@ private fun BarcodeSection(
     val format = meta?.format ?: BarcodeEntry.DEFAULT_FORMAT
     var shareOpen by remember { mutableStateOf(false) }
     Column {
-        SectionTitle(text = stringResource(R.string.section_barcode), icon = Icons.Filled.Barcode)
+        SectionTitle(text = stringResource(R.string.section_barcode), icon = Icons.Filled.QrCode2)
         DetailCard {
             DetailFieldRow(
                 label = stringResource(R.string.item_field_barcode_format),
