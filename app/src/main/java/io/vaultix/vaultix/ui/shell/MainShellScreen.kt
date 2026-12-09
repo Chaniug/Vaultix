@@ -144,6 +144,7 @@ fun MainShellScreen(
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var showGenerator by rememberSaveable { mutableStateOf(false) }
     var pendingNewType by rememberSaveable { mutableStateOf(VaultItemType.Login) }
+    // 2026-12-09 WiFi：新建 WiFi 条目的意图（复用 Login + marker，见 WifiEntry）。
     // Tab 离开组合时保存其 rememberSaveable 状态（滚动位置 / 搜索词…），切回来原样恢复。
     val tabStateHolder = rememberSaveableStateHolder()
 

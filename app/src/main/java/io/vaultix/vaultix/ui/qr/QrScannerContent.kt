@@ -2,23 +2,38 @@ package io.vaultix.vaultix.ui.qr
 
 import android.content.pm.PackageManager
 import android.Manifest
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +49,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -43,6 +60,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.Result
 import com.google.zxing.common.HybridBinarizer
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.util.SystemSettingsIntents
@@ -50,6 +68,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import io.vaultix.vaultix.ui.theme.Spacing
+import io.vaultix.vaultix.ui.theme.UiSize
 
 /**
  * 二维码扫描内容（用于录入 TOTP 的 `otpauth://` 二维码）。
@@ -66,6 +85,8 @@ fun QrScannerContent(
     onResult: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 2026-12-09 条码：拿到码内容 + ZXing 码制名（如 QR_CODE / CODE_128）。默认不传。 */
+    onResultWithFormat: ((String, String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var permissionGranted by remember {
@@ -78,27 +99,163 @@ fun QrScannerContent(
         contract = ActivityResultContracts.RequestPermission(),
     ) { isGranted -> permissionGranted = isGranted }
 
-    LaunchedEffect(Unit) {
-        if (!permissionGranted) launcher.launch(Manifest.permission.CAMERA)
+    // 相册 / 文件选图（GetContent 覆盖相册与文档选择器），与相机权限无关。
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val result = GalleryQrDecoder.decode(context, uri)
+        if (result != null) {
+            onResult(result.text)
+            onResultWithFormat?.invoke(result.text, result.barcodeFormat.name)
+            onBack()
+        } else {
+            Toast.makeText(context, R.string.qr_gallery_no_code, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val pickFromGallery = { galleryLauncher.launch("image/*") }
+
+    // 2026-12-09：入口前置。先让用户选「相机扫 / 相册选」，避免相机页里的小图标看不见。
+    // 只有选了相机才申请权限、才拉起预览；选相册与权限无关。
+    var useCamera by remember { mutableStateOf(false) }
+    LaunchedEffect(useCamera) {
+        if (useCamera && !permissionGranted) launcher.launch(Manifest.permission.CAMERA)
+    }
+
+    // 闪光灯：camera 由预览绑定成功后回填；torchOn 切换时下发到 CameraControl。
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var torchOn by remember { mutableStateOf(false) }
+    LaunchedEffect(camera, torchOn) {
+        runCatching { camera?.cameraControl?.enableTorch(torchOn) }
+    }
+    DisposableEffect(Unit) {
+        onDispose { runCatching { camera?.cameraControl?.enableTorch(false) } }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (permissionGranted) {
-            CameraPreview(onResult = onResult)
-            ScannerTopBar(onBack = onBack)
+        if (!useCamera) {
+            SourcePicker(
+                onCamera = { useCamera = true },
+                onGallery = pickFromGallery,
+                onBack = onBack,
+            )
+        } else if (permissionGranted) {
+            CameraPreview(
+                onResult = onResult,
+                onResultWithFormat = onResultWithFormat,
+                onCameraReady = { camera = it },
+            )
+            ScannerTopBar(
+                onBack = onBack,
+                onPickGallery = pickFromGallery,
+                camera = camera,
+                torchOn = torchOn,
+                onToggleTorch = { torchOn = !torchOn },
+            )
         } else {
             PermissionRationale(
                 onRequest = { launcher.launch(Manifest.permission.CAMERA) },
+                onPickGallery = pickFromGallery,
                 onBack = onBack,
             )
         }
     }
 }
 
+/**
+ * 扫码来源选择页：两个大卡片按钮，入口绝对可见。
+ *
+ * 背景（2026-12-09 真机反馈）：此前把相册入口做成扫码页顶栏的小图标，用户装包后
+ 「依然没看到」。改成进扫码先选来源，两个大按钮各自带图标 + 说明，不再藏入口。
+ */
 @Composable
-private fun ScannerTopBar(onBack: () -> Unit) {
+private fun SourcePicker(
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(Spacing.xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.qr_source_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Spacer(Modifier.height(Spacing.xl))
+            SourceCard(
+                icon = Icons.Filled.QrCodeScanner,
+                label = stringResource(R.string.qr_source_camera),
+                hint = stringResource(R.string.qr_source_camera_hint),
+                onClick = onCamera,
+            )
+            Spacer(Modifier.height(Spacing.md))
+            SourceCard(
+                icon = Icons.Filled.Image,
+                label = stringResource(R.string.qr_source_gallery),
+                hint = stringResource(R.string.qr_source_gallery_hint),
+                onClick = onGallery,
+            )
+            Spacer(Modifier.height(Spacing.xl))
+            TextButton(onClick = onBack) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    }
+}
+
+/** 来源选择大卡片：图标 + 主标题 + 一行说明，整卡可点。 */
+@Composable
+private fun SourceCard(
+    icon: ImageVector,
+    label: String,
+    hint: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(Modifier.width(Spacing.lg))
+            Column {
+                Text(text = label, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScannerTopBar(
+    onBack: () -> Unit,
+    onPickGallery: () -> Unit,
+    camera: Camera?,
+    torchOn: Boolean,
+    onToggleTorch: () -> Unit,
+) {
     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
-        Box(modifier = Modifier.fillMaxWidth().padding(Spacing.sm)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
@@ -108,14 +265,40 @@ private fun ScannerTopBar(onBack: () -> Unit) {
             Text(
                 text = stringResource(R.string.qr_scan_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.weight(1f).padding(horizontal = Spacing.sm),
             )
+            // 闪光灯只在设备真有闪光灯时显示（camera 还没就绪时先隐藏，就绪后自然出现）。
+            if (camera?.cameraInfo?.hasFlashUnit() == true) {
+                IconButton(onClick = onToggleTorch) {
+                    Icon(
+                        imageVector = if (torchOn) Icons.Filled.FlashlightOff else Icons.Filled.FlashlightOn,
+                        contentDescription = stringResource(
+                            if (torchOn) R.string.qr_torch_off else R.string.qr_torch_on,
+                        ),
+                        tint = if (torchOn) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+            }
+            IconButton(onClick = onPickGallery) {
+                Icon(
+                    Icons.Filled.Image,
+                    contentDescription = stringResource(R.string.qr_pick_gallery),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun PermissionRationale(onRequest: () -> Unit, onBack: () -> Unit) {
+private fun PermissionRationale(
+    onRequest: () -> Unit,
+    onPickGallery: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     Column(
         modifier = Modifier
@@ -137,6 +320,16 @@ private fun PermissionRationale(onRequest: () -> Unit, onBack: () -> Unit) {
         Button(onClick = onRequest, modifier = Modifier.padding(top = Spacing.xl)) {
             Text(stringResource(R.string.qr_grant_permission))
         }
+        // 无相机权限也能扫码：从相册 / 文件选图，不需要 CAMERA 权限。
+        TextButton(onClick = onPickGallery, modifier = Modifier.padding(top = Spacing.sm)) {
+            Icon(
+                Icons.Filled.Image,
+                contentDescription = null,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            Text(stringResource(R.string.qr_pick_gallery))
+        }
         // ⚠️ 2026-09-18 补：**权限被「拒绝且不再询问」之后，应用内再 `launch` 是不弹框的**
         // （系统直接回调 false）。此时上面那个「授予权限」按钮点了毫无反应，用户被卡死在
         // 这一屏 —— 只有系统设置能救。这条出口是**唯一**的补救路径，不能省。
@@ -157,7 +350,11 @@ private fun PermissionRationale(onRequest: () -> Unit, onBack: () -> Unit) {
 
 /** CameraX 预览 + 逐帧分析；识别到结果即回调一次。 */
 @Composable
-private fun CameraPreview(onResult: (String) -> Unit) {
+private fun CameraPreview(
+    onResult: (String) -> Unit,
+    onResultWithFormat: ((String, String) -> Unit)?,
+    onCameraReady: (Camera?) -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
@@ -174,20 +371,22 @@ private fun CameraPreview(onResult: (String) -> Unit) {
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
-                    .also { it.setAnalyzer(analyzerExecutor, QrAnalyzer(onResult)) }
+                    .also { it.setAnalyzer(analyzerExecutor, QrAnalyzer(onResult, onResultWithFormat)) }
                 runCatching {
                     provider.unbindAll()
-                    provider.bindToLifecycle(
+                    val camera = provider.bindToLifecycle(
                         lifecycleOwner,
                         CameraSelector.DEFAULT_BACK_CAMERA,
                         preview,
                         analysis,
                     )
+                    onCameraReady(camera)
                 }
             },
             ContextCompat.getMainExecutor(context),
         )
         onDispose {
+            onCameraReady(null)
             runCatching { future.get().unbindAll() }
             analyzerExecutor.shutdown()
         }
@@ -204,6 +403,7 @@ private fun CameraPreview(onResult: (String) -> Unit) {
  */
 private class QrAnalyzer(
     private val onResult: (String) -> Unit,
+    private val onResultWithFormat: ((String, String) -> Unit)?,
 ) : ImageAnalysis.Analyzer {
 
     private val reader = MultiFormatReader()
@@ -215,9 +415,11 @@ private class QrAnalyzer(
             return
         }
         try {
-            val text = decode(image)
-            if (text != null && consumed.compareAndSet(false, true)) {
-                onResult(text)
+            val result = decode(image)
+            if (result != null && consumed.compareAndSet(false, true)) {
+                // 兼容既有调用点：onResult 永远拿文本；新回调额外带码制。
+                onResult(result.text)
+                onResultWithFormat?.invoke(result.text, result.barcodeFormat.name)
             }
         } catch (ignored: NotFoundException) {
             // 未识别到二维码是**常态**（几乎每一帧都会走到这里），静默忽略。
@@ -230,7 +432,7 @@ private class QrAnalyzer(
         }
     }
 
-    private fun decode(image: ImageProxy): String? {
+    private fun decode(image: ImageProxy): Result? {
         val luma = image.lumaNv21()
         val source = PlanarYUVLuminanceSource(
             luma,
@@ -242,7 +444,7 @@ private class QrAnalyzer(
             image.height,
             false,
         )
-        return reader.decode(BinaryBitmap(HybridBinarizer(source)))?.text
+        return reader.decode(BinaryBitmap(HybridBinarizer(source)))
     }
 }
 

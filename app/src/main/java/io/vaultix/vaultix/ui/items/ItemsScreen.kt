@@ -2177,6 +2177,7 @@ private fun CreateItemDialog(
 ) {
     // 把动作面板选中的类型交给表单：`ItemFormDialog` 从 initial.type 读初始筹码，
     // 且 fallbackFormType 会把它兜到该库支持的第一种，KDBX 不会存出「字段全空」的残骸。
+    // 2026-12-09：WiFi / 条码入口已收敛到表单类型筹码行，blankItem 不再预置任何 marker。
     val blankItem = remember(initialType) {
         VaultItem(id = "", title = "", type = initialType)
     }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -94,6 +97,12 @@ import io.vaultix.model.VaultLinkedId
 import io.vaultix.model.VaultPasswordHistoryEntry
 import io.vaultix.model.VaultSshKey
 import io.vaultix.model.VaultUri
+import io.vaultix.model.WifiEntry
+import io.vaultix.common.WifiAuthType
+import io.vaultix.common.WifiQrParser
+import io.vaultix.common.WifiQrCredentials
+import io.vaultix.model.BarcodeEntry
+import io.vaultix.vaultix.ui.qr.CodeShareDialog
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 import kotlinx.coroutines.Dispatchers
@@ -440,7 +449,25 @@ private fun DetailSections(
             syncStatus = actions.syncStatus,
         )
         Spacer(Modifier.height(20.dp))
-        if (item.username.isNotBlank() || item.password.isNotBlank()) {
+        // 2026-12-09 WiFi：WiFi 条目用专属分区（字段名贴合 WiFi 语义），不走通用 LoginSection。
+        if (WifiEntry.isWifi(item)) {
+            Spacer(Modifier.height(Spacing.md))
+            WifiSection(
+                item = item,
+                showPassword = showPassword,
+                onTogglePassword = onTogglePassword,
+                onCopyField = actions.onCopyField,
+                onCopyPassword = actions.onCopyPassword,
+            )
+        } else if (BarcodeEntry.isBarcode(item)) {
+            // 2026-12-09 条码条目：SecureNote + marker，专属分区展示码内容 + 亮码。
+            Spacer(Modifier.height(Spacing.md))
+            BarcodeSection(
+                item = item,
+                showPassword = showPassword,
+                onCopyField = actions.onCopyField,
+            )
+        } else if (item.username.isNotBlank() || item.password.isNotBlank()) {
             LoginSection(
                 item = item,
                 showPassword = showPassword,
@@ -475,7 +502,11 @@ private fun DetailSections(
             Spacer(Modifier.height(Spacing.md))
             IdentitySection(item = item, onCopyField = actions.onCopyField)
         }
-        if (item.customFields.isNotEmpty()) {
+        // WiFi / 条码 marker 是内部元数据，不展示给用户（否则是一坨 JSON）。
+        if (item.customFields.any {
+                !it.name.equals(WifiEntry.MARKER, ignoreCase = true) &&
+                    !it.name.equals(BarcodeEntry.MARKER, ignoreCase = true)
+            }) {
             Spacer(Modifier.height(Spacing.md))
             CustomFieldsSection(item = item, onCopyField = actions.onCopyField)
         }
@@ -540,7 +571,16 @@ private fun DetailHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = Spacing.sm),
             ) {
-                TypeBadge(stringResource(itemTypeLabelRes(item.type)), BadgeTone.NEUTRAL)
+                TypeBadge(
+                    stringResource(
+                        when {
+                            WifiEntry.isWifi(item) -> R.string.dock_add_wifi
+                            BarcodeEntry.isBarcode(item) -> R.string.item_type_barcode
+                            else -> itemTypeLabelRes(item.type)
+                        },
+                    ),
+                    BadgeTone.NEUTRAL,
+                )
                 // 能力用「小图标」而不是文字胶囊（对齐列表行尾，见 [CapabilityIcon]）。
                 if (!item.totp.isNullOrBlank()) {
                     CapabilityIcon(
@@ -883,6 +923,206 @@ private fun LoginSection(
                 )
             }
         }
+    }
+}
+
+/**
+ * WiFi 条目专属分区（2026-12-09）：字段名贴合 WiFi 语义，替代通用 LoginSection。
+ * 元数据由 [WifiEntry.metaOf] 解析；解析失败时只显示能显示的标准字段，不假装知道。
+ */
+@Composable
+private fun WifiSection(
+    item: VaultItem,
+    showPassword: Boolean,
+    onTogglePassword: () -> Unit,
+    onCopyField: (String) -> Unit,
+    onCopyPassword: () -> Unit,
+) {
+    val meta = WifiEntry.metaOf(item)
+    var shareOpen by remember { mutableStateOf(false) }
+    Column {
+        SectionTitle(text = stringResource(R.string.section_wifi), icon = Icons.Filled.Wifi)
+        DetailCard {
+            // SSID = 条目标题，顶栏已显示；这里再列一行是为了可复制。
+            DetailFieldRow(
+                label = stringResource(R.string.item_field_wifi_ssid),
+                value = item.title,
+                onCopy = { onCopyField(item.title) },
+            )
+            if (meta != null) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = Spacing.lg),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                DetailFieldRow(
+                    label = stringResource(R.string.item_field_wifi_auth),
+                    value = stringResource(wifiAuthLabelRes(meta.auth)),
+                    onCopy = { onCopyField(meta.auth) },
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = Spacing.lg),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                DetailFieldRow(
+                    label = stringResource(R.string.item_field_wifi_hidden),
+                    value = stringResource(if (meta.hidden) R.string.wifi_hidden_yes else R.string.wifi_hidden_no),
+                    onCopy = { onCopyField(if (meta.hidden) "true" else "false") },
+                )
+            }
+            if (item.username.isNotBlank()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = Spacing.lg),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                DetailFieldRow(
+                    label = stringResource(R.string.item_field_wifi_identity),
+                    value = item.username,
+                    onCopy = { onCopyField(item.username) },
+                )
+            }
+            if (item.password.isNotBlank()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = Spacing.lg),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                val masked = "•".repeat(item.password.length.coerceAtMost(MAX_MASK_LENGTH))
+                DetailFieldRow(
+                    label = stringResource(R.string.item_field_wifi_password),
+                    value = if (showPassword) item.password else masked,
+                    monospace = true,
+                    extraAction = {
+                        IconButton(onClick = onTogglePassword) {
+                            Icon(
+                                imageVector = if (showPassword) {
+                                    Icons.Filled.VisibilityOff
+                                } else {
+                                    Icons.Filled.Visibility
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(UiSize.InlineIcon),
+                            )
+                        }
+                    },
+                    onCopy = onCopyPassword,
+                )
+            }
+            // 展示二维码：把已有条目内容拼成标准 WIFI: 串给别人扫，无需重新输入。
+            HorizontalDivider(
+                modifier = Modifier.padding(start = Spacing.lg),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            TextButton(
+                onClick = { shareOpen = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.QrCode,
+                    contentDescription = null,
+                    modifier = Modifier.size(UiSize.InlineIcon),
+                )
+                Spacer(Modifier.width(Spacing.sm))
+                Text(stringResource(R.string.wifi_show_qr))
+            }
+        }
+    }
+    if (shareOpen) {
+        val auth = meta?.auth.orEmpty()
+        val credentials = WifiQrCredentials(
+            ssid = item.title,
+            password = item.password,
+            authType = runCatching { WifiAuthType.valueOf(auth) }
+                .getOrDefault(WifiAuthType.NONE),
+            authTypeRaw = meta?.raw.orEmpty(),
+            hidden = meta?.hidden == true,
+        )
+        val shareText = WifiQrParser.encode(credentials)
+        if (shareText != null) {
+            CodeShareDialog(
+                title = stringResource(R.string.wifi_share_title),
+                hint = stringResource(R.string.wifi_share_hint),
+                content = shareText,
+                formatName = "QR_CODE",
+                onDismiss = { shareOpen = false },
+            )
+        } else {
+            shareOpen = false
+        }
+    }
+}
+
+/**
+ * 条码 / 二维码条目详情分区：显示码制 + 码内容（默认遮蔽），并支持亮码给别人扫。
+ * 码内容复用 item.password（与表单侧一致），因此沿用 showPassword 开关。
+ */
+@Composable
+private fun BarcodeSection(
+    item: VaultItem,
+    showPassword: Boolean,
+    onCopyField: (String) -> Unit,
+) {
+    val meta = BarcodeEntry.metaOf(item)
+    val format = meta?.format ?: BarcodeEntry.DEFAULT_FORMAT
+    var shareOpen by remember { mutableStateOf(false) }
+    Column {
+        SectionTitle(text = stringResource(R.string.section_barcode), icon = Icons.Filled.QrCode2)
+        DetailCard {
+            DetailFieldRow(
+                label = stringResource(R.string.item_field_barcode_format),
+                value = barcodeFormatLabelRes(format)?.let { stringResource(it) } ?: format,
+                onCopy = { onCopyField(format) },
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = Spacing.lg),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            val masked = "•".repeat(item.password.length.coerceAtMost(MAX_MASK_LENGTH))
+            DetailFieldRow(
+                label = stringResource(R.string.item_field_barcode_content),
+                value = if (showPassword) item.password else masked,
+                monospace = true,
+                onCopy = { onCopyField(item.password) },
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = Spacing.lg),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            TextButton(onClick = { shareOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(
+                    imageVector = Icons.Filled.QrCode,
+                    contentDescription = null,
+                    modifier = Modifier.size(UiSize.InlineIcon),
+                )
+                Spacer(Modifier.width(Spacing.sm))
+                Text(stringResource(R.string.barcode_show_code))
+            }
+        }
+    }
+    if (shareOpen) {
+        CodeShareDialog(
+            title = stringResource(R.string.barcode_share_title),
+            hint = stringResource(R.string.barcode_share_hint),
+            content = item.password,
+            formatName = format,
+            onDismiss = { shareOpen = false },
+        )
+    }
+}
+
+/** ZXing 码制名 → 展示文案的资源 id（QR 有中文别名，其余用原始 ZXing 名）。 */
+@androidx.annotation.StringRes
+private fun barcodeFormatLabelRes(format: String): Int? =
+    if (format == "QR_CODE") R.string.barcode_format_qr else null
+
+/** 认证类型枚举名 → 文案（详情页只读展示）。 */
+private fun wifiAuthLabelRes(auth: String): Int {
+    val type = runCatching { WifiAuthType.valueOf(auth) }
+        .getOrDefault(WifiAuthType.UNKNOWN)
+    return when (type) {
+        WifiAuthType.NONE -> R.string.wifi_auth_none
+        WifiAuthType.WEP -> R.string.wifi_auth_wep
+        WifiAuthType.WPA -> R.string.wifi_auth_wpa
+        WifiAuthType.ENTERPRISE -> R.string.wifi_auth_enterprise
+        WifiAuthType.UNKNOWN -> R.string.wifi_auth_unknown
     }
 }
 
@@ -1523,7 +1763,9 @@ private fun CustomFieldsSection(item: VaultItem, onCopyField: (String) -> Unit) 
         SectionTitle(text = stringResource(R.string.section_custom_fields), icon = Icons.Filled.Tune)
         DetailCard {
             Column(modifier = Modifier.padding(vertical = Spacing.sm)) {
-                item.customFields.forEachIndexed { index, field ->
+                item.customFields.filterNot {
+                    it.name.equals(WifiEntry.MARKER, ignoreCase = true)
+                }.forEachIndexed { index, field ->
                     if (index > 0) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = Spacing.lg),

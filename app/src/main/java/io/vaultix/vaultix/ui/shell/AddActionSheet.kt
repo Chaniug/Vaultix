@@ -276,6 +276,9 @@ fun AddActionSheet(
                 onPick = { type -> pick { onPickType(type) } },
             )
 
+            // 2026-12-09：WiFi / 条码入口已收敛到表单类型筹码行，新建面板不再放独立卡
+            // ——它们本质是 Login / SecureNote + marker，不是与类型平级的第六、七类。
+
             // 22:20：去掉分隔线，生成器自己成为一张通栏长条卡。
             Spacer(Modifier.height(Spacing.sm))
             AddGeneratorTile(onClick = { pick(onGeneratePassword) })

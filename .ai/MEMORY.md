@@ -33,6 +33,12 @@
 - 保真度三级：**无损 / 约定承载**（落 `Vaultix.*` 自定义字段）/ **有损**
   - 强制往返测试：`Bitwarden → VaultItem → KDBX → VaultItem → Bitwarden`
   - 有损字段必须在 `VaultCapabilities` 登记 + UI 提示，**禁止静默丢弃**
+- **「约定承载」实例：WiFi 条目（2026-12-09 定稿）**：不新增 `VaultItemType`，用 `VaultItemType.Login`
+  + marker `vaultix_wifi_meta`（JSON：auth/hidden/raw）承载 WiFi 专属语义。判据：Bitwarden 服务端
+  只有 5 种 cipher type码（1~5，无 WiFi），独立类型同步必类型不守恒；marker 走普通 customFields
+  ⇒ 双库零 Mapper 改动。字段映射 SSID→title / 密码→password / 企业身份→username / 其余→marker。
+  ⚠️ 内部 marker 字段必须对 UI 隐藏（表单 CustomFieldsEditor + 详情 CustomFieldsSection 都过滤），
+  且表单 WiFi 模式锁死类型选择（防 marker 语义错乱）。解析见 `WifiQrParser`，往返见 `WifiEntry`。
 - 对齐 Bitwarden **官方客户端实际行为**（非仅文档）：KDF salt 为 UTF-8 字符串；
   `encKeyValidation` 明文为 UUID（非 `"Bitwarden"`）；Vaultwarden 忽略 `sinceRevisionDate`
 - **DTO 有字段 ≠ 数据不丢**：新增/核对字段必须逐处确认 `toDomain` 读、`toRequest` 写、
@@ -120,6 +126,13 @@ Gradle 9.8.2 / AGP 9.5.0 / Kotlin 2.4.21 / KSP 2.3.13 / Hilt 2.60.1 / compileSdk
   **盖不上 preview 包**（用户只能卸载重装，数据 + Keystore 全丢，伪装成「指纹解锁被清除」）
 - **CI 的 non-blocking 步骤**（`Run unit tests (non-blocking)`）失败**不会**让 run 变红，
   但会留 annotation ⇒ **沉默的债**，需定期巡检
+- **CI 结论只认 API，不认网页文案**（2026-12-09 事故）：判定成败必须查
+  `GET /actions/runs/{id}/jobs` 的 `job.conclusion` 或 `GET /check-runs/{id}/annotations` 的
+  `annotation_level=failure`；**禁止**用网页 HTML 的 `aria-label="completed successfully"` 判断
+  —— 那是页面上其它 run 的状态，曾导致把 failure 误报为通过。
+- **detekt 全绿 ≠ 编译通过**：detekt 不做类型检查，Compose / 泛型 / 类型推断错误
+  只有 Android job 的 `Build Debug APK (build gate)` 能抓。有 Compose / 类型改动时，
+  **必须等 Android job 实测**再下结论；本地 sandbox（纯 JVM 单测）覆盖不到 Compose 编译。
 
 ## 7. 协作文件夹（均已入库，便于 AI 接力）
 

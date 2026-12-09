@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>扫码能力链：相册录入 / 条码条目 / WiFi 二维码 · 2026-12-09</title>
+<style>
+  :root { --ink:#1a1c20; --sub:#5f6672; --line:#e3e6ec; --bg:#f6f7f9; --card:#fff; --blue:#2f6fed; --warm:#e8622c; --good:#18864b; --purple:#7a4fbf; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; line-height:1.6; }
+  header { padding:24px 30px 16px; background:#fff; border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 6px; font-size:21px; }
+  header p { margin:0; color:var(--sub); font-size:13px; }
+  .wrap { max-width:1360px; margin:0 auto; padding:22px 20px 56px; }
+  .chain { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 20px; margin-bottom:20px; }
+  .chain h3 { margin:0 0 12px; font-size:14px; }
+  .steps { display:flex; align-items:stretch; gap:8px; flex-wrap:wrap; }
+  .step { flex:1 1 150px; background:#f7f8fa; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:150px; }
+  .step .n { font-size:10px; font-weight:700; color:var(--blue); }
+  .step b { display:block; font-size:13px; margin:3px 0; }
+  .step span { font-size:11px; color:var(--sub); }
+  .step.in { background:#eef4ff; border-color:#bfd4f7; }
+  .step.out { background:#e7f5ec; border-color:#9ecfae; }
+  .arrow { align-self:center; color:var(--sub); font-size:16px; }
+  .already { display:inline-block; font-size:10px; font-weight:700; padding:1px 7px; border-radius:99px; background:#e7f5ec; color:var(--good); margin-top:4px; }
+  .todo { display:inline-block; font-size:10px; font-weight:700; padding:1px 7px; border-radius:99px; background:#fdece5; color:var(--warm); margin-top:4px; }
+  .cols { display:flex; gap:16px; align-items:flex-start; overflow-x:auto; padding-bottom:10px; }
+  .plan { flex:0 0 420px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .plan.pick { border-color:#9ecfae; box-shadow:0 0 0 2px rgba(24,134,75,.10); }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:2px 9px; border-radius:99px; margin-bottom:8px; }
+  .tag.pick { background:#e7f5ec; color:var(--good); }
+  .tag.alt { background:#edf1f7; color:#48536a; }
+  .plan h2 { font-size:16px; margin:0 0 4px; }
+  .lead { font-size:12px; color:var(--sub); margin:0 0 12px; }
+  .phone { width:100%; min-height:330px; border:8px solid #23262c; border-radius:26px; background:#fbfcfd; overflow:hidden; font-size:11px; }
+  .bar { height:26px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 10px; gap:6px; color:var(--sub); }
+  .bar b { color:var(--ink); font-size:11px; }
+  .bar .right { margin-left:auto; }
+  .pad { padding:10px 12px; }
+  .label { color:var(--sub); font-size:10px; margin:0 0 6px; font-weight:600; }
+  .formcard { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chip { padding:5px 9px; border:1px solid #d8dce4; border-radius:99px; color:#6b7484; background:#f7f8fa; }
+  .chip.on { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:700; }
+  .chip.code { background:#f4effb; border-color:#cdb9e8; color:var(--purple); }
+  .chip.wifi { background:#f0f9f3; border-color:#a8d6b9; color:var(--good); }
+  .field { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed var(--line); }
+  .field:last-child { border-bottom:0; }
+  .field span:first-child { color:var(--sub); }
+  .viewfinder { height:150px; background:linear-gradient(135deg,#3a3f48,#22262d); border-radius:8px; position:relative; margin:8px 0; display:flex; align-items:center; justify-content:center; }
+  .frame { width:110px; height:110px; border:2px solid rgba(255,255,255,.75); border-radius:10px; }
+  .frame::after { content:"扫码框"; color:rgba(255,255,255,.6); font-size:10px; position:absolute; bottom:10px; left:0; right:0; text-align:center; }
+  .toolbar { display:flex; gap:8px; justify-content:center; }
+  .btn { background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 11px; color:var(--ink); }
+  .btn.pri { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .qrbox { width:130px; height:130px; margin:12px auto; background:repeating-conic-gradient(#1a1c20 0 25%, #fff 0 50%) 0 0/12px 12px; border:6px solid #fff; border-radius:6px; box-shadow:0 0 0 1px var(--line); }
+  .raw { font-family:monospace; font-size:9px; color:var(--sub); background:#f5f6f8; border-radius:5px; padding:5px 7px; word-break:break-all; margin-top:6px; }
+  .pros { margin-top:12px; font-size:12px; }
+  .pros div { padding:4px 0; border-top:1px solid var(--line); }
+  .pros b { color:var(--good); }
+  .pros em { color:var(--warm); font-style:normal; }
+  .note { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 20px; margin-top:20px; font-size:13px; }
+  .note h3 { margin:0 0 8px; font-size:14px; }
+  .note ul { margin:0; padding-left:20px; color:var(--sub); }
+  .note li { margin:5px 0; }
+  .warn { background:#fff5f2; border:1px solid #f0c8b8; border-radius:14px; padding:16px 20px; margin-top:16px; font-size:13px; }
+  .warn h3 { margin:0 0 8px; font-size:14px; color:var(--warm); }
+  .warn ul { margin:0; padding-left:20px; color:#7a4a35; }
+  code { background:#f0f2f6; padding:1px 5px; border-radius:4px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>三件事，一条链：扫码录入 → 结构化存储 → 展示分享</h1>
+  <p>2026-12-09 · 家底：ZXing 3.5.4 + CameraX 1.5.2 已在仓库，解码编码都现成，<b>不用引新依赖</b>。</p>
+</header>
+<div class="wrap">
+<div class="chain">
+  <h3>现有能力盘点（绿色 = 已有，橙色 = 要补）</h3>
+  <div class="steps">
+    <div class="step in"><div class="n">01 录入</div><b>摄像头扫码</b><span>CameraX + MultiFormatReader<br>已支持 QR / Code128 / EAN 等</span><span class="already">已有</span></div>
+    <div class="arrow">→</div>
+    <div class="step in"><div class="n">02 录入</div><b>相册选图扫码</b><span>GetContent → Bitmap<br>→ 自写 BitmapLuminanceSource</span><span class="todo">要补</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">03 解析</div><b>结构化解析</b><span>WIFI: / otpauth:// / 纯文本<br>按格式分流</span><span class="already">WiFi 读侧已有</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">04 存储</div><b>marker 承载</b><span>Login/SecureNote + customFields<br>不新增 VaultItemType</span><span class="already">WiFi 已验证</span></div>
+    <div class="arrow">→</div>
+    <div class="step out"><div class="n">05 展示</div><b>生成二维码/条码</b><span>QRCodeWriter / MultiFormatWriter<br>全屏 Dialog</span><span class="todo">要补</span></div>
+  </div>
+</div>
+
+<div class="cols">
+
+  <section class="plan pick">
+    <span class="tag pick">需求 1 · 推荐</span>
+    <h2>条码/二维码条目 = 一枚虚拟筹码</h2>
+    <p class="lead">形态跟 WiFi 完全同构：类型行加「条码/二维码」筹码，底层 SecureNote + marker（码制 + 内容），不新增类型码。</p>
+    <div class="phone">
+      <div class="bar"><b>新建条目</b><span class="right">9:41</span></div>
+      <div class="pad">
+        <div class="formcard">
+          <div class="label">类型（7 枚）</div>
+          <div class="chips">
+            <span class="chip">登录</span>
+            <span class="chip wifi">WiFi 网络</span>
+            <span class="chip code on">条码/二维码</span>
+            <span class="chip">身份信息</span>
+            <span class="chip">安全笔记</span>
+            <span class="chip">银行卡</span>
+            <span class="chip">SSH 密钥</span>
+          </div>
+          <div style="border-top:1px solid var(--line);margin:9px 0 7px"></div>
+          <div class="field"><span>名称</span><span>［超市会员卡］</span></div>
+          <div class="field"><span>码内容</span><span>［扫码自动填］</span></div>
+          <div class="field"><span>码制</span><span>［Code128 ▾］</span></div>
+          <div class="field"><span>录入</span><span>［摄像头］［相册］</span></div>
+        </div>
+        <div style="text-align:center;margin-top:10px;color:var(--purple)">扫出来是什么格式，就按什么格式存</div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 与 WiFi 同构，marker 方案已验证，双库零改动</div>
+      <div><b>✓</b> ZXing <code>MultiFormatReader</code> 已能解所有主流码制</div>
+      <div><b>✓</b> "其他二维码"自动覆盖（同一枚筹码，码制不同）</div>
+      <div><em>△</em> 类型筹码变 7 枚 —— 见下方排列影响</div>
+    </div>
+  </section>
+
+  <section class="plan pick">
+    <span class="tag pick">需求 2 · 推荐</span>
+    <h2>相册扫码：加在扫码页顶栏</h2>
+    <p class="lead">扫码页加一个「相册」按钮，选图后走同一个 ZXing 解码、同一个 onResult 回调 —— TOTP / WiFi / 条码三处一次性全支持。</p>
+    <div class="phone">
+      <div class="bar"><b>扫码</b><button class="btn">相册</button></div>
+      <div class="pad">
+        <div class="viewfinder"><div class="frame"></div></div>
+        <div class="toolbar">
+          <span class="btn pri">摄像头</span>
+          <span class="btn">从相册选图</span>
+        </div>
+        <div style="margin-top:12px;color:var(--sub);font-size:10px">选图 → Bitmap → 灰度 → ZXing 解码 → 回填</div>
+        <div class="raw">ZXing core 无 Android BitmapLuminanceSource，需自写灰度转换（约 20 行）</div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 一处改动，三个扫码入口全受益</div>
+      <div><b>✓</b> 不需相机权限也能扫截图</div>
+      <div><b>✓</b> 沿用现有 onResult，解析逻辑零改动</div>
+      <div><em>△</em> 自写 Bitmap→灰度转换需单测钉死</div>
+    </div>
+  </section>
+
+  <section class="plan pick">
+    <span class="tag pick">需求 3 · 推荐</span>
+    <h2>WiFi 条目一键展示二维码</h2>
+    <p class="lead">详情页 WiFi 区加「展示二维码」：把条目内容拼成标准 <code>WIFI:</code> 串 → QRCodeWriter 生成 → 全屏 Dialog，别人直接扫。</p>
+    <div class="phone">
+      <div class="bar"><b>分享 WiFi</b><span class="right">9:41</span></div>
+      <div class="pad">
+        <div class="qrbox"></div>
+        <div style="text-align:center;font-weight:600">Home-5G</div>
+        <div style="text-align:center;color:var(--sub);font-size:10px;margin-top:3px">扫码即可连接</div>
+        <div class="raw">WIFI:T:WPA;S:Home-5G;P:••••••••;H:false;;</div>
+        <div class="toolbar" style="margin-top:10px"><span class="btn">关闭</span></div>
+      </div>
+    </div>
+    <div class="pros">
+      <div><b>✓</b> 新增 <code>WifiQrParser.encode()</code> 与现有 parse() 对称，纯函数可单测</div>
+      <div><b>✓</b> 双向往返：扫别人的码存进来 ↔ 把自己的码亮给别人</div>
+      <div><b>✓</b> QRCodeWriter 已在依赖里，零新增依赖</div>
+      <div><em>△</em> 亮码 = 明文密码上屏，需防偷窥 / 禁截图</div>
+    </div>
+  </section>
+
+</div>
+
+<div class="note">
+  <h3>对你上一轮"要不要折叠"的影响</h3>
+  <ul>
+    <li>加了条码筹码后，类型行从 6 枚变 <b>7 枚</b>。这正是你担心的"后续变多"真的发生了。</li>
+    <li>但它仍是<b>封闭集合</b>（5 固定码 + WiFi + 条码 = 7），不是无限增长 ⇒ 仍不建议做通用折叠。</li>
+    <li>排列建议相应调整：7 枚用 <b>3 列 × 3 行</b> 比 2 列 × 4 行更紧凑（每列约 100dp，"安全笔记"4 字勉强放得下）；具体列数施工时按真机定。</li>
+    <li>三个需求共用同一条链，建议<b>作为一个批次施工</b>，而不是拆成三次 —— 否则"相册扫码"要改三遍。</li>
+  </ul>
+</div>
+
+<div class="warn">
+  <h3>安全侧必须处理的点（亮码 = 把密码画在屏幕上）</h3>
+  <ul>
+    <li>二维码 Dialog 打开时设 <code>FLAG_SECURE</code>（禁止系统截图 / 录屏），关闭时恢复 —— 与项目"剪贴板 30s + sensitive + 锁库清"同级。</li>
+    <li>不要常驻显示：点一次亮一次，切后台 / 锁库立即销毁 Bitmap 与字符串。</li>
+    <li>明文 <code>WIFI:</code> 串只在内存构造，不写日志、不落盘、不进剪贴板。</li>
+    <li>条码条目若存的是支付/会员码，同样按敏感数据处理；提供"隐藏内容"开关。</li>
+  </ul>
+</div>
+</div>
+</body>
+</html>

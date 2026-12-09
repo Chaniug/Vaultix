@@ -2,7 +2,61 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-03 · 评估 + 顶栏工程化）
+## 🔍 本轮（2026-12-03~09 · 评估 + 顶栏工程化 + A1/B7 + 发版 + 密码学审计 + AI口令威胁 + WiFi 条目 + 扫码链）
+
+- **WiFi 归属重构 + 扫码能力链（2026-12-09，已施工，待 CI / 真机验收）**：用户装了 WiFi 条目包后反馈
+  「WiFi 应是新建类型筹码里的一项，不是独立卡」，并追加相册扫码 / 条码条目 / WiFi 亮码三项。
+  按方案 A + A1（等宽网格）一次施工：
+  - **虚拟筹码**：`ui/common/FormTypeChoice.kt` sealed `Real/Wifi/Barcode`，显示项与存储类型解耦——
+    `VaultItemType` 仍 5 值不动；`selectedChoice()` 靠 `wifiEnabled`/`barcodeEnabled` 两 bool 让
+    `Real(Login)` 与 `Wifi` 互斥高亮；`toSelection()` 切真实类型自动清 marker。
+  - **类型行 7 枚**：`TypePicker` 改 2 列等宽（`weight(1f)` + 奇数补位），用户选 A1 不折叠；
+    封闭集合（5 固定 + WiFi + 条码）不构成"无限增长"，折叠会藏 WiFi 与诉求冲突。
+  - **入口收敛**：删 `AddActionSheet.AddWifiTile` / `MainShellScreen.runWifiAdd` / `ItemsScreen.initialWifi` 整链。
+  - **条码条目**：`core/model/BarcodeEntry.kt` — SecureNote + marker（`vaultix_barcode_meta`），
+    码内容走 `password`（遮蔽）、码制走 marker；双库零改动。
+  - **相册扫码**：`QrScannerContent` 加 `onResultWithFormat` 兼容回调（旧调用点零改动），
+    ZXing 回传码制名；一处改动让 TOTP/WiFi/条码三入口受益。
+  - **亮码**：`WifiQrParser.encode()`（与 parse 往返，纯函数单测）+ `QrCodeImage`（MultiFormatWriter）
+    + `CodeShareDialog`（FLAG_SECURE 防截图、关闭回收 bitmap）；WiFi 拼标准 `WIFI:` 串，条码按码制生成。
+  - **测试**：`FormTypeChoiceTest` 7 例 / `BarcodeEntryTest` 6 例 / `WifiQrParserTest` +3 例。
+    静态 5 门禁全绿；本机无 AGP 9.5.0 缓存，compile/detekt/test 交 CI。
+  - 真源：[`Docs/progress/wifi-type-chip-workorder.md`](../Docs/progress/wifi-type-chip-workorder.md) §7 +
+    `.ai/proposals/` 三份方案图。未合 rele、未发版。
+
+- **WiFi 网络条目（2026-12-09，已落地，main `4687706d`，CI 通过）**：用户问「新增条目能否加 WiFi 类型，可扫分享码也可手填」。
+  方案：**复用 Login 类型 + 特殊 marker**（`vaultix_wifi_meta`，JSON 载荷），**不新增 `VaultItemType`**
+  ——Bitwarden 服务端只有 5 种类型码，独立类型同步必不守恒；marker 走普通 customFields ⇒ 双库 Mapper 零改动。
+  字段映射：SSID→title、密码→password、企业身份→username、加密方式/隐藏网络→marker JSON。
+  - `core/common/WifiQrParser` 解析 `WIFI:T:WPA;S:…;P:…;H:…;;`（转义/开放/企业/异常降级，12 例）；
+    `core/model/WifiEntry` marker 读写往返（8 例）。本地 sandbox 同款 8 组全绿。
+  - 新建入口 `AddActionSheet` 加 WiFi 卡；表单 WiFi 专属字段 + 扫码回填（复用 `QrScannerHost`）；
+    详情 `WifiSection` + WiFi 徽标，marker 字段对用户隐藏。
+  - 门禁：加 `FormDialogHosts` 拆主函数行数过 detekt `LongMethod≤150`。
+  - 真源 [`SESSION-2026-12-09.md`](./SESSION-2026-12-09.md)。未合 rele、未发版。
+  - 待办：真机验证各厂商分享码；快捷筛选维度 / 列表图标 / 取消 WiFi 模式暂缓。
+
+- **AI 口令威胁评估（2026-12-05，只评估未施工）**：用户见「AI 攻破密码」消息担忧项目。
+  新闻核实：AI 没破 AES/RSA-2048/SHA-256（RSA-896 用 2048 卡/30 显卡年且不影响 2048；
+  AES 仅 7 轮缩减版+2^105 选择明文）；被放大的是**猜测人类口令**的效率，对随机串无效
+  （LLM Hit@10<1.5%，H200 破解不如 RTX5090）。真源 [`EVAL-AI口令威胁与防护面-2026-12-05.md`](./EVAL-AI口令威胁与防护面-2026-12-05.md)。
+  防护面：随机生成器(SecureRandom/16位四类) / 剪贴板30s+sensitive+锁库清 / PIN 6位+5次熔断 /
+  明文清零 **全部已做对**。唯一命中威胁的缺口：**本地库主密码零强度门槛**
+  （`AddKdbxViewModel.kt:301-306` 仅查非空+一致，`AddKdbxScreen` 无生成器入口）。
+  ⚠️ **陷阱**：禁止复用 `PasswordStrength.score()` 做门槛——它是字符多样性评分卡，
+  `P@ssw0rd1!` 高分却是 AI 首猜目标。建议 P1＝新建库页加「生成强主密码」(复用生成器/默认24位)
+  + 轻量弱口令提示(字典/键盘序列/纯数字/年份，只提示不拒绝)；P2＝补 NSC；HIBP/抗量子均不引入。
+  **均待拍板，合成 rele 前不加门禁**。过程见 [`SESSION-2026-12-05.md`](./SESSION-2026-12-05.md) §6。
+
+- **密码学栈审计（2026-12-05）**：用户给出通用加密风险标准，要求核对是否需要优化 / 增加加密方法。
+  结论写在 [`EVAL-密码学栈审计-2026-12-05.md`](./EVAL-密码学栈审计-2026-12-05.md)：
+  **7 类风险一类未命中，不增加任何新算法**（现已有 AES-256-CBC+HMAC / AES-256-GCM / ChaCha20 /
+  Argon2id+PBKDF2 / HMAC-SHA256 / ECDSA-P256，再加只扩大攻击面）。
+  真实发现只有 3 项，**均待用户拍板、本轮未施工**：P1 `network_security_config.xml` 缺失
+  （minSdk 26 的 8.0/8.1 仍允许明文，文档要求的代码不存在）；P2 `allowLegacyWithoutMac=true`
+  与文档"type 0 必须拒绝"冲突（源码有真机兼容理由，**要改文档不是改代码**）；
+  P2 KDBX Argon2 变体未进测试钉死（文档"仅 Argon2id" vs kotpass `Argon2.default()`）。
+  v0.13.15 已发布，本评估与其无关。过程见 [`SESSION-2026-12-05.md`](./SESSION-2026-12-05.md)。
 
 - 用户问「M3 有没有更好看的新 UI / 升级方案」→ 选「先评估版本迁移」。
   结论写在 [`EVAL-Material3-1.5.0-stable迁移评估-2026-12-03.md`](./EVAL-Material3-1.5.0-stable迁移评估-2026-12-03.md)：
@@ -44,9 +98,27 @@
   - 本地 detekt 10 模块 + typecheck 单测 6 模块全绿（data/kdbx 24 文件 / 290 例）。
   - Android CI `47351000272` **success**、docs CI `47351000259` **success**；
     preview 包 `Vaultix-5ca5f05.apk`（CI 自动产出，本地未出包）。
-  - `rele` 真值仍 `7a950a39`（= tag `v0.13.14`），**未动、未合、未发版**。
+  - 此后按用户要求发版：`main` 提交 `f0899446`，`rele-release` `--no-ff` 合并得 `99e862ce`，
+    推 `origin rele-release:rele` 触发 `v0.13.15`（run `47370474353` success）。详见上方发布块。
 
-## 🎉 最新正式版 v0.13.14（2026-12-02 发布）
+## 🎉 最新正式版 v0.13.15（2026-12-04 发布）
+
+- **发布结论（真实 run）**：用户「发一个 release 吧」。`VERSION` `0.13.14 → 0.13.15`，
+  手写 [`Docs/release-notes/v0.13.15.md`](../Docs/release-notes/v0.13.15.md)；
+  在 `main` 提交 `f0899446 release: 0.13.15`，切 `rele-release`（远端真值 `7a950a39`，
+  用 `ls-remote` 校正被 CDN 污染的 `origin/rele`）`--no-ff` 合并 `origin/main`
+  得 `99e862ce`，推 `origin rele-release:rele`。
+  `Android Stable Release` run `47370474353` **success**（耗时约 5 分钟）；
+  tag `v0.13.15` 与 `rele` 同指 `99e862ce`，Release **Latest**、非 prerelease / 非 draft。
+- **产物**：`Vaultix-v0.13.15.apk`（7,038,082 B）、`checksums-sha256.txt`；
+  APK SHA-256 `6fae3eec6c88c670ad1db89559f7f9a0ee6758afbb93c952b2087daf8266ef40`，
+  签名指纹 `7e6c8c073d0c1a3b8fd8acf6e5d070acd73fdaf2986ca717de27183f395c1fd8`
+  （**与 v0.13.14 一致，可覆盖安装**）。Release body 已带上人工更新说明 + 校验和 + 来源证明。
+- **发布内容** = A1 passkey BE/BS 写 `1/0` + B7 重复 UUID 写回门禁 + 顶栏工程化（零视觉变化）
+  + flaky 测试修复；**无 UI 可见变化、无数据格式变更**。详见 release notes。
+- **只推 `rele` 触发发布，文档回填仍只在 `main`**（不再推 `rele` ⇒ 不二次发版）。
+
+## 📦 上一正式版 v0.13.14（2026-12-02 发布，只读留痕）
 
 - **发布结论（真实 run）**：用户「设置中还有 bug / UI 需优化，排查修好后发一个 release，版本看着办」。
   `VERSION` `0.13.13 → 0.13.14`，手写 `Docs/release-notes/v0.13.14.md`，沿用等价纯 git：
