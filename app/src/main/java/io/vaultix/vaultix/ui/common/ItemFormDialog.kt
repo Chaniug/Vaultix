@@ -52,6 +52,9 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
@@ -1190,25 +1193,86 @@ private fun FolderPicker(
  *
  * @param choices 真实类型 + 两个虚拟筹码（见 [buildChoices]）。
  */
+/**
+ * 类型选择器（折叠式，2026-12-09 用户拍板）。
+ *
+ * 默认只显示**当前类型一行**（≈50dp）+「更换类型」按钮；点更换才弹底部面板展示全部 7 枚。
+ * 起因：7 枚 56dp 大卡片常驻占约 248dp，把密码字段顶到屏幕外，而新建密码时根本不需要动类型。
+ * 折叠后 WiFi / 条码仍在弹层里、且保留 B 方案大卡片与按下手感，入口没被藏掉。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TypePicker(
     choices: List<FormTypeChoice>,
     selected: FormTypeChoice,
     onSelect: (FormTypeChoice) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        choices.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                row.forEach { choice ->
-                    TypeChoiceCard(
-                        choice = choice,
-                        selected = choice == selected,
-                        onSelect = { onSelect(choice) },
-                        modifier = Modifier.weight(1f),
-                    )
+    var sheetOpen by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 当前类型：复用同一张卡片样式，但不可点（点它等于点「更换」，统一入口）。
+        TypeChoiceCard(
+            choice = selected,
+            selected = true,
+            onSelect = { sheetOpen = true },
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        OutlinedButton(onClick = { sheetOpen = true }) {
+            Text(stringResource(R.string.item_type_change))
+        }
+    }
+    if (sheetOpen) {
+        TypeChoiceSheet(
+            choices = choices,
+            selected = selected,
+            onSelect = { choice ->
+                sheetOpen = false
+                onSelect(choice)
+            },
+            onDismiss = { sheetOpen = false },
+        )
+    }
+}
+
+/** 类型选择弹层：全部筹码仍用 B 方案大卡片网格，选中即关闭。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TypeChoiceSheet(
+    choices: List<FormTypeChoice>,
+    selected: FormTypeChoice,
+    onSelect: (FormTypeChoice) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)
+                .padding(bottom = Spacing.xl),
+        ) {
+            SectionLabel(text = stringResource(R.string.item_field_type), icon = Icons.Filled.Category)
+            Spacer(Modifier.height(Spacing.md))
+            choices.chunked(2).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    row.forEach { choice ->
+                        TypeChoiceCard(
+                            choice = choice,
+                            selected = choice == selected,
+                            onSelect = { onSelect(choice) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                // 奇数枚时补一个空占位，保持最后一枚也是半宽而不是撑满。
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(Spacing.sm))
             }
         }
     }

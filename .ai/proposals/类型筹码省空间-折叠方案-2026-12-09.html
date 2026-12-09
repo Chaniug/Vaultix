@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix 类型筹码省空间方案 · 2026-12-09</title>
+<style>
+  :root{--bg:#f5f5f9;--card:#fff;--ink:#1a1c22;--sub:#6b6f7a;--brand:#5b4ce6;--brand-soft:#efedff;--line:#e3e4ec;--wifi:#0a8f6b;--shadow:0 6px 22px rgba(30,26,80,.10)}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:26px 18px 50px}
+  .wrap{max-width:1220px;margin:0 auto}h1{font-size:24px;margin:0 0 6px}.lead{color:var(--sub);font-size:13.5px;line-height:1.6;margin:0 0 24px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}.panel{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:18px}
+  .panel h2{font-size:16px;margin:0 0 4px}.badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--brand-soft);color:var(--brand)}
+  .badge.rec{background:#e6f7ef;color:var(--wifi)}.badge.warn{background:#fff1e6;color:#c2560a}
+  .desc{color:var(--sub);font-size:12px;line-height:1.55;margin:8px 0 14px;min-height:54px}
+  .phone{width:100%;max-width:300px;margin:0 auto;background:#fafaff;border:1px solid var(--line);border-radius:22px;padding:14px}
+  .field-label{font-size:11px;color:var(--sub);margin-bottom:7px;font-weight:600}
+  .chips{display:grid;gap:6px}.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}
+  .chip{display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--line);border-radius:11px;background:#fff;font-size:12px;font-weight:600;user-select:none;transition:transform .12s,background .12s,border-color .12s}
+  .chip:active{transform:scale(.94);background:var(--brand-soft);border-color:var(--brand)}
+  .chip.sel{background:var(--brand);border-color:var(--brand);color:#fff}
+  .h56{height:50px;flex-direction:column;font-size:11px}.h40{height:38px}.h44{height:42px;flex-direction:column;font-size:10.5px}
+  /* 折叠：一行当前类型 + 更换 */
+  .fold-row{display:flex;align-items:center;gap:8px}
+  .fold-cur{flex:1;height:50px;border-radius:12px;background:var(--brand);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:700;font-size:13px}
+  .fold-change{height:50px;padding:0 14px;border-radius:12px;border:1.5px solid var(--brand);color:var(--brand);background:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;cursor:pointer}
+  .fold-change:active{transform:scale(.94);background:var(--brand-soft)}
+  /* 横滑 */
+  .scrollrow{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}
+  .scrollrow .chip{flex:0 0 auto;min-width:72px;height:40px;flex-direction:column;font-size:10.5px}
+  /* 高度对比条 */
+  .bar{height:8px;border-radius:4px;background:var(--brand);margin-top:8px}
+  .bar.before{background:#e06060}.bar.after{background:var(--wifi)}
+  .htext{font-size:10.5px;color:var(--sub);margin-top:4px;text-align:right}
+  /* 额外：模拟下方字段是否露出 */
+  .below{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px;font-size:10.5px;color:var(--sub)}
+  .below .fld{height:26px;border:1px solid var(--line);border-radius:6px;margin-bottom:5px;display:flex;align-items:center;padding:0 8px;background:#fff}
+  .howto{background:#fff;border-radius:16px;padding:16px 20px;box-shadow:var(--shadow);margin-top:22px;font-size:12.5px;line-height:1.8;color:var(--sub)}
+  .howto b{color:var(--ink)}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+  <h1>类型筹码 · 省空间方案（解决"要滑很久才到密码字段"）</h1>
+  <p class="lead">现状：7 枚 56dp 大卡片 2 列 → 4 行 ≈ <b>248dp</b>，把密码字段顶到屏幕下面。
+   下面 4 个方案都保留按下反馈。<b>点任意卡片/按钮可体验按下效果。</b></p>
+  <div class="grid">
+    <!-- 现状 -->
+    <div class="panel"><h2>现状 · B 方案 <span class="badge warn">≈248dp</span></h2>
+      <p class="desc">2 列 × 4 行大卡片。好看，但占掉近 250dp，添加密码时要滑很多。</p>
+      <div class="phone"><div class="field-label">类型</div>
+        <div class="chips c2" id="now"></div>
+        <div class="bar before" style="width:100%"></div><div class="htext">4 行 × 56dp + 间距 ≈ 248dp</div>
+        <div class="below"><div class="fld">标题</div><div class="fld">用户名</div><div class="fld">密码 ↓ 要滑</div></div>
+      </div></div>
+    <!-- 折叠 推荐 -->
+    <div class="panel"><h2>折叠式 <span class="badge rec">推荐 · ≈50dp</span></h2>
+      <p class="desc">默认只显示<b>当前类型</b>一行（带图标），点「更换类型」弹出底部面板选全部 7 枚（仍是漂亮的大卡片+按下反馈）。日常添加密码省下约 200dp，密码字段直接露出来。</p>
+      <div class="phone"><div class="field-label">类型</div>
+        <div class="fold-row"><div class="fold-cur">🔑 登录</div><div class="fold-change" onclick="this.style.transform='scale(.94)'">更换 ▾</div></div>
+        <div style="margin-top:8px;font-size:10.5px;color:var(--sub);background:var(--brand-soft);border-radius:8px;padding:6px 8px">点「更换」→ 底部弹出 7 枚大卡片（同 B 方案）</div>
+        <div class="bar after" style="width:20%"></div><div class="htext">1 行 × 50dp ≈ 50dp</div>
+        <div class="below"><div class="fld">标题</div><div class="fld">用户名</div><div class="fld">密码 ✓ 直接可见</div></div>
+      </div></div>
+    <!-- 横滑 -->
+    <div class="panel"><h2>单行横滑 chips <span class="badge">≈40dp</span></h2>
+      <p class="desc">7 枚排成一行可左右滑动，最省高度。缺点是后面的类型（SSH、条码）要滑才看到——曾因"藏入口"被反馈过，故不推荐。</p>
+      <div class="phone"><div class="field-label">类型</div>
+        <div class="scrollrow" id="scroll"></div>
+        <div class="bar after" style="width:16%"></div><div class="htext">1 行 × 40dp ≈ 40dp</div>
+        <div class="below"><div class="fld">标题</div><div class="fld">用户名</div><div class="fld">密码 ✓ 直接可见</div></div>
+      </div></div>
+    <!-- 3列紧凑 -->
+    <div class="panel"><h2>3 列紧凑卡片 <span class="badge">≈140dp</span></h2>
+      <p class="desc">保持图标卡片但改 3 列、高 42dp，7 枚排 3 行。省一半高度且全部可见，是"不想折叠"时的折中。</p>
+      <div class="phone"><div class="field-label">类型</div>
+        <div class="chips c3" id="three"></div>
+        <div class="bar" style="width:56%"></div><div class="htext">3 行 × 42dp + 间距 ≈ 140dp</div>
+        <div class="below"><div class="fld">标题</div><div class="fld">用户名</div><div class="fld">密码 ✓ 基本可见</div></div>
+      </div></div>
+  </div>
+  <div class="howto">
+    <b>我的建议：折叠式。</b>它同时满足三点：① 默认只占一行，密码字段直接露出；② WiFi / 条码没有被藏掉——点「更换」在弹层里都在，且保持你选的 B 方案大卡片和按下手感；③ 只在"确实要换类型"时才展开，符合添加密码时根本不需要碰类型的真实场景。<br>
+    <b>取舍：</b>换类型时多点一次（打开弹层）。但新建密码是高频、换类型是低频，这个交换很划算。
+    若你不想要这次点击，选「3 列紧凑卡片」——不折叠、全可见、省一半高度。
+  </div>
+</div>
+<script>
+const items=[["登录","🔑"],["WiFi","📶"],["安全笔记","📝"],["身份信息","👤"],["银行卡","💳"],["SSH 密钥","⌨️"],["条码/二维码","▦"]];
+function fill(id,sel){const h=document.getElementById(id);h.innerHTML="";items.forEach((it,i)=>{const c=document.createElement("div");c.className="chip"+(i===sel?" sel":"");c.innerHTML=`<span>${it[1]}</span><span style="font-size:11px">${it[0]}</span>`;
+c.style.cssText+="display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;background:"+(i===sel?"#5b4ba8":"#eeecf6")+";color:"+(i===sel?"#fff":"#333")+";transition:transform .08s;";
+c.addEventListener("pointerdown",()=>c.style.transform="scale(.94)");["pointerup","pointerleave","pointercancel"].forEach(e=>c.addEventListener(e,()=>c.style.transform="scale(1)"));h.appendChild(c);});}
+fill("now",0);fill("scroll",0);fill("three",0);
+document.querySelectorAll("#now .chip, #three .chip").forEach(c=>c.style.minHeight="52px");
+document.querySelectorAll("#scroll .chip").forEach(c=>{c.style.minWidth="68px";c.style.minHeight="38px";c.style.flex="0 0 auto";});
+</script></body></html>
