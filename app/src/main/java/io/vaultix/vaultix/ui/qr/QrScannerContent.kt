@@ -2,6 +2,7 @@ package io.vaultix.vaultix.ui.qr
 
 import android.content.pm.PackageManager
 import android.Manifest
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -16,8 +17,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +57,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import io.vaultix.vaultix.ui.theme.Spacing
+import io.vaultix.vaultix.ui.theme.UiSize
 
 /**
  * 二维码扫描内容（用于录入 TOTP 的 `otpauth://` 二维码）。
@@ -81,6 +88,22 @@ fun QrScannerContent(
         contract = ActivityResultContracts.RequestPermission(),
     ) { isGranted -> permissionGranted = isGranted }
 
+    // 相册 / 文件选图（GetContent 覆盖相册与文档选择器），与相机权限无关。
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val result = GalleryQrDecoder.decode(context, uri)
+        if (result != null) {
+            onResult(result.text)
+            onResultWithFormat?.invoke(result.text, result.barcodeFormat.name)
+            onBack()
+        } else {
+            Toast.makeText(context, R.string.qr_gallery_no_code, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val pickFromGallery = { galleryLauncher.launch("image/*") }
+
     LaunchedEffect(Unit) {
         if (!permissionGranted) launcher.launch(Manifest.permission.CAMERA)
     }
@@ -88,10 +111,11 @@ fun QrScannerContent(
     Box(modifier = modifier.fillMaxSize()) {
         if (permissionGranted) {
             CameraPreview(onResult = onResult, onResultWithFormat = onResultWithFormat)
-            ScannerTopBar(onBack = onBack)
+            ScannerTopBar(onBack = onBack, onPickGallery = pickFromGallery)
         } else {
             PermissionRationale(
                 onRequest = { launcher.launch(Manifest.permission.CAMERA) },
+                onPickGallery = pickFromGallery,
                 onBack = onBack,
             )
         }
@@ -99,9 +123,12 @@ fun QrScannerContent(
 }
 
 @Composable
-private fun ScannerTopBar(onBack: () -> Unit) {
+private fun ScannerTopBar(onBack: () -> Unit, onPickGallery: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
-        Box(modifier = Modifier.fillMaxWidth().padding(Spacing.sm)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
@@ -111,14 +138,24 @@ private fun ScannerTopBar(onBack: () -> Unit) {
             Text(
                 text = stringResource(R.string.qr_scan_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.weight(1f).padding(horizontal = Spacing.sm),
             )
+            IconButton(onClick = onPickGallery) {
+                Icon(
+                    Icons.Filled.Image,
+                    contentDescription = stringResource(R.string.qr_pick_gallery),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun PermissionRationale(onRequest: () -> Unit, onBack: () -> Unit) {
+private fun PermissionRationale(
+    onRequest: () -> Unit,
+    onPickGallery: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     Column(
         modifier = Modifier
@@ -139,6 +176,16 @@ private fun PermissionRationale(onRequest: () -> Unit, onBack: () -> Unit) {
         )
         Button(onClick = onRequest, modifier = Modifier.padding(top = Spacing.xl)) {
             Text(stringResource(R.string.qr_grant_permission))
+        }
+        // 无相机权限也能扫码：从相册 / 文件选图，不需要 CAMERA 权限。
+        TextButton(onClick = onPickGallery, modifier = Modifier.padding(top = Spacing.sm)) {
+            Icon(
+                Icons.Filled.Image,
+                contentDescription = null,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            Text(stringResource(R.string.qr_pick_gallery))
         }
         // ⚠️ 2026-09-18 补：**权限被「拒绝且不再询问」之后，应用内再 `launch` 是不弹框的**
         // （系统直接回调 false）。此时上面那个「授予权限」按钮点了毫无反应，用户被卡死在

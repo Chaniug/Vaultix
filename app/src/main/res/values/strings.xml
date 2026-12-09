@@ -1315,6 +1315,8 @@
     <string name="gen_use">使用</string>
     <string name="gen_regenerate">重新生成</string>
     <string name="qr_scan_title">扫描二维码</string>
+    <string name="qr_pick_gallery">从相册 / 文件选图</string>
+    <string name="qr_gallery_no_code">图片里没识别到二维码或条码</string>
     <string name="qr_camera_permission_title">需要相机权限</string>
     <string name="qr_camera_permission_body">扫描二维码需要相机权限。Vaultix 只在本地识别画面内容，不会拍照、不会保存或上传任何图像。</string>
     <string name="qr_grant_permission">授予权限</string>
