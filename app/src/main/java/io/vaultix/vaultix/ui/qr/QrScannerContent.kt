@@ -5,17 +5,21 @@ import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
@@ -24,7 +28,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +49,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -104,14 +115,43 @@ fun QrScannerContent(
     }
     val pickFromGallery = { galleryLauncher.launch("image/*") }
 
-    LaunchedEffect(Unit) {
-        if (!permissionGranted) launcher.launch(Manifest.permission.CAMERA)
+    // 2026-12-09：入口前置。先让用户选「相机扫 / 相册选」，避免相机页里的小图标看不见。
+    // 只有选了相机才申请权限、才拉起预览；选相册与权限无关。
+    var useCamera by remember { mutableStateOf(false) }
+    LaunchedEffect(useCamera) {
+        if (useCamera && !permissionGranted) launcher.launch(Manifest.permission.CAMERA)
+    }
+
+    // 闪光灯：camera 由预览绑定成功后回填；torchOn 切换时下发到 CameraControl。
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var torchOn by remember { mutableStateOf(false) }
+    LaunchedEffect(camera, torchOn) {
+        runCatching { camera?.cameraControl?.enableTorch(torchOn) }
+    }
+    DisposableEffect(Unit) {
+        onDispose { runCatching { camera?.cameraControl?.enableTorch(false) } }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (permissionGranted) {
-            CameraPreview(onResult = onResult, onResultWithFormat = onResultWithFormat)
-            ScannerTopBar(onBack = onBack, onPickGallery = pickFromGallery)
+        if (!useCamera) {
+            SourcePicker(
+                onCamera = { useCamera = true },
+                onGallery = pickFromGallery,
+                onBack = onBack,
+            )
+        } else if (permissionGranted) {
+            CameraPreview(
+                onResult = onResult,
+                onResultWithFormat = onResultWithFormat,
+                onCameraReady = { camera = it },
+            )
+            ScannerTopBar(
+                onBack = onBack,
+                onPickGallery = pickFromGallery,
+                camera = camera,
+                torchOn = torchOn,
+                onToggleTorch = { torchOn = !torchOn },
+            )
         } else {
             PermissionRationale(
                 onRequest = { launcher.launch(Manifest.permission.CAMERA) },
@@ -122,8 +162,95 @@ fun QrScannerContent(
     }
 }
 
+/**
+ * 扫码来源选择页：两个大卡片按钮，入口绝对可见。
+ *
+ * 背景（2026-12-09 真机反馈）：此前把相册入口做成扫码页顶栏的小图标，用户装包后
+ 「依然没看到」。改成进扫码先选来源，两个大按钮各自带图标 + 说明，不再藏入口。
+ */
 @Composable
-private fun ScannerTopBar(onBack: () -> Unit, onPickGallery: () -> Unit) {
+private fun SourcePicker(
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(Spacing.xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.qr_source_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Spacer(Modifier.height(Spacing.xl))
+            SourceCard(
+                icon = Icons.Filled.QrCodeScanner,
+                label = stringResource(R.string.qr_source_camera),
+                hint = stringResource(R.string.qr_source_camera_hint),
+                onClick = onCamera,
+            )
+            Spacer(Modifier.height(Spacing.md))
+            SourceCard(
+                icon = Icons.Filled.Image,
+                label = stringResource(R.string.qr_source_gallery),
+                hint = stringResource(R.string.qr_source_gallery_hint),
+                onClick = onGallery,
+            )
+            Spacer(Modifier.height(Spacing.xl))
+            TextButton(onClick = onBack) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    }
+}
+
+/** 来源选择大卡片：图标 + 主标题 + 一行说明，整卡可点。 */
+@Composable
+private fun SourceCard(
+    icon: ImageVector,
+    label: String,
+    hint: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(Modifier.width(Spacing.lg))
+            Column {
+                Text(text = label, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScannerTopBar(
+    onBack: () -> Unit,
+    onPickGallery: () -> Unit,
+    camera: Camera?,
+    torchOn: Boolean,
+    onToggleTorch: () -> Unit,
+) {
     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
@@ -140,6 +267,22 @@ private fun ScannerTopBar(onBack: () -> Unit, onPickGallery: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).padding(horizontal = Spacing.sm),
             )
+            // 闪光灯只在设备真有闪光灯时显示（camera 还没就绪时先隐藏，就绪后自然出现）。
+            if (camera?.cameraInfo?.hasFlashUnit() == true) {
+                IconButton(onClick = onToggleTorch) {
+                    Icon(
+                        imageVector = if (torchOn) Icons.Filled.FlashlightOff else Icons.Filled.FlashlightOn,
+                        contentDescription = stringResource(
+                            if (torchOn) R.string.qr_torch_off else R.string.qr_torch_on,
+                        ),
+                        tint = if (torchOn) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+            }
             IconButton(onClick = onPickGallery) {
                 Icon(
                     Icons.Filled.Image,
@@ -210,6 +353,7 @@ private fun PermissionRationale(
 private fun CameraPreview(
     onResult: (String) -> Unit,
     onResultWithFormat: ((String, String) -> Unit)?,
+    onCameraReady: (Camera?) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -230,17 +374,19 @@ private fun CameraPreview(
                     .also { it.setAnalyzer(analyzerExecutor, QrAnalyzer(onResult, onResultWithFormat)) }
                 runCatching {
                     provider.unbindAll()
-                    provider.bindToLifecycle(
+                    val camera = provider.bindToLifecycle(
                         lifecycleOwner,
                         CameraSelector.DEFAULT_BACK_CAMERA,
                         preview,
                         analysis,
                     )
+                    onCameraReady(camera)
                 }
             },
             ContextCompat.getMainExecutor(context),
         )
         onDispose {
+            onCameraReady(null)
             runCatching { future.get().unbindAll() }
             analyzerExecutor.shutdown()
         }

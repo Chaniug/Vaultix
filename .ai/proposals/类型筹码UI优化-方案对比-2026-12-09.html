@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix 类型筹码 UI 优化方案对比 · 2026-12-09</title>
+<style>
+  :root{
+    --bg:#f5f5f9; --card:#fff; --ink:#1a1c22; --sub:#6b6f7a;
+    --brand:#5b4ce6; --brand-soft:#efedff; --brand-press:#4738cf;
+    --line:#e3e4ec; --wifi:#0a8f6b; --barcode:#c2560a;
+    --shadow:0 6px 22px rgba(30,26,80,.10);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:32px 20px 60px}
+  .wrap{max-width:1200px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px}
+  .lead{color:var(--sub);font-size:14px;margin:0 0 28px;line-height:1.6}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
+  .panel{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:22px;position:relative}
+  .panel h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand)}
+  .badge.rec{background:#e6f7ef;color:var(--wifi)}
+  .desc{color:var(--sub);font-size:12.5px;line-height:1.6;margin:8px 0 18px;min-height:60px}
+  .phone{width:100%;max-width:320px;margin:0 auto;background:#fafaff;border:1px solid var(--line);
+    border-radius:26px;padding:18px 16px}
+  .field-label{font-size:12px;color:var(--sub);margin-bottom:10px;font-weight:600}
+  /* 通用 chip */
+  .chip{display:flex;align-items:center;justify-content:center;gap:7px;
+    border:1.5px solid var(--line);border-radius:14px;background:#fff;color:#3a3d47;
+    font-size:13.5px;font-weight:600;user-select:none;cursor:pointer;
+    transition:transform .12s cubic-bezier(.2,.8,.3,1),background .12s,border-color .12s,color .12s,box-shadow .12s;
+    -webkit-tap-highlight-color:transparent}
+  .chip:active,.chip.press{transform:scale(.94);background:var(--brand-soft);
+    border-color:var(--brand);color:var(--brand-press);box-shadow:inset 0 0 0 1px var(--brand)}
+  .chip.sel{background:var(--brand);border-color:var(--brand);color:#fff;
+    box-shadow:0 3px 10px rgba(91,76,230,.28)}
+  .chip.sel:active,.chip.sel.press{background:var(--brand-press);transform:scale(.94)}
+  .chip .ic{font-size:15px;line-height:1}
+  /* A 现状微调：2列 均分 高40 */
+  .gA{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .gA .chip{height:40px}
+  /* B 带图标卡片：2列 高56 */
+  .gB{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .gB .chip{height:56px;flex-direction:column;gap:3px;font-size:12.5px}
+  .gB .chip .ic{font-size:18px}
+  /* C 三列紧凑：3列 高46 */
+  .gC{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .gC .chip{height:46px;font-size:12px;flex-direction:column;gap:2px}
+  .gC .chip .ic{font-size:16px}
+  /* D 分组：真实5 + 虚拟2 */
+  .gD{display:flex;flex-direction:column;gap:10px}
+  .gD .grp{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .gD .grp.two{grid-template-columns:1fr 1fr}
+  .gD .chip{height:42px}
+  .gD .sep{font-size:11px;color:var(--sub);letter-spacing:.5px;font-weight:700;
+    padding-left:2px;display:flex;align-items:center;gap:6px}
+  .gD .sep::before{content:"";width:14px;height:1.5px;background:var(--line)}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .dot.w{background:var(--wifi)} .dot.b{background:var(--barcode)}
+  .tip{font-size:11px;color:var(--sub);margin-top:12px;text-align:center}
+  .howto{background:#fff;border-radius:16px;padding:18px 22px;box-shadow:var(--shadow);margin-top:26px;font-size:13px;line-height:1.8;color:var(--sub)}
+  .howto b{color:var(--ink)}
+  kbd{background:var(--brand-soft);color:var(--brand);padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>类型筹码 UI 优化 · 方案对比</h1>
+  <p class="lead">当前 7 枚：登录 / WiFi / 安全笔记 / 身份信息 / 银行卡 / SSH 密钥 / 条码二维码。
+   下面 4 个方案都带<b>按下反馈</b>（手指按下时缩放 + 变色）。<b>点任意筹码可体验按下动效</b>（按住不放看效果）。
+   选中态是深紫色，按下瞬间会更深并缩小。</p>
+
+  <div class="grid">
+    <!-- A -->
+    <div class="panel">
+      <h2>A · 现状微调 <span class="badge">最小改动</span></h2>
+      <p class="desc">保留 2 列等宽，把 chip 加高到 40dp、圆角加大、字号提到 13.5。<br>按下：缩小 6% + 紫色底 + 紫边。改动最小、最稳。</p>
+      <div class="phone">
+        <div class="field-label">类型</div>
+        <div class="gA" id="gA"></div>
+        <div class="tip">2 列 × 4 行（末行 1 枚占半宽）</div>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="panel">
+      <h2>B · 带图标卡片 <span class="badge rec">推荐</span></h2>
+      <p class="desc">2 列大卡片（56dp），每枚上方一枚线性图标、下方文字。图标让「WiFi / 条码 / SSH」一眼可辨，视觉最丰富。按下：缩小 6% + 变色。</p>
+      <div class="phone">
+        <div class="field-label">类型</div>
+        <div class="gB" id="gB"></div>
+        <div class="tip">2 列 × 4 行 · 图标 + 文字</div>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="panel">
+      <h2>C · 三列紧凑网格</h2>
+      <p class="desc">3 列排成 3+3+1，占用垂直空间最少（3 行）。单枚更窄，长文字如「身份信息」「条码/二维码」会换行或缩字。按下同上。</p>
+      <div class="phone">
+        <div class="field-label">类型</div>
+        <div class="gC" id="gC"></div>
+        <div class="tip">3 列 × 3 行 · 最省空间</div>
+      </div>
+    </div>
+
+    <!-- D -->
+    <div class="panel">
+      <h2>D · 语义分组</h2>
+      <p class="desc">5 个真实类型一组，WiFi / 条码作为「快捷形态」单独一组并带色点。语义最清晰，但多一个小标题、略占空间。按下同上。</p>
+      <div class="phone">
+        <div class="field-label">类型</div>
+        <div class="gD">
+          <div class="grp" id="gD1"></div>
+          <div class="sep">快捷形态</div>
+          <div class="grp two" id="gD2"></div>
+        </div>
+        <div class="tip">真实类型 + 虚拟形态 分两层</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="howto">
+    <b>如何体验：</b>在每个方案里<b>按住</b>任意筹码不放，会看到缩小 + 变色的按下反馈（模拟真机压感）。
+    选中态（深紫）按下会更深。<br>
+    <b>我的建议：</b>方案 <b>B</b> —— 7 枚筹码带图标后辨识度最高，56dp 大卡片点击热区充足，按下动效明显，最贴合你说的「美观 + 有按下的感觉」。
+    若你更在意省空间选 C，在意语义清晰选 D。<br>
+    <b>动了什么：</b>只改 <kbd>TypePicker</kbd> 的排版与 chip 样式 + 一个按下动效（<kbd>graphicsLayer scale</kbd>），
+    数据结构 / 存储 / 同步一行不碰。
+  </div>
+</div>
+
+<script>
+const items=[
+  {n:"登录",i:"🔑",k:"login"},
+  {n:"WiFi",i:"📶",k:"wifi"},
+  {n:"安全笔记",i:"📝",k:"note"},
+  {n:"身份信息",i:"👤",k:"id"},
+  {n:"银行卡",i:"💳",k:"card"},
+  {n:"SSH 密钥",i:"⌨️",k:"ssh"},
+  {n:"条码/二维码",i:"▦",k:"barcode"},
+];
+function make(host,selKey,compact){
+  host.innerHTML="";
+  items.forEach(it=>{
+    const c=document.createElement("div");
+    c.className="chip"+(it.k===selKey?" sel":"");
+    if(compact) c.innerHTML=`<span class="ic">${it.i}</span><span>${it.n}</span>`;
+    else c.innerHTML=`<span class="ic">${it.i}</span><span>${it.n}</span>`;
+    c.addEventListener("pointerdown",()=>c.classList.add("press"));
+    ["pointerup","pointerleave","pointercancel"].forEach(e=>c.addEventListener(e,()=>c.classList.remove("press")));
+    c.addEventListener("click",()=>{
+      host.querySelectorAll(".chip").forEach(x=>x.classList.remove("sel"));
+      c.classList.add("sel");
+    });
+    host.appendChild(c);
+  });
+}
+make(document.getElementById("gA"),"wifi",false);
+make(document.getElementById("gB"),"wifi",true);
+make(document.getElementById("gC"),"wifi",true);
+make(document.getElementById("gD1"),"login",false);
+// D 组只放 5 个真实类型
+const d1=document.getElementById("gD1");d1.innerHTML="";
+["login","note","id","card","ssh"].forEach(k=>{
+  const it=items.find(x=>x.k===k);const c=document.createElement("div");
+  c.className="chip"+(k==="login"?" sel":"");c.innerHTML=`<span class="ic">${it.i}</span><span>${it.n}</span>`;
+  c.addEventListener("pointerdown",()=>c.classList.add("press"));
+  ["pointerup","pointerleave","pointercancel"].forEach(e=>c.addEventListener(e,()=>c.classList.remove("press")));
+  c.addEventListener("click",()=>{d1.querySelectorAll(".chip").forEach(x=>x.classList.remove("sel"));c.classList.add("sel")});
+  d1.appendChild(c);
+});
+const d2=document.getElementById("gD2");d2.innerHTML="";
+["wifi","barcode"].forEach(k=>{
+  const it=items.find(x=>x.k===k);const c=document.createElement("div");
+  c.className="chip";c.innerHTML=`<span class="ic">${it.i}</span><span>${it.n}</span>`;
+  c.addEventListener("pointerdown",()=>c.classList.add("press"));
+  ["pointerup","pointerleave","pointercancel"].forEach(e=>c.addEventListener(e,()=>c.classList.remove("press")));
+  c.addEventListener("click",()=>{d2.querySelectorAll(".chip").forEach(x=>x.classList.remove("sel"));c.classList.add("sel")});
+  d2.appendChild(c);
+});
+</script>
+</body>
+</html>

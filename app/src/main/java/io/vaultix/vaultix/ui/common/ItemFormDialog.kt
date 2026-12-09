@@ -1,6 +1,7 @@
 package io.vaultix.vaultix.ui.common
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +50,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +75,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -1193,14 +1196,14 @@ private fun TypePicker(
     selected: FormTypeChoice,
     onSelect: (FormTypeChoice) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         choices.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 row.forEach { choice ->
-                    FilterChip(
+                    TypeChoiceCard(
+                        choice = choice,
                         selected = choice == selected,
-                        onClick = { onSelect(choice) },
-                        label = { Text(stringResource(choice.labelRes())) },
+                        onSelect = { onSelect(choice) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -1209,6 +1212,82 @@ private fun TypePicker(
             }
         }
     }
+}
+
+/**
+ * 类型筹码卡片（方案 B，2026-12-09 用户拍板）：图标在上、文字在下，56dp 高大卡片。
+ *
+ * 按下反馈：手指按下 → 卡片缩小到 0.94 + 底色变主色浅调 + 边框变主色；抬起即选中。
+ * 用 [detectTapGestures] 的 onPress + tryAwaitRelease 实现「按下立刻有反馈」，
+ * 而不是等抬起才变色——后者在系统里手感是"迟钝"。
+ */
+@Composable
+private fun TypeChoiceCard(
+    choice: FormTypeChoice,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var pressed by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    val container = when {
+        selected -> scheme.primary
+        pressed -> scheme.primaryContainer
+        else -> scheme.surfaceVariant
+    }
+    val content = if (selected) scheme.onPrimary else scheme.onSurface
+    Card(
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .graphicsLayer {
+                val scale = if (pressed) 0.94f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        val released = tryAwaitRelease()
+                        pressed = false
+                        if (released) onSelect()
+                    },
+                )
+            },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm, horizontal = Spacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = choiceIcon(choice),
+                contentDescription = null,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(choice.labelRes()),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 类型筹码 → 图标（与详情页 / 表单分区保持同一套语义）。 */
+private fun choiceIcon(choice: FormTypeChoice): ImageVector = when (choice) {
+    is FormTypeChoice.Real -> when (choice.type) {
+        VaultItemType.Login -> Icons.Filled.Key
+        VaultItemType.SecureNote -> Icons.Filled.Notes
+        VaultItemType.Card -> Icons.Filled.CreditCard
+        VaultItemType.Identity -> Icons.Filled.Person
+        VaultItemType.SshKey -> Icons.Filled.Language
+    }
+    FormTypeChoice.Wifi -> Icons.Filled.Wifi
+    FormTypeChoice.Barcode -> Icons.Filled.QrCode2
 }
 
 /**

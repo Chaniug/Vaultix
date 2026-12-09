@@ -1317,6 +1317,13 @@
     <string name="qr_scan_title">扫描二维码</string>
     <string name="qr_pick_gallery">从相册 / 文件选图</string>
     <string name="qr_gallery_no_code">图片里没识别到二维码或条码</string>
+    <string name="qr_source_title">选择扫码方式</string>
+    <string name="qr_source_camera">相机扫描</string>
+    <string name="qr_source_camera_hint">打开相机对准二维码 / 条形码，暗处可开闪光灯</string>
+    <string name="qr_source_gallery">从相册 / 文件选取</string>
+    <string name="qr_source_gallery_hint">选择已保存的二维码 / 条形码图片</string>
+    <string name="qr_torch_on">打开闪光灯</string>
+    <string name="qr_torch_off">关闭闪光灯</string>
     <string name="qr_camera_permission_title">需要相机权限</string>
     <string name="qr_camera_permission_body">扫描二维码需要相机权限。Vaultix 只在本地识别画面内容，不会拍照、不会保存或上传任何图像。</string>
     <string name="qr_grant_permission">授予权限</string>
