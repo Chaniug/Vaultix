@@ -147,4 +147,9 @@ FormTypeChoice
 
 **门禁**：静态 5 项（orphan strings / import packages / production safety / ui hardcoded text / compile smells）全绿；
 本机无 AGP 9.5.0 缓存无法本地编译/detekt（已知环境限制），compile/detekt/test 交 CI 分开单跑。
-**待办**：CI 绿灯 + 用户真机验收 7 条可见行为（静态绿灯不替代真机）。
+**CI 结论（2026-12-09）**：三轮修正后 `Android CI (Debug)` **48280251442 success**
+（sandbox 单测 3m50s / lint+detekt+编译+打包 5m6s，两 job 全绿），`AI docs consistency` success；
+Preview `v0.13.15-dev-a45cdff`（`Vaultix-a45cdff.apk` 37.8 MB，签名指纹 7e6c8c07… 与历史一致）。
+两轮修红：① detekt 三项（LongMethod / MaxLineLength / MagicNumber）；② 编译九项
+（Icons.Filled.Barcode 不存在 → QrCode2、ColumnScope 接收者缺失、remember import、Bitmap? 类型）。
+**待办**：用户真机验收 7 条可见行为（静态绿灯不替代真机）。未推 rele、未发正式版。
