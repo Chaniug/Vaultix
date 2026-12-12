@@ -12,7 +12,11 @@
   远端 rele 真值用 SSH `ls-remote` 校正（`63a8fdc1`=tag v0.13.16），
   `rele-release` 重置到真值后 `--no-ff` 合并 `origin/main` 得 merge commit `44974fda`，
   推 `origin rele-release:rele` 触发 `Android Stable Release` run `48989468020`
-  → **结论待 §SESSION §8.2 回填（只认 API conclusion）**。
+  → **success（API conclusion 实证）**：`Build & Publish Stable Release` = success。
+  tag `v0.13.17` 指向 `44974fda`，Release **Latest** / 非 prerelease / 非 draft；
+  资产 `Vaultix-v0.13.17.apk`(7,122,330 B) + `checksums-sha256.txt`，
+  APK SHA-256 `5e1782116ced6ab55fab3770124b5b58c9ff0ba1a83c23135ec5a9c8ba365e4e`，
+  发布页 https://github.com/Chaniug/Vaultix/releases/tag/v0.13.17。
   ⚠️ 文档回填**只在 main**，不再推 rele（避免二次发版）。
 
 ## 🗂 历史（2026-12-12 · 解锁页脏背景整改 A · main `c06977a3`）
