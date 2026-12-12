@@ -257,7 +257,7 @@ class ViewUnlockScopeTest {
      * 系统侧终止不算 —— 那次会重新自动弹认证，若也聚焦密码框，键盘会挤住下一次弹窗。
      */
     @Test
-    fun `用户主动取消生物识别_焦点移交计数递增`() {
+    fun `用户主动取消生物识别_焦点移交计数递增`() = runTest {
         val vm = viewLockedViewModel(mockk(relaxed = true))
         advanceUntilIdle()
         val before = vm.state.value.biometricCancelTick
@@ -269,7 +269,7 @@ class ViewUnlockScopeTest {
     }
 
     @Test
-    fun `系统侧终止生物识别_焦点移交计数不变`() {
+    fun `系统侧终止生物识别_焦点移交计数不变`() = runTest {
         val vm = viewLockedViewModel(mockk(relaxed = true))
         advanceUntilIdle()
         val before = vm.state.value.biometricCancelTick
