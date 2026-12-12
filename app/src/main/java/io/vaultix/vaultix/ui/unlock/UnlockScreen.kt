@@ -47,11 +47,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -168,20 +168,11 @@ fun UnlockScreen(
         onViewPrompt = viewModel::startViewUnlock,
     )
 
-    // 2026-12-12 审美整改 B：顶部淡品牌渐变弧 → surface。
-    // 两个颜色都不透明（primaryContainer / surface 均由 colorScheme 派生），
-    // 深浅色与动态取色下自动成立；渐变固定在 Scaffold 背景层，不随内容滚动。
-    Scaffold(
-        containerColor = Color.Transparent,
-        modifier = Modifier.background(
-            Brush.verticalGradient(
-                colors = listOf(
-                    MaterialTheme.colorScheme.primaryContainer,
-                    MaterialTheme.colorScheme.surface,
-                ),
-            ),
-        ),
-    ) { padding ->
+    // 2026-12-12：撤掉审美整改 B 的整屏 primaryContainer→surface 渐变。
+    // 深色下 primaryContainer 是带色相的灰蓝，与项目 OLED 纯黑（surface=Black）过渡
+    // 会糊出脏兮兮的浑浊带，且违反 M3 Expressive「强调色只作点缀、不整屏铺色」。
+    // 回归 Scaffold 默认 surface（深色即纯黑），配色交给徽标自身克制光晕，干净且随主题取色。
+    Scaffold { padding ->
         val vault = state.vault
         Column(
             modifier = Modifier
@@ -297,11 +288,16 @@ private fun ViewLockedContent(
     // 不复用 [VaultHeader]：主密码解锁页也在用，改公共组件会连带改掉那一页。
     ViewLockedEmblem(kind = kind)
     Spacer(Modifier.height(Spacing.lg))
-    Text(text = vaultName, style = MaterialTheme.typography.headlineSmall)
+    // 2026-12-12 整改 A：库名升级 headlineMedium + SemiBold（原 headlineSmall/400 偏小偏细，
+    // 撑不起纯黑屏）。对齐 M3 Expressive「加大加粗标题」；字重局部 copy，不动全局字阶。
+    Text(
+        text = vaultName,
+        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+    )
     account?.let {
         Text(
             text = it,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -314,7 +310,8 @@ private fun ViewLockedContent(
                 R.string.unlock_view_locked_hint
             },
         ),
-        style = MaterialTheme.typography.bodySmall,
+        // 2026-12-12 整改 A：提示 bodySmall(12sp) → bodyMedium(14sp)，深色下可读性更好。
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
