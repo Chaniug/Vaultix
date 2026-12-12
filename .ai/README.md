@@ -2,17 +2,20 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-12 · 借鉴上游落地四项解锁改进 · main `21be2197`）
+## 🔍 本轮（2026-12-12 · 借鉴上游落地四项解锁改进 · main `c3b49c8c` CI 全绿）
 
 - **四项小改动已施工（2026-12-12，用户「按推荐的修」拍板）**：基于两篇上游评估，做低风险四项，
-  **中等的「生物宽限期配置」未做待拍板**。commit `21be2197`，已推 `main`；**未合 rele、未发版**。
+  **中等的「生物宽限期配置」未做待拍板**。代码 `21be2197` → 测试修复 `c3b49c8c`，
+  已推 `main`；**未合 rele、未发版**。
+  **✅ CI（API 实证）**：`Android CI (Debug)` run `48922855961` 两 job 全绿；
+  `AI docs consistency` run `48922348216` success（首轮 `21be2197` 单测编译红已修，见 SESSION §4）。
   ① **系统指纹设置引导**：`QuickUnlockSettingsRows` 在 `canAuthenticate=false` 时插「去系统设置指纹」行，
   复用早已存在的 `SystemSettingsIntents.openBiometricEnroll`（此前只有权限页在用）。
   ② **锁定原因文案**：`ViewLockedContent` 用已有 `viewLockAuto` 区分自动门禁 / 手动锁两套文案。
   ③ **取消生物识别后延迟 200ms 聚焦密码框**：新增 `UiState.biometricCancelTick`（仅 `cancelled && !systemAbort` 自增），
   `PasswordForm` 内 `FocusRequester` + `LaunchedEffect`；单测 2 例。
   ④ **密码掩码固定 8 点**：删 `MAX_MASK_LENGTH` / `HIDDEN_MASK_*`，`passwordMask()` 统一，不再泄露真实长度。
-  本地 14 项静态门禁全绿；真编译交 CI（run `48922163407`，**结论以 API 为准，见 SESSION §4**）。
+  本地 14 项静态门禁全绿；真编译以 CI API 为准（见上）。
   **真源 [`SESSION-2026-12-12.md`](./SESSION-2026-12-12.md)**。
 
 - **三项目近期更新 + 指纹解锁横向对比（2026-12-12，评估；结论已部分落地见上）**：用户问 Bitwarden/Keyguard/KeePassDX 近期更新有无可借鉴、其指纹解锁时机/速度/UI 是否值得参考。
