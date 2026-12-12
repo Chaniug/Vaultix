@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix UI 审美整改 · 方案预览 · 2026-12-12</title>
+<style>
+  :root{
+    /* Vaultix 真实品牌色板（取自 VaultixBrandColor.kt） */
+    --primary:#3B5BC4; --primary-c:#E3E6F2; --on-c:#1E2A5A;
+    --surface:#FDFCFB; --surf-low:#F6F5F4; --ink:#1A1B1A; --sub:#45464A;
+    --line:#C6C6C5; --outline-v:#E2E1E0;
+    --teal:#3F6B4A; --fixed1:#D5DBEB; --fixed2:#D4E3E8; --fixed3:#D6E6DD;
+    --bg:#eef0f5; --card:#fff; --shadow:0 8px 26px rgba(30,40,90,.11);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:30px 18px 70px;line-height:1.5}
+  .wrap{max-width:1360px;margin:0 auto}
+  h1{font-size:27px;margin:0 0 6px;letter-spacing:.3px}
+  .lead{color:var(--sub);font-size:14px;margin:0 0 8px;max-width:980px}
+  .notice{background:#fff8e8;border:1px solid #f0dca8;border-radius:12px;padding:11px 16px;
+    font-size:12.5px;color:#7a5a12;margin:14px 0 26px}
+  .notice b{color:#5a420c}
+  h2.sec{font-size:19px;margin:34px 0 4px;padding-left:11px;border-left:4px solid var(--primary)}
+  .secsub{color:var(--sub);font-size:12.5px;margin:0 0 18px 15px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  @media(max-width:1150px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:16px 16px 18px;position:relative;
+    display:flex;flex-direction:column}
+  .panel h3{font-size:14.5px;margin:0 0 3px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;background:#eef0f5;color:#5a6070}
+  .badge.rec{background:#e6f4ec;color:#237a4a}
+  .badge.cur{background:#eceef2;color:#555b68}
+  .badge.warn{background:#fdeede;color:#a35a12}
+  .desc{color:var(--sub);font-size:11.8px;line-height:1.62;margin:7px 0 12px;min-height:74px}
+  .desc b{color:var(--ink)}
+  /* 手机外框 */
+  .phone{width:100%;max-width:250px;margin:0 auto;aspect-ratio:9/16.5;background:var(--surface);
+    border-radius:24px;border:7px solid #23252b;overflow:hidden;position:relative;
+    box-shadow:0 6px 16px rgba(0,0,0,.18);display:flex;flex-direction:column}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:70px;height:15px;
+    background:#23252b;border-radius:0 0 11px 11px;z-index:6}
+  .screen{flex:1;display:flex;flex-direction:column;position:relative;overflow:hidden}
+  /* 引导页通用 */
+  .ob-skip{position:absolute;top:12px;right:14px;font-size:10.5px;color:var(--sub);z-index:5}
+  .ob-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:26px 20px 0;gap:0}
+  .art{width:150px;height:150px;flex-shrink:0}
+  .ob-title{font-size:14.5px;font-weight:700;margin-top:20px;text-align:center;line-height:1.45;color:var(--ink)}
+  .ob-text{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.65;margin-top:9px}
+  .dots{display:flex;gap:6px;justify-content:center;margin:14px 0 12px}
+  .dot{width:6px;height:6px;border-radius:99px;background:var(--line)}
+  .dot.on{width:18px;background:var(--primary)}
+  .ob-foot{padding:0 20px 26px;display:flex;flex-direction:column;gap:8px}
+  .btn{height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:600;transition:transform .12s,filter .12s;cursor:pointer;user-select:none}
+  .btn:active{transform:scale(.96);filter:brightness(.94)}
+  .btn.primary{background:var(--primary);color:#fff}
+  .btn.outline{background:transparent;border:1.5px solid var(--primary);color:var(--primary)}
+  .btn.ghost{background:transparent;color:var(--primary);height:26px;font-size:11px}
+  /* 解锁页通用 */
+  .unLOCK{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:40px 22px 34px;gap:0}
+  .emblem{width:104px;height:104px}
+  .vault-name{font-size:14px;font-weight:700;margin-top:14px}
+  .vault-sub{font-size:10px;color:var(--sub);margin-top:4px}
+  .field{margin-top:24px;width:100%;height:42px;border-radius:11px;display:flex;align-items:center;
+    padding:0 13px;gap:9px;font-size:11.5px}
+  .field.filled{border:1.5px solid var(--line);background:var(--surface)}
+  .field.glass{background:rgba(255,255,255,.5);border:1.5px solid rgba(255,255,255,.75);
+    backdrop-filter:blur(6px)}
+  .mask{letter-spacing:3px;color:var(--ink)}
+  .unlock-btn{margin-top:14px;width:100%;height:40px;border-radius:11px;background:var(--primary);
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;
+    transition:transform .12s,filter .12s;cursor:pointer}
+  .unlock-btn:active{transform:scale(.97);filter:brightness(.95)}
+  .fp{margin-top:18px;display:flex;align-items:center;gap:8px;color:var(--primary);font-size:11px;cursor:pointer}
+  .fp svg{width:24px;height:24px}
+  .switch{margin-top:14px;font-size:10.5px;color:var(--sub)}
+  .cost{margin-top:auto;font-size:11px;color:var(--sub);border-top:1px dashed var(--line);padding-top:10px;line-height:1.6}
+  .cost b{color:var(--ink)}
+  .howto{background:#fff;border-radius:16px;padding:18px 22px;box-shadow:var(--shadow);margin-top:28px;
+    font-size:13px;color:var(--sub);line-height:1.85}
+  .howto b{color:var(--ink)}
+  kbd{background:var(--primary-c);color:var(--on-c);padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:10px 0 0}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-2px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--surf-low);color:var(--sub);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix UI 审美整改 · 方案预览</h1>
+  <p class="lead">2026-12-12 · 基于上游最新对比（Bitwarden 2026.12 / KeePassDX 4.6.0 / Keyguard 3.13）与主流审美审查。
+    色板取自 Vaultix 真实品牌色 <kbd>#3B5BC4</kbd>。每组 4 个方案：<b>现状</b> + 3 个改法，点按钮/指纹可体验交互。</p>
+  <div class="notice"><b>范围声明：</b>本轮只做<b>视觉层</b>预览，不改安全模型、不动已钉死的主题色板/圆角/字阶/底栏玻璃/顶栏契约。
+    <b>未施工、未推送</b>——你选定后我才动手。</div>
+
+  <!-- ============ 引导页 ============ -->
+  <h2 class="sec">一、引导页插画（OnboardingArtwork.kt）</h2>
+  <p class="secsub">三页共用一套视觉语言，保留随主题取色、零图片素材。下面是第 1 页「你的密码放在一个只有你打得开的地方」。</p>
+  <div class="grid">
+
+    <!-- 现状 -->
+    <div class="panel">
+      <h3>现状 · 线性简笔画 <span class="badge cur">当前</span></h3>
+      <p class="desc">Canvas 单色描边盾牌 + 浅色圆角底。功能正确（随主题变色、零依赖），但观感偏「线框图」，第一印象不够精致。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="ob-skip">跳过</div>
+        <div class="ob-body">
+          <svg class="art" viewBox="0 0 150 150">
+            <rect x="25" y="25" width="100" height="100" rx="22" fill="#E3E6F2"/>
+            <path d="M75 45 L102 55 V78 Q102 100 75 110 Q48 100 48 78 V55 Z" fill="none" stroke="#1E2A5A" stroke-width="4" stroke-linejoin="round"/>
+            <circle cx="75" cy="72" r="6" fill="#3B5BC4"/>
+            <path d="M75 78 V90" stroke="#3B5BC4" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <div class="ob-title">你的密码，放在一个<br>只有你打得开的地方</div>
+          <div class="ob-text">条目在这台设备上加密保存，锁上以后谁也读不到。</div>
+          <div class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i></div>
+        </div>
+        <div class="ob-foot"><div class="btn primary">下一步</div></div>
+      </div></div>
+      <div class="cost"><b>代价：</b>零。这是基线，用于对比。</div>
+    </div>
+
+    <!-- 方案 A 渐变玻璃 -->
+    <div class="panel">
+      <h3>A · 渐变玻璃 <span class="badge rec">推荐</span></h3>
+      <p class="desc"><b>柔和渐变底 + 半透明玻璃盾牌 + 光晕</b>。2026 主流语言，第一眼最有质感；仍全 Canvas 绘制、随主题取色，不引入素材。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="ob-skip">跳过</div>
+        <div class="ob-body">
+          <svg class="art" viewBox="0 0 150 150">
+            <defs>
+              <radialGradient id="ga" cx="50%" cy="38%" r="65%">
+                <stop offset="0%" stop-color="#cfd9f3"/><stop offset="100%" stop-color="#E3E6F2" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="gb" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#3B5BC4" stop-opacity=".88"/><stop offset="100%" stop-color="#6d86de" stop-opacity=".7"/>
+              </linearGradient>
+            </defs>
+            <circle cx="75" cy="70" r="62" fill="url(#ga)"/>
+            <rect x="30" y="30" width="90" height="90" rx="26" fill="#fff" opacity=".62"/>
+            <path d="M75 48 L99 57 V78 Q99 99 75 108 Q51 99 51 78 V57 Z" fill="url(#gb)"/>
+            <circle cx="75" cy="73" r="6.5" fill="#fff"/>
+            <path d="M75 79 V90" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="120" cy="40" r="4" fill="#3B5BC4" opacity=".25"/>
+            <circle cx="34" cy="112" r="6" fill="#3B5BC4" opacity=".15"/>
+          </svg>
+          <div class="ob-title">你的密码，放在一个<br>只有你打得开的地方</div>
+          <div class="ob-text">条目在这台设备上加密保存，锁上以后谁也读不到。</div>
+          <div class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i></div>
+        </div>
+        <div class="ob-foot"><div class="btn primary">下一步</div></div>
+      </div></div>
+      <div class="cost"><b>代价：</b>小~中，纯绘制层。三页各加渐变/光晕，逻辑与尺寸锚点不动。</div>
+    </div>
+
+    <!-- 方案 B 柔和厚度 -->
+    <div class="panel">
+      <h3>B · 柔和厚度 <span class="badge">有层次</span></h3>
+      <p class="desc">多层圆角卡片错位堆叠 + 柔和投影，暗示「金库有多层保护」。比 A 更立体，但元素更多，小屏略满。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="ob-skip">跳过</div>
+        <div class="ob-body">
+          <svg class="art" viewBox="0 0 150 150">
+            <defs><linearGradient id="bc" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6d86de"/><stop offset="100%" stop-color="#3B5BC4"/>
+            </linearGradient></defs>
+            <rect x="34" y="38" width="86" height="78" rx="20" fill="#D4E3E8" opacity=".7"/>
+            <rect x="28" y="32" width="86" height="78" rx="20" fill="#D5DBEB" opacity=".85"/>
+            <rect x="22" y="26" width="86" height="78" rx="20" fill="url(#bc)"/>
+            <path d="M65 48 L85 55 V72 Q85 88 65 95 Q45 88 45 72 V55 Z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
+            <circle cx="65" cy="66" r="5" fill="#fff"/><path d="M65 71 V80" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
+          <div class="ob-title">你的密码，放在一个<br>只有你打得开的地方</div>
+          <div class="ob-text">条目在这台设备上加密保存，锁上以后谁也读不到。</div>
+          <div class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i></div>
+        </div>
+        <div class="ob-foot"><div class="btn primary">下一步</div></div>
+      </div></div>
+      <div class="cost"><b>代价：</b>中。绘制代码略增，需真机看小屏是否拥挤。</div>
+    </div>
+
+    <!-- 方案 C 极简直线 -->
+    <div class="panel">
+      <h3>C · 极简强化 <span class="badge">最小改动</span></h3>
+      <p class="desc">保留线性风格，只把描边加粗、加柔和底圆、放大主体。改动最小、最稳，但视觉提升也最保守。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="ob-skip">跳过</div>
+        <div class="ob-body">
+          <svg class="art" viewBox="0 0 150 150">
+            <circle cx="75" cy="75" r="58" fill="#E3E6F2" opacity=".75"/>
+            <path d="M75 44 L104 54 V79 Q104 102 75 113 Q46 102 46 79 V54 Z" fill="none" stroke="#3B5BC4" stroke-width="5" stroke-linejoin="round"/>
+            <circle cx="75" cy="72" r="7" fill="#3B5BC4"/>
+            <path d="M75 79 V92" stroke="#3B5BC4" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+          <div class="ob-title">你的密码，放在一个<br>只有你打得开的地方</div>
+          <div class="ob-text">条目在这台设备上加密保存，锁上以后谁也读不到。</div>
+          <div class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i></div>
+        </div>
+        <div class="ob-foot"><div class="btn primary">下一步</div></div>
+      </div></div>
+      <div class="cost"><b>代价：</b>极小。只调几个常量（描边宽、底圆、尺寸比例）。</div>
+    </div>
+
+  </div>
+
+  <!-- ============ 解锁页 ============ -->
+  <h2 class="sec">二、解锁页视觉（UnlockScreen.kt）</h2>
+  <p class="secsub">现状已是「徽标光晕 + 单列表单」。以下是视觉层次优化，全部为纯视觉，不碰密码/PIN/生物逻辑。</p>
+  <div class="grid">
+
+    <!-- 现状 -->
+    <div class="panel">
+      <h3>现状 · 单列居中 <span class="badge cur">当前</span></h3>
+      <p class="desc">徽标径向光晕 → 库名 → 密码框 → 解锁按钮 → 28dp 裸指纹图标 → 换库文字。干净，但指纹入口不显眼、层次偏平。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="unLOCK">
+          <svg class="emblem" viewBox="0 0 104 104">
+            <defs><radialGradient id="ea" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#3B5BC4" stop-opacity=".22"/><stop offset="100%" stop-color="#3B5BC4" stop-opacity="0"/>
+            </radialGradient></defs>
+            <circle cx="52" cy="52" r="52" fill="url(#ea)"/>
+            <circle cx="52" cy="52" r="40" fill="none" stroke="#3B5BC4" stroke-opacity=".35" stroke-width="1.5"/>
+            <rect x="32" y="32" width="40" height="40" rx="12" fill="#3B5BC4"/>
+            <path d="M52 41 L62 45 V54 Q62 63 52 67 Q42 63 42 54 V45 Z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+          <div class="vault-name">我的密码库</div>
+          <div class="vault-sub">本地 · Bitwarden 库</div>
+          <div class="field filled"><span style="color:#75767B">🔒</span><span class="mask">••••••••</span></div>
+          <div class="unlock-btn">解锁</div>
+          <div class="fp">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#3B5BC4" stroke-width="1.8" stroke-linecap="round">
+              <path d="M12 3a7 7 0 0 0-7 7v3M12 3a7 7 0 0 1 7 7v3M5 16v1M8.5 18v1M12 17v3M15.5 18v1M19 16v1M5 10v3a7 7 0 0 0 14 0v-3"/>
+            </svg>
+          </div>
+          <div class="switch">换一个库</div>
+        </div>
+      </div></div>
+      <div class="cost"><b>代价：</b>零。基线。</div>
+    </div>
+
+    <!-- 方案 A 指纹明确CTA -->
+    <div class="panel">
+      <h3>A · 指纹明确 CTA <span class="badge warn">判据回退</span></h3>
+      <p class="desc">把裸图标升级为「指纹 + 用指纹解锁」的清楚按钮。辨识度最高，但 <b>2026-11-16 曾刻意收掉文案</b>，属判据回退，需你确认。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="unLOCK">
+          <svg class="emblem" viewBox="0 0 104 104">
+            <defs><radialGradient id="ea2" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#3B5BC4" stop-opacity=".22"/><stop offset="100%" stop-color="#3B5BC4" stop-opacity="0"/>
+            </radialGradient></defs>
+            <circle cx="52" cy="52" r="52" fill="url(#ea2)"/>
+            <circle cx="52" cy="52" r="40" fill="none" stroke="#3B5BC4" stroke-opacity=".35" stroke-width="1.5"/>
+            <rect x="32" y="32" width="40" height="40" rx="12" fill="#3B5BC4"/>
+            <path d="M52 41 L62 45 V54 Q62 63 52 67 Q42 63 42 54 V45 Z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+          <div class="vault-name">我的密码库</div>
+          <div class="vault-sub">本地 · Bitwarden 库</div>
+          <div class="field filled"><span style="color:#75767B">🔒</span><span class="mask">••••••••</span></div>
+          <div class="unlock-btn">解锁</div>
+          <div class="fp" style="border:1.5px solid var(--line);border-radius:11px;padding:7px 14px;margin-top:18px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#3B5BC4" stroke-width="1.8" stroke-linecap="round">
+              <path d="M12 3a7 7 0 0 0-7 7v3M12 3a7 7 0 0 1 7 7v3M5 16v1M8.5 18v1M12 17v3M15.5 18v1M19 16v1M5 10v3a7 7 0 0 0 14 0v-3"/>
+            </svg>
+            <span>用指纹解锁</span>
+          </div>
+          <div class="switch">换一个库</div>
+        </div>
+      </div></div>
+      <div class="cost"><b>代价：</b>小，但推翻既有「精简」判据，需你明确同意。</div>
+    </div>
+
+    <!-- 方案 B 氛围渐变背景 -->
+    <div class="panel">
+      <h3>B · 氛围渐变背景 <span class="badge rec">推荐</span></h3>
+      <p class="desc">页面顶部加<b>极淡品牌渐变弧</b>，徽标光晕略放大；库名上移贴近徽标，层次更清楚。不动指纹入口，最稳的「提质感」。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div style="position:absolute;top:0;left:0;right:0;height:46%;background:linear-gradient(180deg,#e9edf9 0%,#FDFCFB 100%)"></div>
+        <div class="unLOCK" style="position:relative;z-index:2">
+          <svg class="emblem" viewBox="0 0 104 104">
+            <defs><radialGradient id="eb" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#3B5BC4" stop-opacity=".30"/><stop offset="100%" stop-color="#3B5BC4" stop-opacity="0"/>
+            </radialGradient></defs>
+            <circle cx="52" cy="52" r="52" fill="url(#eb)"/>
+            <circle cx="52" cy="52" r="42" fill="none" stroke="#3B5BC4" stroke-opacity=".4" stroke-width="1.5"/>
+            <rect x="32" y="32" width="40" height="40" rx="12" fill="#3B5BC4"/>
+            <path d="M52 41 L62 45 V54 Q62 63 52 67 Q42 63 42 54 V45 Z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+          <div class="vault-name">我的密码库</div>
+          <div class="vault-sub">本地 · Bitwarden 库</div>
+          <div class="field filled"><span style="color:#75767B">🔒</span><span class="mask">••••••••</span></div>
+          <div class="unlock-btn">解锁</div>
+          <div class="fp">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#3B5BC4" stroke-width="1.8" stroke-linecap="round">
+              <path d="M12 3a7 7 0 0 0-7 7v3M12 3a7 7 0 0 1 7 7v3M5 16v1M8.5 18v1M12 17v3M15.5 18v1M19 16v1M5 10v3a7 7 0 0 0 14 0v-3"/>
+            </svg>
+          </div>
+          <div class="switch">换一个库</div>
+        </div>
+      </div></div>
+      <div class="cost"><b>代价：</b>小。一层渐变背景 + 光晕 alpha 微调，纯视觉、无判据冲突。</div>
+    </div>
+
+    <!-- 方案 C 玻璃卡片 -->
+    <div class="panel">
+      <h3>C · 表单玻璃卡 <span class="badge">质感</span></h3>
+      <p class="desc">把密码框包进半透明玻璃卡（呼应底栏液态玻璃）。视觉最统一，但需真机确认深色主题与键盘弹出时的表现。</p>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 28%,#dfe6f7 0%,#FDFCFB 58%)"></div>
+        <div class="unLOCK" style="position:relative;z-index:2">
+          <svg class="emblem" viewBox="0 0 104 104">
+            <defs><radialGradient id="ec" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#3B5BC4" stop-opacity=".30"/><stop offset="100%" stop-color="#3B5BC4" stop-opacity="0"/>
+            </radialGradient></defs>
+            <circle cx="52" cy="52" r="52" fill="url(#ec)"/>
+            <rect x="32" y="32" width="40" height="40" rx="12" fill="#3B5BC4"/>
+            <path d="M52 41 L62 45 V54 Q62 63 52 67 Q42 63 42 54 V45 Z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+          <div class="vault-name">我的密码库</div>
+          <div class="vault-sub">本地 · Bitwarden 库</div>
+          <div class="field glass" style="box-shadow:0 4px 14px rgba(59,91,196,.12)"><span style="color:#75767B">🔒</span><span class="mask">••••••••</span></div>
+          <div class="unlock-btn">解锁</div>
+          <div class="fp">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#3B5BC4" stroke-width="1.8" stroke-linecap="round">
+              <path d="M12 3a7 7 0 0 0-7 7v3M12 3a7 7 0 0 1 7 7v3M5 16v1M8.5 18v1M12 17v3M15.5 18v1M19 16v1M5 10v3a7 7 0 0 0 14 0v-3"/>
+            </svg>
+          </div>
+          <div class="switch">换一个库</div>
+        </div>
+      </div></div>
+      <div class="cost"><b>代价：</b>中。需验证 API 31+ 模糊、深色主题、键盘叠加。</div>
+    </div>
+
+  </div>
+
+  <!-- 图例与代价 -->
+  <div class="howto">
+    <b>我的推荐组合：</b>引导页选 <b>A（渐变玻璃）</b> + 解锁页选 <b>B（氛围渐变背景）</b>。
+    两者都是纯视觉、不碰判据、随主题取色，是「最像主流审美、风险最低」的一组。<br>
+    <b>交互：</b>点「下一步 / 解锁 / 指纹」有按压反馈；引导页圆点表示页码。<br>
+    <b>施工后流程（照旧）：</b>本地静态门禁 → 推 main → GitHub API 查 CI conclusion → 回填 <kbd>.ai</kbd>。<b>未合 rele、未发版。</b><br>
+    <div class="legend">
+      <span><i style="background:#3B5BC4"></i>primary 主色</span>
+      <span><i style="background:#E3E6F2"></i>primaryContainer</span>
+      <span><i style="background:#D5DBEB"></i>fixed 强调面</span>
+      <span><i style="background:#FDFCFB"></i>surface 背景</span>
+    </div>
+  </div>
+  <div class="howto" style="margin-top:14px">
+    <b>落地代价一览</b>
+    <table>
+      <tr><th>方案</th><th>改动文件</th><th>风险</th><th>是否碰判据</th></tr>
+      <tr><td>引导页 A/B/C</td><td>仅 <kbd>OnboardingArtwork.kt</kbd> 绘制层</td><td>低</td><td>否（尺寸锚点不变）</td></tr>
+      <tr><td>解锁页 A</td><td><kbd>UnlockScreen.kt</kbd> 指纹入口</td><td>中</td><td><b>是</b>（回退 11-16 精简判据）</td></tr>
+      <tr><td>解锁页 B</td><td><kbd>UnlockScreen.kt</kbd> 背景 + 徽标</td><td>低</td><td>否</td></tr>
+      <tr><td>解锁页 C</td><td><kbd>UnlockScreen.kt</kbd> 表单玻璃</td><td>中</td><td>需真机验证深色/键盘</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>
