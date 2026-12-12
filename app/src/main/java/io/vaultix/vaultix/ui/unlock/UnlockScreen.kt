@@ -44,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -60,6 +62,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
+import kotlinx.coroutines.delay
 import io.vaultix.domain.PIN_MIN_LENGTH
 import io.vaultix.model.VaultKind
 import io.vaultix.vaultix.R
@@ -212,6 +215,10 @@ fun UnlockScreen(
                     account = vault.account,
                     submitting = state.submitting,
                     error = state.error,
+                    // ★ 2026-12-12：告诉用户"为什么被锁"（对齐 Keyguard 锁定原因）。
+                    // 自动门禁（熄屏 / 冷启动恢复）与手动点锁按钮是两种来由，
+                    // 用不同文案，用户不会把"回来要验证"误读成 App 抽风。
+                    lockAuto = state.viewLockAuto,
                     onAuthenticate = viewModel::startViewUnlock,
                 )
                 return@Column
@@ -268,6 +275,8 @@ private fun ViewLockedContent(
     account: String?,
     submitting: Boolean,
     error: UnlockUiError?,
+    /** 查看层锁是否由系统自动加上（熄屏 / 冷启动恢复）；手动锁为 false。 */
+    lockAuto: Boolean,
     onAuthenticate: () -> Unit,
 ) {
     // 主角是**密码库**：放大的库徽标 + 库名。指纹只留在按钮里，它是手段不是主体。
@@ -284,7 +293,13 @@ private fun ViewLockedContent(
     }
     Spacer(Modifier.height(Spacing.sm))
     Text(
-        text = stringResource(R.string.unlock_view_locked_hint),
+        text = stringResource(
+            if (lockAuto) {
+                R.string.unlock_view_locked_hint_auto
+            } else {
+                R.string.unlock_view_locked_hint
+            },
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth(),
@@ -396,6 +411,14 @@ private const val EMBLEM_RING_ALPHA = 0.35f
 private val FINGERPRINT_ICON_SIZE = 28.dp
 
 /**
+ * 用户取消生物识别后，延迟多久再把焦点交给主密码框。
+ *
+ * 取 200ms（对齐 Keyguard 的 "Looks super junky" 修正）：认证弹窗收起有动画，
+ * 立刻请求焦点会让键盘在弹窗退出途中弹起、挤一下布局；晚一拍则抬手即可打字。
+ */
+private const val PASSWORD_FOCUS_DELAY_MS = 200L
+
+/**
  * 本地快速解锁入口：**一个大号指纹图标**，压在「主密码框」与「解锁按钮」之间。
  *
  * 为什么不是按钮（2026-09-13 用户反馈「指纹解锁的文案能否直接换成一个指纹的图标」）：
@@ -453,6 +476,15 @@ private fun PasswordForm(
     onQuickUnlock: () -> Unit,
     onPinUnlock: () -> Unit,
 ) {
+    // ★ 2026-12-12：用户主动取消生物识别后，延迟把焦点交给主密码框（对齐 Keyguard）。
+    //   计数器 0 = 从没取消过，首次进入不抢焦点（避开自动弹认证时的键盘挤压）。
+    val passwordFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(state.biometricCancelTick) {
+        if (state.biometricCancelTick == 0) return@LaunchedEffect
+        delay(PASSWORD_FOCUS_DELAY_MS)
+        passwordFocusRequester.requestFocus()
+    }
+
     OutlinedTextField(
         value = state.password,
         onValueChange = viewModel::onPasswordChange,
@@ -491,7 +523,9 @@ private fun PasswordForm(
                 )
             }
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(passwordFocusRequester),
     )
 
     QuickUnlockEntry(

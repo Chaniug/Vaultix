@@ -251,4 +251,32 @@ class ViewUnlockScopeTest {
 
         coVerify(exactly = 0) { sessions.clearAutoViewLocks() }
     }
+
+    /**
+     * ★ 2026-12-12：用户**主动取消**才把焦点移交次数 +1（延迟聚焦主密码框，对齐 Keyguard）。
+     * 系统侧终止不算 —— 那次会重新自动弹认证，若也聚焦密码框，键盘会挤住下一次弹窗。
+     */
+    @Test
+    fun `用户主动取消生物识别_焦点移交计数递增`() {
+        val vm = viewLockedViewModel(mockk(relaxed = true))
+        advanceUntilIdle()
+        val before = vm.state.value.biometricCancelTick
+
+        vm.onBiometricPromptError(message = "用户取消", cancelled = true, systemAbort = false)
+        advanceUntilIdle()
+
+        org.junit.Assert.assertEquals(before + 1, vm.state.value.biometricCancelTick)
+    }
+
+    @Test
+    fun `系统侧终止生物识别_焦点移交计数不变`() {
+        val vm = viewLockedViewModel(mockk(relaxed = true))
+        advanceUntilIdle()
+        val before = vm.state.value.biometricCancelTick
+
+        vm.onBiometricPromptError(message = "硬件不可用", cancelled = true, systemAbort = true)
+        advanceUntilIdle()
+
+        org.junit.Assert.assertEquals(before, vm.state.value.biometricCancelTick)
+    }
 }

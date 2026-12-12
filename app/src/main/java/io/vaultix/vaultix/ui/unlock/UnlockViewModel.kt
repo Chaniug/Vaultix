@@ -228,6 +228,15 @@ class UnlockViewModel @Inject constructor(
         val pinLength: Int = 0,
         val pinError: String? = null,
         val pinSubmitting: Boolean = false,
+        /**
+         * 用户**主动放弃**生物识别的次数（不含系统侧终止，见 [onBiometricPromptError]）。
+         *
+         * 供解锁页在用户取消指纹后**延迟**把焦点交给主密码框 —— 对齐 Keyguard 的
+         * "Looks super junky" 处理：认证弹窗收起的瞬间立刻弹键盘会挤一下布局，
+         * 晚一拍再聚焦，用户抬手就能直接打字，不必再点一次输入框。
+         * 用**计数器**而不是布尔：连续取消多次也要每次都重新触发聚焦。
+         */
+        val biometricCancelTick: Int = 0,
     )
 
     sealed interface Event {
@@ -1010,6 +1019,13 @@ class UnlockViewModel @Inject constructor(
                 viewUnlockStarted = false,
                 error = if (cancelled) it.error else UnlockUiError.Unknown(message),
                 autoPromptAborts = if (systemAbort) it.autoPromptAborts + 1 else it.autoPromptAborts,
+                // 只有**用户主动放弃**才计焦点移交次数；系统侧终止会重新自动弹，
+                // 若也跟着聚焦主密码框，键盘会挤住下一次认证弹窗（Keyguard 同款坑）。
+                biometricCancelTick = if (cancelled && !systemAbort) {
+                    it.biometricCancelTick + 1
+                } else {
+                    it.biometricCancelTick
+                },
             )
         }
     }
