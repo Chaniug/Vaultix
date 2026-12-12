@@ -217,8 +217,15 @@ private fun detailEventMessage(context: Context, event: ItemDetailViewModel.UiEv
 private fun failureText(context: Context, resId: Int, message: String?): String =
     context.getString(resId, message ?: context.getString(R.string.error_unknown_no_detail))
 
-/** 掩码星号数量上限（密码过长时截断显示，复制不受影响）。 */
-private const val MAX_MASK_LENGTH = 24
+/**
+ * 统一掩码长度（2026-12-12，对齐 Bitwarden「密码字段不暴露长度」）。
+ *
+ * 掩码点数**必须与真实长度解耦**：用 `"•".repeat(password.length)` 时，哪怕截断到 24，
+ * 短密码仍把真实长度写在屏幕上 —— 这是口令猜测的重要侧信息。固定 8 点后，
+ * 4 位与 20 位密码看起来一样长；复制 / 展开仍取原文，不受影响。
+ */
+private const val PASSWORD_MASK_DOTS = 8
+private fun passwordMask(): String = "•".repeat(PASSWORD_MASK_DOTS)
 
 /**
  * 「还不知道有没有这条」时的转圈延迟（2026-11-09 第二轮）。
@@ -250,10 +257,6 @@ private val DETAIL_UNKNOWN_MIN_HEIGHT = 220.dp
  * （M3 Expressive 的「hero 元素要足够大」同样适用于详情页头部）。
  */
 private val DETAIL_HEADER_ICON = 56.dp
-
-/** 隐藏型自定义字段未展开时的掩码长度上下限。 */
-private const val HIDDEN_MASK_MIN = 6
-private const val HIDDEN_MASK_MAX = 24
 
 /**
  * 详情区的复制动作集合。
@@ -901,7 +904,7 @@ private fun LoginSection(
                 )
             }
             if (item.password.isNotBlank()) {
-                val masked = "•".repeat(item.password.length.coerceAtMost(MAX_MASK_LENGTH))
+                val masked = passwordMask()
                 DetailFieldRow(
                     label = stringResource(R.string.item_field_password),
                     value = if (showPassword) item.password else masked,
@@ -985,7 +988,7 @@ private fun WifiSection(
                     modifier = Modifier.padding(start = Spacing.lg),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 )
-                val masked = "•".repeat(item.password.length.coerceAtMost(MAX_MASK_LENGTH))
+                val masked = passwordMask()
                 DetailFieldRow(
                     label = stringResource(R.string.item_field_wifi_password),
                     value = if (showPassword) item.password else masked,
@@ -1075,7 +1078,7 @@ private fun BarcodeSection(
                 modifier = Modifier.padding(start = Spacing.lg),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
-            val masked = "•".repeat(item.password.length.coerceAtMost(MAX_MASK_LENGTH))
+            val masked = passwordMask()
             DetailFieldRow(
                 label = stringResource(R.string.item_field_barcode_content),
                 value = if (showPassword) item.password else masked,
@@ -1799,7 +1802,7 @@ private fun CustomFieldRow(field: VaultCustomField, onCopy: () -> Unit) {
         CustomFieldType.Hidden -> if (revealHidden) {
             field.value
         } else {
-            "•".repeat(field.value.length.coerceAtLeast(HIDDEN_MASK_MIN).coerceAtMost(HIDDEN_MASK_MAX))
+            passwordMask()
         }
         else -> field.value
     }
@@ -2010,7 +2013,7 @@ private fun PasswordHistoryRow(entry: VaultPasswordHistoryEntry, onCopy: () -> U
     } else {
         stringResource(R.string.password_history_unknown_time)
     }
-    val masked = "•".repeat(entry.password.length.coerceAtMost(MAX_MASK_LENGTH))
+    val masked = passwordMask()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

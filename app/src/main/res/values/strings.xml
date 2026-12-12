@@ -290,6 +290,9 @@
     <!-- 2026-11-15：只留一句。眉题 / 状态徽标 / 页脚说明这类解释性文字会把
          「密码库」这个主角挤没（用户反馈「文案不需要这么多」）；装饰一律走纯视觉。 -->
     <string name="unlock_view_locked_hint">验证身份即可返回，无需重输主密码</string>
+    <!-- ★ 2026-12-12：系统自动给的查看锁要说明"为什么突然要验证"（对齐 Keyguard 锁定原因）。
+         手动锁维持原文案；这一条只在 viewLockAuto=true 时用，避免两态说同一句话。 -->
+    <string name="unlock_view_locked_hint_auto">离开设备后已自动锁定，验证身份即可返回</string>
     <!-- #245：查看锁分支的忙碌文案。原先复用了「正在派生密钥并解锁…（约需 1–3 秒）」，
          而这一页**根本不做任何派生**（密钥已在内存，只等一次生物识别）—— 那句话让用户
          以为卡在密码学运算上，于是去等、去怀疑。文案必须描述**真实在做的事**。 -->
@@ -829,6 +832,10 @@
     <string name="quick_unlock_option_biometric_summary">用系统指纹打开所有已纳入的库</string>
     <string name="quick_unlock_option_biometric_kdbx_summary">需再输一次该库的主密码以建立钥匙</string>
     <string name="quick_unlock_option_biometric_unsupported">本设备未设置锁屏或生物识别，无法启用</string>
+    <!-- ★ 2026-12-12：设备无生物能力时的引导出路（对齐 KeePassDX 失效后跳系统录入）。
+         此前只有置灰 + "无法启用"，用户想开却不知道去哪 —— 这条给一个明确入口。 -->
+    <string name="biometric_enroll_goto_settings_title">去系统设置指纹</string>
+    <string name="biometric_enroll_goto_settings_desc">本机尚未录入指纹或设置锁屏，先在系统里添加</string>
     <!-- %1$d = PIN 位数（PIN_MIN_LENGTH），%2$d = 连续输错上限（PIN_MAX_ATTEMPTS）。
          ⚠️ 两个数都由代码传入，不写死：文案里的数字一旦与阈值分叉，
          就是一句不成立的承诺（谎报状态那一族）。 -->

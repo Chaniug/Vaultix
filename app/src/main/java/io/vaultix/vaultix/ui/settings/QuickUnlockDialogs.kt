@@ -69,6 +69,7 @@ import io.vaultix.vaultix.ui.common.DialogSurface
 import io.vaultix.vaultix.ui.common.deviceCanAuthenticate
 import io.vaultix.vaultix.ui.common.rememberFragmentActivity
 import io.vaultix.vaultix.ui.theme.Spacing
+import io.vaultix.vaultix.util.SystemSettingsIntents
 
 /**
  * 「解锁方式」的设置行（**内联在密码库管理页**，不再是一个对话框）。
@@ -161,6 +162,9 @@ internal fun QuickUnlockSettingsRows(
      */
     onForgetPin: () -> Unit,
 ) {
+    // ★ 2026-12-12：生物引导按钮要用 context，必须在 Composable 作用域先取好
+    //（onClick lambda 里读 LocalContext.current 编译不过）。
+    val context = LocalContext.current
     if (legacyRemains) {
         SettingsRow(
             icon = { Icon(Icons.Filled.Upgrade, contentDescription = null) },
@@ -195,6 +199,18 @@ internal fun QuickUnlockSettingsRows(
         },
     )
     SettingsDivider()
+    // ★ 2026-12-12：设备录入不了生物时给一条明确出路（对齐 KeePassDX 的
+    //   ACTION_BIOMETRIC_ENROLL 引导）。此前这里只有置灰 + "无法启用"，
+    //   用户想开指纹却不知道去哪 —— 跳系统页是唯一能解决的路。
+    if (!canAuthenticate) {
+        SettingsRow(
+            icon = { Icon(Icons.Filled.Fingerprint, contentDescription = null) },
+            title = stringResource(R.string.biometric_enroll_goto_settings_title),
+            subtitle = stringResource(R.string.biometric_enroll_goto_settings_desc),
+            onClick = { SystemSettingsIntents.openBiometricEnroll(context) },
+        )
+        SettingsDivider()
+    }
     SettingsRow(
         icon = { Icon(Icons.Filled.Password, contentDescription = null) },
         title = stringResource(R.string.pin_section_title),

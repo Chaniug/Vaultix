@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -78,6 +79,9 @@ internal fun OnboardingArtworkImage(artwork: OnboardingArtwork, modifier: Modifi
 
     Canvas(modifier = modifier.size(ARTWORK_BOX)) {
         val stroke = size.minDimension * STROKE_RATIO
+        // 三页共用一层柔和光晕底（2026-12-12 审美整改 A）：让插画从「线框图」
+        // 变成有厚度的柔光图形。光晕用 primary 派生、随主题走，不引入固定色值。
+        drawArtworkAura(primary)
         when (artwork) {
             OnboardingArtwork.Vault -> drawVault(primary, container, onContainer, stroke)
             OnboardingArtwork.TwoVaults ->
@@ -86,6 +90,42 @@ internal fun OnboardingArtworkImage(artwork: OnboardingArtwork, modifier: Modifi
             OnboardingArtwork.Autofill -> drawAutofill(primary, container, onContainer, stroke)
         }
     }
+}
+
+/**
+ * 三页共用的柔光底（2026-12-12 审美整改 A · 渐变玻璃风格）。
+ *
+ * 两层：① 中心径向渐变（primary 低 alpha → 全透明）撑出光晕；
+ * ② 两枚小装饰点，让画面不是死板的居中对称。全部从 [primary] 派生 alpha，
+ * 深浅色 / 动态取色下都成立，且不含文字与固定色值（沿用文件头「不用图片」的纪律）。
+ */
+private fun DrawScope.drawArtworkAura(primary: Color) {
+    val cx = size.width / HALF
+    val cy = size.height * AURA_CENTER_Y_RATIO
+    val auraRadius = size.minDimension * AURA_RADIUS_RATIO
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                primary.copy(alpha = AURA_CENTER_ALPHA),
+                primary.copy(alpha = AURA_EDGE_ALPHA),
+            ),
+            center = Offset(cx, cy),
+            radius = auraRadius,
+        ),
+        radius = auraRadius,
+        center = Offset(cx, cy),
+    )
+    val dotRadius = size.minDimension * AURA_DOT_RADIUS_RATIO
+    drawCircle(
+        color = primary.copy(alpha = AURA_DOT_ALPHA),
+        radius = dotRadius,
+        center = Offset(size.width * AURA_DOT1_X, size.height * AURA_DOT1_Y),
+    )
+    drawCircle(
+        color = primary.copy(alpha = AURA_DOT_ALPHA * AURA_DOT2_ALPHA_SCALE),
+        radius = dotRadius * AURA_DOT2_RADIUS_SCALE,
+        center = Offset(size.width * AURA_DOT2_X, size.height * AURA_DOT2_Y),
+    )
 }
 
 /**
@@ -105,12 +145,25 @@ private fun DrawScope.drawVault(
     val left = (size.width - side) / HALF
     val top = (size.height - side) / HALF
 
-    // 底板：圆角方块，曲率与 Panel 同档（见 PLATE_CORNER_RATIO）。
+    // 底板：2026-12-12 改「玻璃质感」——半透明白底 + 主色细描边，曲率仍与 Panel 同档。
+    // 半透明让下层光晕透上来，比纯色底更有厚度；描边把边界说死（同 EntryCard 的判据）。
     drawRoundRect(
-        color = container,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                container.copy(alpha = GLASS_TOP_ALPHA),
+                container.copy(alpha = GLASS_BOTTOM_ALPHA),
+            ),
+        ),
         topLeft = Offset(left, top),
         size = Size(side, side),
         cornerRadius = CornerRadius(side * PLATE_CORNER_RATIO, side * PLATE_CORNER_RATIO),
+    )
+    drawRoundRect(
+        color = primary.copy(alpha = GLASS_EDGE_ALPHA),
+        topLeft = Offset(left, top),
+        size = Size(side, side),
+        cornerRadius = CornerRadius(side * PLATE_CORNER_RATIO, side * PLATE_CORNER_RATIO),
+        style = Stroke(width = stroke * GLASS_EDGE_STROKE_SCALE),
     )
 
     val shieldWidth = side * SHIELD_WIDTH_RATIO
@@ -169,19 +222,44 @@ private fun DrawScope.drawTwoVaults(
     val top = (size.height - side) / HALF
     val radius = CornerRadius(side * PLATE_CORNER_RATIO, side * PLATE_CORNER_RATIO)
 
-    // 两块底板：一块 primaryContainer，一块 surfaceVariant。
-    // ⚠️ 不是"主次"：静态截屏时只看得出"两个都在这"。
+    // 两块底板：一块 primaryContainer，一块 surfaceVariant（2026-12-12 同改玻璃质感）。
+    // ⚠️ 不是"主次"：两块用**同一套**渐变 alpha + 描边，静态截屏时只看得出"两个都在这"，
+    //    绝不能一块精致一块素——那会重新暗示"云端更重要"，与第 2 页论点冲突。
     drawRoundRect(
-        color = container,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                container.copy(alpha = GLASS_TOP_ALPHA),
+                container.copy(alpha = GLASS_BOTTOM_ALPHA),
+            ),
+        ),
         topLeft = Offset(left, top),
         size = Size(side, side),
         cornerRadius = radius,
     )
     drawRoundRect(
-        color = muted,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                muted.copy(alpha = GLASS_TOP_ALPHA),
+                muted.copy(alpha = GLASS_BOTTOM_ALPHA),
+            ),
+        ),
         topLeft = Offset(rightLeft, top),
         size = Size(side, side),
         cornerRadius = radius,
+    )
+    drawRoundRect(
+        color = primary.copy(alpha = GLASS_EDGE_ALPHA),
+        topLeft = Offset(left, top),
+        size = Size(side, side),
+        cornerRadius = radius,
+        style = Stroke(width = stroke * GLASS_EDGE_STROKE_SCALE),
+    )
+    drawRoundRect(
+        color = primary.copy(alpha = GLASS_EDGE_ALPHA),
+        topLeft = Offset(rightLeft, top),
+        size = Size(side, side),
+        cornerRadius = radius,
+        style = Stroke(width = stroke * GLASS_EDGE_STROKE_SCALE),
     )
 
     // 左：三横线（条目列表），长度递减。
@@ -240,14 +318,26 @@ private fun DrawScope.drawAutofill(
     val top = (size.height - side) / HALF
     val radius = CornerRadius(side * PLATE_CORNER_RATIO, side * PLATE_CORNER_RATIO)
 
-    // 页面框：偏左上，给右下角的指纹留位。
+    // 页面框：偏左上，给右下角的指纹留位（2026-12-12 同改玻璃质感）。
     val pageW = side * PAGE_WIDTH_RATIO
     val pageH = side * PAGE_HEIGHT_RATIO
     drawRoundRect(
-        color = container,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                container.copy(alpha = GLASS_TOP_ALPHA),
+                container.copy(alpha = GLASS_BOTTOM_ALPHA),
+            ),
+        ),
         topLeft = Offset(left, top),
         size = Size(pageW, pageH),
         cornerRadius = radius,
+    )
+    drawRoundRect(
+        color = primary.copy(alpha = GLASS_EDGE_ALPHA),
+        topLeft = Offset(left, top),
+        size = Size(pageW, pageH),
+        cornerRadius = radius,
+        style = Stroke(width = stroke * GLASS_EDGE_STROKE_SCALE),
     )
 
     // 页框顶部一条横线（地址栏）+ 两条内容条。
@@ -374,3 +464,36 @@ private val FINGERPRINT_RINGS = listOf(1f, 0.66f, 0.36f)
 private const val FINGERPRINT_START_ANGLE = 110f
 private const val FINGERPRINT_BASE_SWEEP = 210f
 private const val FINGERPRINT_SWEEP_PER_RING = 40f
+
+// ---------------------------------------------------------------------------
+// 2026-12-12 审美整改 A · 渐变玻璃风格（光晕底 + 半透明底板 + 细描边）
+// 全部为比例 / alpha 常量，随 colorScheme 派生，深浅色与动态取色通用。
+// ---------------------------------------------------------------------------
+
+/** 光晕中心相对画布的高度位置（略高于正中，给标题留视觉重心）。 */
+private const val AURA_CENTER_Y_RATIO = 0.44f
+
+/** 光晕半径占画布短边的比例。 */
+private const val AURA_RADIUS_RATIO = 0.48f
+
+/** 光晕中心的 alpha → 边缘 alpha（边缘全透明，避免硬边圆环）。 */
+private const val AURA_CENTER_ALPHA = 0.20f
+private const val AURA_EDGE_ALPHA = 0f
+
+/** 装饰小点：半径占画布短边、中心 alpha、两枚点的坐标比例。 */
+private const val AURA_DOT_RADIUS_RATIO = 0.022f
+private const val AURA_DOT_ALPHA = 0.35f
+private const val AURA_DOT1_X = 0.86f
+private const val AURA_DOT1_Y = 0.18f
+private const val AURA_DOT2_X = 0.14f
+private const val AURA_DOT2_Y = 0.82f
+private const val AURA_DOT2_RADIUS_SCALE = 1.4f
+private const val AURA_DOT2_ALPHA_SCALE = 0.7f
+
+/** 玻璃底板：顶部 → 底部的 alpha（上浅下略深，模拟受光的玻璃厚度）。 */
+private const val GLASS_TOP_ALPHA = 0.92f
+private const val GLASS_BOTTOM_ALPHA = 0.72f
+
+/** 玻璃底板描边：alpha 与线宽系数（比主描边细一档，只勾边界不抢主体）。 */
+private const val GLASS_EDGE_ALPHA = 0.45f
+private const val GLASS_EDGE_STROKE_SCALE = 0.6f
