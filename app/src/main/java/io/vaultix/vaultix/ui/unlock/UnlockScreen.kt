@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -167,7 +168,20 @@ fun UnlockScreen(
         onViewPrompt = viewModel::startViewUnlock,
     )
 
-    Scaffold { padding ->
+    // 2026-12-12 审美整改 B：顶部淡品牌渐变弧 → surface。
+    // 两个颜色都不透明（primaryContainer / surface 均由 colorScheme 派生），
+    // 深浅色与动态取色下自动成立；渐变固定在 Scaffold 背景层，不随内容滚动。
+    Scaffold(
+        containerColor = Color.Transparent,
+        modifier = Modifier.background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.surface,
+                ),
+            ),
+        ),
+    ) { padding ->
         val vault = state.vault
         Column(
             modifier = Modifier
