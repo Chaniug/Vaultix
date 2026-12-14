@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.RGBLuminanceSource
@@ -55,14 +56,29 @@ internal object GalleryQrDecoder {
         }
     }
 
-    /** 位图 → ZXing 解码（ARGB → RGB 整数数组 → 灰度 → HybridBinarizer）。 */
+    /**
+     * 位图 → ZXing 解码（ARGB → RGB 整数数组 → 灰度 → HybridBinarizer）。
+     *
+     * 两轮策略：先常规解（快）；失败后用 [DecodeHintType.TRY_HARDER] 再解一次。
+     * 后者对「截图里的二维码」很关键——码只占整图一小块、周围全是 UI 文字/色块，
+     * 常规的行采样容易漏掉定位图案，TRY_HARDER 会用更密的采样找码（仍纯本地）。
+     */
     internal fun decodeBitmap(bitmap: Bitmap): Result? {
         val w = bitmap.width
         val h = bitmap.height
         if (w <= 0 || h <= 0) return null
         val pixels = IntArray(w * h)
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        val source = RGBLuminanceSource(w, h, pixels)
-        return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(source)))
+        val binary = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w, h, pixels)))
+        val reader = MultiFormatReader()
+        return try {
+            reader.decode(binary)
+        } catch (ignored: NotFoundException) {
+            try {
+                reader.decode(binary, mapOf(DecodeHintType.TRY_HARDER to true))
+            } catch (ignored: NotFoundException) {
+                null
+            }
+        }
     }
 }
