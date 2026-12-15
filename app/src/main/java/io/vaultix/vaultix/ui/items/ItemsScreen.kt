@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -96,11 +97,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -137,6 +140,7 @@ import io.vaultix.vaultix.ui.common.EntryCardTitleLineHeight
 import io.vaultix.vaultix.ui.common.ItemFormDialog
 import io.vaultix.vaultix.ui.common.PressAndSwipeToDelete
 import io.vaultix.vaultix.ui.common.SelectionActionBar
+import io.vaultix.vaultix.ui.common.SyncBadge
 import io.vaultix.vaultix.ui.common.SyncStatusDot
 import io.vaultix.vaultix.ui.common.SiteIcon
 import io.vaultix.vaultix.ui.common.syncStatusDotColor
@@ -1284,21 +1288,23 @@ private fun BoxScope.ItemsTopBar(
  *
  * | 段 | 内容 | 回答的问题 | 视觉 |
  * |---|---|---|---|
- * | 1 身份带 | 类型徽标 / 库名 / 条目数 / 来源 / 状态灯+文案 | **我在哪**（背景） | `surfaceContainerHigh` 淡底 |
- * | 2 动作区 | 切换密码库 · 验证码 · 回收站 · 文件夹管理 ── 同步 / 锁定 | **做什么** | `surfaceContainer` 白卡 |
+ * | 1 身份带 | 类型徽标 / 库名 / 条目数 / 来源 / 状态灯+文案 / 待办提示 | **我在哪**（背景） | `surfaceContainerHigh` 淡底 |
+ * | 2 动作区 | 验证码 · 回收站 · 文件夹管理 ── 同步 / 切换库 / 锁定 | **做什么** | `surfaceContainer` 白卡 |
  *
  * - 主次靠**底色**区分（淡底信息 vs 白卡动作），不靠卡的数量；
  * - 动作区内两个子分区用 1dp `HorizontalDivider` 分开，而不是再拆成第二张卡 ——
  *   它们都是"动作"，只是去别处 vs 对本库操作，没有主次关系；
- * - 状态灯**只画一次**（在身份带），动作区底部只剩同步/锁定两个图标，见 [MenuSyncLockRow]。
+ * - 状态灯**只画一次**（在身份带）。2026-12-15：底部两图标升级为三连一体操作条
+ *   [MenuActionBar]（同步 / 切换库 / 锁定），切换库从导航组挪来居中做焦点；
+ *   身份带状态行下补一条 [MenuSyncAction]（仅远端有更新 / 失败 / 冲突时出现，带动作按钮）。
  *
  * ## 不变的硬约束
  *
  * ⚠️ 宽度仍**恒定**（2026-10-04 真机对照过）：两段共用 `MENU_PANEL_WIDTH`，
  *    否则切库时浮层会随内容宽度跳变。见 [MENU_PANEL_WIDTH]。
- * ⚠️ 「切换密码库」仍在导航组最上面（2026-09-14 / #96）：多库并存时这是"换个库看"的
- *    唯一正确语义入口 —— 此前用户能碰到的只有「锁定」（语义恰好相反），
- *    导致 KDBX 库「添加了却找不到」。
+ * ⚠️ 「切换密码库」2026-12-15 从导航组挪到 [MenuActionBar] 居中做焦点：多库并存时
+ *    这是"换个库看"的唯一正确语义入口 —— 此前用户能碰到的只有「锁定」（语义恰好
+ *    相反），导致 KDBX 库「添加了却找不到」。单库时该格消失（无对象可切）。
  * ⚠️ 「验证码」只在**调用方给了入口且底部导航没有该页签**时出现；
  *    autofill 的条目路由（`ItemsRoute`）没有底部导航，那里必须留着它。
  */
@@ -1328,13 +1334,15 @@ private fun ItemsMoreMenu(
             //   状态是次操作，三者被等量呈现 ⇒ 看着"堆、碎、没主次"。
             if (vaultCard != null) {
                 MenuGroup(interaction = groupInteraction, tinted = true) {
-                    MenuVaultHeader(card = vaultCard)
+                    MenuVaultHeader(
+                        card = vaultCard,
+                        onSyncAction = onRetrySync,
+                    )
                 }
                 MenuGroupGap()
             }
             MenuGroup(interaction = groupInteraction) {
                 MenuNavItems(
-                    onSwitchVault = onSwitchVault,
                     onOpenTotp = onOpenTotp,
                     onOpenTrash = onOpenTrash,
                     onOpenFolders = onOpenFolders,
@@ -1347,10 +1355,13 @@ private fun ItemsMoreMenu(
                     thickness = GROUP_BORDER_WIDTH,
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
-                MenuSyncLockRow(
+                MenuActionBar(
                     onSync = {
                         expanded = false
                         onRetrySync()
+                    },
+                    onSwitchVault = onSwitchVault?.let { switch ->
+                        { expanded = false; switch() }
                     },
                     onLock = {
                         expanded = false
@@ -1475,7 +1486,10 @@ private fun MenuGroupGap() {
  *    （没有"另一端"，写「已同步」是编造远端）；Bitwarden 只有 `syncDot`（灯在、无文案）。
  */
 @Composable
-private fun MenuVaultHeader(card: VaultCardInfo) {
+private fun MenuVaultHeader(
+    card: VaultCardInfo,
+    onSyncAction: (() -> Unit)?,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1549,7 +1563,59 @@ private fun MenuVaultHeader(card: VaultCardInfo) {
                     }
                 }
             }
+            // 2026-12-15：需要用户动手的同步状态（远端有更新 / 失败 / 冲突）在这里
+            // 升级成一条带动作按钮的提示。底下一行文字已说"什么状态"，这里回答"怎么办"。
+            if (onSyncAction != null) {
+                MenuSyncAction(card = card, onAction = onSyncAction)
+            }
         }
+    }
+}
+
+/**
+ * 身份带里"需要用户动手"的同步提示（2026-12-15）—— 回答"我该做什么"。
+ *
+ * 只认 [SyncBadge] 里三种要动手的状态：远端有更新（拉取）/ 上传失败（重试）/
+ * 冲突（去密码库页拍板）。其余（含 `PENDING` 等一会儿就好、Bitwarden 库）不画，
+ * 避免菜单里出现一排永远在闪的提示。
+ *
+ * ⚠️ 按钮动作统一走 onAction（= ViewModel.retrySync）：它对 REMOTE_CHANGED 会真的
+ *   `pull()`、对冲突会给"去密码库页拍板"的提示，不是死键。文案复用现有 banner 串。
+ */
+@Composable
+private fun MenuSyncAction(card: VaultCardInfo, onAction: () -> Unit) {
+    val badge = card.syncBadge
+    val textRes = when (badge) {
+        SyncBadge.REMOTE_CHANGED -> R.string.kdbx_remote_changed_banner
+        SyncBadge.FAILED -> R.string.kdbx_upload_failed_banner
+        SyncBadge.CONFLICT -> R.string.items_sync_conflict_go_to_vaults
+        SyncBadge.PENDING, null -> return
+    }
+    val color = syncBadgeColor(badge)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.sm)
+            .clip(VaultixCorner.Panel)
+            .background(color.copy(alpha = MENU_SYNC_ACTION_BG_ALPHA))
+            .clickable(role = Role.Button, onClick = onAction)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(textRes),
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(Spacing.xs))
+        Text(
+            text = stringResource(
+                if (badge == SyncBadge.REMOTE_CHANGED) R.string.items_sync else R.string.action_retry,
+            ),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = color,
+        )
     }
 }
 
@@ -1605,17 +1671,14 @@ private fun MenuVaultBadge(kind: VaultKind) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MenuNavItems(
-    onSwitchVault: (() -> Unit)?,
     onOpenTotp: (() -> Unit)?,
     onOpenTrash: () -> Unit,
     onOpenFolders: () -> Unit,
     close: () -> Unit,
 ) {
     val items = buildList {
-        // 只有一个库时不必显示（没有可切换的对象），故回调为 null 即整项隐藏。
-        if (onSwitchVault != null) {
-            add(MenuNavItem(Icons.Filled.SwapHoriz, R.string.items_switch_vault, onSwitchVault))
-        }
+        // 2026-12-15：「切换密码库」已从导航组移到底部操作条（见 MenuActionBar），
+        // 这里不再重复。onSwitchVault 透传给那条，单库时由它整体退化成两格。
         if (onOpenTotp != null) {
             add(MenuNavItem(Icons.Filled.QrCode2, R.string.totp_screen_title, onOpenTotp))
         }
@@ -1645,54 +1708,111 @@ private class MenuNavItem(
 )
 
 /**
- * 动作区底部的固定一行：**同步 / 锁定**两个图标（#302 起不再画状态点）。
+ * 动作区底部的**三连一体操作条**（2026-12-15 用户定稿方案 ③）：
+ * `[⟳ 同步] [⇄ 切换库] [🔒 锁定]` 三个等宽格嵌在同一条圆角轨道里，
+ * 中间「切换库」用 `primaryContainer` 底 + `primary` 图标做成视觉焦点 ——
+ * 三者同高、同圆角、同一条底，读起来是"一组"而不是三个散落按钮（用户原话：
+ * 「切换库的按钮和同步与锁库的按钮要保持一种和谐的美观」）。
  *
- * ## 为什么去掉了状态点（2026-11-17 #302 状态去重）
+ * ## 为什么切换库居中且高亮
+ * 它是这次改造的主角（从导航组挪下来），居中 + 焦点色让它一眼可见；
+ * 两侧保留"同步在左、锁定在最右"的既有安全约定 —— 锁定仍在最右、离拇指最远。
  *
- * 此前这一行是 `[●] [⟳] ←——weight——→ [🔒]`，但色点画的是 `card.syncDot` —— 与
- * 身份带 [MenuVaultHeader] 第三行的色点**同一个数据源、同一种颜色**，同一个菜单里
- * 把同一个状态说了两遍。#302 把身份带做成信息带后，状态色点+文字已完整落在那里，
- * 这一行只留动作，符合"一个状态只说一次"。
- *
- * ⚠️ 顶部 ⋮ 锚点 [MenuVaultAnchor] 的 Badge **保留** —— 那个是"菜单收起时也看得见"
- * 的提示，与这里"展开后动作旁的状态"是两件事，见锚点 KDoc。
- *
- * ## 布局：低风险在左、高风险在右
- *
- * `[⟳] ←———— weight ————→ [🔒]`
- * - 同步在左：它可重复、无副作用，误触成本接近零；
- * - 锁定在最右：锁了要重新输主密码，物理上离拇指扫动路径最远的位置留给它。
- * - 两者之间是 `weight` 撑出来的**真实空白**（不是相邻热区）。
+ * ## 单库退化
+ * [onSwitchVault] 为 null（只有一个库）时中间格**整格消失**，两格等宽均分 ——
+ * 不留空槽、不显示死键（与旧实现"单库隐藏切换库项"同一纪律）。
  *
  * ⚠️ 锁定**不染 error 红**：锁库可恢复，不是不可逆动作。
+ * ⚠️ 轨道底色用 `surfaceContainer`（比动作区白卡略深一档）而非 `primaryContainer`
+ *    整条上色 —— 只在中间格用强调色，避免"强调色不整屏/整条铺色"的老问题。
  */
 @Composable
-private fun MenuSyncLockRow(
+private fun MenuActionBar(
     onSync: () -> Unit,
+    onSwitchVault: (() -> Unit)?,
     onLock: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+            .clip(VaultixCorner.Pill)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 状态点已移到身份带（#302 去重），这里只剩两个动作图标。
-        IconButton(onClick = onSync) {
-            Icon(
-                imageVector = Icons.Filled.Sync,
-                contentDescription = stringResource(R.string.items_sync),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        MenuActionCell(
+            icon = Icons.Filled.Sync,
+            label = stringResource(R.string.items_sync),
+            onClick = onSync,
+            modifier = Modifier.weight(1f),
+        )
+        if (onSwitchVault != null) {
+            MenuActionCell(
+                icon = Icons.Filled.SwapHoriz,
+                label = stringResource(R.string.items_switch_vault),
+                onClick = onSwitchVault,
+                highlighted = true,
+                modifier = Modifier.weight(1f),
             )
         }
-        Spacer(Modifier.weight(1f))
-        IconButton(onClick = onLock) {
-            Icon(
-                imageVector = Icons.Filled.Lock,
-                contentDescription = stringResource(R.string.items_lock),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        MenuActionCell(
+            icon = Icons.Filled.Lock,
+            label = stringResource(R.string.items_lock),
+            onClick = onLock,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * 三连条里的**一格**：图标 + 文字，整格可点。
+ *
+ * [highlighted] 只改底色与图标色（中间「切换库」用），不改尺寸 —— 三格几何一致
+ * 才是"和谐"的来源。读屏由整格 `contentDescription` 给名字，图标不重复播报。
+ */
+@Composable
+private fun MenuActionCell(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+) {
+    val container = if (highlighted) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        Color.Transparent
+    }
+    val tint = if (highlighted) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier = modifier
+            .clip(VaultixCorner.Pill)
+            .background(container)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+            .heightIn(min = MENU_ACTION_CELL_HEIGHT)
+            .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(UiSize.SecondaryIcon),
+        )
+        Spacer(Modifier.height(Spacing.xs))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+        )
     }
 }
 
@@ -1725,6 +1845,12 @@ private val MENU_VAULT_BADGE_ICON_SIZE = 22.dp
 
 /** 同步状态行左侧的小圆点（比正文小一档，读起来像标点而不是图标）。 */
 private val SYNC_LINE_DOT_SIZE = 8.dp
+
+/** 三连操作条每格的最小高度（图标 20dp + 间隙 4dp + 文字约 16dp + 上下留白）。 */
+private val MENU_ACTION_CELL_HEIGHT = 52.dp
+
+/** 同步告警条的底色透明度（淡底承载文字，不与白卡抢视觉权重）。 */
+private const val MENU_SYNC_ACTION_BG_ALPHA = 0.12f
 
 /**
  * 菜单项（图标 + 文案），**一个 item 一个动作**。

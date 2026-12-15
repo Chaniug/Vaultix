@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>库菜单三阶段改造 · 多方案预览 · 2026-12-15</title>
+<style>
+  :root{
+    --bg:#0f1116; --panel:#171a22; --panel2:#1e222c; --line:#2a2f3c;
+    --ink:#e8ebf2; --ink2:#a9b0c0; --ink3:#727b8f;
+    --brand:#7c9cff; --brand-soft:#26304d;
+    --ok:#4fd1a5; --warn:#ffb454; --err:#ff6b6b; --remote:#63b3ff; --lock:#b98cff;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;padding:32px 20px 80px}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.5px}
+  .sub{color:var(--ink2);font-size:14px;margin:0 0 28px}
+  .fact{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--warn);
+    border-radius:10px;padding:14px 18px;margin:0 0 30px;font-size:14px;color:var(--ink2)}
+  .fact b{color:var(--ink)}
+  .fact .tag{display:inline-block;background:#3a2f1a;color:var(--warn);border-radius:5px;
+    padding:1px 7px;font-size:12px;margin:0 3px;font-family:var(--mono)}
+  .fact .yes{background:#163a2f;color:var(--ok)}
+  h2{font-size:19px;margin:38px 0 6px;padding-top:14px;border-top:1px solid var(--line)}
+  h2 .n{color:var(--brand);font-family:var(--mono);margin-right:8px}
+  .lead{color:var(--ink2);font-size:14px;margin:0 0 20px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+  @media(max-width:900px){.grid,.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;position:relative}
+  .card.rec{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+  .badge{position:absolute;top:-11px;right:14px;background:var(--brand);color:#0b1020;
+    font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;letter-spacing:.5px}
+  .card h3{margin:2px 0 3px;font-size:16px}
+  .card .desc{color:var(--ink2);font-size:13px;margin:0 0 14px;min-height:38px}
+  /* phone */
+  .phone{background:#080a0e;border:1px solid #333a49;border-radius:22px;padding:10px 9px 12px;
+    width:100%;max-width:290px;margin:0 auto}
+  .statusbar{display:flex;justify-content:space-between;color:#7d869b;font-size:10px;
+    padding:2px 6px 10px;font-family:var(--mono)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 12px}
+  .topbar .vt{font-size:17px;font-weight:700;color:#f0f2f7}
+  .topbar .vt span{color:#8b93a7;font-size:13px;font-weight:400}
+  .icons{display:flex;gap:12px;color:#9aa2b5;font-size:14px}
+  .menu{background:#1b1e27;border:1px solid #303644;border-radius:14px;overflow:hidden}
+  .seg{padding:6px}
+  .seg + .seg{border-top:1px solid #2c313e}
+  .seg.tint{background:#20242e}
+  .seg-label{font-size:9px;color:#6c7488;letter-spacing:1px;padding:2px 8px 6px;text-transform:uppercase}
+  /* identity header */
+  .idhead{display:flex;gap:10px;align-items:flex-start;padding:6px 8px}
+  .vbadge{width:40px;height:40px;border-radius:50%;background:#26304d;display:flex;
+    align-items:center;justify-content:center;font-size:18px;flex-shrink:0;border:1px solid #354266}
+  .idinfo{flex:1;min-width:0}
+  .idrow{display:flex;align-items:center;gap:6px}
+  .idname{font-size:13px;font-weight:600;color:#eef1f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .idcount{font-size:10px;color:#9098ab;flex-shrink:0}
+  .idsrc{font-size:10px;color:#8b93a7;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .statusline{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:10px}
+  .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)}
+  .dot.err{background:var(--err)} .dot.remote{background:var(--remote)}
+  .dot.sync{background:var(--brand)}
+  .statusline .ok{color:var(--ok)} .statusline .warn{color:var(--warn)}
+  .statusline .err{color:var(--err)} .statusline .remote{color:var(--remote)}
+  /* new: sync meta */
+  .syncmeta{margin-top:7px;padding:7px 8px;background:#171b24;border:1px solid #2b3140;border-radius:8px}
+  .syncmeta .l1{display:flex;justify-content:space-between;font-size:10px;color:#9aa2b5}
+  .syncmeta .l1 b{color:#c9d0e0;font-weight:500}
+  .alert{margin-top:7px;border-radius:8px;padding:8px 9px;font-size:10px;display:flex;
+    align-items:center;gap:7px}
+  .alert.remote{background:#12283d;border:1px solid #245079;color:#a9d4ff}
+  .alert.err{background:#3a1c22;border:1px solid #6e2b35;color:#ffb3b3}
+  .alert .ic{font-size:13px;flex-shrink:0}
+  .alert .tx{flex:1;line-height:1.4}
+  .alert .pull{background:#1d5b8f;color:#eaf5ff;border-radius:5px;padding:3px 7px;
+    font-size:9px;white-space:nowrap;border:none}
+  /* nav items */
+  .nav{display:flex;align-items:center;gap:11px;padding:9px 10px;font-size:12px;color:#dde2ec;border-radius:8px}
+  .nav .ic{width:20px;text-align:center;font-size:13px;color:#98a1b5;flex-shrink:0}
+  .nav .tx{flex:1}
+  .nav .sub{font-size:9px;color:#798296;display:block;margin-top:1px}
+  .nav.big{padding:12px 10px;background:#242936}
+  .nav.big .tx{font-size:13px}
+  .nav.hl{background:var(--brand-soft);border:1px solid #41548a}
+  .nav.hl .ic,.nav.hl .tx{color:#cfdaff}
+  /* bottom action row */
+  .actionrow{display:flex;gap:7px;padding:8px}
+  .abtn{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;
+    padding:9px 4px;border-radius:9px;font-size:11px;border:1px solid #333a49;color:#c4cbd9;background:#20242e}
+  .abtn.switch{border-color:#41548a;background:var(--brand-soft);color:#d7e0ff;font-weight:600}
+  .abtn.lock{color:#cbb0ff;border-color:#4a3a63}
+  .abtn.sync{color:#9fd8ff;border-color:#2c4a63}
+  .abtn .ic{font-size:13px}
+  .abtn.full{flex:1}
+  /* annotation */
+  .note{margin-top:12px;font-size:12px;color:var(--ink2)}
+  .note b{color:var(--ink)}
+  .trade{margin-top:10px;padding:10px 12px;background:#12151c;border:1px dashed #394155;border-radius:9px;
+    font-size:11.5px;color:var(--ink2)}
+  .trade .t{color:var(--warn);font-weight:600;display:block;margin-bottom:3px}
+  ul.pts{margin:8px 0 0;padding-left:18px;font-size:12px;color:var(--ink2)}
+  ul.pts li{margin:3px 0}
+  .k{font-family:var(--mono);background:#222734;color:#b9c4dd;padding:1px 5px;border-radius:4px;font-size:11px}
+  /* compare bottom */
+  .matrix{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  .matrix th,.matrix td{border:1px solid var(--line);padding:9px 11px;text-align:left}
+  .matrix th{background:var(--panel2);color:var(--ink);font-weight:600;font-size:12px}
+  .matrix td{color:var(--ink2)}
+  .matrix td:first-child{color:var(--ink);font-weight:500}
+  .y{color:var(--ok);font-weight:600}.n{color:var(--err);font-weight:600}.m{color:var(--warn);font-weight:600}
+  .callout{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:14px}
+  .callout h4{margin:0 0 8px;font-size:14px;color:var(--brand)}
+  .callout p{margin:6px 0;font-size:13px;color:var(--ink2)}
+  .callout b{color:var(--ink)}
+  .ask{background:#142012;border-color:#274d24}
+  .ask h4{color:var(--ok)}
+  .ask ol{margin:6px 0 0;padding-left:20px;font-size:13px;color:var(--ink2)}
+  .ask li{margin:7px 0}
+  .ask b{color:var(--ink)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:10px 0 0}
+  .legend i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+  .cur{outline:2px dashed #6a5330;outline-offset:2px;border-radius:8px}
+  .arrow{color:var(--brand);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>库菜单 · 三块区域改造方案</h1>
+  <p class="sub">2026-12-15 · 把「切换密码库」移到底部动作区 · 丰富上方身份带 · 放大回收站/文件夹 · 方案阶段未动代码</p>
+
+  <div class="fact">
+    <b>先说清楚数据的边界（这决定了哪些框是真能落地的）：</b><br>
+    <span class="tag yes">现成</span>「远程有改动」<code class="k">REMOTE_CHANGED</code>、失败/冲突 <code class="k">FAILED/CONFLICT</code>、状态色点与文案 —— 数据层全都有，直接上屏。<br>
+    <span class="tag yes">现成</span>「切换密码库 / 回收站 / 文件夹」三个回调 —— <code class="k">onSwitchVault / onOpenTrash / onOpenFolders</code> 都已接到菜单。<br>
+    <span class="tag">要加字段</span>「最近一次同步时间」—— <code class="k">VaultSummary</code> 只存状态枚举，<b>没有时间戳落库</b>。要显示绝对时间得加 Room 列 + 写入链路；若只要相对描述（"刚刚/今天"）也有现成的 <code class="k">lastSuccessAt</code> 可用，但那是进程内的、重启即丢。<b>这一项要不要做，请你拍板。</b>
+  </div>
+
+  <!-- 现状 -->
+  <h2><span class="n">§0</span>现状还原（你截图对应的是哪段代码）</h2>
+  <p class="lead">菜单在代码里叫 <code class="k">ItemsMoreMenu</code>，已经是「身份带 / 动作区 / 同步锁行」三段。你标的两块正好落在这里。</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G ▮▮▮ 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons"><span>⌕</span><span>▤</span><span>⋮</span></div></div>
+        <div class="menu">
+          <div class="seg tint">
+            <div class="idhead">
+              <div class="vbadge">🛡</div>
+              <div class="idinfo">
+                <div class="idrow"><span class="idname cur">Bitwarden</span><span class="idcount cur">216 个条目</span></div>
+                <div class="idsrc cur">bit.valkjin.top</div>
+                <div class="statusline"><i class="dot ok"></i><span class="ok">● 状态灯 + 一句话（现成）</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="seg">
+            <div class="nav cur"><span class="ic">⇄</span><span class="tx">切换密码库</span></div>
+            <div class="nav"><span class="ic">🗑</span><span class="tx">回收站</span></div>
+            <div class="nav"><span class="ic">📁</span><span class="tx">文件夹管理</span></div>
+            <div style="border-top:1px solid #2c313e;margin:4px 8px"></div>
+            <div class="actionrow" style="padding:4px 8px 6px">
+              <div class="abtn" style="flex:none;padding:6px 10px">⟳</div>
+              <div style="flex:1"></div>
+              <div class="abtn" style="flex:none;padding:6px 10px">🔒</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note"><b>区域 2</b> = 身份带（上面黄框）；<b>区域 1</b> = 导航组第一项「切换密码库」（红框）。底部同步/锁定现在是<b>两个纯图标</b>。</div>
+    </div>
+    <div class="card">
+      <h3>三块各自由谁负责</h3>
+      <ul class="pts">
+        <li><b>身份带</b> <code class="k">MenuVaultHeader</code>：库徽标 + 名称 + 条目数 + 来源（中间省略）+ 唯一状态灯。</li>
+        <li><b>导航组</b> <code class="k">MenuNavItems</code>：切换库 / 验证码 / 回收站 / 文件夹，四个标准 48dp 菜单项。</li>
+        <li><b>同步锁行</b> <code class="k">MenuSyncLockRow</code>：左同步、右锁定两个 IconButton，中间 weight 撑开。</li>
+      </ul>
+      <div class="trade"><span class="t">一个已经踩过的坑</span>状态灯在 #302 已经从"三处"去重到"身份带一处"。所以<b>别在别处再画第二颗状态灯</b>——你想要的"远程改动"提示应作为身份带里的新一行，而不是重新分散状态。</div>
+      <div class="note">菜单宽度固定 <code class="k">280.dp</code>（切库不变形）。三方案都守住这条。</div>
+    </div>
+  </div>
+
+  <!-- 方案 A -->
+  <h2><span class="n">§1</span>方案 A · 切换库入底栏，身份带加状态行（推荐）</h2>
+  <p class="lead">改动最小、语义最顺：把「切换密码库」从导航组挪到底部动作区，升格为带文字的主按钮；身份带在原状态灯下补一行同步元信息 + 异常告警。</p>
+  <div class="grid2">
+    <div class="card rec">
+      <span class="badge">推荐</span>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G ▮▮▮ 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons"><span>⌕</span><span>▤</span><span>⋮</span></div></div>
+        <div class="menu">
+          <div class="seg tint">
+            <div class="seg-label">我在哪</div>
+            <div class="idhead">
+              <div class="vbadge">🛡</div>
+              <div class="idinfo">
+                <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+                <div class="idsrc">bit.valkjin.top</div>
+                <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+                <div class="syncmeta"><div class="l1"><span>最近同步</span><b>今天 14:32</b></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="seg">
+            <div class="seg-label">去别处</div>
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">已删除的条目 · 30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div style="border-top:1px solid #2c313e;margin:4px 8px"></div>
+            <div class="seg-label">对本库操作</div>
+            <div class="actionrow">
+              <div class="abtn sync" style="flex:none;padding:9px 10px"><span class="ic">⟳</span></div>
+              <div class="abtn switch"><span class="ic">⇄</span><span>切换密码库</span></div>
+              <div class="abtn lock" style="flex:none;padding:9px 10px"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">底部从「两个图标」变成「同步图标 + 文字主按钮 + 锁定图标」。切换库变成一眼可见、拇指最容易点到的主操作。</div>
+    </div>
+    <div class="card">
+      <h3>为什么推荐这个</h3>
+      <ul class="pts">
+        <li><b>语义更准</b>：切库是"对当前视图换一个库"，本来就属于"对本库操作"，不是"去别的页面"。挪下去是归位，不是乱放。</li>
+        <li><b>单库安全</b>：只有一个库时 <code class="k">onSwitchVault=null</code>，主按钮自动隐藏，底部退回「同步 / 锁定」两项——不会出现死键。</li>
+        <li><b>状态仍只说一次</b>：身份带的灯 + 文案保持唯一；新加的"同步时间"是补充信息，不是第二颗灯。</li>
+        <li><b>回收站/文件夹放大</b>：切换库腾出的那一行空间正好给它们做两行卡片项（主标题 + 副标题）。</li>
+      </ul>
+      <div class="trade"><span class="t">代价</span>① 底部多一个文字按钮，菜单整体高度 +约 40dp；② 身份带加"最近同步"要落库时间戳（见顶部说明）；③ 底部三项布局要重写 <code class="k">MenuSyncLockRow</code>，但要保住"同步在左、锁定在最右"的既有安全约定。</div>
+    </div>
+  </div>
+
+  <!-- 方案 A 的异常态 -->
+  <h2><span class="n">§2</span>方案 A 的异常态：你要的「远程有改动」怎么显示</h2>
+  <p class="lead">这是你最在意的一条——KDBX 连 OneDrive 时远程被改了，直接在区域 2 显示、并且能当场同步下来。用现成的 <code class="k">REMOTE_CHANGED</code> 状态即可，无需新数据。</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G ▮▮▮ 78%</span></div>
+        <div class="topbar"><div class="vt">Vaultix <span>⌄</span></div><div class="icons"><span>⌕</span><span>▤</span><span>⋮</span></div></div>
+        <div class="menu">
+          <div class="seg tint">
+            <div class="seg-label">我在哪</div>
+            <div class="idhead">
+              <div class="vbadge">☁</div>
+              <div class="idinfo">
+                <div class="idrow"><span class="idname">我的库</span><span class="idcount">12 个条目</span></div>
+                <div class="idsrc">OneDrive · Keepass/valkjin.kdbx</div>
+                <div class="statusline"><i class="dot remote"></i><span class="remote">远端有更新</span></div>
+                <div class="alert remote"><span class="ic">↧</span><span class="tx">云端有 1 处改动，本地还没拉下来</span><button class="pull">拉取</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">已删除的条目 · 30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div style="border-top:1px solid #2c313e;margin:4px 8px"></div>
+            <div class="actionrow">
+              <div class="abtn sync" style="flex:none;padding:9px 10px"><span class="ic">⟳</span></div>
+              <div class="abtn switch"><span class="ic">⇄</span><span>切换密码库</span></div>
+              <div class="abtn lock" style="flex:none;padding:9px 10px"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">蓝色告警条 = <code class="k">REMOTE_CHANGED</code>。<b>「拉取」按钮</b>直接复用现有同步回调——点完就走已有的拉取链（代码注释里这条链已经存在）。</div>
+    </div>
+    <div class="card">
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G ▮▮▮ 78%</span></div>
+        <div class="topbar"><div class="vt">Vaultix <span>⌄</span></div><div class="icons"><span>⌕</span><span>▤</span><span>⋮</span></div></div>
+        <div class="menu">
+          <div class="seg tint">
+            <div class="seg-label">我在哪</div>
+            <div class="idhead">
+              <div class="vbadge">☁</div>
+              <div class="idinfo">
+                <div class="idrow"><span class="idname">我的库</span><span class="idcount">12 个条目</span></div>
+                <div class="idsrc">OneDrive · Keepass/valkjin.kdbx</div>
+                <div class="statusline"><i class="dot err"></i><span class="err">冲突 · 需要你决定</span></div>
+                <div class="alert err"><span class="ic">⚠</span><span class="tx">两端都改了，自动同步已停</span><button class="pull" style="background:#8f2d3b">处理</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">已删除的条目 · 30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div style="border-top:1px solid #2c313e;margin:4px 8px"></div>
+            <div class="actionrow">
+              <div class="abtn sync" style="flex:none;padding:9px 10px"><span class="ic">⟳</span></div>
+              <div class="abtn switch"><span class="ic">⇄</span><span>切换密码库</span></div>
+              <div class="abtn lock" style="flex:none;padding:9px 10px"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">红色告警条 = <code class="k">CONFLICT</code> / <code class="k">FAILED</code>。<b>冲突的「处理」</b>打开已有的三选一对话框——绝不因为换了展示位置就绕过用户拍板。</div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--ok)"></i>IN_SYNC 已同步</span>
+    <span><i style="background:var(--remote)"></i>REMOTE_CHANGED 远端有更新</span>
+    <span><i style="background:var(--warn)"></i>SYNCING/PENDING 进行中/待上传</span>
+    <span><i style="background:var(--err)"></i>FAILED/CONFLICT 失败/冲突</span>
+  </div>
+
+  <!-- 方案 B -->
+  <h2><span class="n">§3</span>方案 B · 底部三等分全文字按钮</h2>
+  <p class="lead">更强调"三个都是平等的大按钮"。切换库、同步、锁定各占三分之一，全部带文字；身份带同上但把同步信息做成独立小卡。</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G ▮▮▮ 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons"><span>⌕</span><span>▤</span><span>⋮</span></div></div>
+        <div class="menu">
+          <div class="seg tint">
+            <div class="idhead">
+              <div class="vbadge">🛡</div>
+              <div class="idinfo">
+                <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+                <div class="idsrc">bit.valkjin.top</div>
+                <div class="statusline"><i class="dot ok"></i><span class="ok">已同步 · 今天 14:32</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">已删除的条目 · 30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div style="border-top:1px solid #2c313e;margin:4px 8px"></div>
+            <div class="actionrow">
+              <div class="abtn sync"><span class="ic">⟳</span><span>同步</span></div>
+              <div class="abtn switch"><span class="ic">⇄</span><span>切换库</span></div>
+              <div class="abtn lock"><span class="ic">🔒</span><span>锁定</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">三个按钮完全等权，"切换库"不再独占主色——要突出它得靠位置（居中）而不是颜色。</div>
+    </div>
+    <div class="card">
+      <h3>和方案 A 的取舍</h3>
+      <ul class="pts">
+        <li><b>优点</b>：三个动作一眼看清，不用猜图标；同步/锁定也带文字，对初次上手更友好。</li>
+        <li><b>缺点</b>：打破了"同步在左、锁定在最右且离拇指最远"的安全约定——锁定被挪到中间偏右，误触成本上升。</li>
+        <li><b>缺点</b>：280dp 固定宽度里塞三个文字按钮，"切换库"被压成两字缩写，不如 A 的直接。</li>
+      </ul>
+      <div class="trade"><span class="t">判断</span>如果你更看重"动作清楚"，选 B；如果更看重"切库突出 + 锁定安全"，选 A。我倾向 A。</div>
+    </div>
+  </div>
+
+  <!-- 方案 C -->
+  <h2><span class="n">§4</span>方案 C · 保守版：只挪切库，身份带不动</h2>
+  <p class="lead">最小改动——只把「切换密码库」挪到底部，回收站/文件夹适度加大，身份带维持现状不加同步时间/告警。适合你想先看布局效果、确认后再叠加信息的情况。</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G ▮▮▮ 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons"><span>⌕</span><span>▤</span><span>⋮</span></div></div>
+        <div class="menu">
+          <div class="seg tint">
+            <div class="idhead">
+              <div class="vbadge">🛡</div>
+              <div class="idinfo">
+                <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+                <div class="idsrc">bit.valkjin.top</div>
+                <div class="statusline"><i class="dot ok"></i><span class="ok">状态灯（保持现状）</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="seg">
+            <div class="nav"><span class="ic">🗑</span><span class="tx">回收站</span></div>
+            <div class="nav"><span class="ic">📁</span><span class="tx">文件夹管理</span></div>
+            <div style="border-top:1px solid #2c313e;margin:4px 8px"></div>
+            <div class="actionrow">
+              <div class="abtn sync" style="flex:none;padding:9px 10px"><span class="ic">⟳</span></div>
+              <div class="abtn switch"><span class="ic">⇄</span><span>切换密码库</span></div>
+              <div class="abtn lock" style="flex:none;padding:9px 10px"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">身份带零改动 → 不需要落库时间戳，零新增数据。先看布局，再决定要不要叠加 §2 的状态信息。</div>
+    </div>
+    <div class="card">
+      <h3>适合什么情况</h3>
+      <ul class="pts">
+        <li>你想<b>分步验收</b>：先确认底部三按钮手感对不对，再把状态信息加上去。</li>
+        <li>你暂时<b>不想为同步时间加数据库字段</b>——C 完全绕开了这个成本。</li>
+        <li>风险最低：不动身份带 = 不动状态去重逻辑（#302 的坑不会复发）。</li>
+      </ul>
+      <div class="trade"><span class="t">判断</span>这是"先走一步"的选项。若你确定要"远程改动直接显示"，那 C 只是过渡，最终还是 A。</div>
+    </div>
+  </div>
+
+  <!-- 对比矩阵 -->
+  <h2><span class="n">§5</span>三方案一眼对比</h2>
+  <table class="matrix">
+    <tr><th>维度</th><th>A · 切库入底栏（推荐）</th><th>B · 三等分文字</th><th>C · 保守只挪</th></tr>
+    <tr><td>切换库突出度</td><td class="y">最高（主色文字按钮）</td><td class="m">中（居中但等权）</td><td class="y">高（主色文字按钮）</td></tr>
+    <tr><td>锁定安全位置</td><td class="y">保留最右</td><td class="n">被移到中间偏右</td><td class="y">保留最右</td></tr>
+    <tr><td>远程改动提示</td><td class="y">有（告警条+拉取）</td><td class="y">有（同 A）</td><td class="n">无</td></tr>
+    <tr><td>同步时间</td><td class="m">有（需加字段）</td><td class="m">有（需加字段）</td><td class="n">无（零成本）</td></tr>
+    <tr><td>回收站/文件夹</td><td class="y">两行大卡片</td><td class="y">两行大卡片</td><td class="m">标准项稍加大</td></tr>
+    <tr><td>改动范围</td><td class="m">菜单 + 身份带</td><td class="m">菜单 + 身份带</td><td class="y">仅菜单</td></tr>
+    <tr><td>新增数据</td><td class="m">时间戳（可选）</td><td class="m">时间戳（可选）</td><td class="y">无</td></tr>
+  </table>
+
+  <!-- 我的思路 -->
+  <h2><span class="n">§6</span>我的思路（你要的话，一并给你）</h2>
+  <div class="callout">
+    <h4>① 你其实在做"信息架构归位"，不只是挪按钮</h4>
+    <p>现在的菜单已经是三段：<b>我在哪（身份）→ 去别处（导航）→ 对本库操作（同步/锁定）</b>。把"切换库"从导航挪到底部，本质是承认它属于"对当前库的操作"——这个语义是对的。回收站和文件夹放大，则是因为它们和"切库"不同：它们是<b>高频</b>动作，值得更大热区。<b>建议按这个三段语义来定稿，别让菜单退回一堆平级项。</b></p>
+  </div>
+  <div class="callout">
+    <h4>② 状态信息处理成"常态静默、异常升级"，别做成文字墙</h4>
+    <p>身份带已经有状态灯 + 一句话。再加"最近同步时间"如果直接堆成第 4、5 行，会变成一坨小字。<b>我的做法</b>：常态就一行「已同步 · 今天 14:32」；一旦 <code class="k">REMOTE_CHANGED / FAILED / CONFLICT</code>，才升级成带底色的告警条 + 动作按钮。这样"远程有改动是否同步到本地"就有了一个明确的、可点的出口，而不是让用户去猜那颗灯什么意思。</p>
+  </div>
+  <div class="callout">
+    <h4>③ "回收站/文件夹做大"要克制——菜单是浮层，不是页面</h4>
+    <p>菜单固定 280dp 宽，如果每项都加副标题会变得很高，盖住大半个屏幕。<b>建议</b>：只给这两项加一行极短副标题（如"30 天内可恢复"），高度从 48dp 提到约 64dp 即可，别做成满宽大卡。真正要强调，靠图标 + 文字的字号各升一档，而不是加框。</p>
+  </div>
+  <div class="callout">
+    <h4>④ 有一个坑必须提前防：单库时的底部布局</h4>
+    <p>只有 1 个库时 <code class="k">onSwitchVault=null</code>，切换库按钮要隐藏。如果直接把三按钮放进 <code class="k">Row</code>，隐藏后会留下一个空槽。<b>建议</b>：单库时底部退回「同步（左）/ 锁定（右）」两项、中间 weight 撑开——和现在一致，别让升级破坏单库用户的观感。</p>
+  </div>
+
+  <div class="callout ask">
+    <h4>请你拍板这四件事，我再落施工单</h4>
+    <ol>
+      <li><b>选方案</b>：A（推荐）/ B / C，或"要 A 的布局但去掉同步时间"。</li>
+      <li><b>同步时间要不要真做</b>？要绝对时间 = 加 Room 列 + 写入链路（较大）；不要 = 只显示状态 + 远程改动（零新增字段，我推荐先这样）。</li>
+      <li><b>"远程改动"的动作</b>：告警条上放「拉取」按钮（直接同步），还是只提示、让用户自己去点底部同步？我推荐放按钮，一步到位。</li>
+      <li><b>回收站/文件夹</b>：加副标题的"两行项"够不够，还是要更大？我推荐两行项即可。</li>
+    </ol>
+  </div>
+
+  <p class="sub" style="margin-top:34px;font-size:12px">— 方案预览 v1 · 只呈现可视化与数据可行性，未修改任何源码 —</p>
+</div>
+</body>
+</html>
