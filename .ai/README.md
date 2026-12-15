@@ -2,7 +2,23 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-15 晚 · 库菜单三连操作条 + 扫码/锁屏取证修复 · main `dd9c2231`）
+## 🔍 本轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
+
+- 用户「先发一个 release」⇒ `VERSION` `0.13.17 → 0.13.18`（main `df20b21a`），
+  手写 [`Docs/release-notes/v0.13.18.md`](../Docs/release-notes/v0.13.18.md) 覆盖 15 个提交的用户可见价值
+  （库菜单三连条 + 同步状态 / 自定义字段折叠卡片 / 空库填充不弹面板 / 相册扫码修复 / 熄屏指纹 / 冷启动闪帧）。
+- 远端 rele 真值用 SSH `ls-remote` 校正（本地 `origin/rele` 陈旧指 `63a8fdc1`，真值 `44974fda`=tag v0.13.17）；
+  `rele-release` 真值上 `--no-ff` 合并 `origin/main` 得 `0f4297de`，推 `rele-release:rele` 触发发版。
+- **✅ CI（API conclusion 实证）**：`Android Stable Release` run `49541939642` success
+  （job `Build & Publish Stable Release` success）；`AI docs consistency` run `49541861867` success。
+  tag `v0.13.18` → `0f4297de`；Release Latest / 非 prerelease / 非 draft；
+  资产 `Vaultix-v0.13.18.apk`(7,139,918 B) + `checksums-sha256.txt`，
+  APK SHA-256 `174d8f96aeaf22831ce26c3e0937e51097f91d48f2a20135479cd5a150b0afe6`；
+  发布页 https://github.com/Chaniug/Vaultix/releases/tag/v0.13.18。
+- 推完切回 `main`，文档回填**只在 main、不再推 rele**（避免二次发版）。本版无数据格式变更、老库可覆盖安装。
+  **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §11**。
+
+## 📦 上轮（2026-12-15 晚 · 库菜单三连操作条 + 扫码/锁屏取证修复 · main `dd9c2231`）
 
 - **UI（方案③定稿）**：库菜单底部 `MenuActionBar` 三连一体操作条（同步｜切换库｜锁定，
   切库居中 `primaryContainer` 高亮，单库时整格消失）；`MenuNavItems` 移除切库；
