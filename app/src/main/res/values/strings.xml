@@ -1147,6 +1147,9 @@
     <string name="item_reprompt_hint">查看或自动填充前需要再输入一次主密码</string>
     <string name="item_add_field">添加字段</string>
     <string name="item_remove_field">删除此字段</string>
+    <string name="item_edit_field">编辑此字段</string>
+    <string name="item_field_done">完成</string>
+    <string name="item_field_unnamed">未命名字段</string>
     <string name="item_reveal_value">显示/隐藏值</string>
     <string name="item_name_required">名称不能为空</string>
     <string name="item_name_placeholder">未命名条目</string>
