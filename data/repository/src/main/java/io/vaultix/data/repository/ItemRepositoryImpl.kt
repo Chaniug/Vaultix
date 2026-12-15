@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -119,6 +120,27 @@ class ItemRepositoryImpl @Inject constructor(
      */
     override fun observeItems(vaultId: String): Flow<List<VaultItem>> =
         sharedItemFlows.getOrPut(vaultId) { observedItemsFlow(vaultId) }
+
+    /**
+     * 锁态可用的「有没有条目」判定（自动填充空库抑制弹层用）。
+     *
+     * ⚠️ **绝不能复用 [observeItems]**：它故意在锁态发空列表（不泄密），拿它判空会把
+     * 「有条目但锁着」误判成空库，直接吞掉合法的解锁入口。Bitwarden 库改数 Room 密文行；
+     * KDBX 锁态内容只在内存会话里、无法从磁盘得知 ⇒ 返回 `true`（保守保留解锁入口）。
+     */
+    override suspend fun hasAnyItems(vaultId: String): Boolean {
+        val kind = vaultDao.observeAll().first()
+            .firstOrNull { it.id == vaultId }
+            ?.kind
+            ?.let(VaultKind::fromName)
+            ?: VaultKind.BITWARDEN
+        return if (kind == VaultKind.KDBX) {
+            if (!sessions.isUnlocked(vaultId)) true
+            else Kdbx.contentOf(vaultId)?.items?.isNotEmpty() == true
+        } else {
+            cipherDao.countActiveByVault(vaultId) > 0
+        }
+    }
 
     /**
      * [observeItems] 的原流（按 vaultId 缓存共享，2026-09-29）。

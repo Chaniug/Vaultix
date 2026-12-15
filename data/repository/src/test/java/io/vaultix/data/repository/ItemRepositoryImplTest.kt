@@ -483,6 +483,30 @@ class ItemRepositoryImplTest {
         assertEquals("工作账号", item.notes)
     }
 
+    // ---- 自动填充空库判定（锁态可用的密文行数，不能复用 observeItems）----
+
+    @Test
+    fun hasAnyItems_bitwarden_countsCipherRows_evenWhenLocked() = runTest {
+        coEvery { cipherDao.countActiveByVault(vaultId) } returns 2
+        assertTrue(repo.hasAnyItems(vaultId))
+        coVerify { cipherDao.countActiveByVault(vaultId) }
+    }
+
+    @Test
+    fun hasAnyItems_emptyVault_returnsFalse() = runTest {
+        coEvery { cipherDao.countActiveByVault(vaultId) } returns 0
+        assertEquals(false, repo.hasAnyItems(vaultId))
+    }
+
+    @Test
+    fun hasAnyItems_kdbxLocked_returnsTrueConservatively() = runTest {
+        // KDBX 条目锁态只在内存会话里，无从得知条数 ⇒ 保守认为有条目，
+        // 否则会把「有条目但锁着」误判成空库，吞掉合法的「解锁 Vaultix」入口。
+        every { vaultDao.observeAll() } returns flowOf(listOf(kdbxVaultRow()))
+        assertTrue(repo.hasAnyItems(vaultId))
+        coVerify(exactly = 0) { cipherDao.countActiveByVault(any()) }
+    }
+
     @Test
     fun observeItem_afterLocalDelete_returnsNull() = runTest {
         sessions.unlock(vaultId, key)

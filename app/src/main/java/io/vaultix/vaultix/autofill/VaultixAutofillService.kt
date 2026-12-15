@@ -280,6 +280,15 @@ class VaultixAutofillService : AutofillService() {
                 vaultRepository.observeUnlockedVaultIds().first { it.isNotEmpty() }
             }.let { restored -> restored ?: unlockedNow }
         }
+        // 「库里一条都没有」是锁态/无匹配两个分支的共同短路条件：
+        // 解锁一个空库没有意义，在空库里搜索也永远搜不到 —— 两者都不该弹填充面板。
+        // ⚠️ 判据必须用密文行数（锁态可读），不能用 observeItems（锁态恒空 ⇒ 会吞掉真条目）。
+        val hasItems = runCatching { candidates.anyVaultHasItems() }.getOrDefault(true)
+        if (!hasItems) {
+            // 锁态：无从得知匹配 ⇒ 解锁也白解；解锁态：一条都没有 ⇒ 搜索也搜不到。
+            AutofillLogger.d("emptyVault: no items at all → save-only（不弹解锁/搜索）")
+            return saveOnlyResponse(parsed)
+        }
         if (unlocked.isEmpty()) {
             AutofillLogger.d("locked: no unlocked vault → unlock fallback")
             // ★ 解锁即回填（`.ai/ISSUES.md` #60 第 4 步）：
@@ -390,7 +399,7 @@ class VaultixAutofillService : AutofillService() {
         )
         if (response != null) return response
 
-        AutofillLogger.d("noMatch domain=$webDomain → search fallback")
+        AutofillLogger.d("noMatch domain=$webDomain candidates=${vault.credentials.size} → search fallback")
         // #308：FillResponse / Presentation 组装切主线程（契约见主分支注释）。
         return withContext(Dispatchers.Main) {
             AutofillDatasets.buildFallback(
@@ -412,6 +421,27 @@ class VaultixAutofillService : AutofillService() {
                 subtitle = getString(R.string.autofill_no_match_subtitle),
                 saveInfo = saveInfo,
             )
+        }
+    }
+
+    /**
+     * 空库（或无条目可展示）时的响应：**只挂 SaveInfo，不挂 Dataset / 认证**。
+     *
+     * Android 官方 `SaveInfo` 文档明确这是合法且推荐的写法：
+     * 「the service knows how to fill the screen, but the user has no data for it.
+     * In that case, the FillResponse should contain just the SaveInfo, but no Datasets.」
+     * 用户体感：填充面板不弹；登录提交后仍会提示「保存新登录」（对齐 Bitwarden 保存语义）。
+     *
+     * ⚠️ 不能图省事返回 `null`：框架只在 FillResponse 带 SaveInfo 时才回调 `onSaveRequest`，
+     * 返回 null 等于把「新条目保存」也一起关掉。
+     */
+    private suspend fun saveOnlyResponse(parsed: ParsedStructure): FillResponse? {
+        val saveInfo = AutofillSaveInfo.build(parsed) ?: run {
+            AutofillLogger.d("saveOnly: 账号/密码框缺失，无 SaveInfo → 完全不响应")
+            return null
+        }
+        return withContext(Dispatchers.Main) {
+            FillResponse.Builder().setSaveInfo(saveInfo).build()
         }
     }
 
