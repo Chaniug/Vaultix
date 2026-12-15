@@ -16,7 +16,9 @@
   APK SHA-256 `174d8f96aeaf22831ce26c3e0937e51097f91d48f2a20135479cd5a150b0afe6`；
   发布页 https://github.com/Chaniug/Vaultix/releases/tag/v0.13.18。
 - 推完切回 `main`，文档回填**只在 main、不再推 rele**（避免二次发版）。本版无数据格式变更、老库可覆盖安装。
-  **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §11**。
+- **分支精简**：用户「只保留 main 和 rele」⇒ 删远端 4 个 dependabot 分支
+  （androidx/compose/kotlin/other，SSH `push --delete`），本地陈旧 `origin/dependabot/*` 跟踪引用手动 `branch -rd` 清掉；
+  复查远端**仅 main + rele**、开放 PR **0**（删分支连带关闭 #33~#36）。**真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §11**。
 
 ## 📦 上轮（2026-12-15 晚 · 库菜单三连操作条 + 扫码/锁屏取证修复 · main `dd9c2231`）
 
@@ -34,7 +36,7 @@
   恢复后内存打标，`AutoRestoreTrigger` 两段式。
 - **✅ 用户真机复测**：扫码成功、锁屏后指纹解锁成功。CI run `49538960273` 两 job 全绿；
   preview 包 `Vaultix-dd9c223.apk`。未合 rele、未发版。
-  遗留待拍板：Dependabot #57 Guava 告警 + 4 个开放依赖升级 PR（#33~#36）。
+  遗留待拍板：Dependabot #57 Guava 告警（本轮 §11 已删 4 个依赖升级分支、关 #33~#36）。
   **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §10**。
 
 ## 📦 上轮（2026-12-15 · 自定义字段折叠卡片 + 空库填充不弹解锁 · CI 全绿）
