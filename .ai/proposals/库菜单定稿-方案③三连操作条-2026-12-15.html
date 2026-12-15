@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>库菜单定稿 · 方案③三连操作条 · 2026-12-15</title>
+<style>
+  :root{
+    --bg:#0f1116;--panel:#171a22;--panel2:#1e222c;--line:#2a2f3c;
+    --ink:#e8ebf2;--ink2:#a9b0c0;--ink3:#727b8f;
+    --brand:#7c9cff;--brand-soft:#26304d;
+    --ok:#4fd1a5;--warn:#ffb454;--err:#ff6b6b;--remote:#63b3ff;--lock:#b98cff;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;padding:30px 20px 80px}
+  .wrap{max-width:1120px;margin:0 auto}
+  h1{font-size:25px;margin:0 0 5px}
+  .sub{color:var(--ink2);font-size:13.5px;margin:0 0 22px}
+  .done{background:#142012;border:1px solid #274d24;border-radius:11px;padding:13px 17px;margin-bottom:26px;font-size:13px;color:var(--ink2)}
+  .done b{color:var(--ink)}
+  .done .y{color:var(--ok);font-weight:700}
+  h2{font-size:18px;margin:32px 0 5px;padding-top:12px;border-top:1px solid var(--line)}
+  h2 .n{color:var(--brand);font-family:var(--mono);margin-right:8px}
+  .lead{color:var(--ink2);font-size:13px;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px}
+  .card.rec{border-color:var(--brand)}
+  .card h3{margin:2px 0 3px;font-size:15px}
+  .card .tag{font-size:10px;color:var(--brand);background:var(--brand-soft);border-radius:20px;padding:2px 9px;margin-left:6px}
+  /* phone */
+  .phone{background:#080a0e;border:1px solid #333a49;border-radius:20px;padding:9px 8px 11px;width:100%;max-width:262px;margin:0 auto}
+  .statusbar{display:flex;justify-content:space-between;color:#7d869b;font-size:9px;padding:2px 5px 9px;font-family:var(--mono)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:2px 5px 10px}
+  .vt{font-size:15px;font-weight:700;color:#f0f2f7}.vt span{color:#8b93a7;font-size:12px;font-weight:400}
+  .icons{display:flex;gap:11px;color:#9aa2b5;font-size:13px}
+  .menu{background:#1b1e27;border:1px solid #303644;border-radius:13px;overflow:hidden}
+  .seg{padding:5px}.seg+.seg{border-top:1px solid #2c313e}.seg.tint{background:#20242e}
+  .idhead{display:flex;gap:9px;align-items:flex-start;padding:6px 7px}
+  .vbadge{width:38px;height:38px;border-radius:50%;background:#26304d;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border:1px solid #354266}
+  .idinfo{flex:1;min-width:0}
+  .idrow{display:flex;align-items:center;gap:6px}
+  .idname{font-size:12px;font-weight:600;color:#eef1f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .idcount{font-size:9.5px;color:#9098ab;flex-shrink:0}
+  .idsrc{font-size:9.5px;color:#8b93a7;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .statusline{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:9.5px}
+  .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .dot.ok{background:var(--ok)}.dot.remote{background:var(--remote)}.dot.err{background:var(--err)}
+  .statusline .ok{color:var(--ok)}.statusline .remote{color:var(--remote)}.statusline .err{color:var(--err)}
+  .alert{margin-top:6px;border-radius:7px;padding:7px 8px;font-size:9.5px;display:flex;align-items:center;gap:6px}
+  .alert.remote{background:#12283d;border:1px solid #245079;color:#a9d4ff}
+  .alert.err{background:#3a1c22;border:1px solid #6e2b35;color:#ffb3b3}
+  .alert .tx{flex:1;line-height:1.4}.alert .btn{font-weight:700;white-space:nowrap}
+  .nav{display:flex;align-items:center;gap:10px;padding:9px 10px;font-size:12px;color:#dde2ec;border-radius:8px}
+  .nav .ic{width:19px;text-align:center;font-size:13px;color:#98a1b5;flex-shrink:0}
+  .divider{border-top:1px solid #2c313e;margin:4px 7px}
+  /* 三连条 */
+  .bar{display:flex;gap:0;margin:6px;padding:3px;background:#20242e;border-radius:22px}
+  .cell{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 2px;border-radius:19px;color:#9aa2b5}
+  .cell .ci{font-size:14px}.cell .cl{font-size:8.5px}
+  .cell.hero{background:#26304d;color:#cfdaff}
+  .cell.hero .ci,.cell.hero .cl{color:#b9ccff;font-weight:700}
+  .note{font-size:11.5px;color:var(--ink2);margin-top:11px}
+  .note b{color:var(--ink)}
+  .why{margin-top:9px;padding:9px 11px;background:#12151c;border:1px dashed #394155;border-radius:8px;font-size:11px;color:var(--ink2)}
+  .why .t{color:var(--warn);font-weight:700;display:block;margin-bottom:2px}
+  .why.good .t{color:var(--ok)}
+  code{font-family:var(--mono);background:#222734;color:#b9c4dd;padding:1px 5px;border-radius:4px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>库菜单 · 定稿：方案③ 三连一体操作条</h1>
+  <p class="sub">2026-12-15 · 已按你三条拍板落地到代码并推送 · commit <code>37df0ca5</code></p>
+
+  <div class="done">
+    <span class="y">✓ 已定稿</span>　底部三连一体（同步 / <b>切换库</b> / 锁定，切换库居中做焦点）　·　
+    回收站/文件夹<b>保持标准紧凑项</b>（不加副标题，给后续功能留空间）　·　
+    身份带仅"远端有更新/失败/冲突"时显示带动作按钮的提示　·　不加同步时间字段。
+  </div>
+
+  <h2><span class="n">§1</span>最终三态预览</h2>
+  <p class="lead">左：常态（多库）　中：异常态（远端有更新，带拉取）　右：单库（切换库格整格消失）</p>
+  <div class="grid">
+    <!-- 常态 -->
+    <div class="card rec">
+      <h3>常态 · 多库<span class="tag">三连</span></h3>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">🛡</div><div class="idinfo">
+            <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+            <div class="idsrc">bit.valkjin.top</div>
+            <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+          </div></div></div>
+          <div class="seg">
+            <div class="nav"><span class="ic">🗑</span><span>回收站</span></div>
+            <div class="nav"><span class="ic">📁</span><span>文件夹管理</span></div>
+            <div class="divider"></div>
+            <div class="bar">
+              <div class="cell"><span class="ci">⟳</span><span class="cl">同步</span></div>
+              <div class="cell hero"><span class="ci">⇄</span><span class="cl">切换库</span></div>
+              <div class="cell"><span class="ci">🔒</span><span class="cl">锁定</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">三格同高、同圆角、同一条轨道底 —— 这就是"和谐"。中间格强调色，但<b>不是整条铺色</b>。</div>
+    </div>
+    <!-- 异常 -->
+    <div class="card rec">
+      <h3>异常 · 远端有更新<span class="tag">拉取</span></h3>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Vaultix <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">☁</div><div class="idinfo">
+            <div class="idrow"><span class="idname">我的库</span><span class="idcount">12 个条目</span></div>
+            <div class="idsrc">OneDrive · Keepass/valkjin.kdbx</div>
+            <div class="statusline"><i class="dot remote"></i><span class="remote">云端有更新</span></div>
+            <div class="alert remote"><span class="tx">云端有新版本，点重试拉取</span><span class="btn">同步 ›</span></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav"><span class="ic">🗑</span><span>回收站</span></div>
+            <div class="nav"><span class="ic">📁</span><span>文件夹管理</span></div>
+            <div class="divider"></div>
+            <div class="bar">
+              <div class="cell"><span class="ci">⟳</span><span class="cl">同步</span></div>
+              <div class="cell hero"><span class="ci">⇄</span><span class="cl">切换库</span></div>
+              <div class="cell"><span class="ci">🔒</span><span class="cl">锁定</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">蓝条只在需要动手时出现，按钮调 <code>retrySync</code> —— 对 REMOTE_CHANGED 会真的 <code>pull()</code>。</div>
+    </div>
+    <!-- 单库 -->
+    <div class="card rec">
+      <h3>单库<span class="tag">两格</span></h3>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">🛡</div><div class="idinfo">
+            <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+            <div class="idsrc">bit.valkjin.top</div>
+            <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav"><span class="ic">🗑</span><span>回收站</span></div>
+            <div class="nav"><span class="ic">📁</span><span>文件夹管理</span></div>
+            <div class="divider"></div>
+            <div class="bar">
+              <div class="cell"><span class="ci">⟳</span><span class="cl">同步</span></div>
+              <div class="cell"><span class="ci">🔒</span><span class="cl">锁定</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">只有一个库时切换库格<b>整格消失</b>、两格均分 —— 不留空槽、不显示死键。</div>
+    </div>
+  </div>
+
+  <h2><span class="n">§2</span>代码落点</h2>
+  <div class="card">
+    <ul style="margin:0;padding-left:20px;font-size:12.5px;color:var(--ink2);line-height:1.9">
+      <li><code>MenuActionBar</code> / <code>MenuActionCell</code>：三连一体操作条，切换库居中高亮，单库退化两格。</li>
+      <li><code>MenuNavItems</code>：移除"切换密码库"，避免与底部重复。</li>
+      <li><code>MenuSyncAction</code>：身份带下的待办提示条，仅 REMOTE_CHANGED / FAILED / CONFLICT 出现，复用现有文案与 <code>retrySync</code>。</li>
+      <li>回收站 / 文件夹：<b>标准菜单项不变</b>，空间留白给后续功能。</li>
+    </ul>
+    <div class="why good"><span class="t">本机编译不了 → 交 CI</span>本机 AGP 版本对不上（记忆里记着），按纪律 push main 让 CI 真编译 + 跑单测。commit <code>37df0ca5</code> 已推，CI run <code>49525792232</code>。</div>
+  </div>
+</div>
+</body>
+</html>

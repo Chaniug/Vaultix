@@ -54,10 +54,12 @@ internal object GalleryQrDecoder {
         } catch (ignored: NotFoundException) {
             VaultixLog.d(TAG) { "解码失败：NotFoundException" }
             null
-        } catch (t: Exception) {
+        } catch (ignoredError: Exception) {
             // 损坏图片 / 超大图 OOM 边界都不该崩 App。诊断日志要打出异常类型，
             // 才能区分「OOM」「IllegalArgument」还是别的——这是本次排查的重点之一。
-            VaultixLog.w(TAG, t) { "解码异常：${t.javaClass.simpleName} ${t.message.orEmpty()}" }
+            VaultixLog.w(TAG, ignoredError) {
+                "解码异常：${ignoredError.javaClass.simpleName} ${ignoredError.message.orEmpty()}"
+            }
             null
         } finally {
             VaultixLog.d(TAG) { "recycle bitmap ${bitmap.width}x${bitmap.height}" }
@@ -72,8 +74,10 @@ internal object GalleryQrDecoder {
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, bounds)
             } != null
-        } catch (t: Exception) {
-            VaultixLog.w(TAG, t) { "openInputStream(bounds) 失败：${t.javaClass.simpleName}" }
+        } catch (ignoredError: Exception) {
+            VaultixLog.w(TAG, ignoredError) {
+                "openInputStream(bounds) 失败：${ignoredError.javaClass.simpleName}"
+            }
             false
         }
         if (!ok) {
@@ -99,8 +103,10 @@ internal object GalleryQrDecoder {
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, options)
             }
-        } catch (t: Exception) {
-            VaultixLog.w(TAG, t) { "openInputStream(pixels) 失败：${t.javaClass.simpleName}" }
+        } catch (ignoredError: Exception) {
+            VaultixLog.w(TAG, ignoredError) {
+                "openInputStream(pixels) 失败：${ignoredError.javaClass.simpleName}"
+            }
             null
         }
         if (bitmap == null) {
