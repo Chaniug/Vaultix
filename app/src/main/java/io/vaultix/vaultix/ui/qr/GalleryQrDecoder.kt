@@ -67,23 +67,34 @@ internal object GalleryQrDecoder {
         }
     }
 
-    /** 只读 decodeBounds：原图尺寸 + 估算 `inSampleSize`，纯诊断但也是降采样的依据。 */
+    /**
+     * 只读 decodeBounds：原图尺寸。
+     *
+     * ⚠️ **绝不能用 `BitmapFactory.decodeStream(..., bounds)` 的返回值判"打开成功"**：
+     * `inJustDecodeBounds = true` 时它**按设计恒返回 null**（只把宽高填进 [bounds]）。
+     * 2026-12-15 真机日志实证：相册选图每次都在这里被判「打不开图片」直接 return null，
+     * 解码链一步都没走到（相册扫码从未成功过）——原 `loadBitmap` 的
+     * `openInputStream(uri)?.use { decodeStream(...) } ?: return null` 是同一个坑。
+     * 判据只有两条：**流能打开** + **bounds 有效（outWidth/outHeight > 0）**。
+     */
     private fun readBounds(context: Context, uri: Uri): BitmapFactory.Options? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        val ok = try {
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            } != null
+        val opened = try {
+            val stream = context.contentResolver.openInputStream(uri)
+            if (stream == null) {
+                VaultixLog.d(TAG) { "openInputStream(bounds) 返回 null —— 打不开图片" }
+                false
+            } else {
+                stream.use { BitmapFactory.decodeStream(it, null, bounds) }
+                true
+            }
         } catch (ignoredError: Exception) {
             VaultixLog.w(TAG, ignoredError) {
                 "openInputStream(bounds) 失败：${ignoredError.javaClass.simpleName}"
             }
             false
         }
-        if (!ok) {
-            VaultixLog.d(TAG) { "openInputStream(bounds) 打不开图片" }
-            return null
-        }
+        if (!opened) return null
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             VaultixLog.d(TAG) { "decodeBounds 无效：${bounds.outWidth}x${bounds.outHeight}" }
             return null

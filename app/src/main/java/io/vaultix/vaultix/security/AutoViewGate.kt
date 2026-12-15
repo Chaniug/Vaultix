@@ -118,6 +118,40 @@ class AutoViewGate @Inject constructor(
     }
 
     /**
+     * 冷启动恢复路径的**两段式门禁 · 第一段**（2026-12-15）：在 `restore()` **之前**把判定读好。
+     *
+     * ## 为什么拆两段
+     *
+     * 恢复一返回 `unlockedIds` 就已经发射；而原 `gateUnlockedVaults()` 里的
+     * DataStore / 指纹可用性读实测要 ~10ms —— `RootNavViewModel` 的 combine 在这 10ms 里
+     * 会先 emit 一次 `VaultUnlockedGraph`，主界面内容**露出 1 帧**才被门禁收回
+     * （用户原话「有一瞬间是解开的，一眨眼就被锁上」）。
+     * 把慢读提到恢复之前，恢复返回后只剩内存打标（[applyPrepared]）。
+     *
+     * @return 需要打门禁的「从不」档库 id；`null` = 本次不适用（开关关 / 指纹不可用 / 无候选）。
+     */
+    suspend fun prepareForRestore(): Set<String>? {
+        if (!gateEnabled()) return null
+        if (!quickUnlockReady()) {
+            VaultixLog.d(TAG) { "autoViewGate → 指纹门锁不可用，跳过（避免退化成每次输主密码）" }
+            return null
+        }
+        val vaults = runCatching { vaultRepository.observeVaults().first() }.getOrNull() ?: return null
+        val candidates = vaults.map { it.id }.filterTo(mutableSetOf()) { id ->
+            runCatching { vaultTimeoutPrefs.vaultTimeout(id).first() }.getOrNull() == VaultTimeout.Never
+        }
+        if (candidates.isEmpty()) return null
+        return candidates
+    }
+
+    /** 两段式门禁 · 第二段：恢复返回后**立刻**打标（只剩内存操作；`viewLock` 对没开成的库自带 no-op）。 */
+    suspend fun applyPrepared(candidates: Set<String>) {
+        if (candidates.isEmpty()) return
+        candidates.forEach { sessionRepository.viewLock(it, automatic = true) }
+        VaultixLog.d(TAG) { "autoViewGate → 已对 ${candidates.size} 个「从不」库设界面门禁" }
+    }
+
+    /**
      * 两个开关是否都允许门禁。
      *
      * 任一读取失败都按**不门禁**处理：门禁失败最坏的结果是"这次没验证"，
