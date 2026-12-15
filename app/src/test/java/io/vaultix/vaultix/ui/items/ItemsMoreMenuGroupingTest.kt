@@ -95,7 +95,8 @@ class ItemsMoreMenuGroupingTest {
     private val moreMenu: String by lazy { bodyOf("ItemsMoreMenu") }
     private val group: String by lazy { bodyOf("MenuGroup") }
     private val navItems: String by lazy { bodyOf("MenuNavItems") }
-    private val syncLockRow: String by lazy { bodyOf("MenuSyncLockRow") }
+    /** 2026-12-15：底部两图标行升级为三连一体操作条（同步 / 切换库 / 锁定）。 */
+    private val actionBar: String by lazy { bodyOf("MenuActionBar") }
     private val vaultHeader: String by lazy { bodyOf("MenuVaultHeader") }
     /** 状态灯配色函数体（common 层）。 */
     private val dotColorBody: String by lazy { bodyOf("syncStatusDotColor", dotSource) }
@@ -123,7 +124,7 @@ class ItemsMoreMenuGroupingTest {
         listOf(
             "MenuVaultHeader(" to "身份带",
             "MenuNavItems(" to "导航项",
-            "MenuSyncLockRow(" to "同步 / 锁定行",
+            "MenuActionBar(" to "三连操作条",
         ).forEach { (call, label) ->
             assertTrue(
                 "$label（$call）必须在 ItemsMoreMenu 里被 MenuGroup 包起来",
@@ -181,20 +182,31 @@ class ItemsMoreMenuGroupingTest {
     @Test
     fun `四个入口与两个动作一个都不能丢`() {
         // 重排只允许换形态，不允许顺手删功能。
+        // 2026-12-15：切换库从导航组移到三连条，其余入口位置不变。
         listOf(
-            "R.string.items_switch_vault" to "切换密码库",
             "R.string.trash_title" to "回收站",
             "R.string.folders_menu_entry" to "文件夹管理",
         ).forEach { (res, label) ->
             assertTrue("$label（$res）必须在 MenuNavItems 里", navItems.contains(res))
         }
+        listOf(
+            "R.string.items_sync" to "同步",
+            "R.string.items_switch_vault" to "切换密码库",
+            "R.string.items_lock" to "锁定",
+        ).forEach { (res, label) ->
+            assertTrue("$label（$res）必须在 MenuActionBar 三连条里", actionBar.contains(res))
+        }
+        // 切换库必须是中间那格（同步 → 切换库 → 锁定），且居中高亮。
+        val syncIdx = actionBar.indexOf("R.string.items_sync")
+        val switchIdx = actionBar.indexOf("R.string.items_switch_vault")
+        val lockIdx = actionBar.indexOf("R.string.items_lock")
         assertTrue(
-            "同步入口必须在 MenuSyncLockRow 里",
-            syncLockRow.contains("R.string.items_sync"),
+            "三连条顺序必须是 同步 < 切换库 < 锁定（切换库居中）",
+            syncIdx in 0 until switchIdx && switchIdx < lockIdx,
         )
         assertTrue(
-            "锁定入口必须在 MenuSyncLockRow 里",
-            syncLockRow.contains("R.string.items_lock"),
+            "三连条里必须有且只有一格 highlighted = true（切换库的视觉焦点）",
+            Regex("""highlighted\s*=\s*true""").findAll(actionBar).count() == 1,
         )
     }
 
@@ -237,16 +249,16 @@ class ItemsMoreMenuGroupingTest {
             vaultHeader.contains("syncStatusDotDescription("),
         )
         assertTrue(
-            "动作区 MenuSyncLockRow 不得再画状态灯（#302 去重，一个状态只说一次）",
-            !syncLockRow.contains("syncStatusDotColor("),
+            "动作区 MenuActionBar 不得再画状态灯（#302 去重，一个状态只说一次）",
+            !actionBar.contains("syncStatusDotColor("),
         )
         assertTrue(
-            "动作区 MenuSyncLockRow 不得再画 Circle 状态点",
-            !syncLockRow.contains(circleIconToken),
+            "动作区 MenuActionBar 不得再画 Circle 状态点",
+            !actionBar.contains(circleIconToken),
         )
         assertTrue(
-            "动作区 MenuSyncLockRow 不得再引用 syncDot",
-            !syncLockRow.contains("syncDot"),
+            "动作区 MenuActionBar 不得再引用 syncDot",
+            !actionBar.contains("syncDot"),
         )
     }
 
@@ -315,7 +327,7 @@ class ItemsMoreMenuGroupingTest {
             "ItemsMoreMenu" to moreMenu,
             "MenuVaultHeader" to vaultHeader,
             "MenuNavItems" to navItems,
-            "MenuSyncLockRow" to syncLockRow,
+            "MenuActionBar" to actionBar,
             "MenuVaultBadge" to bodyOf("MenuVaultBadge"),
         )
         menuBodies.forEach { (name, body) ->
