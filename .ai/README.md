@@ -11,6 +11,8 @@
   所有库一条未删除条目都没有 ⇒ 只挂 SaveInfo、零 Dataset / 认证（不弹面板，但保存照常）；
   判据用**密文行数**（锁态可读），禁止用锁态恒空的 `observeItems`；KDBX 锁态保守 true。
 - 有条目时的「解锁 Vaultix」/「没有匹配的密码」行为**完全不变**。未合 rele、未发版。
+  **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `49451102782` 两 job 全绿
+  （真编译 + debug APK + 硬门禁单测 + sandbox 单测）；`AI docs consistency` run `49451102772` success。
   **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §8 / §9**；长期判据见
   [`conventions/8.1`](./conventions/8.1-自动填充.md)。
 
