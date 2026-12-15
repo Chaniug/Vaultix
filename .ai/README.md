@@ -2,7 +2,26 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-15 · 自定义字段折叠卡片 + 空库填充不弹解锁 · main 待提交）
+## 🔍 本轮（2026-12-15 晚 · 库菜单三连操作条 + 扫码/锁屏取证修复 · main `dd9c2231`）
+
+- **UI（方案③定稿）**：库菜单底部 `MenuActionBar` 三连一体操作条（同步｜切换库｜锁定，
+  切库居中 `primaryContainer` 高亮，单库时整格消失）；`MenuNavItems` 移除切库；
+  身份带 `MenuSyncAction`（`REMOTE_CHANGED`/失败/冲突显示 + 调 `retrySync`）；
+  回收站/文件夹**保持标准紧凑项**。不加同步时间字段。
+  教训：分段小标题方案被否（违反 #302 判据：形态已表达分组，不要灰字解释）。
+- **扫码根因（真机日志实证）**：`GalleryQrDecoder.readBounds` 拿
+  `decodeStream(inJustDecodeBounds=true)` 的返回值判空，而该调用**按设计恒返回 null**
+  ⇒ 相册扫码从未走进解码链。改为只认「流能打开 + bounds>0」。
+- **锁屏后指纹弹不开**：`withResumed` 在熄屏瞬间抢发 BiometricPrompt，会话悬而未决
+  ⇒ 改 `repeatOnLifecycle(RESUMED)` + `PowerManager.isInteractive` 门控。
+- **清后台闪一帧**：`AutoViewGate.prepareForRestore()` 只读候选 + `applyPrepared()`
+  恢复后内存打标，`AutoRestoreTrigger` 两段式。
+- **✅ 用户真机复测**：扫码成功、锁屏后指纹解锁成功。CI run `49538960273` 两 job 全绿；
+  preview 包 `Vaultix-dd9c223.apk`。未合 rele、未发版。
+  遗留待拍板：Dependabot #57 Guava 告警 + 4 个开放依赖升级 PR（#33~#36）。
+  **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §10**。
+
+## 📦 上轮（2026-12-15 · 自定义字段折叠卡片 + 空库填充不弹解锁 · CI 全绿）
 
 - 用户「按照你推荐的来吧」⇒ 按方案 A 施工**自定义字段折叠卡片**：每字段默认一行摘要，
   点开才展开三行编辑；新增字段展开并聚焦名称框；空字段完成时丢弃。模型 / Saver / 写路径零改动。
@@ -16,7 +35,7 @@
   **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §8 / §9**；长期判据见
   [`conventions/8.1`](./conventions/8.1-自动填充.md)。
 
-## 📦 上一轮（2026-12-15 · 扫码识别截图加固 · main `cabd34fb`）
+## 📦 更早（2026-12-15 · 扫码检测层加固 · main `cabd34fb` · ⚠️ 根因已由本轮 §10.2 修正）
 
 - **扫码识别截图里的 WiFi 二维码失败**：用户反馈扫系统 WiFi 分享页截图识别不出、纯二维码才行。
   取证确认码内容是标准 `WIFI:T:WPA;S:...;P:...;;`、ZXing 原图/各缩放都能解 ⇒ **问题在检测层，不是解析层**。
