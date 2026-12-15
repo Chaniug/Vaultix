@@ -54,6 +54,23 @@ class AutofillCandidateSource @Inject constructor(
         return setOfNotNull(unlocked.minOrNull())
     }
 
+    /**
+     * 是否存在**任何**条目（锁态可用：Bitwarden 只数密文行，不解密）。
+     *
+     * 用于「空库不弹填充面板」：一条条目都没有时，解锁 / 搜索入口都没有意义，
+     * 但 SaveInfo 仍要挂（新登录照常提示保存）。
+     *
+     * ⚠️ KDBX 锁态条数不可知 ⇒ [ItemRepository.hasAnyItems] 保守返回 true；
+     * 这里读失败同样按 true 处理——宁可多弹一次，绝不吞掉用户真实条目。
+     */
+    suspend fun anyVaultHasItems(): Boolean {
+        val vaults = runCatching { vaultRepository.observeVaults().first() }
+            .getOrDefault(emptyList())
+        return vaults.any { vault ->
+            runCatching { itemRepository.hasAnyItems(vault.id) }.getOrDefault(true)
+        }
+    }
+
     /** 汇总指定库的候选（登录 / 卡片 / 身份）。 */
     suspend fun collectCandidates(vaultIds: Set<String>): VaultCandidates {
         val credentials = mutableListOf<AutofillCredential>()

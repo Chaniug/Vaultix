@@ -1,5 +1,7 @@
 package io.vaultix.vaultix.ui.unlock
 
+import android.content.Context
+import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,9 +63,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.withResumed
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import io.vaultix.domain.PIN_MIN_LENGTH
 import io.vaultix.model.VaultKind
@@ -1044,6 +1048,10 @@ private fun AutoPromptQuickUnlock(
     var attempts by remember { mutableIntStateOf(0) }
     var handledAborts by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val powerManager = remember(context) {
+        context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    }
     // 什么时候自动弹：**只要能弹，就弹**。
     //
     // ## 2026-11-10 晚：撤销 #245 的「自动查看锁不弹」
@@ -1074,8 +1082,15 @@ private fun AutoPromptQuickUnlock(
         // BiometricPrompt 若在 Activity 尚未 RESUMED 时发起，会被系统立刻以
         // ERROR_CANCELED / ERROR_HW_UNAVAILABLE 结束 —— 这既是「重启后指纹解锁
         // 不生效」的触发点，也放大了 submitting 卡死的概率。
-        lifecycleOwner.withResumed {
-            if (prompted.value) return@withResumed
+        //
+        // ★ 2026-12-15 真机实证：熄屏瞬间 Activity 仍是 RESUMED（到 onPause 有 ~0.5s 窗口），
+        //   这里抢发的 BiometricPrompt 会把系统会话挂成 State 1、不回调（requestId 63 直到
+        //   进程被杀才消失），回前台后不再重弹 —— 用户报的「锁屏后指纹弹不开，只能杀进程」。
+        //   所以：① 只在**屏幕可交互**时发；② 用 repeatOnLifecycle：每次回到 RESUMED 重评一次，
+        //   熄屏期间不消耗 prompted，亮屏解锁回来立刻补弹。
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (prompted.value) return@repeatOnLifecycle
+            if (powerManager?.isInteractive != true) return@repeatOnLifecycle
             prompted.value = true
             attempts++
             if (viewLocked) onViewPrompt() else onPrompt()

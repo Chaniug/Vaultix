@@ -187,6 +187,7 @@ class AutoRestoreTriggerTest {
         // 门禁的 mock 引用必须留在手里（trigger 只是把它转手给触发器），
         // 否则断言的是"某个看不见的对象被调用了"。
         val gate = mockk<AutoViewGate>(relaxed = true)
+        coEvery { gate.prepareForRestore() } returns setOf("vault-1")
         val (_, autoUnlock) = trigger(
             f,
             restoreReport = AutoRestoreReport(true, 2, 2, emptyList()),
@@ -196,9 +197,10 @@ class AutoRestoreTriggerTest {
         f.timeout.value = VaultTimeout.Never
         f.keyInMemory.value = false
 
-        awaitCondition("恢复成功 ⇒ 应打界面门禁") {
-            runCatching { coVerify(exactly = 1) { gate.gateUnlockedVaults() } }.isSuccess
+        awaitCondition("恢复成功 ⇒ 应打界面门禁（两段式：prepare + applyPrepared）") {
+            runCatching { coVerify(exactly = 1) { gate.applyPrepared(setOf("vault-1")) } }.isSuccess
         }
+        coVerify(exactly = 1) { gate.prepareForRestore() }
         // 顺带把「恢复确实发生了」也钉住，否则这条用例在"根本没恢复"时也能假绿
         // （`opened > 0` 的分支压根没被走到）。
         coVerify(exactly = 1) { autoUnlock.restore() }
@@ -210,6 +212,7 @@ class AutoRestoreTriggerTest {
         // 再打一个 viewLock 标记只会多一层噪音（而且会掩盖真正的解锁流程）。
         val f = Fixture()
         val gate = mockk<AutoViewGate>(relaxed = true)
+        coEvery { gate.prepareForRestore() } returns setOf("vault-1")
         val (_, autoUnlock) = trigger(
             f,
             restoreReport = AutoRestoreReport(true, 1, 0, listOf("vault-1")),
@@ -223,7 +226,7 @@ class AutoRestoreTriggerTest {
             runCatching { coVerify(exactly = 1) { autoUnlock.restore() } }.isSuccess
         }
         settle()
-        coVerify(exactly = 0) { gate.gateUnlockedVaults() }
+        coVerify(exactly = 0) { gate.applyPrepared(any()) }
     }
 
     // ---- 规则 2：幂等写信封 ----

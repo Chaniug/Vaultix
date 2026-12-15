@@ -22,6 +22,15 @@ interface ItemRepository {
     fun observeItems(vaultId: String): Flow<List<VaultItem>>
 
     /**
+     * 库里是否存在**未删除**条目 —— **锁态可用**，不解密。
+     *
+     * 用途：自动填充在「一条条目都没有」时不弹解锁 / 搜索面板（但仍挂 SaveInfo，
+     * 让新登录照常提示保存）。Bitwarden 库只数 Room 密文行；KDBX 条目只在内存会话中，
+     * 锁态无从得知 ⇒ 保守返回 `true`，宁可多弹一次解锁，也不吞掉用户真实存在的条目。
+     */
+    suspend fun hasAnyItems(vaultId: String): Boolean
+
+    /**
      * 观察回收站明文列表（deletedDate 非空的行；服务端回收站保留 30 天，
      * 被服务端永久清除的行会在下次成功全量同步后被收敛删除）。
      *

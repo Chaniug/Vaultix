@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix 自定义字段表单密度整改 · 多方案预览 · 2026-12-15</title>
+<style>
+  :root{
+    --primary:#3B5BC4; --ink:#1A1B1A; --sub:#45464A; --line:#C6C6C5;
+    --bg:#eef0f5; --card:#fff; --shadow:0 8px 26px rgba(30,40,90,.11);
+    --dev:#1e1e20; --dev-card:#29292c; --dev-line:#5c5c62; --dev-txt:#ececf0; --dev-sub:#a4a4ae;
+    --violet:#cbb0e6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:28px 18px 70px;line-height:1.5}
+  .wrap{max-width:1500px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.3px}
+  .lead{color:var(--sub);font-size:13.5px;margin:0 0 4px;max-width:1050px}
+  .banner{background:linear-gradient(120deg,#1b1d24,#262a36);color:#eef0f7;border-radius:16px;
+    padding:16px 20px;margin:16px 0 8px;display:flex;gap:14px;align-items:flex-start}
+  .banner .ic{font-size:22px;flex-shrink:0}
+  .banner b{color:#fff}
+  .banner p{margin:3px 0 0;font-size:12.5px;color:#b9bfd0;line-height:1.7}
+  h2.sec{font-size:18px;margin:30px 0 4px;padding-left:11px;border-left:4px solid var(--primary)}
+  .secsub{color:var(--sub);font-size:12.5px;margin:0 0 16px 15px}
+  .diag{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:900px){.diag{grid-template-columns:1fr}}
+  .dcard{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .dcard h3{font-size:14px;margin:0 0 7px}
+  .dcard p{font-size:12px;color:var(--sub);margin:0 0 6px;line-height:1.7}
+  .dcard code{background:#f2f3f7;color:#8a3b2e;padding:1px 6px;border-radius:5px;font-size:11px}
+  .key{background:#fff4e5;border:1px solid #f3d9a8;border-radius:10px;padding:9px 12px;
+    font-size:11.5px;color:#7a5310;line-height:1.65;margin-top:8px}
+
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:13px;align-items:start}
+  @media(max-width:1300px){.grid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:13px 13px 15px;
+    display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+  .panel:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(30,40,90,.16)}
+  .panel h3{font-size:13.5px;margin:0 0 3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .badge{font-size:9.5px;font-weight:700;padding:3px 7px;border-radius:99px;background:#eef0f5;color:#5a6070}
+  .badge.rec{background:#e6f4ec;color:#237a4a}
+  .badge.bad{background:#fdeeee;color:#c0392b}
+  .badge.opt{background:#eef2fb;color:#3a5a9c}
+  .desc{color:var(--sub);font-size:11px;line-height:1.6;margin:6px 0 11px;min-height:62px}
+  .desc b{color:var(--ink)}
+
+  /* ── 手机 mockup（固定高度，直观看出"一屏装得下多少"）── */
+  .phone{width:100%;max-width:270px;height:474px;margin:0 auto;border-radius:20px;
+    border:6px solid #202228;overflow:hidden;position:relative;
+    box-shadow:0 6px 16px rgba(0,0,0,.28);background:var(--dev)}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--dev);overflow:hidden}
+  .status{height:22px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+    padding:0 10px;font-size:8px;color:#e8e8ec;font-weight:600}
+  .devcard{margin:4px 9px 0;border-radius:14px;background:var(--dev-card);padding:10px 10px 12px;
+    flex:1;min-height:0;overflow:hidden}
+  .devhead{display:flex;align-items:center;gap:7px;color:var(--dev-txt);font-size:11.5px;font-weight:600;
+    margin-bottom:9px}
+  .devhead svg{width:14px;height:14px;color:var(--violet)}
+  .fields{display:flex;flex-direction:column;gap:8px}
+
+  /* 浮标签输入框（模拟 OutlinedTextField） */
+  .otf{position:relative;height:46px;border:1.5px solid var(--dev-line);border-radius:11px;
+    display:flex;align-items:center;gap:8px;padding:0 10px;background:transparent}
+  .otf .lab{position:absolute;top:-8px;left:9px;background:var(--dev-card);padding:0 5px;
+    font-size:9px;color:var(--dev-sub)}
+  .otf .ic{width:23px;height:23px;border-radius:50%;background:var(--violet);flex-shrink:0;
+    display:flex;align-items:center;justify-content:center}
+  .otf .ic svg{width:13px;height:13px;color:#2a2340}
+  .otf .v{font-size:10.5px;color:var(--dev-txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .otf .v.muted{color:#888891}
+  .icbtn{width:26px;height:26px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    border-radius:50%;background:transparent}
+  .icbtn svg{width:14px;height:14px;color:#d98b8b}
+  .row{display:flex;align-items:center;gap:5px}
+  .row .otf{flex:1;min-width:0}
+
+  /* 现状：3 行字段，类型行冗余标红 */
+  .f-full{display:flex;flex-direction:column;gap:6px;position:relative}
+  .mark{position:absolute;border:2px dashed #ff6b5e;border-radius:8px;pointer-events:none;z-index:6}
+  .mark.t{left:-3px;right:-3px;top:100px;height:48px}
+  .mark.all{left:-4px;right:-4px;top:-5px;bottom:-5px}
+  .redtip{position:absolute;right:2px;top:82px;z-index:7;background:#ff6b5e;color:#2a0d0a;
+    font-size:8px;font-weight:700;padding:2px 5px;border-radius:4px}
+  .cut{position:absolute;left:0;right:0;bottom:0;height:52px;
+    background:linear-gradient(180deg,transparent,var(--dev-card) 62%);z-index:8;
+    display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px}
+  .cut span{font-size:8px;color:#ff8f84;background:#3a1e1e;padding:2px 7px;border-radius:5px}
+
+  /* A 折叠摘要行 */
+  .sum{height:46px;border:1.5px solid var(--dev-line);border-radius:11px;display:flex;align-items:center;
+    gap:7px;padding:0 9px;cursor:pointer;transition:background .12s,border-color .12s;
+    background:linear-gradient(90deg,rgba(203,176,230,.08),transparent)}
+  .sum:hover{background:rgba(203,176,230,.16);border-color:#8f7ba6}
+  .sum .ic{width:23px;height:23px;border-radius:50%;background:var(--violet);flex-shrink:0;
+    display:flex;align-items:center;justify-content:center}
+  .sum .ic svg{width:13px;height:13px;color:#2a2340}
+  .sum .nm{font-size:10.5px;color:var(--dev-txt);font-weight:600;flex:1;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .sum .pv{font-size:10px;color:var(--dev-sub);letter-spacing:1.5px;white-space:nowrap}
+  .chip{font-size:8px;color:#d9c2ee;border:1px solid #6d5b80;border-radius:99px;padding:2px 6px;
+    white-space:nowrap;flex-shrink:0}
+  .chev{width:11px;height:11px;flex-shrink:0;transition:transform .18s;color:#b9a9cc}
+  .sum.open .chev{transform:rotate(180deg)}
+  .expanded{display:none;flex-direction:column;gap:6px;padding:8px 0 2px 6px;
+    border-left:2px solid rgba(203,176,230,.35);margin-left:10px}
+  .sum.open + .expanded{display:flex}
+  .done{height:24px;border-radius:7px;border:1px solid #6d5b80;background:transparent;color:#d9c2ee;
+    font-size:9px;width:100%;cursor:pointer}
+  .done:hover{background:rgba(203,176,230,.16)}
+
+  /* B 类型小按钮 */
+  .typebtn{width:46px;height:46px;flex-shrink:0;border:1.5px solid var(--dev-line);border-radius:11px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .typebtn svg{width:13px;height:13px;color:var(--violet)}
+  .typebtn span{font-size:7.5px;color:var(--dev-sub)}
+  /* C 并排 */
+  .half .otf{width:50%}
+  /* D 更多按钮 */
+  .morebtn{height:22px;border-radius:6px;border:1px solid var(--dev-line);background:transparent;
+    color:var(--dev-sub);font-size:8.5px;align-self:flex-end;padding:0 8px;cursor:pointer}
+
+  .addbtn{height:32px;border-radius:9px;border:1.5px dashed #6d5b80;background:transparent;
+    color:#d9c2ee;font-size:10px;display:flex;align-items:center;justify-content:center;gap:5px;
+    width:100%;margin-top:2px;flex-shrink:0}
+  .addbtn svg{width:12px;height:12px}
+  .metric{margin-top:10px;font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between;
+    border-top:1px solid #edf0f5;padding-top:8px}
+  .metric b{color:var(--ink)}
+  .metric .good{color:#237a4a}
+
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;
+    box-shadow:var(--shadow);font-size:12px}
+  th,td{padding:11px 13px;text-align:left;border-bottom:1px solid #edf0f5;vertical-align:top}
+  th{background:#f7f8fb;font-weight:700;color:#2b2f3a}
+  tr:last-child td{border-bottom:none}
+  .tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:99px;font-weight:700}
+  .tag.g{background:#e6f4ec;color:#237a4a}.tag.y{background:#fff4e5;color:#8a5a10}
+  .foot{margin-top:24px;padding:14px 18px;background:#e6ecf8;border-radius:12px;
+    font-size:12px;color:#2c4d86;line-height:1.75}
+  .foot b{color:#1b376a}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix 自定义字段表单 · 密度整改多方案预览</h1>
+  <p class="lead">用户反馈：连续添加几个自定义字段后「密密麻麻、UI 几乎都是展开的」。以下 5 套 mockup 用<strong>固定一屏高度</strong>直观对比——同样 3 个字段，哪些方案一屏装得下，哪些被顶出屏幕。方案 A 的摘要行可点击展开/收起。</p>
+
+  <div class="banner">
+    <div class="ic">🔍</div>
+    <div><b>根因不是配色，是信息架构：</b>每字段固定三行（名称 / 值 / 类型），而截图里 3 个字段的类型全是「文本型」，却各占一整行重复展示。单字段约 180dp，3 个就 540dp —— 超过一屏。<p>下面每个手机都是同样的 474px 可视高度，红色虚线 = 冗余类型行 / 溢出区域。</p></div>
+  </div>
+
+  <h2 class="sec">根因诊断</h2>
+  <p class="secsub">读码取证：<code>ItemFormDialog.kt</code> 的 <code>CustomFieldRow()</code>（L2111-2166）</p>
+  <div class="diag">
+    <div class="dcard"><h3>① 每个字段固定 3 行</h3><p>名称 <code>OutlinedTextField</code> + 值 <code>FieldValueInput()</code> + 类型 <code>ExposedDropdownMenuBox</code>，各有浮标签、leadingIcon 与 56dp 高度。</p></div>
+    <div class="dcard"><h3>② 类型行几乎总是冗余</h3><p>截图中 3 个字段全是「文本型」，类型下拉框 <code>readOnly</code> 却占满整行 —— 一屏里 1/3 的空间在重复展示同一件事。</p></div>
+    <div class="dcard"><h3>③ 永远全展开、无浏览态</h3><p>表单只有 Editing 一种形态，没有折叠摘要。加得越多越长，用户失去全局视野，找不到「我到底加了几个」。</p></div>
+  </div>
+  <div class="key"><b>关键约束：</b>不改 <code>VaultCustomField</code> 数据模型 / 写路径 / saver；保留 4 种类型与各自值控件；隐藏字段的掩码仍固定长度（12-12 口令侧信息判据）。只动展示层。</div>
+
+  <h2 class="sec">方案对比（同一屏高，看谁装得下）</h2>
+  <p class="secsub">建议横屏或宽屏查看；窄屏会折行。</p>
+
+  <div class="grid">
+
+    <!-- 现状 -->
+    <div class="panel">
+      <h3>现状 · 全展开 <span class="badge bad">对照</span></h3>
+      <p class="desc">3 字段 × 3 行 = 9 个输入框。类型行重复、添加按钮被顶出屏幕。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>22:07</span><span>5G ▮▮ 78%</span></div>
+        <div class="devcard">
+          <div class="devhead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>自定义字段</div>
+          <div class="fields">
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">管理密码</span></div><span class="icbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13"/></svg></span></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">*QFHP%X2</span></div>
+              <div class="otf"><span class="lab">类型</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 20h18L12 3z"/></svg></span><span class="v">文本型</span></div>
+              <div class="mark t"></div><div class="redtip">冗余</div>
+            </div>
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通用户名</span></div><span class="icbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13"/></svg></span></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">user</span></div>
+              <div class="otf"><span class="lab">类型</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 20h18L12 3z"/></svg></span><span class="v">文本型</span></div>
+              <div class="mark t"></div>
+            </div>
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通口令</span></div></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">KWXc2%hb</span></div>
+            </div>
+          </div>
+          <div class="cut"><span>第 3 个字段被截断 · 添加按钮看不到</span></div>
+        </div>
+      </div></div>
+      <div class="metric"><span>单字段 <b>~180dp</b></span><span>3 字段 <b style="color:#c0392b">540dp</b></span></div>
+    </div>
+
+    <!-- A 折叠卡片 -->
+    <div class="panel">
+      <h3>A · 折叠卡片 <span class="badge rec">推荐</span></h3>
+      <p class="desc">已填字段收成<b>一行摘要</b>；点一下展开编辑，新增字段默认展开。点下方摘要可交互。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>22:07</span><span>5G ▮▮ 78%</span></div>
+        <div class="devcard">
+          <div class="devhead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>自定义字段</div>
+          <div class="fields">
+            <div>
+              <div class="sum" onclick="tog(this)">
+                <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+                <span class="nm">管理密码</span><span class="pv">•••••••</span><span class="chip">文本</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+              <div class="expanded">
+                <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">管理密码</span></div></div>
+                <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">*QFHP%X2</span></div>
+                <div class="otf"><span class="lab">类型</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 20h18L12 3z"/></svg></span><span class="v">文本型</span></div>
+                <button class="done" onclick="tog(this.parentNode.previousElementSibling)">收起</button>
+              </div>
+            </div>
+            <div class="sum" onclick="tog(this)">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+              <span class="nm">普通用户名</span><span class="pv">user</span><span class="chip">文本</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <div class="sum" onclick="tog(this)">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+              <span class="nm">普通口令</span><span class="pv">•••••••</span><span class="chip">文本</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <button class="addbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>添加字段</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="metric"><span>单字段 <b>~56dp</b></span><span>3 字段 <b class="good">190dp</b></span></div>
+    </div>
+
+    <!-- B 两行紧凑 -->
+    <div class="panel">
+      <h3>B · 两行紧凑 <span class="badge opt">最低风险</span></h3>
+      <p class="desc">类型从整行下拉改成<b>类型小按钮</b>，与名称同一行；值独占第 2 行。所有输入仍常驻可见。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>22:07</span><span>5G ▮▮ 78%</span></div>
+        <div class="devcard">
+          <div class="devhead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>自定义字段</div>
+          <div class="fields">
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">管理密码</span></div>
+                <div class="typebtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 20h18L12 3z"/></svg><span>文本</span></div>
+                <span class="icbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13"/></svg></span></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">*QFHP%X2</span></div>
+            </div>
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通用户名</span></div>
+                <div class="typebtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 20h18L12 3z"/></svg><span>文本</span></div>
+                <span class="icbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13"/></svg></span></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">user</span></div>
+            </div>
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通口令</span></div>
+                <div class="typebtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 20h18L12 3z"/></svg><span>文本</span></div></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">KWXc2%hb</span></div>
+            </div>
+            <button class="addbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>添加字段</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="metric"><span>单字段 <b>~120dp</b></span><span>3 字段 <b>360dp</b></span></div>
+    </div>
+
+    <!-- C 并排 -->
+    <div class="panel">
+      <h3>C · 名称值并排 <span class="badge">谨慎</span></h3>
+      <p class="desc">名称与值同一行各占一半，类型收进底部小 chip。最省空间，但窄屏长值会截断。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>22:07</span><span>5G ▮▮ 78%</span></div>
+        <div class="devcard">
+          <div class="devhead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>自定义字段</div>
+          <div class="fields">
+            <div class="f-full">
+              <div class="row half">
+                <div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">管理密码</span></div>
+                <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">*QF…</span></div>
+              </div>
+              <div class="chip" style="align-self:flex-end">文本型 ▾</div>
+            </div>
+            <div class="f-full">
+              <div class="row half">
+                <div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通用户名</span></div>
+                <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">user</span></div>
+              </div>
+              <div class="chip" style="align-self:flex-end">文本型 ▾</div>
+            </div>
+            <div class="f-full">
+              <div class="row half">
+                <div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通口令</span></div>
+                <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">KWX…</span></div>
+              </div>
+              <div class="chip" style="align-self:flex-end">文本型 ▾</div>
+            </div>
+            <button class="addbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>添加字段</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="metric"><span>单字段 <b>~80dp</b></span><span>长值 <b style="color:#c0392b">截断</b></span></div>
+    </div>
+
+    <!-- D 默认文本 -->
+    <div class="panel">
+      <h3>D · 类型默认文本 <span class="badge opt">可与 A 组合</span></h3>
+      <p class="desc">新字段默认「文本型」，类型选择收进「更多」。90% 场景最干净，改类型多点一步。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>22:07</span><span>5G ▮▮ 78%</span></div>
+        <div class="devcard">
+          <div class="devhead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>自定义字段</div>
+          <div class="fields">
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">管理密码</span></div>
+                <span class="icbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13"/></svg></span></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">*QFHP%X2</span></div>
+              <button class="morebtn">⋯ 更多（类型）</button>
+            </div>
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通用户名</span></div>
+                <span class="icbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13"/></svg></span></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">user</span></div>
+              <button class="morebtn">⋯ 更多（类型）</button>
+            </div>
+            <div class="f-full">
+              <div class="row"><div class="otf"><span class="lab">名称</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="v">普通口令</span></div></div>
+              <div class="otf"><span class="lab">值</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg></span><span class="v">KWXc2%hb</span></div>
+              <button class="morebtn">⋯ 更多（类型）</button>
+            </div>
+            <button class="addbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>添加字段</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="metric"><span>单字段 <b>~120dp</b></span><span>改类型 <b>多点一步</b></span></div>
+    </div>
+
+  </div>
+
+  <h2 class="sec">落地代价与推荐</h2>
+  <p class="secsub">全部只动展示层，不改数据模型 / 写路径 / saver。</p>
+  <table>
+    <tr><th>方案</th><th>改动范围</th><th>3 字段占屏</th><th>风险</th><th>结论</th></tr>
+    <tr><td><b>A 折叠卡片</b></td><td>拆 `CustomFieldRow` → 摘要行 + 编辑区；`CustomFieldsEditor` 维护 `expandedIndex`（不进 saver）</td><td>~190dp</td><td>中：需保证折叠态一眼看懂、展开入口明显</td><td><span class="tag g">推荐</span></td></tr>
+    <tr><td>B 两行紧凑</td><td>类型下拉 → 类型小按钮；其它不动</td><td>360dp</td><td>低：类型按钮语义需一次点击才懂</td><td><span class="tag y">保守替代</span></td></tr>
+    <tr><td>C 名称值并排</td><td>两输入框同行 + 类型 chip 下沉</td><td>~240dp</td><td>中：窄屏中文浮标签与长值挤在一起</td><td><span class="tag y">不单独推荐</span></td></tr>
+    <tr><td>D 默认文本</td><td>新字段默认 Text；类型收进「更多」</td><td>360dp</td><td>低-中：改类型多点一步</td><td><span class="tag y">可与 A 叠加</span></td></tr>
+  </table>
+
+  <div class="foot">
+    <b>我的推荐：A（折叠卡片）</b>。你的痛点是「连续添加后全部展开」，只有折叠态能从根本上解决浏览密度；B/D 只是压缩行数，字段多了仍会线性变长。建议细则：① 新增字段默认展开并聚焦名称框，其它保持折叠；② 摘要行的隐藏类值用<b>固定长度掩码</b>，不泄露真实长度；③ 空字段收起时自动丢弃，不留空壳。<br>
+    <b>需要你拍板：</b>选 A / B / C / D / A+D / 不做？新增字段「默认展开」是否符合预期？
+  </div>
+</div>
+<script>
+function tog(el){
+  if(!el) return;
+  el.classList.toggle('open');
+}
+</script>
+</body>
+</html>

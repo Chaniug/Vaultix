@@ -155,6 +155,66 @@ class AutoViewGateTest {
         coVerify(exactly = 0) { sessions.viewLock(any(), any()) }
     }
 
+    @Test
+    fun `恢复路径两段式_prepare只算候选不写_applyPrepared才打标`() = runTest {
+        // ★ 2026-12-15 真机：「清掉后台再打开，有一瞬间是解开的，然后才弹指纹」。
+        //   根因：恢复后才现读门禁判据（DataStore ~10ms）⇒ RootNav combine 先 emit 一次
+        //   VaultUnlockedGraph。改成两段式：prepare 在 restore() 之前读好候选（**只读不写**），
+        //   恢复返回后只剩内存级 applyPrepared —— 中间不再有可被 UI 观察到的「已解锁未门禁」窗口。
+        val (gate, sessions, repo) = gate()
+        every { repo.observeVaults() } returns flowOf(
+            listOf(
+                io.vaultix.model.VaultSummary(
+                    id = VAULT_ID,
+                    kind = io.vaultix.model.VaultKind.BITWARDEN,
+                    name = "库",
+                    origin = "https://x",
+                    unlocked = false,
+                ),
+            ),
+        )
+
+        val plan = gate.prepareForRestore()
+        org.junit.Assert.assertEquals(setOf(VAULT_ID), plan ?: emptySet<String>())
+        // ⚠️ prepare 阶段只读不写：不能提前把 viewLock 打上（那时还没开库，打了是假门禁）。
+        coVerify(exactly = 0) { sessions.viewLock(any(), any()) }
+
+        gate.applyPrepared(plan ?: emptySet())
+
+        coVerify(exactly = 1) { sessions.viewLock(VAULT_ID, automatic = true) }
+    }
+
+    @Test
+    fun `恢复路径两段式_开关关或指纹不可用_prepare返回null`() = runTest {
+        val (gateOff, _, repoOff) = gate(gateOn = false)
+        every { repoOff.observeVaults() } returns flowOf(
+            listOf(
+                io.vaultix.model.VaultSummary(
+                    id = VAULT_ID,
+                    kind = io.vaultix.model.VaultKind.BITWARDEN,
+                    name = "库",
+                    origin = "https://x",
+                    unlocked = false,
+                ),
+            ),
+        )
+        org.junit.Assert.assertNull(gateOff.prepareForRestore())
+
+        val (gateNoFp, _, repoNoFp) = gate(fingerprintReady = false)
+        every { repoNoFp.observeVaults() } returns flowOf(
+            listOf(
+                io.vaultix.model.VaultSummary(
+                    id = VAULT_ID,
+                    kind = io.vaultix.model.VaultKind.BITWARDEN,
+                    name = "库",
+                    origin = "https://x",
+                    unlocked = false,
+                ),
+            ),
+        )
+        org.junit.Assert.assertNull(gateNoFp.prepareForRestore())
+    }
+
     private companion object {
         const val VAULT_ID = "vault-1"
     }

@@ -171,6 +171,11 @@ class AutoRestoreTrigger @Inject constructor(
             return
         }
         if (autoUnlock.hasEnvelope()) {
+            // ★ 2026-12-15：门禁判定**前移到恢复之前**（见 AutoViewGate.prepareForRestore）。
+            //   恢复一返回 `unlockedIds` 已经发射；原写法在恢复之后才现读 DataStore（实测 ~10ms），
+            //   这 10ms 里 RootNav combine 会先 emit 一次 `VaultUnlockedGraph` ⇒ 主界面闪一帧。
+            //   两段式：慢读先在锁态做完，恢复后只剩内存打标（applyPrepared）。
+            val gateCandidates = autoViewGate.prepareForRestore()
             val report = autoUnlock.restore()
             VaultixLog.d(TAG) {
                 "autoRestore → 恢复完成 envelope=${report.envelopeOpened} " +
@@ -182,7 +187,9 @@ class AutoRestoreTrigger @Inject constructor(
             //   - 自动填充 / 凭据提供商 → `AutofillActivity` 会看穿自动标记，**直通**。
             //   `opened == 0`（没有库真被开开）时不必打标记 —— 那说明恢复没成功，
             //   界面本来就会停在真锁的解锁页，再多一个标记只是噪音。
-            if (report.opened > 0) autoViewGate.gateUnlockedVaults()
+            if (report.opened > 0 && gateCandidates != null) {
+                autoViewGate.applyPrepared(gateCandidates)
+            }
         }
     }
 

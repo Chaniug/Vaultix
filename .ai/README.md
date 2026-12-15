@@ -2,7 +2,65 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-12 · 解锁页脏背景整改 A · main `c06977a3`）
+## 🔍 本轮（2026-12-15 晚 · 库菜单三连操作条 + 扫码/锁屏取证修复 · main `dd9c2231`）
+
+- **UI（方案③定稿）**：库菜单底部 `MenuActionBar` 三连一体操作条（同步｜切换库｜锁定，
+  切库居中 `primaryContainer` 高亮，单库时整格消失）；`MenuNavItems` 移除切库；
+  身份带 `MenuSyncAction`（`REMOTE_CHANGED`/失败/冲突显示 + 调 `retrySync`）；
+  回收站/文件夹**保持标准紧凑项**。不加同步时间字段。
+  教训：分段小标题方案被否（违反 #302 判据：形态已表达分组，不要灰字解释）。
+- **扫码根因（真机日志实证）**：`GalleryQrDecoder.readBounds` 拿
+  `decodeStream(inJustDecodeBounds=true)` 的返回值判空，而该调用**按设计恒返回 null**
+  ⇒ 相册扫码从未走进解码链。改为只认「流能打开 + bounds>0」。
+- **锁屏后指纹弹不开**：`withResumed` 在熄屏瞬间抢发 BiometricPrompt，会话悬而未决
+  ⇒ 改 `repeatOnLifecycle(RESUMED)` + `PowerManager.isInteractive` 门控。
+- **清后台闪一帧**：`AutoViewGate.prepareForRestore()` 只读候选 + `applyPrepared()`
+  恢复后内存打标，`AutoRestoreTrigger` 两段式。
+- **✅ 用户真机复测**：扫码成功、锁屏后指纹解锁成功。CI run `49538960273` 两 job 全绿；
+  preview 包 `Vaultix-dd9c223.apk`。未合 rele、未发版。
+  遗留待拍板：Dependabot #57 Guava 告警 + 4 个开放依赖升级 PR（#33~#36）。
+  **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §10**。
+
+## 📦 上轮（2026-12-15 · 自定义字段折叠卡片 + 空库填充不弹解锁 · CI 全绿）
+
+- 用户「按照你推荐的来吧」⇒ 按方案 A 施工**自定义字段折叠卡片**：每字段默认一行摘要，
+  点开才展开三行编辑；新增字段展开并聚焦名称框；空字段完成时丢弃。模型 / Saver / 写路径零改动。
+- 用户反馈「密码库没有条目时还一直弹解锁 Vaultix，应该空着不弹、只有新建登录才弹保存」⇒
+  取证 Bitwarden / Bastion 源码与 Android `SaveInfo` 官方文档后，补「**空库短路**」：
+  所有库一条未删除条目都没有 ⇒ 只挂 SaveInfo、零 Dataset / 认证（不弹面板，但保存照常）；
+  判据用**密文行数**（锁态可读），禁止用锁态恒空的 `observeItems`；KDBX 锁态保守 true。
+- 有条目时的「解锁 Vaultix」/「没有匹配的密码」行为**完全不变**。未合 rele、未发版。
+  **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `49451102782` 两 job 全绿
+  （真编译 + debug APK + 硬门禁单测 + sandbox 单测）；`AI docs consistency` run `49451102772` success。
+  **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §8 / §9**；长期判据见
+  [`conventions/8.1`](./conventions/8.1-自动填充.md)。
+
+## 📦 更早（2026-12-15 · 扫码检测层加固 · main `cabd34fb` · ⚠️ 根因已由本轮 §10.2 修正）
+
+- **扫码识别截图里的 WiFi 二维码失败**：用户反馈扫系统 WiFi 分享页截图识别不出、纯二维码才行。
+  取证确认码内容是标准 `WIFI:T:WPA;S:...;P:...;;`、ZXing 原图/各缩放都能解 ⇒ **问题在检测层，不是解析层**。
+  加固 `GalleryQrDecoder` / `QrAnalyzer`（TRY_HARDER 回退 + 720p 目标分辨率 + Y 平面整行批量拷贝修帧率），
+  commit `cabd34fb`，已推 `main`；本地 6 项门禁 + detekt 全绿，CI run `49334386023` 结论见 SESSION §6。
+  **真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md)**。未合 rele、未发版。
+
+## 📦 上轮（2026-12-12 · v0.13.17 发版 · rele `44974fda`）
+
+- **v0.13.17 发版（用户「好了。发一个 release 吧」）**：`VERSION` `0.13.16 → 0.13.17`
+  （commit `7721fde4`，格式无换行与历史一致），手写
+  [`Docs/release-notes/v0.13.17.md`](../Docs/release-notes/v0.13.17.md) 覆盖三项用户可见改动：
+  ① 四项解锁体验改进（指纹设置引导 / 锁定原因文案 / 取消指纹后焦点延迟 / 密码固定长度掩码）；
+  ② 引导页插画渐变玻璃；③ 解锁页脏背景整改 A（撤整屏渐变 + 字号层次）。
+  远端 rele 真值用 SSH `ls-remote` 校正（`63a8fdc1`=tag v0.13.16），
+  `rele-release` 重置到真值后 `--no-ff` 合并 `origin/main` 得 merge commit `44974fda`，
+  推 `origin rele-release:rele` 触发 `Android Stable Release` run `48989468020`
+  → **success（API conclusion 实证）**：`Build & Publish Stable Release` = success。
+  tag `v0.13.17` 指向 `44974fda`，Release **Latest** / 非 prerelease / 非 draft；
+  资产 `Vaultix-v0.13.17.apk`(7,122,330 B) + `checksums-sha256.txt`，
+  APK SHA-256 `5e1782116ced6ab55fab3770124b5b58c9ff0ba1a83c23135ec5a9c8ba365e4e`，
+  发布页 https://github.com/Chaniug/Vaultix/releases/tag/v0.13.17。
+  ⚠️ 文档回填**只在 main**，不再推 rele（避免二次发版）。
+
+## 🗂 历史（2026-12-12 · 解锁页脏背景整改 A · main `c06977a3`）
 
 - **解锁页夜间模式整改 A（用户真机反馈「背景脏、字号难看」，拍板「先按你推荐的做一版」）**：
   用户看了上一版 UI 整改（引导页 A + 解锁页 B）后，真机指出夜间模式解锁页背景脏兮兮。

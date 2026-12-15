@@ -2,6 +2,7 @@ package io.vaultix.vaultix.ui.qr
 
 import android.content.pm.PackageManager
 import android.Manifest
+import android.util.Size
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,6 +58,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
@@ -369,6 +371,8 @@ private fun CameraPreview(
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
                 val analysis = ImageAnalysis.Builder()
+                    // 截图/远距离场景下码可能只占画面一小块，明确请求 720p 让定位图案有足够像素
+                    .setTargetResolution(Size(SCAN_TARGET_WIDTH, SCAN_TARGET_HEIGHT))
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                     .also { it.setAnalyzer(analyzerExecutor, QrAnalyzer(onResult, onResultWithFormat)) }
@@ -444,7 +448,18 @@ private class QrAnalyzer(
             image.height,
             false,
         )
-        return reader.decode(BinaryBitmap(HybridBinarizer(source)))
+        val binary = BinaryBitmap(HybridBinarizer(source))
+        return try {
+            reader.decode(binary)
+        } catch (ignored: NotFoundException) {
+            // 扫屏幕截图时码只占画面一小块、周围 UI 干扰多，常规采样易漏；
+            // TRY_HARDER 用更密的采样再试一次（仍本地逐帧，不落盘、不上传）。
+            try {
+                reader.decode(binary, mapOf(DecodeHintType.TRY_HARDER to true))
+            } catch (ignored: NotFoundException) {
+                null
+            }
+        }
     }
 }
 
@@ -453,19 +468,38 @@ private class QrAnalyzer(
  *
  * ZXing 的 [PlanarYUVLuminanceSource] 只读前 `width * height` 字节（Y 平面），
  * UV 部分不参与黑白二维码识别，因此这里只填 Y、UV 留 0——既够用也省一次拷贝。
+ *
+ * 2026-12-15：改为按行批量拷贝。此前逐字节 `buffer.get()` 在 720p 下每帧近百万次
+ * 调用，帧率被拖垮——扫屏幕截图这类"码小 + 干扰多"的场景根本来不及识别。
  */
 private fun ImageProxy.lumaNv21(): ByteArray {
     val yPlane = planes[0]
-    val buffer = yPlane.buffer
     val ySize = width * height
     val out = ByteArray(ySize + ySize / 2)
-    var outPos = 0
-    for (row in 0 until height) {
-        val rowStart = row * yPlane.rowStride
-        for (col in 0 until width) {
-            out[outPos] = buffer.get(rowStart + col * yPlane.pixelStride)
-            outPos++
+    val buffer = yPlane.buffer
+    if (yPlane.pixelStride == 1) {
+        // 绝大多数机型的 Y 平面像素连续：整行批量读，避免逐字节调用开销。
+        // duplicate() 只动副本的 position，不污染 ImageProxy 原始缓冲。
+        val reader = buffer.duplicate()
+        val row = ByteArray(width)
+        for (r in 0 until height) {
+            reader.position(r * yPlane.rowStride)
+            reader.get(row)
+            System.arraycopy(row, 0, out, r * width, width)
+        }
+    } else {
+        // 少数机型 Y 平面有 padding（pixelStride > 1）：保留逐像素取值保证正确。
+        var outPos = 0
+        for (r in 0 until height) {
+            val rowStart = r * yPlane.rowStride
+            for (c in 0 until width) {
+                out[outPos++] = buffer.get(rowStart + c * yPlane.pixelStride)
+            }
         }
     }
     return out
 }
+
+/** 相机分析目标分辨率：截图里码只占一小块，默认 640x480 档定位图案像素不够。 */
+private const val SCAN_TARGET_WIDTH = 1280
+private const val SCAN_TARGET_HEIGHT = 720

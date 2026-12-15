@@ -26,12 +26,14 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.QrCode2
@@ -64,6 +66,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -76,6 +79,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,6 +91,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -2081,36 +2087,179 @@ private fun UriListEditor(
 /**
  * 自定义字段编辑器（对齐 Bitwarden 官方「添加自定义字段」）。
  *
- * 每行可改名称 / 值 / 类型，可删除；底部可新增。值的形态随 [CustomFieldType] 变化：
- * - [CustomFieldType.Boolean]：开关（存 `"true"` / `"false"`，与服务端一致）；
- * - [CustomFieldType.Hidden]：默认掩码，可点开查看；
- * - [CustomFieldType.Linked]：下拉选择所指标准字段（官方 100/300/400 分段编码）；
- * - [CustomFieldType.Text]：普通单行文本。
+ * 2026-12-15 折叠卡片（方案 A）：已填字段默认折叠成**一行摘要**，点一下展开成
+ * 名称 / 值 / 类型三行编辑态，点「完成」收起。连续添加多个字段不再把表单撑爆。
+ *
+ * ⚠️ 展开索引只存在 [remember]（不进 saver）：进程重建后全部折叠是可接受的，
+ * 字段内容本身仍由 `CUSTOM_FIELD_LIST_SAVER` 完整恢复。
+ * 值的形态随 [CustomFieldType] 变化（Boolean 开关 / Hidden 可揭示 / Linked 选标准字段）。
  */
 @Composable
 private fun CustomFieldsEditor(fields: SnapshotStateList<VaultCustomField>) {
+    var expandedIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
+    val nameFocus = remember { FocusRequester() }
+
+    /** 删除时同步修正两个索引，避免它们指向「后一个字段」造成误展开 / 误聚焦。 */
+    fun shiftAfterRemoval(removed: Int) {
+        val expanded = expandedIndex
+        expandedIndex = when {
+            expanded == removed -> null
+            expanded != null && expanded > removed -> expanded - 1
+            else -> expanded
+        }
+        val pending = pendingFocusIndex
+        pendingFocusIndex = when {
+            pending == removed -> null
+            pending != null && pending > removed -> pending - 1
+            else -> pending
+        }
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         fields.forEachIndexed { index, field ->
-            CustomFieldRow(
-                field = field,
-                onFieldChange = { fields[index] = it },
-                onRemove = { fields.removeAt(index) },
-            )
+            if (expandedIndex == index) {
+                CustomFieldEditor(
+                    field = field,
+                    nameFocus = nameFocus,
+                    onFieldChange = { fields[index] = it },
+                    onDone = {
+                        if (customFieldEmpty(field)) {
+                            fields.removeAt(index)
+                            shiftAfterRemoval(index)
+                        } else {
+                            expandedIndex = null
+                        }
+                        pendingFocusIndex = null
+                    },
+                    onRemove = {
+                        fields.removeAt(index)
+                        shiftAfterRemoval(index)
+                    },
+                )
+            } else {
+                CustomFieldSummary(
+                    field = field,
+                    onExpand = { expandedIndex = index },
+                    onRemove = {
+                        fields.removeAt(index)
+                        shiftAfterRemoval(index)
+                    },
+                )
+            }
             Spacer(Modifier.height(Spacing.sm))
         }
-        TextButton(onClick = { fields.add(VaultCustomField()) }, modifier = Modifier.fillMaxWidth()) {
+        TextButton(
+            onClick = {
+                fields.add(VaultCustomField())
+                expandedIndex = fields.lastIndex
+                pendingFocusIndex = expandedIndex
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(UiSize.InlineIcon))
             Spacer(Modifier.width(Spacing.sm))
             Text(stringResource(R.string.item_add_field))
         }
     }
+    // 只对「新增」抢焦点；点摘要展开已有字段不弹软键盘。
+    LaunchedEffect(pendingFocusIndex) {
+        if (pendingFocusIndex != null) {
+            runCatching { nameFocus.requestFocus() }
+            pendingFocusIndex = null
+        }
+    }
 }
 
+/** 摘要行的值：隐藏型一律固定 8 点，不泄露真实长度（对齐口令侧信息判据）。 */
+@Composable
+private fun customFieldSummaryValue(field: VaultCustomField): String = when (field.type) {
+    CustomFieldType.Hidden -> HIDDEN_SUMMARY_MASK.takeIf { field.value.isNotEmpty() }.orEmpty()
+    CustomFieldType.Boolean -> field.value
+    CustomFieldType.Linked -> {
+        val label = VaultLinkedId.fromCode(field.linkedId)?.let { LINKED_FIELD_LABELS[it] }
+        if (label != null) stringResource(label) else stringResource(R.string.item_field_value)
+    }
+    CustomFieldType.Text -> field.value
+}
+
+/** 折叠态的单字段摘要：类型图标 + 名称 + 值预览 + 类型小标 + 展开 / 删除。 */
+@Composable
+private fun CustomFieldSummary(
+    field: VaultCustomField,
+    onExpand: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        ),
+        onClick = onExpand,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = CUSTOM_FIELD_TYPE_ICONS.getValue(field.type),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+            Spacer(Modifier.width(Spacing.xs))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (field.name.isBlank()) {
+                        stringResource(R.string.item_field_unnamed)
+                    } else {
+                        field.name
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = customFieldSummaryValue(field),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = stringResource(CUSTOM_FIELD_TYPE_LABELS.getValue(field.type)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            IconButton(onClick = onRemove) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.item_remove_field),
+                    modifier = Modifier.size(UiSize.InlineIcon),
+                )
+            }
+            IconButton(onClick = onExpand) {
+                Icon(
+                    Icons.Filled.ExpandMore,
+                    contentDescription = stringResource(R.string.item_edit_field),
+                    modifier = Modifier.size(UiSize.InlineIcon),
+                )
+            }
+        }
+    }
+}
+
+/** 展开态的三行编辑器：原有输入形态一字未动，只把删除旁的「完成」用于收起。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomFieldRow(
+private fun CustomFieldEditor(
     field: VaultCustomField,
+    nameFocus: FocusRequester,
     onFieldChange: (VaultCustomField) -> Unit,
+    onDone: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var typeExpanded by remember { mutableStateOf(false) }
@@ -2123,8 +2272,15 @@ private fun CustomFieldRow(
                 label = { FormFieldLabel(R.string.item_field_name) },
                 leadingIcon = { FieldIcon(Icons.Filled.Badge) },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(nameFocus),
             )
+            IconButton(onClick = onDone) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = stringResource(R.string.item_field_done),
+                    modifier = Modifier.size(UiSize.InlineIcon),
+                )
+            }
             IconButton(onClick = onRemove) {
                 Icon(
                     Icons.Filled.Delete,
@@ -2164,6 +2320,10 @@ private fun CustomFieldRow(
         }
     }
 }
+
+/** 名称、值、指向全空 ⇒ 用户没填任何东西，收起时丢弃，不留空壳。 */
+private fun customFieldEmpty(field: VaultCustomField): Boolean =
+    field.name.isBlank() && field.value.isBlank() && field.linkedId == null
 
 /** 单个自定义字段的「值」输入：形态由字段类型决定。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2324,6 +2484,17 @@ private val IDENTITY_GROUPS = listOf(
  * 为 data class 逐一写 Bundle 读写。
  */
 private const val CUSTOM_FIELD_VALUE_COUNT = 4
+
+/** 折叠摘要里隐藏型值的固定掩码：长度恒定，不泄露真实口令长度。 */
+private const val HIDDEN_SUMMARY_MASK = "••••••••"
+
+/** 折叠摘要的类型图标：复用表单里已有的图标语义，零新增素材。 */
+private val CUSTOM_FIELD_TYPE_ICONS: Map<CustomFieldType, ImageVector> = mapOf(
+    CustomFieldType.Text to Icons.Filled.Tune,
+    CustomFieldType.Hidden to Icons.Filled.VisibilityOff,
+    CustomFieldType.Boolean to Icons.Filled.Check,
+    CustomFieldType.Linked to Icons.Filled.Language,
+)
 
 /** 自定义字段列表的保存器（进程重建后恢复用户已编辑的字段）。 */
 private val CUSTOM_FIELD_LIST_SAVER = listSaver<SnapshotStateList<VaultCustomField>, String>(

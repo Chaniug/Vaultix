@@ -63,6 +63,15 @@ interface CipherDao {
     @Query("SELECT * FROM ciphers WHERE vaultId = :vaultId AND deletedDate IS NULL ORDER BY id")
     fun observeByVault(vaultId: String): Flow<List<CipherEntity>>
 
+    /**
+     * 未删除条目的**密文行数**（锁态可用：只数行，不解密）。
+     *
+     * 自动填充据此判断「库里一条都没有」时不再弹解锁 / 搜索入口；
+     * 口径必须与 [observeByVault] 一致（同一 `deletedDate IS NULL`）。
+     */
+    @Query("SELECT COUNT(*) FROM ciphers WHERE vaultId = :vaultId AND deletedDate IS NULL")
+    suspend fun countActiveByVault(vaultId: String): Int
+
     /** 回收站行（deletedDate 非空，最近删除在前）。 */
     @Query("SELECT * FROM ciphers WHERE vaultId = :vaultId AND deletedDate IS NOT NULL ORDER BY deletedDate DESC")
     fun observeTrashByVault(vaultId: String): Flow<List<CipherEntity>>

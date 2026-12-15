@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>库菜单 · 底部切库按钮修订 + 减法布局 · 2026-12-15</title>
+<style>
+  :root{
+    --bg:#0f1116;--panel:#171a22;--panel2:#1e222c;--line:#2a2f3c;
+    --ink:#e8ebf2;--ink2:#a9b0c0;--ink3:#727b8f;
+    --brand:#7c9cff;--brand-soft:#26304d;
+    --ok:#4fd1a5;--warn:#ffb454;--err:#ff6b6b;--remote:#63b3ff;--lock:#b98cff;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;padding:30px 20px 80px}
+  .wrap{max-width:1240px;margin:0 auto}
+  h1{font-size:25px;margin:0 0 5px;letter-spacing:.5px}
+  .sub{color:var(--ink2);font-size:13.5px;margin:0 0 24px}
+  .fix{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:26px}
+  .fix .row{display:flex;gap:12px;padding:7px 0;font-size:13px;color:var(--ink2)}
+  .fix .row + .row{border-top:1px solid var(--line)}
+  .fix .row b{color:var(--ink);min-width:76px;display:inline-block}
+  .fix .old{color:var(--err);text-decoration:line-through;opacity:.75}
+  .fix .new{color:var(--ok)}
+  h2{font-size:18px;margin:34px 0 5px;padding-top:12px;border-top:1px solid var(--line)}
+  h2 .n{color:var(--brand);font-family:var(--mono);margin-right:8px}
+  .lead{color:var(--ink2);font-size:13px;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+  @media(max-width:1050px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:680px){.grid,.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px;position:relative}
+  .card.rec{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+  .card.glow{border-color:#a06bff;box-shadow:0 0 22px -8px #a06bff}
+  .badge{position:absolute;top:-11px;right:12px;font-size:10px;font-weight:700;
+    padding:3px 9px;border-radius:20px;letter-spacing:.4px;background:var(--brand);color:#0b1020}
+  .badge.g{background:#a06bff;color:#fff}
+  .card h3{margin:2px 0 2px;font-size:14.5px}
+  .card .desc{color:var(--ink2);font-size:12px;margin:0 0 12px;min-height:34px}
+  .card .desc em{color:var(--ink);font-style:normal}
+  /* phone */
+  .phone{background:#080a0e;border:1px solid #333a49;border-radius:20px;padding:9px 8px 11px;width:100%;max-width:250px;margin:0 auto}
+  .statusbar{display:flex;justify-content:space-between;color:#7d869b;font-size:9px;padding:2px 5px 9px;font-family:var(--mono)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:2px 5px 10px}
+  .topbar .vt{font-size:15px;font-weight:700;color:#f0f2f7}
+  .topbar .vt span{color:#8b93a7;font-size:12px;font-weight:400}
+  .icons{display:flex;gap:11px;color:#9aa2b5;font-size:13px}
+  .menu{background:#1b1e27;border:1px solid #303644;border-radius:13px;overflow:hidden}
+  .seg{padding:5px}
+  .seg + .seg{border-top:1px solid #2c313e}
+  .seg.tint{background:#20242e}
+  .idhead{display:flex;gap:9px;align-items:flex-start;padding:6px 7px}
+  .vbadge{width:38px;height:38px;border-radius:50%;background:#26304d;display:flex;align-items:center;
+    justify-content:center;font-size:17px;flex-shrink:0;border:1px solid #354266}
+  .idinfo{flex:1;min-width:0}
+  .idrow{display:flex;align-items:center;gap:6px}
+  .idname{font-size:12px;font-weight:600;color:#eef1f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .idcount{font-size:9.5px;color:#9098ab;flex-shrink:0}
+  .idsrc{font-size:9.5px;color:#8b93a7;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .statusline{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:9.5px}
+  .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .dot.ok{background:var(--ok)}.dot.remote{background:var(--remote)}.dot.err{background:var(--err)}
+  .statusline .ok{color:var(--ok)}.statusline .remote{color:var(--remote)}.statusline .err{color:var(--err)}
+  .alert{margin-top:6px;border-radius:7px;padding:7px 8px;font-size:9.5px;display:flex;align-items:center;gap:6px}
+  .alert.remote{background:#12283d;border:1px solid #245079;color:#a9d4ff}
+  .alert.err{background:#3a1c22;border:1px solid #6e2b35;color:#ffb3b3}
+  .alert .ic{font-size:12px;flex-shrink:0}.alert .tx{flex:1;line-height:1.4}
+  .alert .pull{background:#1d5b8f;color:#eaf5ff;border-radius:5px;padding:3px 6px;font-size:8.5px;white-space:nowrap;border:none}
+  .nav{display:flex;align-items:center;gap:10px;padding:9px 9px;font-size:11.5px;color:#dde2ec;border-radius:8px}
+  .nav .ic{width:19px;text-align:center;font-size:12.5px;color:#98a1b5;flex-shrink:0}
+  .nav .tx{flex:1}
+  .nav .sub{font-size:8.5px;color:#798296;display:block;margin-top:1px}
+  .nav.big{padding:11px 9px;background:#242936}
+  .nav.big .tx{font-size:12px}
+  .divider{border-top:1px solid #2c313e;margin:4px 7px}
+  /* bottom variants */
+  .actionrow{display:flex;gap:6px;padding:7px;align-items:center}
+  .abtn{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 3px;
+    border-radius:9px;font-size:10.5px;border:1px solid #333a49;color:#c4cbd9;background:#20242e}
+  .abtn .ic{font-size:13px}
+  .abtn.icononly{flex:none;padding:8px 11px}
+  .abtn.hero{background:var(--brand-soft);border-color:#41548a;color:#dbe4ff}
+  .abtn.heroico{background:var(--brand);border-color:var(--brand);color:#0b1020}
+  .abtn.heroglow{background:#6b3fd0;border-color:#a06bff;color:#fff;box-shadow:0 0 14px -3px #a06bff}
+  .segbar{display:flex;padding:6px;gap:0;background:#151821;border-radius:11px;border:1px solid #2f3543}
+  .segbar .s{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 2px;
+    font-size:10.5px;color:#9aa2b5}
+  .segbar .s.mid{background:var(--brand-soft);color:#dbe4ff;border-radius:8px;margin:0 3px}
+  .anchor{display:inline-flex;align-items:center;gap:4px;background:#26304d;border:1px solid #41548a;
+    border-radius:20px;padding:1px 7px;font-size:10px;color:#cfdaff;margin-left:5px}
+  .note{margin-top:11px;font-size:11.5px;color:var(--ink2)}
+  .note b{color:var(--ink)}
+  .why{margin-top:9px;padding:9px 11px;background:#12151c;border:1px dashed #394155;border-radius:8px;
+    font-size:11px;color:var(--ink2)}
+  .why .t{color:var(--warn);font-weight:600;display:block;margin-bottom:2px}
+  .why.good .t{color:var(--ok)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--panel2);font-size:11.5px}
+  td{color:var(--ink2)}td:first-child{color:var(--ink);font-weight:500}
+  .y{color:var(--ok);font-weight:600}.m{color:var(--warn);font-weight:600}
+  .ask{background:#142012;border-color:#274d24;margin-top:16px}
+  .ask h4{color:var(--ok);margin:0 0 6px;font-size:14px}
+  .ask p{font-size:13px;color:var(--ink2);margin:0}
+  .ask b{color:var(--ink)}
+  code{font-family:var(--mono);background:#222734;color:#b9c4dd;padding:1px 5px;border-radius:4px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>库菜单 · 底部切库按钮修订 + 减法布局</h1>
+  <p class="sub">2026-12-15 · 针对"啰嗦 / 不亮眼 / 切换密码库中文怪"三点重做 · 功能按已拍板：不加时间字段、带拉取、两行项</p>
+
+  <div class="fix">
+    <div class="row"><b>啰嗦</b><span><span class="old">"我在哪 / 去别处 / 对本库操作" 三个分段小标题</span> → <span class="new">全删</span>。项目 #302 早有判据：分组靠形态表达，不靠灰字解释。</span></div>
+    <div class="row"><b>文字怪</b><span><span class="old">底部按钮写"切换密码库"5 个字</span> → <span class="new">纯图标，或最多"换库"两字</span>。底部一排是 2-3 字名词 + 纯图标，5 字动词短语塞进去重量不对。</span></div>
+    <div class="row"><b>不亮眼</b><span><span class="old">只把按钮从左挪到下</span> → <span class="new">改底部形态</span>：三种一体操作条 / 强调色焦点按钮，见下方候选。</span></div>
+  </div>
+
+  <h2><span class="n">§1</span>底部"切换库"到底长什么样——4 种呈现并排</h2>
+  <p class="lead">这四种只是<b>底部那一行</b>的不同画法，菜单其余部分共用 §2 的减法布局。看哪个你一眼就想点。</p>
+  <div class="grid">
+    <!-- 1 -->
+    <div class="card rec">
+      <span class="badge">推荐</span>
+      <h3>① 纯图标 + 强调色</h3>
+      <p class="desc">中间那颗用<em>品牌蓝填充</em>成为焦点，两边同步/锁定保持描边。无文字，和现有纯图标语言一致。</p>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">🛡</div><div class="idinfo">
+            <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+            <div class="idsrc">bit.valkjin.top</div>
+            <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div class="divider"></div>
+            <div class="actionrow">
+              <div class="abtn icononly"><span class="ic">⟳</span></div>
+              <div class="abtn heroico" style="flex:none;padding:8px 14px"><span class="ic">⇄</span></div>
+              <div style="flex:1"></div>
+              <div class="abtn icononly"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="why good"><span class="t">为什么推荐</span>切库有了唯一的视觉焦点，又没破坏"同步左 / 锁定最右"的安全布局。图标语义够清楚（⇄ 就是换），读屏靠 contentDescription 补文字。</div>
+    </div>
+    <!-- 2 -->
+    <div class="card">
+      <h3>② 图标 + "换库"</h3>
+      <p class="desc">给国际用户或不确定图标能否读懂时，用<em>两字</em>兜底——"换库"干脆，不是"切换密码库"那种书面短语。</p>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">🛡</div><div class="idinfo">
+            <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+            <div class="idsrc">bit.valkjin.top</div>
+            <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div class="divider"></div>
+            <div class="actionrow">
+              <div class="abtn icononly"><span class="ic">⟳</span></div>
+              <div class="abtn hero" style="flex:none;padding:8px 11px"><span class="ic">⇄</span><span>换库</span></div>
+              <div style="flex:1"></div>
+              <div class="abtn icononly"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="why"><span class="t">取舍</span>比①多一层文字保险，但底部就不再是"纯图标一排"了——一致性略降。若你担心家人/国际用户看不懂 ⇄，选它。</div>
+    </div>
+    <!-- 3 -->
+    <div class="card glow">
+      <span class="badge g">最亮眼</span>
+      <h3>③ 三连一体操作条</h3>
+      <p class="desc">⟳ / ⇄ / 🔒 <em>连成一条 segmented 控件</em>，中间段高亮。形态从"散落两图标"变成"一整条"，这是真正的视觉变化。</p>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">🛡</div><div class="idinfo">
+            <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+            <div class="idsrc">bit.valkjin.top</div>
+            <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div class="divider"></div>
+            <div style="padding:4px 6px 6px">
+              <div class="segbar">
+                <div class="s"><span>⟳</span></div>
+                <div class="s mid"><span>⇄</span></div>
+                <div class="s"><span>🔒</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="why"><span class="t">取舍</span>最"眼前一亮"，三个动作变成一组。但锁定被挪到最右段内、不再是孤立的最远热区——安全边际比①略低。</div>
+    </div>
+    <!-- 4 -->
+    <div class="card">
+      <h3>④ 切库回到顶部锚点</h3>
+      <p class="desc">顶部库名旁挂一个 <em>⇄ 小钮</em>，点它直接切库；底部只留同步/锁定。思路完全不同——切库本就是"换当前库"，放顶部更合语义。</p>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">🛡</div><div class="idinfo">
+            <div class="idrow"><span class="idname">Bitwarden</span><span class="anchor">⇄ 换库</span></div>
+            <div class="idsrc">bit.valkjin.top</div>
+            <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div class="divider"></div>
+            <div class="actionrow">
+              <div class="abtn icononly"><span class="ic">⟳</span></div>
+              <div style="flex:1"></div>
+              <div class="abtn icononly"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="why"><span class="t">说明</span>你原话是要放"下方那栏"，这个放顶部属于偏离需求，只作对照。但你若觉得"切库放底部怪"，这个可能才是你真正想要的。</div>
+    </div>
+  </div>
+
+  <h2><span class="n">§2</span>减法版完整菜单（① 为底，已删所有分段标签）</h2>
+  <p class="lead">以下是按你拍板的功能（状态 + 远程改动 + 拉取按钮 + 两行项）+ ① 底部画法合成的定稿预览。常态与异常态各一张。</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>常态 · 已同步</h3>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Bitwarden <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">🛡</div><div class="idinfo">
+            <div class="idrow"><span class="idname">Bitwarden</span><span class="idcount">216 个条目</span></div>
+            <div class="idsrc">bit.valkjin.top</div>
+            <div class="statusline"><i class="dot ok"></i><span class="ok">已同步</span></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div class="divider"></div>
+            <div class="actionrow">
+              <div class="abtn icononly"><span class="ic">⟳</span></div>
+              <div class="abtn heroico" style="flex:none;padding:8px 14px"><span class="ic">⇄</span></div>
+              <div style="flex:1"></div>
+              <div class="abtn icononly"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">身份带只剩 3 行（库名+条目数 / 来源 / 状态灯），没有任何分段灰字。底部三颗图标，切库那颗是焦点。</div>
+    </div>
+    <div class="card">
+      <h3>异常态 · 远程有改动（带拉取）</h3>
+      <div class="phone">
+        <div class="statusbar"><span>18:29</span><span>5G 78%</span></div>
+        <div class="topbar"><div class="vt">Vaultix <span>⌄</span></div><div class="icons">⌕ ▤ ⋮</div></div>
+        <div class="menu">
+          <div class="seg tint"><div class="idhead"><div class="vbadge">☁</div><div class="idinfo">
+            <div class="idrow"><span class="idname">我的库</span><span class="idcount">12 个条目</span></div>
+            <div class="idsrc">OneDrive · Keepass/valkjin.kdbx</div>
+            <div class="statusline"><i class="dot remote"></i><span class="remote">远端有更新</span></div>
+            <div class="alert remote"><span class="ic">↧</span><span class="tx">云端有改动，本地还没拉</span><button class="pull">拉取</button></div>
+          </div></div></div></div>
+          <div class="seg">
+            <div class="nav big"><span class="ic">🗑</span><span class="tx">回收站<span class="sub">30 天内可恢复</span></span></div>
+            <div class="nav big"><span class="ic">📁</span><span class="tx">文件夹管理<span class="sub">新建 / 重命名 / 整理</span></span></div>
+            <div class="divider"></div>
+            <div class="actionrow">
+              <div class="abtn icononly"><span class="ic">⟳</span></div>
+              <div class="abtn heroico" style="flex:none;padding:8px 14px"><span class="ic">⇄</span></div>
+              <div style="flex:1"></div>
+              <div class="abtn icononly"><span class="ic">🔒</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note"><code>REMOTE_CHANGED</code> 时状态行升级成蓝条 + <b>拉取</b>按钮（走现成同步链）；<code>CONFLICT/FAILED</code> 则是红条 + "处理"打开三选一。零新增字段。</div>
+    </div>
+  </div>
+
+  <h2><span class="n">§3</span>四种底部呈现一眼对比</h2>
+  <table>
+    <tr><th>维度</th><th>① 纯图标焦点</th><th>② 图标+"换库"</th><th>③ 三连一体条</th><th>④ 顶部锚点</th></tr>
+    <tr><td>会不会"怪"</td><td class="y">不会，纯图标一致</td><td class="m">两字，基本不怪</td><td class="y">不会</td><td class="y">不放底部了</td></tr>
+    <tr><td>眼前一亮</td><td class="m">中（靠焦点色）</td><td class="m">低</td><td class="y">高（改形态）</td><td class="y">高（改位置）</td></tr>
+    <tr><td>符合"放下方"要求</td><td class="y">是</td><td class="y">是</td><td class="y">是</td><td class="m">否（在顶部）</td></tr>
+    <tr><td>锁定安全位</td><td class="y">最右保留</td><td class="y">最右保留</td><td class="m">最右段内</td><td class="y">最右保留</td></tr>
+    <tr><td>单库隐藏后</td><td class="y">退回两图标</td><td class="y">退回两图标</td><td class="m">三连要重排</td><td class="y">锚点隐藏即可</td></tr>
+  </table>
+
+  <div class="fix ask">
+    <h4>就差一个决定：底部用 ① / ② / ③ / ④ 哪种？</h4>
+    <p>我的推荐是 <b>① 纯图标 + 强调色</b>：它同时解决了"文字怪"（无文字）、"啰嗦"（底部干净）、又不牺牲锁定安全位；"眼前一亮"靠那颗品牌蓝焦点达成，克制但有效。若你要更强的视觉突破，选 <b>③ 三连一体条</b>；若你其实觉得切库就该在顶部，选 <b>④</b>，那我们重排需求。定了我就落施工单。</p>
+  </div>
+</div>
+</body>
+</html>
