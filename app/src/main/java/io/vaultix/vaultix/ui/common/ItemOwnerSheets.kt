@@ -8,6 +8,7 @@
  */
 package io.vaultix.vaultix.ui.common
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -167,9 +168,20 @@ internal fun FolderChoiceSheet(
 }
 
 /**
- * 弹层里的一行选项：整行都是热区，选中项右侧一枚勾。
+ * 弹层里的一行选项：整行都是热区。
  *
- * @param accent 动作项（新建文件夹）用主色，与"选项"区分开。
+ * ⚠️ **不给选中项画勾**（2026-12-19 用户反馈「选取文件夹的按钮比较靠右，视觉效果不太好吧」）。
+ *
+ * 这里的勾在行**最右侧**，而文件夹名是**左对齐**的短词（「工作」「私人」）——
+ * 文字和最右那枚勾之间隔着一整片空白，屏幕上读出来的不是"这行被选中了"，而是
+ * 「字的右边凭空多了一个小图标 / 按钮」，也就是用户说的"按钮太靠右"。
+ * 反观 [SaveTargetSection] 的选中态是**整枚筹码的底色**（FilterChip），不是远端符号。
+ * ⇒ 选中态改为「整行铺主色淡底（`secondaryContainer`）」：`SheetChoiceRow` 原先的
+ *   `accent` 字段就是这套词汇（动作项 = 主色底 + 主色字），这里把同一个 `background`
+ *   参数同时借给「选项已选中」，两种行长得同一套语法 —— 一行一个底色，不再有远端符号。
+ *
+ * @param accent 动作项（新建文件夹）用主色；与选中行的容器底色区分开。
+ * @param selected 选中项整行铺 `secondaryContainer` 底。
  */
 @Composable
 private fun SheetChoiceRow(
@@ -179,9 +191,24 @@ private fun SheetChoiceRow(
     icon: ImageVector? = null,
     accent: Boolean = false,
 ) {
-    val tint = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val tint = when {
+        accent -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val shape = MaterialTheme.shapes.medium
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = UiSize.TouchTarget).clickable(onClick = onClick),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = UiSize.TouchTarget)
+            .clip(shape)
+            .background(
+                when {
+                    selected -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.surface
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
@@ -196,18 +223,10 @@ private fun SheetChoiceRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            color = tint,
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(UiSize.InlineIcon),
-            )
-        }
     }
 }

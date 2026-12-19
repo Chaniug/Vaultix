@@ -2,7 +2,26 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-19 · **新建条目表单归属条（方案 B）+ C1–C5** · main `e2b42ee6`）
+## 🔍 本轮（2026-12-19 晚 · **归属条实机反馈三修 + 卡包新建补多库**）
+
+- 用户实机三点：①「选取文件夹的按钮比较靠右」②「给这条起个名字的提示有点 low」
+  ③「验证码 / 卡包新建好像都没有选择库的选项」。
+- ① 根因两条：归属条三枚筹码**贴合内容宽 + 横向滚动**，第三枚被挤出屏右沿 ⇒ 新增
+  `OwnerChipRow` **`weight(1f)` 等宽铺满**（去掉 `horizontalScroll` / 168dp 上限）；
+  文件夹弹层选中项原本在行**最右**画 `Check`，读作「一个靠右的按钮」⇒ 改**整行
+  `secondaryContainer` 底**，不再画勾。
+- ② `item_name_placeholder`「给这条起个名字」→ **「条目名称，例如 GitHub」**。
+- ③ 查实：**验证码早已接了** `SaveTargetSection`（用户截图里正是两枚筹码）；
+  **只有卡包缺** ⇒ `CardWalletViewModel` 新增 `saveTargets` / `SaveEvent` /
+  `createCard(item, targetVaultIds)`（走 `writeItemToTargets` + `resolveSaveTargetIds`）；
+  `CardWalletScreen` 传 `saveTargets` + `currentVaultId` 进 `ItemFormDialog`，
+  加 `CardSaveEventSnackbar`；`CardWalletViewModel.currentVaultId` 只读属性。
+- 测试：`ItemFormLayoutRulesTest` **+3 例 = 8 例** 真编译真跑全绿；
+  新增 `CardWalletViewModelMultiVaultTest`（3 例）隔离树真编译真跑 **OK (3 tests)**；
+  detekt **0 issue**；静态门禁全绿（存量 2 条孤立字符串未动）。
+- 真源：[`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) **§12**。
+
+## 📦 上轮（2026-12-19 · **新建条目表单归属条（方案 B）+ C1–C5** · main `e2b42ee6`）
 
 - 用户「按照你推荐的做吧」⇒ 名称下方一行 `[类型▾][库▾][文件夹▾]` 取代三段带标题的表单区：
   元信息 **353dp → 44dp**，用户名顶边 ≈541→**232dp**、密码底边 ≈687→**378dp**（可视 ≈684）

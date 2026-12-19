@@ -1152,9 +1152,11 @@
     <string name="item_field_unnamed">未命名字段</string>
     <string name="item_reveal_value">显示/隐藏值</string>
     <string name="item_name_required">名称不能为空</string>
-    <!-- 2026-12-19 C5：占位改成**动作式**文案。原文「未命名条目」与真值同字号
-         （headlineSmall），只靠颜色区分 ⇒ 用户以为名字已经有了，点保存才报错。 -->
-    <string name="item_name_placeholder">给这条起个名字</string>
+    <!-- 2026-12-19 C5：占位要**说明这里填什么**，不能是既成名称 —— 原文「未命名条目」与真值
+         同字号（headlineSmall），只靠颜色区分 ⇒ 用户以为名字已经有了，点保存才报错。
+         同日 21:05 实机反馈：动作式「给这条起个名字」读着口语、不够正式 ⇒ 改成清单式的
+         「条目名称，例如 GitHub」：前者说明**填什么**、后者给一个**格式示例**（不是预设值）。 -->
+    <string name="item_name_placeholder">条目名称，例如 GitHub</string>
     <!-- 密码强度（评分卡移植 Bastion，见 core:common PasswordStrength 溯源声明） -->
     <string name="password_strength_weak">弱</string>
     <string name="password_strength_fair">一般</string>

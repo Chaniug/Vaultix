@@ -27,6 +27,7 @@ class ItemFormLayoutRulesTest {
     private val repoRoot: File = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
     private val form: String = readSource("ItemFormDialog.kt")
     private val ownerBar: String = readSource("ItemOwnerBar.kt")
+    private val ownerSheets: String = readSource("ItemOwnerSheets.kt")
     private val typeSheet: String = readSource("ItemTypeChoiceSheet.kt")
 
     private fun readSource(name: String): String =
@@ -104,6 +105,60 @@ class ItemFormLayoutRulesTest {
         assertTrue(
             "单库 / 编辑态不出库筹码（没有可选意义）",
             ownerBar.contains("if (saveTargets.targets.size <= 1) return null"),
+        )
+    }
+
+    @Test
+    fun `归属条筹码等宽铺满一行_不再横向滚动被推出屏幕`() {
+        // 2026-12-19 21:05 实机反馈「选取文件夹的按钮比较靠右，视觉效果不太好吧」：
+        // 三枚贴合内容宽 + 横向滚动的筹码，第三枚会被另两枚挤出屏幕右沿。
+        // ⇒ 改用 weight(1f) 等宽铺满（OwnerChipRow），且不得再用 horizontalScroll。
+        assertTrue(
+            "归属条必须用等宽铺满一行的 OwnerChipRow",
+            ownerBar.contains("private fun OwnerChipRow("),
+        )
+        assertTrue(
+            "徽章必须 weight(1f) 等宽",
+            ownerBar.contains("modifier = Modifier.weight(1f)"),
+        )
+        assertTrue(
+            "不得再用横向滚动把第三枚推出屏幕",
+            !ownerBar.contains("horizontalScroll(") && !ownerBar.contains("rememberScrollState("),
+        )
+        assertTrue(
+            "不得再有单枚宽度上限（等宽后无意义）",
+            !ownerBar.contains("OWNER_CHIP_MAX_WIDTH"),
+        )
+    }
+
+    @Test
+    fun `文件夹弹层选中态是整行底色而不是远端勾`() {
+        // 2026-12-19 21:05 实机反馈（同一处）：文件夹弹层的勾画在整行最右侧，读作
+        // 「按钮太靠右」⇒ 选中态改整行 secondaryContainer 底，不再画 Check 图标。
+        assertTrue(
+            "文件夹弹层选中行要铺底色",
+            ownerSheets.contains("secondaryContainer"),
+        )
+        assertTrue(
+            "不得再画远端 Check 勾",
+            !ownerSheets.contains("Icons.Filled.Check"),
+        )
+    }
+
+    @Test
+    fun `卡包新建也接了保存到库多选`() {
+        // 2026-12-19 21:09 实机反馈「卡包界面点击新建卡包，好像都没有选择库的选项」
+        // ⇒ CardWalletScreen 的 ItemFormDialog 必须传 saveTargets / currentVaultId。
+        val screen = stripComments(
+            File(repoRoot, "java/io/vaultix/vaultix/ui/cardwallet/CardWalletScreen.kt").readText(),
+        )
+        assertTrue(
+            "卡包新建表单必须传 saveTargets（单库时 SaveTargetSection 自身不渲染）",
+            screen.contains("saveTargets = saveTargets"),
+        )
+        assertTrue(
+            "卡包新建表单必须传 currentVaultId（默认勾选基准库）",
+            screen.contains("currentVaultId = "),
         )
     }
 

@@ -8,15 +8,12 @@
  */
 package io.vaultix.vaultix.ui.common
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
@@ -33,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.vaultix.model.VaultFolder
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -78,20 +74,12 @@ internal fun ItemOwnerBar(
     // 三者都不可选（编辑一个没有文件夹的单库）⇒ 整块不渲染，连留白都不出。
     if (type == null && vaultLabel == null && folders.isEmpty()) return
     Spacer(Modifier.height(Spacing.md))
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        if (type != null) {
-            OwnerChip(choiceIcon(type), stringResource(type.labelRes())) { open = OwnerSheet.Type }
-        }
-        if (vaultLabel != null) {
-            OwnerChip(Icons.Filled.Save, vaultLabel) { open = OwnerSheet.Vault }
-        }
-        if (folders.isNotEmpty()) {
-            OwnerChip(Icons.Filled.Folder, ownerFolderLabel(folders, folderId)) { open = OwnerSheet.Folder }
-        }
-    }
+    OwnerChipRow(
+        type = type,
+        vaultLabel = vaultLabel,
+        folderLabel = if (folders.isNotEmpty()) ownerFolderLabel(folders, folderId) else null,
+        onClick = { open = it },
+    )
     when (open) {
         OwnerSheet.None -> Unit
         OwnerSheet.Type -> type?.let { current ->
@@ -120,14 +108,74 @@ internal fun ItemOwnerBar(
 private enum class OwnerSheet { None, Type, Vault, Folder }
 
 /**
+ * 归属条的**一行筹码**（2026-12-19 用户实机反馈：「选取文件夹的按钮比较靠右，
+ * 视觉效果不太好吧」）。
+ *
+ * ## 为什么不能把三枚筹码等分 / 顶到右边
+ *
+ * 改造前是「`Row` + 横向滚动 + 三枚各自贴合内容宽的 `AssistChip`」——
+ * 第三枚（文件夹）在 `valk.kdbx +1` 与「无」都不短的时候被**挤出屏幕右沿**，
+ * 屏幕上一半是"第三个按钮卡在最右边"，这正是"靠右"的观感。
+ * 把三枚 `weight(1f)` 等分同样不行：「登录 / valk.kdbx / 无」四个字的长短差太多，
+ * 窄屏上库名会被截成两三个字。
+ * ⇒ 两枚**固定宽度**的同款 `AssistChip`：每枚撑满自身 `1f`，图标贴左、值在中间可省略、
+ *   `▾` 收在同一位置 —— 一眼看得出"这三样是同一个层级的三个属性"，
+ *   窄屏也不会把任何一枚推出屏幕（长库名在弹层里有全名）。
+ *
+ * @param folderLabel null = 库里没有文件夹（不给一个永远无选项的下拉）。
+ */
+@Composable
+private fun OwnerChipRow(
+    type: FormTypeChoice?,
+    vaultLabel: String?,
+    folderLabel: String?,
+    onClick: (OwnerSheet) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        if (type != null) {
+            OwnerChip(
+                icon = choiceIcon(type),
+                label = stringResource(type.labelRes()),
+                onClick = { onClick(OwnerSheet.Type) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (vaultLabel != null) {
+            OwnerChip(
+                icon = Icons.Filled.Save,
+                label = vaultLabel,
+                onClick = { onClick(OwnerSheet.Vault) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (folderLabel != null) {
+            OwnerChip(
+                icon = Icons.Filled.Folder,
+                label = folderLabel,
+                onClick = { onClick(OwnerSheet.Folder) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/**
  * 归属条上的一枚筹码：图标 + 当前值 + `▾`。
  *
  * 整枚都是热区（C3：不再有"卡片 + 另一个按钮"两个控件干同一件事）。
- * 宽度封顶 + 省略号：长库名 / 长文件夹名不能把后面的筹码顶出屏幕，
- * 横向仍可滚动，完整名字在弹层里看。
+ * 宽 = 调用方 `weight` 分配给它的宽度（同一行等宽），图标贴左、值在中间可省略、
+ * `▾` 收在同一位置；完整名字在弹层里看。
  */
 @Composable
-private fun OwnerChip(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun OwnerChip(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     AssistChip(
         onClick = onClick,
         label = { Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -145,12 +193,9 @@ private fun OwnerChip(icon: ImageVector, label: String, onClick: () -> Unit) {
                 modifier = Modifier.size(UiSize.InlineIcon),
             )
         },
-        modifier = Modifier.widthIn(max = OWNER_CHIP_MAX_WIDTH),
+        modifier = modifier,
     )
 }
-
-/** 单枚筹码的宽度上限：三枚并排在窄屏也至少露出后两枚的图标，其余靠横向滚动。 */
-private val OWNER_CHIP_MAX_WIDTH = 168.dp
 
 /**
  * 库筹码上的文案；返回 null = **不显示这枚筹码**（单库 / 编辑态没有可选意义）。
