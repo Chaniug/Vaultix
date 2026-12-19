@@ -2,7 +2,25 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
+## 🔍 本轮（2026-12-15 夜 · **Telegram 原生 App 通行密钥创建被拒** · main `09bc5969`）
+
+- 用户「telegram 的 app 创建的通行密钥好像无法保存下来，看看别的项目有没有解决方案」⇒
+  取证（Bitwarden / Bastion / AndroidX）：原生 App 流程 `CallingAppInfo.origin` 为空，
+  `PasskeyCreateActivity` 推导出 `origin=""` 被 `PasskeyOriginPolicy.check` 拒绝 ⇒
+  `Origin does not match relying party`，密钥**根本没写进库**。
+- 修法（对齐 AndroidX `WebInfoUtils` / Bitwarden `getAppOrigin()` / Bastion `PasskeyOriginResolver`）：
+  `CallingAppOrigin.apkKeyHashOriginOrNull` 从 `signingInfo.apkContentsSigners[0]` 的证书 DER 算
+  SHA-256 → base64url → `android:apk-key-hash:<hash>`；`PasskeyOriginPolicy` 对合法形态放行
+  （前缀 + 43 位 base64url，其他 `android:` 不得借豁免）；Create/Get 两侧原生流程（非浏览器
+  `clientDataHash`）补推导并在 `clientDataJSON` 写 `androidPackageName = 调用方包名`；
+  CP 层 `buildCreateResponse` 也补推导。新增 3 组单测（`PasskeyOriginPolicyTest` 8 → 11）。
+- 本地：detekt 全绿；`check_passkey_origin_handoff.py`（含 7 组变异）全绿；其余静态门禁全绿；
+  用缓存 kotlinc 单编 `PasskeyOriginPolicy` 相关并跑 JUnit `OK (11 tests)`。
+- 已推 `main`（`e3a4c5ea..09bc5969`）；**未合 rele、未发版**。
+- ⚠️ CI conclusion 待补查（匿名 API 限流）；真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §12。
+- 待用户真机验证 Telegram 创建 passkey 能否落库。
+
+## 📦 上轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
 
 - 用户「先发一个 release」⇒ `VERSION` `0.13.17 → 0.13.18`（main `df20b21a`），
   手写 [`Docs/release-notes/v0.13.18.md`](../Docs/release-notes/v0.13.18.md) 覆盖 15 个提交的用户可见价值
