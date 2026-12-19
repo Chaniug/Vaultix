@@ -2,7 +2,25 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-19 晚 · **归属条实机反馈三修 + 卡包新建补多库**）
+## 🚀 最新发布（2026-12-19 晚 · **v0.13.19 正式发布** · rele/tag `df63a760`）
+
+- 用户「真机检验这些没有问题。准备发一个 release 吧」⇒ 先回填归属条三修的真机验收
+  （`548ba914` 通过），再发版：`VERSION` `0.13.18 → 0.13.19`（main `d242d82c`），
+  手写 [`Docs/release-notes/v0.13.19.md`](../Docs/release-notes/v0.13.19.md) 覆盖 v0.13.18 以来
+  36 个提交的用户可见价值：新建多库保存（条目 / 验证码 / 通行密钥）+ 通行密钥写进多库
+  同一条登录 + apk-key-hash 原生流程放行 + 新建条目表单归属条（一行类型 / 库 / 文件夹筹码）
+  + 卡包新建补多库保存。
+- 远端 rele 真值 `e3a4c5ea`（`v0.13.18` 之后的对齐合并，`ls-remote` 实证）上
+  `rele-release` `--no-ff` 合并 `origin/main` 得 `df63a760`，推 `rele-release:rele` 触发发版。
+- **✅ CI（API conclusion 实证）**：`AI docs consistency` #319 run `50497267489` success；
+  `Android Stable Release` run **`50497354985`** `completed/success`（约 6m30s）；
+  tag `v0.13.19` → `df63a760`；Release **Latest** / 非 prerelease / 非 draft；
+  资产 `Vaultix-v0.13.19.apk`（7,162,110 B）+ `checksums-sha256.txt`，
+  APK SHA-256 `c037abb2…7fda6d`；发布页 https://github.com/Chaniug/Vaultix/releases/tag/v0.13.19。
+- 文档回填只在 main、**不再推 rele**（避免二次发版）。本版无数据格式变更、老库可覆盖安装。
+- 另记：[`EVAL-Rattle-形式化验证语言-2026-12-19.md`](./EVAL-Rattle-形式化验证语言-2026-12-19.md)（用户问 Anthropic 的 Rattle 是否有帮助 ⇒ 研究预览 / 只管 x86-64 Linux，与 Android 无直接关系，不引入；可借鉴「契约 + 门禁」）。
+
+## 🔍 上轮（2026-12-19 晚 · **归属条实机反馈三修 + 卡包新建补多库** · main `548ba914`）
 
 - 用户实机三点：①「选取文件夹的按钮比较靠右」②「给这条起个名字的提示有点 low」
   ③「验证码 / 卡包新建好像都没有选择库的选项」。
@@ -23,7 +41,7 @@
   （[`decisions/新建条目表单-归属条定稿-2026-12-19.md`](./decisions/新建条目表单-归属条定稿-2026-12-19.md)）。
 - **main `548ba914`**；`Android CI (Debug)` 50493370524 **success**（约 4m30s，两 job 全绿）、
   `AI docs consistency` 50493370421 **success**；preview `v0.13.18-dev-548ba91`
-  （`Vaultix-548ba91.apk`）。**未合 rele、未发正式版**；待真机验收 5 条。
+  （`Vaultix-548ba91.apk`）。✅ 用户 22:08 真机验收通过；已随 **v0.13.19** 发布。
 
 ## 📦 上轮（2026-12-19 · **新建条目表单归属条（方案 B）+ C1–C5** · main `e2b42ee6`）
 
