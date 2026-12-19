@@ -140,6 +140,9 @@ class PasskeyCreateActivity : FragmentActivity() {
     private lateinit var userDisplayName: String
     private var origin: String = ""
 
+    /** 调用方包名（原生 App 流程会写入 `clientDataJSON.androidPackageName`）。 */
+    private var callerPackageName: String = ""
+
     /**
      * 浏览器流程下系统给出的 `clientDataHash`（原生流程为 null）。
      *
@@ -212,10 +215,16 @@ class PasskeyCreateActivity : FragmentActivity() {
             ?.takeIf { it.isNotBlank() }
         val originFromCaller = CallingAppOrigin.originOrNull(providerReq?.callingAppInfo)
             ?.takeIf { it.isNotBlank() }
+            // ★ 原生 App 流程（Telegram 等）：CallingAppInfo 没有网页 origin，
+            //   按 AndroidX / Bitwarden / Bastion 的既定做法，用调用方签名证书哈希
+            //   推导 `android:apk-key-hash:<base64url>` 作为 origin。
+            ?: CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
+                ?.takeIf { it.isNotBlank() }
         val originFromRequest = runCatching {
             JSONObject(requestJson).optString("origin").takeIf { it.isNotBlank() }
         }.getOrNull()
         origin = originFromProvider ?: originFromCaller ?: originFromRequest.orEmpty()
+        callerPackageName = CallingAppOrigin.packageNameOrNull(providerReq?.callingAppInfo).orEmpty()
         // clientDataHash 只挂在 CreatePublicKeyCredentialRequest 上（基类没有）→ 需下转型。
         // 由 Service 经 Intent 透传（对齐 GET 侧的 `option.clientDataHash`）。
         clientDataHash = intent.getByteArrayExtra(PasskeyProviderIntents.EXTRA_CLIENT_DATA_HASH)
@@ -473,7 +482,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                 val clientDataBytes = WebAuthn.buildCreateClientDataJson(
                     challenge = challenge,
                     origin = origin,
-                    androidPackageName = null,
+                    androidPackageName = if (browserFlow) null else callerPackageName,
                 )
                 // 自检：仅日志诊断。浏览器流程下通常不相等，属预期（见 clientDataHash KDoc）。
                 AutofillLogger.d(

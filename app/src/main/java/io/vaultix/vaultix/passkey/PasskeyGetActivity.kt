@@ -201,6 +201,10 @@ class PasskeyGetActivity : FragmentActivity() {
         // 「浏览器给的 origin」排在「请求 JSON 的 rpId」之前，且在两者都空时**构造**一个
         // 猜的 origin（rpId 可能是空串，就得到 "https://"）。现按 Bitwarden 的顺序重排。
         val originFromCaller = callingOrigin?.takeIf { it.isNotBlank() }
+            // ★ 原生 App 流程（Telegram 等）：无网页 origin 时按调用方签名证书哈希
+            //   推导 `android:apk-key-hash:<base64url>`（对齐 Bitwarden / Bastion）。
+            ?: CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
+                ?.takeIf { it.isNotBlank() }
         val originFromRequest = runCatching {
             val json = JSONObject(requestJson)
             val host = UriMatcher.hostOf(json.optString("rpId", ""))
@@ -462,7 +466,7 @@ class PasskeyGetActivity : FragmentActivity() {
                 challenge = challenge,
                 origin = origin,
                 includeCrossOrigin = true,
-                androidPackageName = null,
+                androidPackageName = if (browserFlow) null else callerPackageName,
             )
             // 仅日志诊断：浏览器流程下通常为 false 属预期（系统那份哈希来自浏览器）。
             AutofillLogger.d(

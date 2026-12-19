@@ -44,6 +44,7 @@
 package io.vaultix.vaultix.passkey
 
 import androidx.credentials.provider.CallingAppInfo
+import io.vaultix.common.WebAuthn
 import java.security.MessageDigest
 
 /**
@@ -77,6 +78,53 @@ object CallingAppOrigin {
         ALLOW_LIST_TEMPLATE.format(packageName, fingerprint)
 
     /**
+     * 原生 App 的 WebAuthn origin 前缀（W3C / Android Credential Manager 既定格式）。
+     *
+     * 形如 `android:apk-key-hash:<base64url(SHA-256(签名证书 DER))>`（base64url 无填充）。
+     * 对齐 AndroidX `WebAuthnUtilsApi28.appInfoToOrigin` 与 Bitwarden
+     * `CallingAppInfo.getAppOrigin()`，Bastion `PasskeyOriginResolver.getCallingAppSigningHash`。
+     */
+    private const val APK_KEY_HASH_PREFIX = "android:apk-key-hash:"
+
+    /**
+     * **原生 App** 的调用方 origin：`android:apk-key-hash:<base64url>`；不可得返回 null。
+     *
+     * 为什么需要它：浏览器流程下 `CallingAppInfo` 的 `getOrigin(allowList)` 能读出
+     * `https://...`；但**原生 App**（如 Telegram）通过 Credential Manager 创建/使用
+     * 通行密钥时，`CallingAppInfo.origin` 为空（`isOriginPopulated()` 为 false），
+     * 没有网页来源可读。此时系统约定用**签名证书哈希**作为该 App 的 origin ——
+     * 浏览器/WebView 流程不会走到这里（它们有真实 https origin）。
+     *
+     * 推导步骤（与 [signingFingerprintOrNull] 共用「当前生效 signer」口径）：
+     *  1. `signingInfo.apkContentsSigners` 首项 → 证书 DER；
+     *  2. `SHA-256(cert DER)`；
+     *  3. `WebAuthn.base64Url`（URL-safe 无填充）→ 拼前缀。
+     *
+     * 多签名者 / 无签名者 / 任何异常 → `null`（调用方会回退为「无 origin」并拒绝，
+     * 绝不拿空串或自造值放行）。
+     */
+    fun apkKeyHashOriginOrNull(callingAppInfo: CallingAppInfo?): String? {
+        val info = callingAppInfo ?: return null
+        val digest = signerDigestOrNull(info) ?: return null
+        return APK_KEY_HASH_PREFIX + WebAuthn.base64Url(digest)
+    }
+
+    /**
+     * 调用方当前生效签名证书的 SHA-256 摘要；多签名者 / 无签名者 / 异常 → null。
+     *
+     * 与 [signingFingerprintOrNull] 共用同一份「取首项签名者」口径：证书字节就是
+     * `Signature.toByteArray()`（证书 DER），对齐 Bitwarden `getAppSigningSignatureFingerprint`
+     * 与 AndroidX `WebAuthnUtilsApi28.appInfoToOrigin`。
+     */
+    private fun signerDigestOrNull(info: CallingAppInfo): ByteArray? = runCatching {
+        val signingInfo = info.signingInfo
+        if (signingInfo.hasMultipleSigners()) return@runCatching null
+        val signers = signingInfo.apkContentsSigners
+        if (signers.isEmpty()) return@runCatching null
+        MessageDigest.getInstance("SHA-256").digest(signers.first().toByteArray())
+    }.getOrNull()
+
+    /**
      * 调用方声明的 origin（如 `https://example.com`）；不可得时返回 null。
      *
      * 读取步骤：
@@ -102,14 +150,8 @@ object CallingAppOrigin {
      * 对齐 Bitwarden `CallingAppInfo.getSignatureFingerprintAsHexString()`：多签名者无法
      * 唯一确定，返回 null；否则取 `apkContentsSigners` 首项做 SHA-256。
      */
-    private fun signingFingerprintOrNull(info: CallingAppInfo): String? = runCatching {
-        val signingInfo = info.signingInfo
-        if (signingInfo.hasMultipleSigners()) return@runCatching null
-        val signers = signingInfo.apkContentsSigners
-        if (signers.isEmpty()) return@runCatching null
-        val digest = MessageDigest.getInstance("SHA-256").digest(signers.first().toByteArray())
-        digest.joinToString(":") { "%02X".format(it) }
-    }.getOrNull()
+    private fun signingFingerprintOrNull(info: CallingAppInfo): String? =
+        signerDigestOrNull(info)?.joinToString(":") { "%02X".format(it) }
 
     /**
      * 用**指定特权名单**读取 origin（签名不通过或不在名单内时返回 null）。

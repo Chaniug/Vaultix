@@ -239,7 +239,11 @@ class VaultixCredentialProviderService : CredentialProviderService() {
         //   取回的 callingAppInfo 会丢 origin（自证名单读不出），而这里 request.callingAppInfo
         //   是系统给的真实对象，能读出浏览器 origin。透传给 Activity 用于 RP 归属校验，
         //   **不是绕过校验**——Activity 仍会用 PasskeyOriginPolicy 校验它匹配 rpId。
+        // ★ 原生 App 流程（Telegram 等）：这里拿到的是系统给的真实 callingAppInfo
+        //   （签名信息完整），补推导 `android:apk-key-hash:<base64url>`；Activity 侧
+        //   也会兜底推导（取回的 callingAppInfo 可能已丢签名信息）。
         val origin = CallingAppOrigin.originOrNull(request.callingAppInfo)
+            ?: CallingAppOrigin.apkKeyHashOriginOrNull(request.callingAppInfo)
         val intent = PasskeyProviderIntents.createIntent(
             context = this,
             requestJson = request.requestJson,
