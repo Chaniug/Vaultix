@@ -52,6 +52,21 @@
 | 发布命名 | 2026-11-14 · **#292 预览包 / Release 命名精简**（纯 workflow + 门禁，**无生产代码改动**）：用户「`Vaultix-v0.13.1-dev-fcb77f9-preview.apk` 名字偏长…以后这种名字短一点」⇒ preview APK 39→18 字符 `Vaultix-<7位SHA>.apk`、标题去冗余 `Vaultix ` 前缀（37→29），**stable 侧不动**（`Vaultix-v0.13.1.apk` 本就够短）。⚠️ **#218 身份硬约束一字不砍**（同一用户 11-01 拍板）：标题必带版本 + 短 SHA、APK 名必留 7 位 SHA，**不能**叫 `Vaultix-preview.apk`（多包互相覆盖、对不上构建）⇒ **短 = 删重复，不是删身份**。新增 `check_release_naming.py`（4 模板精确匹配 / 变量数 ≤ 1 / 渲染长度预算 / #218 身份不退化 / 步骤缺失即红）+ 11 组真实 workflow 变异自测，接 `ci-debug.yml` 两步（⚠️ **不能挂 `ci-docs.yml`**：其 paths 不含 `.github/workflows/**` ⇒ 改了命名却不触发门禁 = 假绿灯，#218.7 同源）；长期约定 [8.12-发布产物命名](../../.ai/conventions/8.12-发布产物命名.md)，接力 [part15](../../.ai/issues/01-构建与环境-part15.md)，01 篇索引 64→65。验证：39 项静态 / 文档门禁全绿、长名上先跑门禁 rc=1（5 条违规）→ 改完转绿、三轮「改坏门禁实现」变异反证均被自测抓到、改动段 `bash -n` PASS。❌ 不动签名链路、不推 `rele`、不改 `versionName`。**✅ CI 真实结论**：`AI docs consistency` 43570409121 **success**（约 9s）、`Android CI (Debug)` 43570409124 **success**（07:17:36Z → 07:21:21Z，约 3m45s，两 job 全绿，新命名门禁两步在 CI 均 ✓）；1860 例单测 0 失败；preview Release **`v0.13.1-dev-b28d439 · Preview`**，资产 **`Vaultix-b28d439.apk`**（35.8 MB），CI annotation 实证 `app-full-debug.apk → Vaultix-b28d439.apk`，正文表版本 / 提交 / 构建 / 签名四项完整。⚠️ 只推 `main` 未推 `rele`，正式 `v0.13.1` 不受影响 |
 | 正式发布 | 2026-11-14 · **v0.13.2**（**纯发布 + 文档，无生产代码改动、无新增测试**）：用户「已经积累了一定的内容了」⇒ 拍板 `0.13.2`（patch，`versionCode` 自动派生 `13002 > 13001`，可覆盖安装）+ **明确授权快进 `rele` 发正式版**。发版前 `fetch --tags` 确认真实 `origin/rele` tip `dd2e845b`、先 bump `VERSION` `0.13.1 → 0.13.2`（`v0.13.1` 已是 Latest，不升版会被 `release.yml` 幂等步骤覆盖）、手写 `Docs/release-notes/v0.13.2.md` 优先于提交列表。装的是 `dd2e845b..main` 6 提交：**#291**（release 裸 `Log` 收敛 + 生产 `!!` 清零 + CI 红线、detekt 修红）、**#292**（预览包 / Release 命名精简 + 门禁）及其结论回填。⚠️ 签名链路完全不动；#291 的 release 行为真机验收 4 条仍挂 `- [ ]`，静态门禁不能替代真机。**✅ 发布结论（真实 run 结果）**：`Android Stable Release` run `43592092124` `completed/success`（约 7m58s）；`Vaultix v0.13.2` 已置 **Latest**，资产 `Vaultix-v0.13.2.apk`（6,977,802 B / 6.65 MB，混淆）+ `checksums-sha256.txt`，APK SHA-256 `804c39ef…e5b5e853`、签名指纹 `7e6c8c07…1fd8`（与 v0.13.1 一致可覆盖安装）、attestation 1 条；手写发布说明 `v0.13.2.md` 被正确采用；tag `v0.13.2` → `933d629d`，`rele` 与 `main` 齐平（0/0）。main 侧只触发 `AI docs consistency` 43591840939 success（版本 / 文档改动不在 `ci-debug.yml` paths 内，按设计不跑 debug CI）。文档回填只推 `main` 不再推 `rele` ⇒ 不触发二次发版；详见 `.ai/README.md` 顶部「最新状态」 |
 
+## 待真机验收（新建多库写入 · 2026-12-19 · main `6976b502`）
+
+> 设计边界与规则真源：[`.ai/decisions/新建多库写入-定稿.md`](../../.ai/decisions/新建多库写入-定稿.md)；
+> 施工与门禁：[`.ai/SESSION-2026-12-19.md`](../../.ai/SESSION-2026-12-19.md)。
+> dev 包：preview `v0.13.18-dev-6976b50`（`Vaultix-6976b50.apk`）。**未合 rele、未发版**。
+
+- [ ] 两库都解锁 → 新建条目出现「保存到库」两枚筹码、**默认只勾当前库**；勾第二个后两库各一条，
+      Snackbar 报「已保存到「A、B」」
+- [ ] 只解锁一个库 → 另一枚置灰标「（未解锁）」且点不动；只有一个库时**整区不显示**
+- [ ] 在 A 库选了文件夹再同时存进 B 库 → B 库那条落在**根目录**（不带 A 的 folderId）
+- [ ] 新建验证码、Telegram 新建通行密钥（勾「新建登录条目」）重复上面两步
+- [ ] 编辑 / 删除任一库的副本 → **另一库不受影响**（设计如此，非 bug）
+- [ ] 人为制造一库不可写（如 KDBX 只读文件）→ 另一库仍落库，且**失败库名与原因必须显示**；
+      通行密钥侧应弹「通行密钥已创建」确认框，点完成后 RP 侧注册仍成功
+
 ## 历史真机验收清单（只读留痕 · 非当前待办）
 
 > 以下 2026-11-11~17 各轮 `- [ ]` 项按当时施工冻结，**不是待办真源**；待办只认下方「待办」节。
