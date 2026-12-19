@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix 新建条目表单首屏密度整改 · 多方案预览 · 2026-12-19</title>
+<style>
+  :root{
+    --primary:#3B5BC4; --ink:#1A1B1A; --sub:#45464A; --bg:#eef0f5; --card:#fff;
+    --shadow:0 8px 26px rgba(30,40,90,.11);
+    --dev:#000; --dev-card:#1d1b20; --dev-line:#5c5c62; --dev-txt:#e6e0e9; --dev-sub:#cac4d0;
+    --violet:#d0bcff; --violet-ink:#381e72; --chip:#4a4459; --badge:#e8def8; --badge-ink:#4a4458;
+    --ok:#237a4a; --warn:#a8620a; --bad:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5;padding:26px 16px 70px;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1560px;margin:0 auto}
+  h1{font-size:25px;margin:0 0 6px}
+  .lead{color:var(--sub);font-size:13.5px;margin:0 0 4px;max-width:1080px}
+  .banner{background:linear-gradient(120deg,#1b1d24,#262a36);color:#eef0f7;border-radius:16px;
+    padding:15px 20px;margin:16px 0 10px;display:flex;gap:14px;align-items:flex-start}
+  .banner .ic{font-size:15px;font-weight:800;letter-spacing:.5px;flex-shrink:0;
+    border:1.5px solid currentColor;border-radius:8px;padding:3px 6px;line-height:1}
+  .banner b{color:#fff}
+  .banner p{margin:3px 0 0;font-size:12.5px;color:#b9bfd0;line-height:1.7}
+  h2.sec{font-size:18px;margin:30px 0 4px;padding-left:11px;border-left:4px solid var(--primary)}
+  .secsub{color:var(--sub);font-size:12.5px;margin:0 0 15px 15px}
+
+  /* 度量条 */
+  .meters{background:var(--card);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow)}
+  .meter{display:grid;grid-template-columns:132px 1fr 96px;gap:12px;align-items:center;margin:7px 0}
+  .meter span{font-size:12px;color:var(--sub)}
+  .meter .bar{height:15px;border-radius:99px;background:#eceef4;overflow:hidden}
+  .meter .fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#c0392b,#e07a5f)}
+  .meter.good .fill{background:linear-gradient(90deg,#2e8b57,#63c08b)}
+  .meter.mid .fill{background:linear-gradient(90deg,#d69a2d,#f0c46a)}
+  .meter b{font-size:12px;text-align:right}
+
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:13px;align-items:start}
+  @media(max-width:1400px){.grid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:980px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:13px 13px 15px;
+    display:flex;flex-direction:column;cursor:pointer;border:2px solid transparent;transition:.15s}
+  .panel:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(30,40,90,.16)}
+  .panel.picked{border-color:var(--primary)}
+  .panel h3{font-size:13.5px;margin:0 0 3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .badge{font-size:9.5px;font-weight:700;padding:3px 7px;border-radius:99px;background:#eef0f5;color:#5a6070}
+  .badge.rec{background:#e6f4ec;color:var(--ok)}
+  .badge.bad{background:#fdeeee;color:var(--bad)}
+  .badge.opt{background:#eef2fb;color:#3a5a9c}
+  .badge.now{background:#f3eefb;color:#6b4fa0}
+  .desc{color:var(--sub);font-size:11px;line-height:1.65;margin:6px 0 10px;min-height:76px}
+  .desc b{color:var(--ink)}
+
+  /* 手机 */
+  .phone{width:100%;max-width:268px;height:492px;margin:0 auto;border-radius:22px;
+    border:6px solid #202228;overflow:hidden;position:relative;background:var(--dev);
+    box-shadow:0 6px 16px rgba(0,0,0,.28)}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--dev);overflow:hidden}
+  .status{height:20px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+    padding:0 11px;font-size:8px;color:#e8e8ec;font-weight:600}
+  .titlebar{height:30px;flex-shrink:0;display:flex;align-items:center;padding:0 13px;
+    color:var(--dev-txt);font-size:14px;font-weight:600}
+  .body{flex:1;min-height:0;overflow:hidden;padding:0 13px}
+  .actionbar{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+    padding:0 13px;background:var(--dev);border-top:1px solid #17161a}
+  .btn-text{color:var(--violet);font-size:11px}
+  .btn-fill{background:var(--violet);color:var(--violet-ink);font-size:11px;font-weight:700;
+    padding:7px 18px;border-radius:99px}
+
+  .name-row{display:flex;align-items:flex-start;gap:6px;margin:2px 0 10px}
+  .name-row .col{flex:1;min-width:0}
+  .name-lab{font-size:9.5px;color:var(--violet);margin-bottom:2px}
+  .name-val{font-size:19px;color:#8f8a99;letter-spacing:.5px}
+  .name-val.filled{color:var(--dev-txt)}
+  .star{width:16px;height:16px;color:#9a94a8;flex-shrink:0;margin-top:12px}
+
+  .dcard{border-radius:14px;background:var(--dev-card);padding:11px 11px 12px;margin-bottom:9px}
+  .seclab{display:flex;align-items:center;gap:5px;color:var(--violet);font-size:10.5px;
+    font-weight:600;margin-bottom:7px}
+  .seclab svg{width:13px;height:13px}
+  .chips{display:flex;gap:7px;margin-bottom:7px}
+  .chip{border:1px solid var(--dev-line);color:var(--dev-sub);font-size:10px;padding:5px 11px;border-radius:9px}
+  .chip.on{background:var(--chip);border-color:transparent;color:#eaddff}
+  .hint{font-size:9px;color:#9d97a8;line-height:1.6}
+  .otf{position:relative;height:42px;border:1.4px solid var(--dev-line);border-radius:10px;
+    display:flex;align-items:center;gap:8px;padding:0 9px;margin-bottom:10px}
+  .otf .lab{position:absolute;top:-7px;left:8px;background:var(--dev-card);padding:0 5px;
+    font-size:8.5px;color:var(--dev-sub)}
+  .otf .val{font-size:11px;color:var(--dev-txt)}
+  .otf .ph{font-size:11px;color:#7d788a}
+  .ficon{width:22px;height:22px;border-radius:7px;background:var(--badge);color:var(--badge-ink);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .ficon svg{width:12px;height:12px}
+  .typecard{flex:1;height:48px;border-radius:12px;background:var(--violet);color:var(--violet-ink);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:600}
+  .typecard svg{width:14px;height:14px}
+  .typerow{display:flex;gap:7px;align-items:center;margin-bottom:6px}
+  .btn-out{border:1px solid var(--dev-line);color:var(--dev-txt);font-size:10px;padding:9px 12px;border-radius:99px}
+  .divider{height:1px;background:#3a3742;margin:11px 0}
+  .emphasis{background:#2a2431;border-radius:11px;padding:8px 8px 9px;margin-bottom:10px}
+  .strength{height:4px;border-radius:99px;background:#3d3748;margin-top:6px;overflow:hidden}
+  .strength i{display:block;height:100%;width:62%;background:#7fd1a0}
+  .trail{display:flex;gap:6px;margin-left:auto;color:#9a94a8}
+  .trail svg{width:13px;height:13px}
+
+  /* 方案 B 归属条 */
+  .ownerbar{display:flex;gap:6px;overflow:hidden;margin:0 0 11px}
+  .ochip{display:flex;align-items:center;gap:4px;border:1px solid var(--dev-line);border-radius:9px;
+    padding:6px 8px;font-size:9.5px;color:var(--dev-txt);white-space:nowrap;flex-shrink:0}
+  .ochip svg{width:11px;height:11px;color:var(--violet)}
+  .ochip .car{color:#8f8a99;font-size:8px}
+  /* 方案 A 折叠摘要 */
+  .fold{display:flex;align-items:center;gap:7px;border-radius:12px;background:var(--dev-card);
+    padding:11px;font-size:10px;color:var(--dev-sub);margin-bottom:9px}
+  .fold .car{margin-left:auto;color:#8f8a99}
+  .fold b{color:var(--dev-txt);font-weight:600}
+  /* 方案 C 分段 */
+  .seg{display:flex;background:var(--dev-card);border-radius:99px;padding:3px;margin-bottom:11px}
+  .seg div{flex:1;text-align:center;font-size:10px;padding:6px 0;border-radius:99px;color:var(--dev-sub)}
+  .seg div.on{background:var(--chip);color:#eaddff;font-weight:600}
+  .step{font-size:9px;color:#8f8a99;margin-bottom:8px}
+
+  .overflow{font-size:9.5px;color:var(--warn);background:#fff6e8;border:1px solid #f0dcb4;
+    border-radius:8px;padding:6px 9px;margin-top:9px;line-height:1.55}
+  .overflow.ok{color:var(--ok);background:#eaf6ef;border-color:#c6e6d3}
+  .notes{font-size:10.5px;color:var(--sub);margin:10px 0 0;padding:0 0 0 15px;line-height:1.75}
+  .notes li{margin-bottom:3px}
+  .notes b{color:var(--ink)}
+
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;
+    overflow:hidden;box-shadow:var(--shadow);font-size:12px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #eceef4;vertical-align:top}
+  th{background:#f5f6fa;font-size:11.5px;color:#3a3f4c}
+  tr:last-child td{border-bottom:none}
+  td.good{color:var(--ok);font-weight:600}
+  td.bad{color:var(--bad)}
+  td.mid{color:var(--warn)}
+  code{background:#f2f3f7;color:#8a3b2e;padding:1px 6px;border-radius:5px;font-size:11px}
+  .key{background:#fff4e5;border:1px solid #f3d9a8;border-radius:11px;padding:11px 14px;
+    font-size:12px;color:#7a5310;line-height:1.75;margin-top:14px}
+  .pick{margin:16px 0 0;font-size:13px;color:var(--sub)}
+  .pick b{color:var(--primary)}
+  svg.sprite{display:none}
+</style>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-save" viewBox="0 0 24 24"><path fill="currentColor" d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path fill="currentColor" d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
+  <symbol id="i-cat" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l5.5 9h-11L12 2zm5 12a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM3 13h8v8H3v-8z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5c0-3-4-5.5-9-5.5z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path fill="currentColor" d="M7 14a5 5 0 1 1 4.6-7H22v4h-3v3h-3v-3h-4.4A5 5 0 0 1 7 14zm0-3a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8L12 3.5z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path fill="currentColor" d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 4a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 8 7zm8 8a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm-4-4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path fill="currentColor" d="M10.6 13.4a1 1 0 0 1 0-1.4l2.8-2.8a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0zM7 17a4 4 0 0 1 0-5.7l2.1-2.1 1.4 1.4L8.4 12.7A2 2 0 0 0 11.3 15.6l2.1-2.1 1.4 1.4L12.7 17A4 4 0 0 1 7 17zm10-10a4 4 0 0 1 0 5.7l-2.1 2.1-1.4-1.4 2.1-2.1A2 2 0 0 0 12.7 8.4l-2.1 2.1-1.4-1.4L11.3 7A4 4 0 0 1 17 7z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.6l4 2.3-1 1.7-5-2.9V6h2v6.6z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>新建条目表单 · 首屏密度整改</h1>
+  <p class="lead">2026-12-19 · 依据用户真机截图 · <b>方案 B 已拍板并落地</b>（main <code>e2b42ee6</code>）。
+    不动 8.4 已定稿的「4dp 顶角 / 字段名 14sp / 四级间距阶梯」，只动<b>顺序、密度与重复元素</b>。</p>
+
+  <div class="banner">
+    <div class="ic">dp</div>
+    <div>
+      <b>问题能算出来，不是凭感觉：元信息占了 353dp，密码框正好被底部条裁掉。</b>
+      <p>保存到库 108dp（含 2 行说明）＋ 文件夹 96dp ＋ 类型 116dp ＋ 分界 33dp = <b>353dp</b>。
+        叠加顶部让位 ~100dp、名称区 72dp ⇒ 用户名框顶边在屏幕 541dp 处，密码底边 ~687dp，
+        而底部让位后可视区约 684dp —— 与截图里「密码只露一半」完全吻合。</p>
+    </div>
+  </div>
+
+  <h2 class="sec">一 · 元信息占位对比</h2>
+  <p class="secsub">同一台机器、同一份内容，只改「元信息怎么摆」。数值越小，留给账号密码的首屏越多。</p>
+  <div class="meters">
+    <div class="meter"><span>现状</span><div class="bar"><i class="fill" style="width:100%"></i></div><b>353dp</b></div>
+    <div class="meter mid"><span>只做共通修正</span><div class="bar"><i class="fill" style="width:74%"></i></div><b>~261dp</b></div>
+    <div class="meter good"><span>方案 A 下沉折叠</span><div class="bar"><i class="fill" style="width:12%"></i></div><b>~40dp</b></div>
+    <div class="meter good"><span>方案 B 归属条</span><div class="bar"><i class="fill" style="width:14%"></i></div><b>~48dp</b></div>
+    <div class="meter good"><span>方案 C 分步</span><div class="bar"><i class="fill" style="width:9%"></i></div><b>~30dp</b></div>
+  </div>
+
+  <h2 class="sec">二 · 五个形态并排（点卡片选中）</h2>
+  <p class="secsub">手机框高度固定 —— 装不下的就是真的装不下，底部黄条标出「被挤到屏外的是什么」。</p>
+
+  <div class="grid" id="grid">
+
+    <!-- 现状 -->
+    <div class="panel" data-k="现状">
+      <h3>现状 <span class="badge now">截图复刻</span></h3>
+      <p class="desc">名称之下先是<b>库 → 文件夹 → 类型</b>三段带标题的表单区，
+        再加两段常驻灰字说明。真正的账号密码排在最后。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>20:35</span><span>5G ▮▮ 69</span></div>
+        <div class="titlebar">新建条目</div>
+        <div class="body">
+          <div class="name-row"><div class="col">
+            <div class="name-lab">名称*</div><div class="name-val">未命名条目</div>
+          </div><svg class="star"><use href="#i-star"/></svg></div>
+          <div class="dcard">
+            <div class="seclab"><svg><use href="#i-save"/></svg>保存到库</div>
+            <div class="chips"><div class="chip">valk.kdbx</div><div class="chip on">Bitwarden</div></div>
+            <div class="hint">可同时勾选多个已解锁的库；各库各存一份独立副本，之后修改/删除互不影响</div>
+            <div style="height:10px"></div>
+            <div class="seclab"><svg><use href="#i-folder"/></svg>文件夹</div>
+            <div class="otf"><span class="lab">文件夹</span>
+              <span class="ficon"><svg><use href="#i-folder"/></svg></span><span class="val">无文件夹</span></div>
+            <div class="seclab"><svg><use href="#i-cat"/></svg>类型</div>
+            <div class="typerow"><div class="typecard"><svg><use href="#i-key"/></svg>登录</div>
+              <div class="btn-out">更换类型</div></div>
+            <div class="hint">类型决定下方字段，创建后不可更改</div>
+            <div class="divider"></div>
+            <div class="seclab"><svg><use href="#i-person"/></svg>登录信息</div>
+            <div class="otf"><span class="lab">用户名</span>
+              <span class="ficon"><svg><use href="#i-person"/></svg></span><span class="ph">用户名</span></div>
+          </div>
+        </div>
+        <div class="actionbar"><span class="btn-text">取消</span><span class="btn-fill">保存</span></div>
+      </div></div>
+      <div class="overflow">▼ 屏外：<b>密码（只露一半）</b>、网址、验证码、自定义字段、备注</div>
+      <ul class="notes">
+        <li>「文件夹」<b>标签出现两次</b>（分区标题＋框内 label）</li>
+        <li>类型卡片与「更换类型」<b>两个控件同一个动作</b></li>
+        <li>说明文字最多 4 行，每次新建都占</li>
+      </ul>
+    </div>
+
+    <!-- 共通修正 -->
+    <div class="panel" data-k="共通修正">
+      <h3>只做共通修正 <span class="badge opt">C1–C5</span></h3>
+      <p class="desc">顺序<b>完全不动</b>，只去重、收说明、合并热区：文件夹去分区标题、
+        多库说明只在勾≥2库时出现、类型行合成一个热区、类型说明移进弹层。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>20:35</span><span>5G ▮▮ 69</span></div>
+        <div class="titlebar">新建条目</div>
+        <div class="body">
+          <div class="name-row"><div class="col">
+            <div class="name-lab">名称*</div><div class="name-val">给这条起个名字</div>
+          </div><svg class="star"><use href="#i-star"/></svg></div>
+          <div class="dcard">
+            <div class="seclab"><svg><use href="#i-save"/></svg>保存到库</div>
+            <div class="chips"><div class="chip">valk.kdbx</div><div class="chip on">Bitwarden</div></div>
+            <div style="height:8px"></div>
+            <div class="otf"><span class="lab">文件夹</span>
+              <span class="ficon"><svg><use href="#i-folder"/></svg></span><span class="val">无文件夹</span></div>
+            <div class="seclab"><svg><use href="#i-cat"/></svg>类型</div>
+            <div class="typerow"><div class="typecard" style="flex-direction:row;gap:7px">
+              <svg><use href="#i-key"/></svg>登录 <span style="opacity:.6">▾</span></div></div>
+            <div class="divider"></div>
+            <div class="seclab"><svg><use href="#i-person"/></svg>登录信息</div>
+            <div class="otf"><span class="lab">用户名</span>
+              <span class="ficon"><svg><use href="#i-person"/></svg></span><span class="ph">用户名</span></div>
+            <div class="emphasis">
+              <div class="otf" style="margin-bottom:0"><span class="lab">密码</span>
+                <span class="ficon"><svg><use href="#i-key"/></svg></span><span class="ph">密码</span>
+                <span class="trail"><svg><use href="#i-eye"/></svg><svg><use href="#i-dice"/></svg></span></div>
+              <div class="strength"><i></i></div>
+            </div>
+          </div>
+        </div>
+        <div class="actionbar"><span class="btn-text">取消</span><span class="btn-fill">保存</span></div>
+      </div></div>
+      <div class="overflow">▼ 屏外：网址、验证码、自定义字段、备注（<b>密码已进首屏</b>）</div>
+      <ul class="notes">
+        <li>省 <b>~92dp</b>，风险最低，可独立先落</li>
+        <li>C4 会撞 <code>ItemFormLayoutRulesTest</code> 一条断言，需同步改</li>
+        <li>仍是「元信息在前」的结构</li>
+      </ul>
+    </div>
+
+    <!-- A -->
+    <div class="panel" data-k="A">
+      <h3>方案 A · 元信息下沉 <span class="badge">改动最小</span></h3>
+      <p class="desc">卡 1 只留<b>类型专属字段</b>；库/文件夹/类型整体挪到字段之后，
+        默认折叠成一行摘要 <b>Bitwarden · 无文件夹 · 登录</b>。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>20:35</span><span>5G ▮▮ 69</span></div>
+        <div class="titlebar">新建条目</div>
+        <div class="body">
+          <div class="name-row"><div class="col">
+            <div class="name-lab">名称*</div><div class="name-val">给这条起个名字</div>
+          </div><svg class="star"><use href="#i-star"/></svg></div>
+          <div class="dcard">
+            <div class="seclab"><svg><use href="#i-person"/></svg>登录信息</div>
+            <div class="otf"><span class="lab">用户名</span>
+              <span class="ficon"><svg><use href="#i-person"/></svg></span><span class="ph">用户名</span></div>
+            <div class="emphasis">
+              <div class="otf" style="margin-bottom:0"><span class="lab">密码</span>
+                <span class="ficon"><svg><use href="#i-key"/></svg></span><span class="ph">密码</span>
+                <span class="trail"><svg><use href="#i-eye"/></svg><svg><use href="#i-dice"/></svg></span></div>
+              <div class="strength"><i></i></div>
+            </div>
+            <div class="otf"><span class="lab">网址</span>
+              <span class="ficon"><svg><use href="#i-link"/></svg></span><span class="ph">https://</span></div>
+            <div class="otf" style="margin-bottom:2px"><span class="lab">验证码密钥</span>
+              <span class="ficon"><svg><use href="#i-clock"/></svg></span><span class="ph">选填</span></div>
+          </div>
+          <div class="fold"><svg style="width:13px;height:13px;color:var(--violet)"><use href="#i-save"/></svg>
+            <span>归属与选项 · <b>Bitwarden · 无文件夹 · 登录</b></span><span class="car">▾</span></div>
+          <div class="dcard" style="opacity:.55">
+            <div class="seclab"><svg><use href="#i-cat"/></svg>自定义字段</div>
+            <div class="hint">＋ 添加字段</div>
+          </div>
+        </div>
+        <div class="actionbar"><span class="btn-text">取消</span><span class="btn-fill">保存</span></div>
+      </div></div>
+      <div class="overflow ok">✓ 首屏：名称＋用户名＋密码＋网址＋验证码＋归属摘要</div>
+      <ul class="notes">
+        <li>与 Bitwarden 顺序一致，施工量最小</li>
+        <li><b>代价</b>：刚验收的「多选库」被折叠了一层</li>
+        <li>新建非登录类型要多一次展开</li>
+      </ul>
+    </div>
+
+    <!-- B -->
+    <div class="panel picked" data-k="B">
+      <h3>方案 B · 归属条 <span class="badge rec">已落地</span></h3>
+      <p class="desc">名称下压成<b>一行状态条</b>：<code>登录▾</code> <code>Bitwarden▾</code> <code>无文件夹▾</code>。
+        三段标题与两段说明全撤，说明移进各自弹层；紧接着就是字段。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>20:35</span><span>5G ▮▮ 69</span></div>
+        <div class="titlebar">新建条目</div>
+        <div class="body">
+          <div class="name-row"><div class="col">
+            <div class="name-lab">名称*</div><div class="name-val">给这条起个名字</div>
+          </div><svg class="star"><use href="#i-star"/></svg></div>
+          <div class="ownerbar">
+            <div class="ochip"><svg><use href="#i-key"/></svg>登录<span class="car">▾</span></div>
+            <div class="ochip"><svg><use href="#i-save"/></svg>Bitwarden<span class="car">▾</span></div>
+            <div class="ochip"><svg><use href="#i-folder"/></svg>无文件夹<span class="car">▾</span></div>
+          </div>
+          <div class="dcard">
+            <div class="seclab"><svg><use href="#i-person"/></svg>登录信息</div>
+            <div class="otf"><span class="lab">用户名</span>
+              <span class="ficon"><svg><use href="#i-person"/></svg></span><span class="ph">用户名</span></div>
+            <div class="emphasis">
+              <div class="otf" style="margin-bottom:0"><span class="lab">密码</span>
+                <span class="ficon"><svg><use href="#i-key"/></svg></span><span class="ph">密码</span>
+                <span class="trail"><svg><use href="#i-eye"/></svg><svg><use href="#i-dice"/></svg></span></div>
+              <div class="strength"><i></i></div>
+            </div>
+            <div class="otf"><span class="lab">网址</span>
+              <span class="ficon"><svg><use href="#i-link"/></svg></span><span class="ph">https://</span></div>
+            <div class="otf" style="margin-bottom:2px"><span class="lab">验证码密钥</span>
+              <span class="ficon"><svg><use href="#i-clock"/></svg></span><span class="ph">选填</span></div>
+          </div>
+          <div class="dcard" style="opacity:.55">
+            <div class="seclab"><svg><use href="#i-cat"/></svg>自定义字段</div>
+            <div class="hint">＋ 添加字段</div>
+          </div>
+        </div>
+        <div class="actionbar"><span class="btn-text">取消</span><span class="btn-fill">保存</span></div>
+      </div></div>
+      <div class="overflow ok">✓ 首屏：名称＋归属条＋用户名＋密码＋网址＋验证码（净省 ~305dp）</div>
+      <ul class="notes">
+        <li>类型/库/文件夹<b>一眼可见、一键可换</b>，没把能力藏起来</li>
+        <li><b>代价</b>：多库勾选从平铺筹码改为弹层内勾选</li>
+        <li>窄屏三枚 chip 会挤 ⇒ 横向滚动＋省略号</li>
+      </ul>
+    </div>
+
+    <!-- C -->
+    <div class="panel" data-k="C">
+      <h3>方案 C · 分步表单 <span class="badge bad">不推荐</span></h3>
+      <p class="desc">第一步只问<b>类型＋名称＋账号密码</b>，归属留到第二步或「更多选项」。
+        首屏最干净，但改变心智模型。</p>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>20:35</span><span>5G ▮▮ 69</span></div>
+        <div class="titlebar">新建条目</div>
+        <div class="body">
+          <div class="seg"><div class="on">常用</div><div>全部</div></div>
+          <div class="step">第 1 步 / 共 2 步 · 归属与选项在下一步</div>
+          <div class="name-row"><div class="col">
+            <div class="name-lab">名称*</div><div class="name-val">给这条起个名字</div>
+          </div><svg class="star"><use href="#i-star"/></svg></div>
+          <div class="dcard">
+            <div class="seclab"><svg><use href="#i-cat"/></svg>类型</div>
+            <div class="typerow"><div class="typecard" style="flex-direction:row;gap:7px">
+              <svg><use href="#i-key"/></svg>登录 <span style="opacity:.6">▾</span></div></div>
+            <div class="divider"></div>
+            <div class="seclab"><svg><use href="#i-person"/></svg>登录信息</div>
+            <div class="otf"><span class="lab">用户名</span>
+              <span class="ficon"><svg><use href="#i-person"/></svg></span><span class="ph">用户名</span></div>
+            <div class="emphasis">
+              <div class="otf" style="margin-bottom:0"><span class="lab">密码</span>
+                <span class="ficon"><svg><use href="#i-key"/></svg></span><span class="ph">密码</span>
+                <span class="trail"><svg><use href="#i-eye"/></svg><svg><use href="#i-dice"/></svg></span></div>
+              <div class="strength"><i></i></div>
+            </div>
+            <div class="otf" style="margin-bottom:2px"><span class="lab">网址</span>
+              <span class="ficon"><svg><use href="#i-link"/></svg></span><span class="ph">https://</span></div>
+          </div>
+        </div>
+        <div class="actionbar"><span class="btn-text">取消</span><span class="btn-fill">下一步</span></div>
+      </div></div>
+      <div class="overflow">▼ 代价：与编辑态结构不一致；判脏/保存快照要跨步维护</div>
+      <ul class="notes">
+        <li>收益不比 B 多多少，代价是<b>结构性</b>的</li>
+        <li>与「一个表单一次保存」的现有契约冲突</li>
+        <li>施工量最大</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="pick">当前选中：<b id="picked">方案 B · 归属条（已落地）</b>　—— 点上面任意卡片可切换对照。</p>
+
+  <h2 class="sec">三 · 共通修正 C1–C5（与方案无关，可独立先落）</h2>
+  <p class="secsub">这五条是「重复与冗余」，无论选哪个方案都建议吃掉。</p>
+  <table>
+    <tr><th style="width:52px">#</th><th>改动</th><th style="width:88px">省下</th><th>风险 / 门禁</th></tr>
+    <tr><td>C1</td><td>文件夹<b>去掉分区标题</b>，只留框内 label（现在同一个词出现两次）</td><td class="good">28dp</td><td>无；分区语义由框内 label 承担</td></tr>
+    <tr><td>C2</td><td>多库说明<b>只在勾了 ≥2 个库时</b>出现（单库时不必解释多库语义）</td><td class="good">32dp</td><td>需同步通行密钥那处 <code>SaveTargetSection</code> 调用（它传 <code>hintRes</code>）</td></tr>
+    <tr><td>C3</td><td>类型行<b>合并成一个热区</b>：卡片右侧加 ▾，删「更换类型」按钮</td><td class="good">横向 ~120dp</td><td>两个控件本来就在做同一件事；弹层入口不变</td></tr>
+    <tr><td>C4</td><td>「创建后不可更改」说明移进<b>类型弹层顶部</b></td><td class="good">16–32dp</td><td class="mid">撞 <code>ItemFormLayoutRulesTest</code> 一条断言 ⇒ 必须同步改断言，不能删了了事</td></tr>
+    <tr><td>C5</td><td>名称占位改<b>动作式文案</b>（「给这条起个名字」），别让人以为已经填好</td><td>0dp</td><td>只改文案；「未命名条目」与真值同字号，只靠颜色区分</td></tr>
+  </table>
+
+  <h2 class="sec">四 · 横向对比</h2>
+  <table>
+    <tr><th>维度</th><th>现状</th><th>共通修正</th><th>A 下沉</th><th>B 归属条</th><th>C 分步</th></tr>
+    <tr><td>首屏能看到密码</td><td class="bad">否（裁一半）</td><td class="good">是</td><td class="good">是</td><td class="good">是</td><td class="good">是</td></tr>
+    <tr><td>首屏能看到网址</td><td class="bad">否</td><td class="bad">否</td><td class="good">是</td><td class="good">是</td><td class="good">是</td></tr>
+    <tr><td>多库勾选可见性</td><td class="good">平铺</td><td class="good">平铺</td><td class="bad">折叠一层</td><td class="mid">弹层内</td><td class="bad">第二步</td></tr>
+    <tr><td>类型可一键更换</td><td class="good">是</td><td class="good">是</td><td class="mid">需展开</td><td class="good">是</td><td class="good">是</td></tr>
+    <tr><td>与编辑态结构一致</td><td class="good">是</td><td class="good">是</td><td class="good">是</td><td class="good">是</td><td class="bad">否</td></tr>
+    <tr><td>施工量</td><td>—</td><td class="good">小</td><td class="good">小</td><td class="mid">中</td><td class="bad">大</td></tr>
+    <tr><td>新增门禁风险</td><td>—</td><td class="mid">1 条断言</td><td class="good">无</td><td class="mid">1 条断言</td><td class="bad">结构性</td></tr>
+  </table>
+
+  <div class="key">
+    <b>我的建议：选 B，并把 C1–C5 一起吃掉。</b><br>
+    A 的问题是<b>把你上一轮刚验收的「多选库」折叠起来</b> —— 用密度换掉了可见性；
+    B 把元信息从「三段带标题的表单区」压成「一行状态条」：它本来就不是要填的东西，
+    而是<b>当前选择的摘要 + 一键更改</b>，用 chip 表达比用输入框表达更诚实。
+    C 的收益不比 B 多，代价却是结构性的。
+  </div>
+
+  <h2 class="sec">五 · 已拍板并落地（2026-12-19 20:49）</h2>
+  <p class="secsub">用户「按照你推荐的做吧。」⇒ 方案 B + C1–C5 全要 + 接受多库勾选进弹层。施工提交 main <code>e2b42ee6</code>。</p>
+  <table>
+    <tr><th style="width:52px">#</th><th>问题</th><th>拍板结果</th><th>落点</th></tr>
+    <tr><td>1</td><td>选 A / B / C 哪个？</td><td class="good"><b>B</b></td><td><code>ItemOwnerBar.kt</code> + <code>ItemOwnerSheets.kt</code> + <code>ItemTypeChoiceSheet.kt</code>（三个新文件）</td></tr>
+    <tr><td>2</td><td>C1–C5 是否全要？</td><td class="good"><b>全要</b></td><td>C4 的断言<b>跟着搬</b>到弹层文件并加一条 KDBX 说明断言，没有删断言</td></tr>
+    <tr><td>3</td><td>接受多库勾选进弹层？</td><td class="good"><b>接受</b></td><td>库弹层<b>复用</b> <code>SaveTargetSection</code>，多选 / 未解锁置灰 / 逐库说明原样保留</td></tr>
+  </table>
+
+  <div class="key">
+    <b>实测口径</b>：元信息 353dp → <b>44dp</b>；用户名框顶边 ≈541 → <b>≈232dp</b>，
+    密码底边 ≈687 → <b>≈378dp</b>（可视 ≈684dp）⇒ 用户名 / 密码 / 网址 / 验证码全部进首屏。
+    <code>ItemFormDialog.kt</code> 2594 → 2252 行；detekt 全量 0 issue，
+    <code>ItemFormLayoutRulesTest</code> 真编译真跑 <b>OK (5 tests)</b>（新增 2 例钉住归属条与单热区）。
+    真机验收清单见 <code>Docs/progress/next-steps.md</code>。
+  </div>
+</div>
+
+<script>
+  var grid = document.getElementById('grid');
+  var picked = document.getElementById('picked');
+  var names = {
+    '现状':'现状（仅作对照，不施工）',
+    '共通修正':'只做共通修正 C1–C5',
+    'A':'方案 A · 元信息下沉',
+    'B':'方案 B · 归属条（已落地）',
+    'C':'方案 C · 分步表单（不推荐）'
+  };
+  grid.addEventListener('click', function(e){
+    var p = e.target.closest('.panel');
+    if(!p) return;
+    grid.querySelectorAll('.panel').forEach(function(x){ x.classList.remove('picked'); });
+    p.classList.add('picked');
+    picked.textContent = names[p.dataset.k] || p.dataset.k;
+  });
+</script>
+</body>
+</html>

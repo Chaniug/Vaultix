@@ -200,14 +200,25 @@ class PasskeyGetActivity : FragmentActivity() {
         // Vaultix 此前的取法多了一级兜底 `?: "https://$rpId"`，但**顺序错了**：它把
         // 「浏览器给的 origin」排在「请求 JSON 的 rpId」之前，且在两者都空时**构造**一个
         // 猜的 origin（rpId 可能是空串，就得到 "https://"）。现按 Bitwarden 的顺序重排。
+        // 判定「本次是否走浏览器/外部哈希流程」：有 clientDataHash 即外部给哈希。
+        val browserFlow = clientDataHash != null
         val originFromCaller = callingOrigin?.takeIf { it.isNotBlank() }
+            // ★ 原生 App 流程（Telegram 等）：无网页 origin 时按调用方签名证书哈希
+            //   推导 `android:apk-key-hash:<base64url>`（对齐 Bitwarden / Bastion）。
+            // ⚠️ 仅限**非浏览器流程**：浏览器流程自证 origin 缺失时应回落到
+            //   requestJson 的 rpId（下方 originFromRequest），不能用浏览器包名的
+            //   apk-key-hash 冒充网页 origin —— 否则 RP 校验必败（也绕过主机校验）。
+            ?: if (PasskeyOriginPolicy.allowApkKeyHashFallback(clientDataHash)) {
+                CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
+                    ?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
         val originFromRequest = runCatching {
             val json = JSONObject(requestJson)
             val host = UriMatcher.hostOf(json.optString("rpId", ""))
             host?.let { prefixHttpsIfNecessary(it) }
         }.getOrNull()
-        // 判定「本次是否走浏览器/外部哈希流程」：有 clientDataHash 即外部给哈希。
-        val browserFlow = clientDataHash != null
         origin = originFromCaller ?: originFromRequest.orEmpty()
         AutofillLogger.d(
             "PK origin caller=${originFromCaller ?: "-"} request=${originFromRequest ?: "-"} " +
@@ -455,14 +466,15 @@ class PasskeyGetActivity : FragmentActivity() {
             //
             // 两条流程的**唯一差别**是签名覆盖哪份哈希（见下方 signature 分支）；
             // 回传的 clientDataJSON 一律是这份自建的真实 JSON —— 它供 RP 读明文校验，
-            // 与签名用的哈希互不冲突。androidPackageName 一律传 null：浏览器那份 JSON
-            // 没有该字段，写进去会让 RP 重算哈希时与浏览器签名值不符（Bastion 实测：
-            // Microsoft 登录失败）。
+            // 与签名用的哈希互不冲突。androidPackageName：浏览器流程传 null ——
+            // 浏览器那份 JSON 没有该字段，写进去会让 RP 重算哈希时与浏览器签名值不符
+            // （Bastion 实测：Microsoft 登录失败）；原生 App 流程写调用方包名（对齐
+            // Bitwarden `ClientData.DefaultWithExtraData` / Bastion）。
             val clientDataBytes = WebAuthn.buildGetClientDataJson(
                 challenge = challenge,
                 origin = origin,
                 includeCrossOrigin = true,
-                androidPackageName = null,
+                androidPackageName = if (clientDataHash != null) null else callerPackageName,
             )
             // 仅日志诊断：浏览器流程下通常为 false 属预期（系统那份哈希来自浏览器）。
             AutofillLogger.d(

@@ -16,8 +16,15 @@ import io.vaultix.domain.VaultRepository
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.session.ActiveVaultStore
+import io.vaultix.vaultix.ui.common.MultiVaultWriteReport
+import io.vaultix.vaultix.ui.common.SaveTargetVault
+import io.vaultix.vaultix.ui.common.VaultWriteFailure
+import io.vaultix.vaultix.ui.common.resolveSaveTargetIds
+import io.vaultix.vaultix.ui.common.toSaveTargetVaults
+import io.vaultix.vaultix.ui.common.writeItemToTargets
 import io.vaultix.vaultix.util.VaultixClipboard
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,8 +35,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -129,6 +135,28 @@ class TotpCodesViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    /**
+     * 新建验证码表单的「保存到库」候选（全部库 + 实时解锁态，口径与 `ItemsViewModel` 同源）。
+     * 只有新建独立验证码时可多选；编辑既有条目仍只改当前库。
+     */
+    val saveTargets: StateFlow<List<SaveTargetVault>> = vaultRepository.observeVaults()
+        .map { it.toSaveTargetVaults() }
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+
+    /** 保存结果的可见提示（单库成功保持安静；失败 / 多库结果经 Snackbar 说出）。 */
+    sealed interface SaveEvent {
+        data class SavedToVaults(val vaultNames: List<String>) : SaveEvent
+        data class PartiallySaved(
+            val savedVaultNames: List<String>,
+            val failed: List<VaultWriteFailure>,
+        ) : SaveEvent
+        data class AllFailed(val failed: List<VaultWriteFailure>) : SaveEvent
+        data class Failed(val message: String?) : SaveEvent
+    }
+
+    private val _saveEvents = Channel<SaveEvent>(Channel.BUFFERED)
+    val saveEvents = _saveEvents.receiveAsFlow()
 
     init {
         // 两个**展示偏好**（隐藏数字 / 临期换码）由偏好层单向下发到 UI 状态。
@@ -268,8 +296,15 @@ class TotpCodesViewModel @Inject constructor(
     /**
      * 保存（新增或编辑）验证码条目。
      * @param entryId null = 新增独立条目；非 null = 编辑既有条目（按 id 取回原条目重写）。
+     * @param targetVaultIds 新增时要写入的目标库集合（null = 仅当前库）；编辑时忽略，只在当前库更新。
      */
-    fun saveTotp(entryId: String?, issuer: String, account: String, config: TotpConfig) {
+    fun saveTotp(
+        entryId: String?,
+        issuer: String,
+        account: String,
+        config: TotpConfig,
+        targetVaultIds: Set<String>? = null,
+    ) {
         val trimmedIssuer = issuer.trim()
         val trimmedAccount = account.trim()
         val raw = OtpUriParser.buildUri(config, issuer = trimmedIssuer, account = trimmedAccount)
@@ -279,21 +314,53 @@ class TotpCodesViewModel @Inject constructor(
         viewModelScope.launch {
             if (entryId == null) {
                 // 新增独立验证码：password 为空的登录条目（Bitwarden 兼容形态）
-                itemRepository.createItem(
-                    vaultId = vaultId,
-                    item = VaultItem(
-                        id = "",
-                        title = title,
-                        username = trimmedAccount,
-                        password = "",
-                        type = VaultItemType.Login,
-                        totp = raw,
-                    ),
+                val formVaultId = vaultId
+                val available = saveTargets.value
+                val targets = resolveSaveTargetIds(
+                    selected = targetVaultIds ?: setOf(formVaultId),
+                    available = available,
+                    fallbackVaultId = formVaultId,
                 )
+                val item = VaultItem(
+                    id = "",
+                    title = title,
+                    username = trimmedAccount,
+                    password = "",
+                    type = VaultItemType.Login,
+                    totp = raw,
+                )
+                _state.update { it.copy(saving = true) }
+                val report = try {
+                    writeItemToTargets(
+                        itemRepository = itemRepository,
+                        item = item,
+                        targetVaultIds = targets,
+                        formVaultId = formVaultId,
+                        vaultNames = available.associate { it.id to it.name },
+                    )
+                } finally {
+                    _state.update { it.copy(saving = false) }
+                }
+                saveEventOf(report)?.let { _saveEvents.send(it) }
             } else {
                 val item = _state.value.items.firstOrNull { it.id == entryId } ?: return@launch
                 itemRepository.updateItem(vaultId, item.copy(title = title, totp = raw))
             }
+        }
+    }
+
+    /** 保存结果 → 提示事件；单库成功返回 null（保持历史上的安静保存）。 */
+    private fun saveEventOf(report: MultiVaultWriteReport): SaveEvent? {
+        val single = report.singleResult
+        return when {
+            single != null -> if (single.succeeded) null else SaveEvent.Failed(single.error)
+            report.results.isEmpty() -> SaveEvent.Failed(null)
+            report.allSucceeded -> SaveEvent.SavedToVaults(report.succeeded.map { it.vaultName })
+            report.succeeded.isEmpty() -> SaveEvent.AllFailed(report.failures())
+            else -> SaveEvent.PartiallySaved(
+                savedVaultNames = report.succeeded.map { it.vaultName },
+                failed = report.failures(),
+            )
         }
     }
 

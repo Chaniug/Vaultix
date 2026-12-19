@@ -55,8 +55,21 @@ internal object PasskeyOriginPolicy {
      *
      * 空值一律**拒绝**：调用方必须在调这里之前把 origin 推导出来。
      * "不确定就放行"在作用域校验上是不成立的 —— 放行等于没有校验。
+     *
+     * 原生 App 流程（Telegram 等）的 origin 是 `android:apk-key-hash:<base64url>`：
+     * 它不是网页主机，没有可解析的主机名可比对 rpId，但仍须校验其**形态合法**
+     * （前缀 + 43 字符 base64url 无填充，即 SHA-256 的固定长度），
+     * 对齐 Bastion `PasskeyRequestValidator` 对 `android:` 前缀 origin 的豁免口径。
      */
     fun check(origin: String?, rpId: String?): Verdict {
+        val trimmed = origin?.trim().orEmpty()
+        if (trimmed.startsWith(APK_KEY_HASH_PREFIX)) {
+            return if (isValidApkKeyHash(trimmed)) {
+                Verdict.Ok
+            } else {
+                Verdict.Rejected("origin 的 apk-key-hash 形态非法")
+            }
+        }
         val host = hostOfOrigin(origin)
             ?: return Verdict.Rejected("origin 无法解析出主机（origin=${origin.orEmpty()}）")
         val rp = normalizeRpId(rpId.orEmpty())
@@ -78,6 +91,33 @@ internal object PasskeyOriginPolicy {
             return Verdict.Rejected("rpId=$rp 宽于 origin 的可注册域 $base")
         }
         return Verdict.Ok
+    }
+
+    /**
+     * 原生 App 的 `android:apk-key-hash:` 兜底是否允许：**仅原生流程**（系统未给
+     * `clientDataHash`）可用。
+     *
+     * 浏览器流程必须用真实 `https://` origin；自证 origin 读取失败时应回落到
+     * `requestJson` / [check]，不能用浏览器包名的签名哈希冒充网页 origin ——
+     * 否则 RP 校验必败（且绕过 rpId 主机校验）。
+     * 对应 KeePassDX 4.6.1「Improve Passkey signature if the applicationId is a browser」。
+     */
+    fun allowApkKeyHashFallback(clientDataHash: ByteArray?): Boolean = clientDataHash == null
+
+    /** 原生 App origin 前缀（与 [CallingAppOrigin] 的推导同源，避免两处字面量漂移）。 */
+    private const val APK_KEY_HASH_PREFIX = "android:apk-key-hash:"
+
+    /** SHA-256 的 32 字节 → 无填充 base64url 的长度（43）。 */
+    private const val APK_KEY_HASH_LENGTH = 43
+
+    /**
+     * `android:apk-key-hash:<base64url>` 的形态判据：前缀后恰好 43 个 base64url 字符
+     * （SHA-256 的 32 字节无填充 base64url 长度）且不含 `=` 填充。
+     */
+    private fun isValidApkKeyHash(origin: String): Boolean {
+        val hash = origin.removePrefix(APK_KEY_HASH_PREFIX)
+        if (hash.length != APK_KEY_HASH_LENGTH) return false
+        return hash.all { it.isLetterOrDigit() || it == '-' || it == '_' }
     }
 
     /** 从 origin 串取主机（小写、去端口；无 scheme 时按 https 补）。 */

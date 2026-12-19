@@ -2,7 +2,81 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
+## 🔍 本轮（2026-12-19 晚 · **归属条实机反馈三修 + 卡包新建补多库**）
+
+- 用户实机三点：①「选取文件夹的按钮比较靠右」②「给这条起个名字的提示有点 low」
+  ③「验证码 / 卡包新建好像都没有选择库的选项」。
+- ① 根因两条：归属条三枚筹码**贴合内容宽 + 横向滚动**，第三枚被挤出屏右沿 ⇒ 新增
+  `OwnerChipRow` **`weight(1f)` 等宽铺满**（去掉 `horizontalScroll` / 168dp 上限）；
+  文件夹弹层选中项原本在行**最右**画 `Check`，读作「一个靠右的按钮」⇒ 改**整行
+  `secondaryContainer` 底**，不再画勾。
+- ② `item_name_placeholder`「给这条起个名字」→ **「条目名称，例如 GitHub」**。
+- ③ 查实：**验证码早已接了** `SaveTargetSection`（用户截图里正是两枚筹码）；
+  **只有卡包缺** ⇒ `CardWalletViewModel` 新增 `saveTargets` / `SaveEvent` /
+  `createCard(item, targetVaultIds)`（走 `writeItemToTargets` + `resolveSaveTargetIds`）；
+  `CardWalletScreen` 传 `saveTargets` + `currentVaultId` 进 `ItemFormDialog`，
+  加 `CardSaveEventSnackbar`；`CardWalletViewModel.currentVaultId` 只读属性。
+- 测试：`ItemFormLayoutRulesTest` **+3 例 = 8 例** 真编译真跑全绿；
+  新增 `CardWalletViewModelMultiVaultTest`（3 例）隔离树真编译真跑 **OK (3 tests)**；
+  detekt **0 issue**；静态门禁全绿（存量 2 条孤立字符串未动）。
+- 真源：[`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) **§12**；定稿补 §8
+  （[`decisions/新建条目表单-归属条定稿-2026-12-19.md`](./decisions/新建条目表单-归属条定稿-2026-12-19.md)）。
+- **main `548ba914`**；`Android CI (Debug)` 50493370524 **success**（约 4m30s，两 job 全绿）、
+  `AI docs consistency` 50493370421 **success**；preview `v0.13.18-dev-548ba91`
+  （`Vaultix-548ba91.apk`）。**未合 rele、未发正式版**；待真机验收 5 条。
+
+## 📦 上轮（2026-12-19 · **新建条目表单归属条（方案 B）+ C1–C5** · main `e2b42ee6`）
+
+- 用户「按照你推荐的做吧」⇒ 名称下方一行 `[类型▾][库▾][文件夹▾]` 取代三段带标题的表单区：
+  元信息 **353dp → 44dp**，用户名顶边 ≈541→**232dp**、密码底边 ≈687→**378dp**（可视 ≈684）
+  ⇒ 用户名 / 密码 / 网址 / 验证码**全部进首屏**。卡 1 从此只装类型专属字段。
+- 三个新文件（**独立文件是硬要求**：`ItemFormDialog` 贴 `LongMethod` 上限、同文件私有函数
+  复杂度累加进调用方）：`ItemOwnerBar.kt` / `ItemOwnerSheets.kt` / `ItemTypeChoiceSheet.kt`；
+  `ItemFormDialog.kt` **2594 → 2252 行**。库弹层**复用** `SaveTargetSection`，多选/置灰/逐库说明原样保留。
+- C1 去文件夹重复标题｜C2 多库说明仅勾 ≥2 库时出现｜C3 删「更换类型」（两个控件一个动作）
+  ｜C4 类型说明移进弹层 + **断言同步搬家不是删**｜C5 名称占位改「给这条起个名字」。
+- ⚠️ 三处本来会静默出错的形状：`BarcodeOrEmpty` 的 `ColumnScope` 接收者必须去掉；
+  安全笔记无字段时**整卡不出**；归属条整块不渲染时留白由它自己出。
+- 本地：detekt **0 issue**；`ItemFormLayoutRulesTest` 真编译真跑 **OK (5 tests)**（新增 2 例）；
+  静态门禁全绿（存量：孤立字符串 2 条、`IntRange` 误报行号 1807→1466）。
+- 真源：[`decisions/新建条目表单-归属条定稿-2026-12-19.md`](./decisions/新建条目表单-归属条定稿-2026-12-19.md)
+  + [`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) **§11**；评估原文与 5 形态预览见 `EVAL-…` / `proposals/`。
+
+## 📦 上轮（2026-12-19 · **一把通行密钥写进多库的同一条登录条目** · main `2d3f7af6`）
+
+- 用户「两个库都包含同一条目时，通行密钥要同时保存在两个库的**同一条目**里」，
+  并纠正交互：「这个应该是**选择库**吧，应该要可以**多选库**」⇒ 复用「保存到库」
+  **库级筹码**（不是逐库勾条目），匹配结果只作**每库一行说明 + 不可勾原因**。
+- 新增 `passkey/PasskeyLoginMatch.kt`：跨库「同一条目」按内容认定，**双证据**
+  （账号相同 + 站点相容；任一方缺网址时还要标题相同）。**匹配 0 条 / ≥2 条一律不写**
+  ——不猜、不替用户在别库新建；主库必写、按 vaultId 去重。
+- 防重复：同一 `credentialId` 已在条目里 ⇒ **不调用仓储**，记 `alreadyPresent`
+  （既不算失败也不谎报刚写过）；条目快照读不到就**直接失败**（整体替换语义会抹掉旧凭据）。
+- 顺手修文案 bug：第一个下拉装的是库列表却标「选择密码条目」⇒ 改「**选择库**」。
+- 编辑 / 删除仍**各库独立**，不做配对表（本轮不是「编辑联动」的口子，见定稿 §7）。
+- 本地：detekt 全量 **0 issue**；隔离树**真编译 + 真跑** `PasskeyLoginMatchTest`
+  `OK (14 tests)`；生产红线 / UI 文案 / 同步契约等门禁全绿。
+- 真源：[`decisions/新建多库写入-定稿.md`](./decisions/新建多库写入-定稿.md) **§7** + [`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) **§9**。
+- **✅ 实机验收（2026-12-19 20:32）**：用户「是的，这样就对了。实机验证过了。」
+  ⇒ 交互形态与主路径落库通过；歧义/缺失/重复保存等分支未逐条回报，留作回归观察项（§9.6）。
+- **✅ CI（网页实证）**：`Android CI (Debug)` run **#643**（`2d3f7af6`）**success**（4m53s，
+  单测 **2073 例 0 失败**）；preview → **`v0.13.18-dev-2d3f7af`**，资产 `Vaultix-2d3f7af.apk`
+  （36.2 MB）。文档门禁 #308 success。**未合 rele、未发版**。
+
+## 📦 上轮（2026-12-19 · 新建时可同时保存到多个已解锁库 · main `6976b502`）
+
+- 三处新建入口（条目 / 验证码 / 通行密钥新建登录）多库写入；唯一真源 `ui/common/SaveTargets.kt`；
+  编辑/删除各库独立、不做配对表。CI #642 success（5m3s），preview `Vaultix-6976b50.apk`。
+- 真源：[`decisions/新建多库写入-定稿.md`](./decisions/新建多库写入-定稿.md) §1~§6 + [`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) §1~§8。
+
+## 📦 上轮（2026-12-19 · Telegram 实机闭环 + 流程门控回归修复 + 上游调研 · main `45f80f26`）
+
+- Telegram 原生 passkey 落库闭环（`apk-key-hash` origin 推导）+ 回归修复 `45f80f26`
+  （兜底仅限原生流程）；CI #640 / #641 均 success，preview `Vaultix-45f80f2.apk`。
+- 上游差距与借鉴调研 → [`EVAL-上游更新与差距分析-2026-12-19.md`](./EVAL-上游更新与差距分析-2026-12-19.md)。
+- 细节真源：[`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §12.1~§12.7。
+
+## 📦 上轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
 
 - 用户「先发一个 release」⇒ `VERSION` `0.13.17 → 0.13.18`（main `df20b21a`），
   手写 [`Docs/release-notes/v0.13.18.md`](../Docs/release-notes/v0.13.18.md) 覆盖 15 个提交的用户可见价值

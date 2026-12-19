@@ -1062,9 +1062,9 @@
     <!-- A3：KDBX 库只支持前两种（见 ItemTypePolicy）。表单裁剪后补一行说明，
          否则用户只看到两枚筹码会以为"功能没做完"，而不是"这个库就这两种" -->
     <string name="item_type_kdbx_hint">卡、身份与 SSH 信息会存为条目的自定义字段，在电脑上可于「高级」中查看</string>
-    <string name="item_type_change">更换类型</string>
     <!-- 类型只在新建时可选：编辑态改类型会让原类型载荷失去意义，写路径有类型守恒守卫。
-         在筹码下方说清这件事，避免用户编辑时反复去找那个"消失的类型选择器"。 -->
+         2026-12-19 方案 B：这句从表单常驻灰字搬进**类型弹层顶部** —— 要看规则的人
+         点进来才看，不填类型的人不必每次都读一遍（首屏省 16~32dp）。 -->
     <string name="item_type_locked_hint">类型决定下方字段，创建后不可更改</string>
 
     <!-- 条目列表 S7 -->
@@ -1152,7 +1152,11 @@
     <string name="item_field_unnamed">未命名字段</string>
     <string name="item_reveal_value">显示/隐藏值</string>
     <string name="item_name_required">名称不能为空</string>
-    <string name="item_name_placeholder">未命名条目</string>
+    <!-- 2026-12-19 C5：占位要**说明这里填什么**，不能是既成名称 —— 原文「未命名条目」与真值
+         同字号（headlineSmall），只靠颜色区分 ⇒ 用户以为名字已经有了，点保存才报错。
+         同日 21:05 实机反馈：动作式「给这条起个名字」读着口语、不够正式 ⇒ 改成清单式的
+         「条目名称，例如 GitHub」：前者说明**填什么**、后者给一个**格式示例**（不是预设值）。 -->
+    <string name="item_name_placeholder">条目名称，例如 GitHub</string>
     <!-- 密码强度（评分卡移植 Bastion，见 core:common PasswordStrength 溯源声明） -->
     <string name="password_strength_weak">弱</string>
     <string name="password_strength_fair">一般</string>
@@ -1164,6 +1168,18 @@
          只说前半句会让用户以为"完事了"，然后在页面上干等那几秒。 -->
     <string name="item_saved_queued">已保存到本地 · 正在同步到云端</string>
     <string name="item_save_failed">保存失败：%1$s</string>
+
+    <!-- 新建保存到库（多库保存：仅新建时可选多个已解锁库，各库独立副本） -->
+    <string name="save_target_label">保存到库</string>
+    <string name="save_target_vault_locked">%1$s（未解锁）</string>
+    <string name="save_target_hint">可同时勾选多个已解锁的库；各库各存一份独立副本，之后修改/删除互不影响</string>
+    <string name="save_target_name_separator">、</string>
+    <string name="save_target_saved">已保存到「%1$s」</string>
+    <string name="save_target_vault_failed">「%1$s」保存失败：%2$s</string>
+    <string name="save_target_partial">已保存到「%1$s」；%2$s</string>
+    <!-- 2026-12-19 方案 B：归属条上的库筹码是**摘要**，勾了多个时写「首个库名 +N」，
+         完整名单在弹层里逐个带勾选态列着（串一长串两边都读不清）。 -->
+    <string name="item_owner_vault_multi">%1$s +%2$d</string>
 
     <!-- 条目详情 S9 / 编辑 -->
     <string name="action_edit">编辑</string>
@@ -1604,6 +1620,15 @@
     <string name="passkey_create_done">已创建通行密钥</string>
     <string name="passkey_create_failed">创建失败：%1$s</string>
     <string name="passkey_create_new_login">新建登录条目</string>
+    <string name="passkey_partial_save_title">通行密钥已创建</string>
+    <!-- 创建卡片第一个下拉装的是**库列表**（决定候选条目来自哪个库），
+         此前误用了「选择密码条目」，与下一个下拉语义撞车。 -->
+    <string name="passkey_select_vault">选择库</string>
+    <!-- 选中既有登录条目时的多库保存：写的是各库里的**同一条目**，不是新建副本。 -->
+    <string name="passkey_peer_hint">勾选的库会各自找到同一条登录条目，把这把通行密钥追加进去（不新建条目）</string>
+    <string name="passkey_peer_matched">%1$s：写入「%2$s」</string>
+    <string name="passkey_peer_ambiguous">%1$s：有 %2$d 条疑似同一条目，无法确定写哪条，已跳过（请到该库整理后重试）</string>
+    <string name="passkey_peer_missing">%1$s：没有匹配的登录条目，已跳过（不会替你在该库新建）</string>
 
     <!-- 通行密钥断言（GET）确认 / 设备验证 -->
     <string name="passkey_auth_title">使用通行密钥登录</string>

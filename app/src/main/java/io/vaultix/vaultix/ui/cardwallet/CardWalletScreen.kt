@@ -14,6 +14,7 @@
  */
 package io.vaultix.vaultix.ui.cardwallet
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.flow.Flow
 import io.vaultix.vaultix.ui.common.EmptyState
 import io.vaultix.vaultix.ui.common.VaultixSearchTopAppBar
 import androidx.compose.ui.res.stringResource
@@ -69,6 +71,13 @@ import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.common.ItemFormDialog
 import io.vaultix.vaultix.ui.common.PressAndSwipeToDelete
+import io.vaultix.vaultix.ui.common.SaveTargetVault
+import io.vaultix.vaultix.ui.common.multiVaultFailureMessage
+import io.vaultix.vaultix.ui.common.multiVaultPartialMessage
+import io.vaultix.vaultix.ui.common.multiVaultSavedMessage
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.platform.LocalContext
 import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
@@ -101,6 +110,10 @@ fun CardWalletScreen(
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val cardCreationSupported by viewModel.cardCreationSupported.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val saveTargets by viewModel.saveTargets.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    CardSaveEventSnackbar(viewModel.saveEvents, snackbarHostState, context)
     var creating by remember { mutableStateOf<VaultItem?>(null) }
     /** 「+」被库类型闸门挡下时用一条提示说明原因，不再静默无反应。 */
     var creationBlocked by remember { mutableStateOf(false) }
@@ -147,6 +160,7 @@ fun CardWalletScreen(
     BackHandler(enabled = selectedCardId != null && !searchActive) { selection.clear() }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         // 沉浸式：顶栏浮在内容之上（状态栏内边距由顶栏自己处理，见 [VaultixExpressiveTopBar]）。
         // ⚠️ 搜索态是例外：那时换成一条**固定高度**的真实 `topBar`，必须让 Scaffold 帮它
         // 预留状态栏高度，否则搜索输入框会被状态栏压住。
@@ -276,13 +290,51 @@ fun CardWalletScreen(
         creationBlocked = creationBlocked,
         creating = creating,
         saving = saving,
+        saveTargets = saveTargets,
+        currentVaultId = viewModel.currentVaultId,
         onBlockedDismiss = { creationBlocked = false },
         onDismiss = { creating = null },
-        onSave = { item ->
-            viewModel.createCard(item)
+        onSave = { item, targets ->
+            viewModel.createCard(item, targets)
             creating = null
         },
     )
+}
+
+
+/**
+ * 新建卡片保存结果 → Snackbar（与验证码页 `TotpDialogs` 的同一套口径）。
+ *
+ * 抽成独立 composable：主函数 [CardWalletScreen] 贴着 detekt `LongMethod ≤150`，
+ * 而「逐种事件拼提示文案」是独立的一段。
+ */
+@Composable
+private fun CardSaveEventSnackbar(
+    events: Flow<CardWalletViewModel.SaveEvent>,
+    snackbarHostState: SnackbarHostState,
+    context: Context,
+) {
+    LaunchedEffect(events) {
+        events.collect { event ->
+            val message = when (event) {
+                is CardWalletViewModel.SaveEvent.SavedToVaults ->
+                    multiVaultSavedMessage(context, event.vaultNames)
+                is CardWalletViewModel.SaveEvent.PartiallySaved ->
+                    multiVaultPartialMessage(context, event.savedVaultNames, event.failed)
+                is CardWalletViewModel.SaveEvent.AllFailed ->
+                    context.getString(
+                        R.string.item_save_failed,
+                        multiVaultFailureMessage(context, event.failed),
+                    )
+                is CardWalletViewModel.SaveEvent.Failed ->
+                    context.getString(
+                        R.string.item_save_failed,
+                        event.message ?: context.getString(R.string.error_unknown_no_detail),
+                    )
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 }
 
 /**
@@ -294,9 +346,11 @@ private fun CardCreationDialogs(
     creationBlocked: Boolean,
     creating: VaultItem?,
     saving: Boolean,
+    saveTargets: List<SaveTargetVault>,
+    currentVaultId: String?,
     onBlockedDismiss: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (VaultItem) -> Unit,
+    onSave: (VaultItem, Set<String>) -> Unit,
 ) {
     if (creationBlocked) {
         CardCreationBlockedDialog(onDismiss = onBlockedDismiss)
@@ -308,6 +362,10 @@ private fun CardCreationDialogs(
             initial = draft,
             saving = saving,
             typeEditable = false,
+            // 2026-12-19：卡包新建也走「保存到库」多选（与条目 / 验证码 / 通行密钥同口径）。
+            // 单库时 SaveTargetSection 自行不渲染，归属条上也不会出库筹码。
+            saveTargets = saveTargets,
+            currentVaultId = currentVaultId,
             onDismiss = onDismiss,
             onSave = onSave,
         )

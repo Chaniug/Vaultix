@@ -135,6 +135,10 @@ import io.vaultix.vaultix.ui.common.EntryCard
 import io.vaultix.vaultix.ui.common.EntryCardIconSize
 import io.vaultix.vaultix.ui.common.VaultixMorphingProgress
 import io.vaultix.vaultix.ui.common.selectableItemTypes
+import io.vaultix.vaultix.ui.common.SaveTargetVault
+import io.vaultix.vaultix.ui.common.multiVaultFailureMessage
+import io.vaultix.vaultix.ui.common.multiVaultPartialMessage
+import io.vaultix.vaultix.ui.common.multiVaultSavedMessage
 import io.vaultix.vaultix.ui.common.EntryCardIconSpacing
 import io.vaultix.vaultix.ui.common.EntryCardTextSpacing
 import io.vaultix.vaultix.ui.common.EntryCardTitleLineHeight
@@ -751,14 +755,15 @@ fun ItemsScreen(
 
     // 新建条目对话框的完整接线（2026-11-09 把保存 lambda 也收进宿主，见其 KDoc）。
     NewItemDialogHost(
+        viewModel = viewModel,
         visible = showCreateDialog,
         folders = folders,
         vaultKind = state.vault?.kind,
         initialType = initialNewItemType,
         saving = state.saving,
         onDismiss = { showCreateDialog = false },
-        onSave = { item ->
-            viewModel.createItem(item)
+        onSave = { item, targets ->
+            viewModel.createItem(item, targets)
             showCreateDialog = false
         },
         onCreateFolder = viewModel::createFolder,
@@ -782,21 +787,25 @@ fun ItemsScreen(
  */
 @Composable
 private fun NewItemDialogHost(
+    viewModel: ItemsViewModel,
     visible: Boolean,
     folders: List<VaultFolder>,
     vaultKind: VaultKind?,
     initialType: VaultItemType,
     saving: Boolean,
     onDismiss: () -> Unit,
-    onSave: (VaultItem) -> Unit,
+    onSave: (VaultItem, Set<String>) -> Unit,
     onCreateFolder: (name: String, onCreated: (String) -> Unit) -> Unit,
 ) {
     if (!visible) return
+    val saveTargets by viewModel.saveTargets.collectAsStateWithLifecycle()
     CreateItemDialog(
         folders = folders,
         vaultKind = vaultKind,
         initialType = initialType,
         saving = saving,
+        saveTargets = saveTargets,
+        currentVaultId = viewModel.vaultId,
         onDismiss = onDismiss,
         onSave = onSave,
         onCreateFolder = onCreateFolder,
@@ -1071,6 +1080,15 @@ private fun SaveEventSnackbar(
                     )
                 is ItemsViewModel.SaveEvent.Deleted ->
                     context.getString(R.string.items_deleted_to_trash, event.title)
+                is ItemsViewModel.SaveEvent.SavedToVaults ->
+                    multiVaultSavedMessage(context, event.vaultNames)
+                is ItemsViewModel.SaveEvent.PartiallySaved ->
+                    multiVaultPartialMessage(context, event.savedVaultNames, event.failed)
+                is ItemsViewModel.SaveEvent.AllFailed ->
+                    context.getString(
+                        R.string.item_save_failed,
+                        multiVaultFailureMessage(context, event.failed),
+                    )
             }
             hostState.showSnackbar(message)
         }
@@ -2298,8 +2316,10 @@ private fun CreateItemDialog(
     vaultKind: VaultKind?,
     initialType: VaultItemType,
     saving: Boolean,
+    saveTargets: List<SaveTargetVault>,
+    currentVaultId: String?,
     onDismiss: () -> Unit,
-    onSave: (VaultItem) -> Unit,
+    onSave: (VaultItem, Set<String>) -> Unit,
     onCreateFolder: (name: String, onCreated: (String) -> Unit) -> Unit,
 ) {
     // 把动作面板选中的类型交给表单：`ItemFormDialog` 从 initial.type 读初始筹码，
@@ -2319,6 +2339,9 @@ private fun CreateItemDialog(
         // A3：KDBX 库只放行登录 / 安全笔记（mapper 只产这两种，写回对其余三种
         // 静默丢字段 ⇒ 放行等于让用户存一个"字段全空"的残骸）。
         selectableTypes = selectableItemTypes(vaultKind),
+        // 新建时才显示「保存到库」多选（多库且未解锁的库置灰）；编辑态各库独立不联动。
+        saveTargets = saveTargets,
+        currentVaultId = currentVaultId,
         onCreateFolder = onCreateFolder,
         onDismiss = onDismiss,
         onSave = onSave,

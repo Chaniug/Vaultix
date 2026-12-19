@@ -774,7 +774,8 @@ fun ItemDetailScreen(
             folders = viewModel.folders.collectAsStateWithLifecycle().value,
             saving = state.saving,
             onDismiss = { editOpen = false },
-            onSave = { updated ->
+            // 编辑只改当前库这一份（不做跨库联动）；多库只在新建时可选。
+            onSave = { updated, _ ->
                 viewModel.updateItem(updated)
                 editOpen = false
             },

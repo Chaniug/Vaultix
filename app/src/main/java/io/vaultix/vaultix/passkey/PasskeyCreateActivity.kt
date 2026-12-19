@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -82,6 +83,15 @@ import io.vaultix.vaultix.autofill.AutofillLogger
 import io.vaultix.vaultix.autofill.match.UriMatcher
 import io.vaultix.vaultix.passkey.CredentialProviderIntentUtils.consumeUserPreVerified
 import io.vaultix.vaultix.session.ActiveVaultStore
+import io.vaultix.vaultix.ui.common.MultiVaultWriteReport
+import io.vaultix.vaultix.ui.common.SaveTargetSection
+import io.vaultix.vaultix.ui.common.SaveTargetSelectionState
+import io.vaultix.vaultix.ui.common.SaveTargetVault
+import io.vaultix.vaultix.ui.common.multiVaultFailureMessage
+import io.vaultix.vaultix.ui.common.multiVaultPartialMessage
+import io.vaultix.vaultix.ui.common.resolveSaveTargetIds
+import io.vaultix.vaultix.ui.common.toSaveTargetVaults
+import io.vaultix.vaultix.ui.common.writeItemToTargets
 import io.vaultix.vaultix.ui.theme.VaultixTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -140,6 +150,9 @@ class PasskeyCreateActivity : FragmentActivity() {
     private lateinit var userDisplayName: String
     private var origin: String = ""
 
+    /** 调用方包名（原生 App 流程会写入 `clientDataJSON.androidPackageName`）。 */
+    private var callerPackageName: String = ""
+
     /**
      * 浏览器流程下系统给出的 `clientDataHash`（原生流程为 null）。
      *
@@ -166,17 +179,33 @@ class PasskeyCreateActivity : FragmentActivity() {
     private var browserFlow: Boolean = false
 
     /**
-     * 可选的保存目标库。**最多一个**（= 活跃库，见 `onCreate` 注释）；
-     * 下拉仍保留，是为了让用户看见「存到哪个库」，而不是让它可选成别的库。
+     * 可选的保存/查看目标库：**全部已解锁库**（按库列表顺序）。
+     *
+     * - `selectedVaultId` 是**主库**：决定「保存到哪个登录条目」的候选来自哪个库；
+     * - 新建登录条目时，[saveTargetIds] 里的每个库各存一份独立副本；
+     * - 选中既有登录条目时，[saveTargetIds] 里的其它库各自找**同一条目**追加同一个凭据
+     *   （匹配判据与不可勾的原因见 [PasskeyLoginMatch] / [peerMatchesFor]）。
      */
     private val unlockedVaultIds = mutableStateOf<List<String>>(emptyList())
     private val vaultNameMap = mutableStateOf<Map<String, String>>(emptyMap())
+    /** 「保存到库」多选候选（含未解锁库，供置灰展示）。 */
+    private val saveTargetVaults = mutableStateOf<List<SaveTargetVault>>(emptyList())
     private val loginCandidates = mutableStateOf<List<VaultItem>>(emptyList())
+    /** 各已解锁库的登录条目（一次读齐：切库与跨库匹配都不必再读盘）。 */
+    private val loginsByVault = mutableStateOf<Map<String, List<VaultItem>>>(emptyMap())
 
     private var selectedVaultId by mutableStateOf("")
+    /** 勾选的保存目标库集合（默认只勾主库；至少保留一个）。 */
+    private var saveTargetIds by mutableStateOf<Set<String>>(emptySet())
     private var selectedLoginId by mutableStateOf<String?>(null)
     private var createNewLogin by mutableStateOf(false)
     private var isCreating by mutableStateOf(false)
+    /**
+     * 部分库保存失败时的可见提示：非空时先弹确认框，用户点「完成」后才回传成功响应
+     * —— 避免「通行密钥已创建但有一份没存上」被静默吞掉。
+     */
+    private var partialSaveWarning by mutableStateOf<String?>(null)
+    private var pendingResponseJson by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -210,16 +239,32 @@ class PasskeyCreateActivity : FragmentActivity() {
         //   三条都仍是"实际来源"，不是凭空构造；下面 PasskeyOriginPolicy 照旧严格校验。
         val originFromProvider = intent.getStringExtra(PasskeyProviderIntents.EXTRA_ORIGIN)
             ?.takeIf { it.isNotBlank() }
+        // clientDataHash 只挂在 CreatePublicKeyCredentialRequest 上（基类没有）→ 需下转型。
+        // 由 Service 经 Intent 透传（对齐 GET 侧的 `option.clientDataHash`）。
+        // 必须提前到 origin 推导之前：浏览器流程不得走 apk-key-hash 兜底（见下）。
+        clientDataHash = intent.getByteArrayExtra(PasskeyProviderIntents.EXTRA_CLIENT_DATA_HASH)
+        browserFlow = clientDataHash != null
+
         val originFromCaller = CallingAppOrigin.originOrNull(providerReq?.callingAppInfo)
             ?.takeIf { it.isNotBlank() }
+            // ★ 原生 App 流程（Telegram 等）：CallingAppInfo 没有网页 origin，
+            //   按 AndroidX / Bitwarden / Bastion 的既定做法，用调用方签名证书哈希
+            //   推导 `android:apk-key-hash:<base64url>` 作为 origin。
+            // ⚠️ 只在**非浏览器流程**（clientDataHash == null）启用兜底：
+            //   浏览器流程若自证 origin 读取失败，必须留给 requestJson / Policy，
+            //   否则会把 `android:apk-key-hash:<浏览器签名>` 当网页 origin 写进
+            //   clientDataJSON，必然被 RP 拒绝（也会绕过 rpId 主机校验）。
+            ?: if (PasskeyOriginPolicy.allowApkKeyHashFallback(clientDataHash)) {
+                CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
+                    ?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
         val originFromRequest = runCatching {
             JSONObject(requestJson).optString("origin").takeIf { it.isNotBlank() }
         }.getOrNull()
         origin = originFromProvider ?: originFromCaller ?: originFromRequest.orEmpty()
-        // clientDataHash 只挂在 CreatePublicKeyCredentialRequest 上（基类没有）→ 需下转型。
-        // 由 Service 经 Intent 透传（对齐 GET 侧的 `option.clientDataHash`）。
-        clientDataHash = intent.getByteArrayExtra(PasskeyProviderIntents.EXTRA_CLIENT_DATA_HASH)
-        browserFlow = clientDataHash != null
+        callerPackageName = CallingAppOrigin.packageNameOrNull(providerReq?.callingAppInfo).orEmpty()
 
         if (requestJson.isBlank() || rpId.isBlank()) {
             fail(CreateCredentialUnknownException("Missing create parameters"))
@@ -245,18 +290,22 @@ class PasskeyCreateActivity : FragmentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val ids = vaultRepository.observeUnlockedVaultIds().first()
             val vaults = vaultRepository.observeVaults().first()
-            // ★ 回写目标 = **唯一活跃库**（迁移文档阶段 2「★ 全局活跃库真源」）。
-            // 历史行为是把所有已解锁库都塞进下拉，用户可能把 passkey 存进非预期库；
-            // 而 GET 侧已收敛为只查活跃库 → 存到别的库 = 「注册成功但下次找不到」。
+            // ★ 默认查看/新建目标 = **唯一活跃库**（与 GET 侧只查活跃库一致）；
+            // 但**保存目标**允许勾选其它已解锁库（2026-12-19：一个通行密钥同时备份到多个库）。
+            // 未解锁库不进入可选写入集，只在列表里置灰提示。
             val active = activeVaultStore.resolve()?.takeIf { it in ids } ?: ids.minOrNull()
+            val unlockedOrdered = vaults.map { it.id }.filter { it in ids }.ifEmpty { ids.toList() }
+            val targets = vaults.toSaveTargetVaults()
             withContext(Dispatchers.Main) {
-                unlockedVaultIds.value = listOfNotNull(active)
+                unlockedVaultIds.value = unlockedOrdered
+                saveTargetVaults.value = targets
                 vaultNameMap.value = vaults.associate { it.id to it.name }
                 if (active == null) {
                     fail(CreateCredentialUnknownException("Vault is locked"))
                     return@withContext
                 }
                 selectedVaultId = active
+                saveTargetIds = setOf(active)
                 loadLogins(selectedVaultId)
                 // ★ 本流程内已做过设备验证 ⇒ 确认按钮不再弹冗余的**第二次生物识别**。
                 //
@@ -291,22 +340,58 @@ class PasskeyCreateActivity : FragmentActivity() {
 
     private fun loadLogins(vaultId: String) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val items = runCatching { itemRepository.observeItems(vaultId).first() }.getOrDefault(emptyList())
+            // 一次读齐**全部已解锁库**的登录条目：跨库「同一条目」匹配要用别的库的条目，
+            // 切库时也不必再读一次盘（此前只读当前库 ⇒ 无从判断别库有没有同一条）。
+            val byVault = unlockedVaultIds.value.associateWith { id ->
+                runCatching { itemRepository.observeItems(id).first() }
+                    .getOrDefault(emptyList())
+                    .filter { it.type == VaultItemType.Login }
+            }
             // ⚠️ 2026-09-21 用户反馈：「选取密码条目的时候还需要我自己滑动查找，有点费力」。
             // 此前这里是 `items.filter { it.type == Login }` —— **全库登录条目平铺**：
             // 不排序、不预选，库一大就得自己翻半天。
             // 现在按「与 RP 同站」重排：**匹配项置顶**，并**默认预选第一条匹配**
             // （与 Bitwarden 的手感一致：多数情况直接点「创建」即可，不必翻列表）。
-            val logins = items.filter { it.type == VaultItemType.Login }
-                .sortedByDescending { it.matchesRpId(rpId) }
+            val logins = byVault[vaultId].orEmpty().sortedByDescending { it.matchesRpId(rpId) }
             // 已有选择（或换库前选过且仍存在）就保留，避免把用户的选择覆盖掉。
             val preselected = selectedLoginId?.takeIf { id -> logins.any { it.id == id } }
                 ?: logins.firstOrNull { it.matchesRpId(rpId) }?.id
             withContext(Dispatchers.Main) {
+                loginsByVault.value = byVault
                 loginCandidates.value = logins
                 if (preselected != null) selectedLoginId = preselected
+                saveTargetIds = defaultSaveSelection(preselected)
             }
         }
+    }
+
+    /**
+     * 其它已解锁库对「当前所选登录条目」的匹配结果（顺序沿用库列表顺序）。
+     *
+     * 匹配不到 / 匹配到多条的库**不可勾选**，原因在 UI 上逐库说明 —— 猜一条写进去就是污染。
+     */
+    private fun peerMatchesFor(source: VaultItem): List<PeerLoginMatch> =
+        unlockedVaultIds.value.filter { it != selectedVaultId }.map { id ->
+            PeerLoginMatch(
+                vaultId = id,
+                vaultName = vaultNameMap.value[id].orEmpty(),
+                candidates = matchPeerLogins(source, loginsByVault.value[id].orEmpty()),
+            )
+        }
+
+    /**
+     * 默认勾选：主库 + **唯一匹配**的其它库。
+     *
+     * 用户诉求就是「一个通行密钥同时存进两个库的同一条目」，所以唯一匹配默认勾上；
+     * 歧义 / 无匹配的库不勾（也不可选），避免替用户猜。
+     */
+    private fun defaultSaveSelection(loginId: String?): Set<String> {
+        val base = setOf(selectedVaultId)
+        // 新建登录是「各库独立副本」，不该因为别库恰好有同账号条目就默认多写一份。
+        if (createNewLogin) return base
+        val source = loginId?.let { id -> loginCandidates.value.firstOrNull { it.id == id } }
+            ?: return base
+        return base + peerMatchesFor(source).filter { it.unique != null }.map { it.vaultId }
     }
 
     /**
@@ -319,6 +404,19 @@ class PasskeyCreateActivity : FragmentActivity() {
     private fun VaultItem.matchesRpId(rpId: String): Boolean {
         if (rpId.isBlank()) return false
         return uris.any { it.uri.isNotBlank() && UriMatcher.sameSite(it.uri, rpId) }
+    }
+
+    /**
+     * 当前 UI 状态下的跨库「同一条目」匹配结果。
+     *
+     * 新建登录 / 还没选条目时返回空表 —— 那两种情形没有「同一条目」可谈，
+     * 多选区退回「各库各存一份独立副本」的语义。
+     */
+    private fun currentPeerMatches(): List<PeerLoginMatch> {
+        if (createNewLogin) return emptyList()
+        val id = selectedLoginId ?: return emptyList()
+        val source = loginCandidates.value.firstOrNull { it.id == id } ?: return emptyList()
+        return peerMatchesFor(source)
     }
 
     private fun showUi() {
@@ -334,17 +432,50 @@ class PasskeyCreateActivity : FragmentActivity() {
                         selectedVaultId = it
                         selectedLoginId = null
                         createNewLogin = false
+                        // 切库 ⇒ 保存目标回到「只勾当前库」：否则上一个库会留在勾选里，
+                        // 用户以为换了库，实际却往两个库都写了一份（静默的意外写入）。
+                        saveTargetIds = setOf(it)
                         loadLogins(it)
                     },
                     logins = loginCandidates.value,
                     selectedLoginId = selectedLoginId,
-                    onLoginSelected = { selectedLoginId = it; createNewLogin = false },
+                    onLoginSelected = {
+                        selectedLoginId = it
+                        createNewLogin = false
+                        // 换条目 ⇒ 重算默认勾选：上一条目的跨库匹配结果不能留到下一条身上。
+                        saveTargetIds = defaultSaveSelection(it)
+                    },
                     createNewLogin = createNewLogin,
-                    onToggleNewLogin = { createNewLogin = it; if (it) selectedLoginId = null },
+                    onToggleNewLogin = {
+                        createNewLogin = it
+                        if (it) {
+                            selectedLoginId = null
+                            // 新建登录：至少把当前查看的库纳入保存目标（切库后不会落空）
+                            saveTargetIds = saveTargetIds + selectedVaultId
+                        }
+                    },
+                    saveTargets = SaveTargetSelectionState(
+                        targets = saveTargetVaults.value,
+                        selectedIds = saveTargetIds,
+                        onSelectionChange = { saveTargetIds = it },
+                    ),
+                    peers = currentPeerMatches(),
                     isCreating = isCreating,
                     onConfirm = { onConfirmClicked() },
                     onCancel = { cancel() },
                 )
+                partialSaveWarning?.let { warning ->
+                    AlertDialog(
+                        onDismissRequest = {}, // 必须点确认：让用户看见「哪一份没存上」
+                        title = { Text(stringResource(R.string.passkey_partial_save_title)) },
+                        text = { Text(warning) },
+                        confirmButton = {
+                            TextButton(onClick = { finishWithPendingResponse() }) {
+                                Text(stringResource(R.string.action_done))
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -473,7 +604,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                 val clientDataBytes = WebAuthn.buildCreateClientDataJson(
                     challenge = challenge,
                     origin = origin,
-                    androidPackageName = null,
+                    androidPackageName = if (browserFlow) null else callerPackageName,
                 )
                 // 自检：仅日志诊断。浏览器流程下通常不相等，属预期（见 clientDataHash KDoc）。
                 AutofillLogger.d(
@@ -511,20 +642,9 @@ class PasskeyCreateActivity : FragmentActivity() {
                 //    已经把它置空 —— 真机上就是凭据创建流程里的一次 NPE（#291）。
                 //    取一次局部快照：空值自然落到「新建」，非空分支由 Kotlin 智能转换保证。
                 val targetLoginId = if (createNewLogin) null else selectedLoginId
-                if (targetLoginId == null) {
-                    val item = VaultItem(
-                        id = "",
-                        title = rpName.ifBlank { rpId },
-                        username = userName,
-                        type = VaultItemType.Login,
-                        fido2Credentials = listOf(cred),
-                    )
-                    itemRepository.createItem(vaultId, item)
-                } else {
-                    val login = loginCandidates.value.firstOrNull { it.id == targetLoginId }
-                    val merged = (login?.fido2Credentials ?: emptyList()) + cred
-                    itemRepository.updateFido2Credentials(vaultId, targetLoginId, merged)
-                }
+                // 新建登录条目：按勾选的多个已解锁库逐库写入（各库独立副本，部分失败可见）；
+                // 更新既有登录：主库那条 + 勾选库里的**同一条目**，追加同一把凭据（不新建条目）。
+                val saveWarning = savePasskeyCredential(cred, targetLoginId, vaultId)
                 // ⚠️ 四个必需入参一项都不能少：浏览器（Chromium）解析
                 // `AuthenticatorAttestationResponse` 时会**必读** `publicKeyAlgorithm`，
                 // 缺了就直接拒收整份响应（真机现场见 WebAuthn.buildCreateResponseJson 的 KDoc）。
@@ -537,13 +657,15 @@ class PasskeyCreateActivity : FragmentActivity() {
                     algorithm = WebAuthn.COSE_ALG_ES256,
                 )
                 withContext(Dispatchers.Main) {
-                    val resultIntent = Intent()
-                    PendingIntentHandler.setCreateCredentialResponse(
-                        resultIntent,
-                        CreatePublicKeyCredentialResponse(responseJson),
-                    )
-                    setResult(Activity.RESULT_OK, resultIntent)
-                    finish()
+                    if (saveWarning == null) {
+                        finishWithResponse(responseJson)
+                    } else {
+                        // 至少一个库写入成功 ⇒ 凭据已创建：先让用户确认「部分库保存失败」，
+                        // 点确认后再回传成功响应（不静默吞掉失败，也不把已创建的凭据说成失败）。
+                        pendingResponseJson = responseJson
+                        partialSaveWarning = saveWarning
+                        isCreating = false
+                    }
                 }
             }.onFailure {
                 withContext(Dispatchers.Main) {
@@ -564,6 +686,106 @@ class PasskeyCreateActivity : FragmentActivity() {
             )
         }.getOrNull()
             ?: android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+
+    /**
+     * 落库通行密钥（两条路都支持多库，语义不同）：
+     * - 选中既有登录条目（[targetLoginId] 非空）：主库那条 + 勾选库里的**同一条目**，
+     *   各库追加**同一把**凭据（匹配不到 / 歧义的库不写，见 [PasskeyLoginMatch]）；
+     * - 新建登录条目：按勾选的多个已解锁库逐库写入（每库一份独立副本，id 各自分配）。
+     *
+     * @return null = 全部成功；非空 = 部分库失败的可见提示（调用方先确认再回传响应）；
+     *   所有目标库都失败时抛异常，按创建失败回传（不能把没存上的东西说成成功）。
+     */
+    private suspend fun savePasskeyCredential(
+        cred: VaultFido2Credential,
+        targetLoginId: String?,
+        vaultId: String,
+    ): String? {
+        val report = if (targetLoginId != null) {
+            appendToExistingLogins(cred, targetLoginId, vaultId)
+        } else {
+            createLoginInTargets(cred, vaultId)
+        }
+        if (report.succeeded.isEmpty()) {
+            error("无库写入成功：" + multiVaultFailureMessage(applicationContext, report.failures()))
+        }
+        if (report.allSucceeded) return null
+        return multiVaultPartialMessage(
+            applicationContext,
+            report.succeeded.map { it.vaultName },
+            report.failures(),
+        )
+    }
+
+    /**
+     * 既有登录条目：把同一把凭据追加进主库那条 + 勾选库里匹配到的同一条目。
+     *
+     * ⚠️ 条目快照取不到时**直接失败**，绝不拿空凭据表去整体替换 ——
+     * `updateFido2Credentials` 是整体替换语义，凭据表读空就等于抹掉该条目已有的通行密钥。
+     */
+    private suspend fun appendToExistingLogins(
+        cred: VaultFido2Credential,
+        targetLoginId: String,
+        vaultId: String,
+    ): MultiVaultWriteReport {
+        val login = loginCandidates.value.firstOrNull { it.id == targetLoginId }
+            ?: error("所选登录条目已不存在，未写入")
+        val primary = PasskeyLoginWriteTarget(
+            vaultId = vaultId,
+            vaultName = vaultNameMap.value[vaultId].orEmpty(),
+            item = login,
+        )
+        val targets = resolvePasskeyLoginTargets(
+            primary = primary,
+            peers = peerMatchesFor(login),
+            selectedVaultIds = saveTargetIds,
+        )
+        return appendPasskeyToLogins(itemRepository, cred, targets)
+    }
+
+    /** 新建登录条目：按勾选的已解锁库逐库写入独立副本。 */
+    private suspend fun createLoginInTargets(
+        cred: VaultFido2Credential,
+        vaultId: String,
+    ): MultiVaultWriteReport {
+        val item = VaultItem(
+            id = "",
+            title = rpName.ifBlank { rpId },
+            username = userName,
+            type = VaultItemType.Login,
+            fido2Credentials = listOf(cred),
+        )
+        return writeItemToTargets(
+            itemRepository = itemRepository,
+            item = item,
+            targetVaultIds = resolveSaveTargetIds(
+                selected = saveTargetIds.ifEmpty { setOf(vaultId) },
+                available = saveTargetVaults.value,
+                fallbackVaultId = vaultId,
+            ),
+            formVaultId = vaultId,
+            vaultNames = vaultNameMap.value,
+        )
+    }
+
+    /** 回传创建成功的响应并结束（普通成功与「部分库失败、用户确认后」共用同一出口）。 */
+    private fun finishWithResponse(responseJson: String) {
+        val resultIntent = Intent()
+        PendingIntentHandler.setCreateCredentialResponse(
+            resultIntent,
+            CreatePublicKeyCredentialResponse(responseJson),
+        )
+        setResult(Activity.RESULT_OK, resultIntent)
+        finish()
+    }
+
+    /** 用户在部分保存失败提示框点了「完成」：清掉提示并回传已创建好的响应。 */
+    private fun finishWithPendingResponse() {
+        val json = pendingResponseJson ?: return
+        partialSaveWarning = null
+        pendingResponseJson = null
+        finishWithResponse(json)
+    }
 
     private fun fail(e: CreateCredentialException) {
         val resultIntent = Intent()
@@ -597,6 +819,10 @@ private fun PasskeyCreateSheet(
     onLoginSelected: (String) -> Unit,
     createNewLogin: Boolean,
     onToggleNewLogin: (Boolean) -> Unit,
+    /** 「保存到库」多选状态（单库时不显示）：新建=各库独立副本，既有条目=各库同一条目。 */
+    saveTargets: SaveTargetSelectionState,
+    /** 其它已解锁库对当前所选登录条目的匹配结果（新建登录时为空表）。 */
+    peers: List<PeerLoginMatch>,
     isCreating: Boolean,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
@@ -635,7 +861,7 @@ private fun PasskeyCreateSheet(
                             value = vaultName,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text(stringResource(R.string.passkey_select_login)) },
+                            label = { Text(stringResource(R.string.passkey_select_vault)) },
                             modifier = Modifier.menuAnchor().fillMaxWidth(),
                         )
                         ExposedDropdownMenu(expanded = vaultExpanded, onDismissRequest = { vaultExpanded = false }) {
@@ -707,6 +933,17 @@ private fun PasskeyCreateSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = createNewLogin, onCheckedChange = onToggleNewLogin)
                     Text(text = stringResource(R.string.passkey_create_new_login))
+                }
+
+                // 多库保存：新建登录 ⇒ 每库一份独立副本；选中既有条目 ⇒ 每库的同一条目追加同一把密钥。
+                if (createNewLogin) {
+                    SaveTargetSection(
+                        targets = saveTargets.targets,
+                        selectedIds = saveTargets.selectedIds,
+                        onSelectionChange = saveTargets.onSelectionChange,
+                    )
+                } else {
+                    PasskeyPeerTargetSection(saveTargets = saveTargets, peers = peers)
                 }
 
                 Button(onClick = onConfirm, enabled = !isCreating, modifier = Modifier.fillMaxWidth()) {

@@ -25,7 +25,15 @@ import io.vaultix.domain.VaultRepository
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.session.ActiveVaultStore
+import io.vaultix.vaultix.ui.common.MultiVaultWriteReport
+import io.vaultix.vaultix.ui.common.SaveTargetVault
+import io.vaultix.vaultix.ui.common.VaultWriteFailure
+import io.vaultix.vaultix.ui.common.resolveSaveTargetIds
 import io.vaultix.vaultix.ui.common.supportsCardEntries
+import io.vaultix.vaultix.ui.common.toSaveTargetVaults
+import io.vaultix.vaultix.ui.common.writeItemToTargets
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +42,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -100,17 +109,90 @@ class CardWalletViewModel @Inject constructor(
             initialValue = true,
         )
 
+    /**
+     * 新建卡片表单的「保存到库」候选（全部库 + 实时解锁态，口径与 `ItemsViewModel` /
+     * `TotpCodesViewModel` 同源）。
+     *
+     * 只有新建时可多选；编辑沿用条目详情页那条路（各库独立，不跨库联动）。
+     * 2026-12-19 21:09 用户实机反馈「卡包界面点击新建卡包，好像都没有选择库的选项」
+     * —— 卡包是三种新建入口里唯一没接多库保存的（条目 / 验证码 / 通行密钥都已接）。
+     */
+    val saveTargets: StateFlow<List<SaveTargetVault>> = vaultRepository.observeVaults()
+        .map { it.toSaveTargetVaults() }
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+
+    /** 保存结果的可见提示（与验证码 / 条目表单同一口径：单库成功保持安静）。 */
+    sealed interface SaveEvent {
+        data class SavedToVaults(val vaultNames: List<String>) : SaveEvent
+        data class PartiallySaved(
+            val savedVaultNames: List<String>,
+            val failed: List<VaultWriteFailure>,
+        ) : SaveEvent
+        data class AllFailed(val failed: List<VaultWriteFailure>) : SaveEvent
+        data class Failed(val message: String?) : SaveEvent
+    }
+
+    private val _saveEvents = Channel<SaveEvent>(Channel.BUFFERED)
+    val saveEvents: Flow<SaveEvent> = _saveEvents.receiveAsFlow()
+
+    /**
+     * 当前活跃库 id（只读快照）。
+     *
+     * 表单需要的「基准库」：默认勾选的库 + 文件夹归属判断（`SaveTargetSelectionState` 的
+     * `currentVaultId`）。与 [cards] 同源 —— 都是 [ActiveVaultStore]，不在界面另取一份。
+     */
+    val currentVaultId: String? get() = activeVaultStore.current()
+
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving.asStateFlow()
 
     /** 新建卡片（「+」按钮触发的表单回传）。id 由 data 层分配。 */
     fun createCard(item: VaultItem) {
-        val vaultId = activeVaultStore.current() ?: return
-        if (item.title.isBlank()) return
+        createCard(item, targetVaultIds = setOfNotNull(activeVaultStore.current()))
+    }
+
+    /**
+     * 新建卡片到指定目标库（新建表单勾选多个已解锁库时调用）。
+     *
+     * 与 `ItemsViewModel.createItem(item, targetVaultIds)` 同口径：
+     * - 目标经 [resolveSaveTargetIds] 去重 / 过滤未解锁 / 兜底当前库；
+     * - 逐库独立写入（[writeItemToTargets]）：一个库失败不影响其它库，部分失败必须可见；
+     * - 每个目标库只拿到自己的副本（id 清空）。
+     */
+    fun createCard(item: VaultItem, targetVaultIds: Collection<String>) {
+        val formVaultId = activeVaultStore.current() ?: return
+        if (item.title.isBlank() || _saving.value) return
+        _saving.value = true
+        // ⚠️ `saving` 必须在 finally 里复位（#297 的教训：异常逃逸会让闸门永久卡住）。
         viewModelScope.launch {
-            _saving.value = true
-            itemRepository.createItem(vaultId = vaultId, item = item.copy(id = ""))
-            _saving.value = false
+            val available = saveTargets.value
+            val report = try {
+                writeItemToTargets(
+                    itemRepository = itemRepository,
+                    item = item,
+                    targetVaultIds = resolveSaveTargetIds(targetVaultIds, available, formVaultId),
+                    formVaultId = formVaultId,
+                    vaultNames = available.associate { it.id to it.name },
+                )
+            } finally {
+                _saving.value = false
+            }
+            saveEventOf(report)?.let { _saveEvents.send(it) }
+        }
+    }
+
+    /** 多库写入结果 → 提示事件；单库成功返回 null（保持历史上的安静保存）。 */
+    private fun saveEventOf(report: MultiVaultWriteReport): SaveEvent? {
+        val single = report.singleResult
+        return when {
+            single != null -> if (single.succeeded) null else SaveEvent.Failed(single.error)
+            report.results.isEmpty() -> SaveEvent.Failed(null)
+            report.allSucceeded -> SaveEvent.SavedToVaults(report.succeeded.map { it.vaultName })
+            report.succeeded.isEmpty() -> SaveEvent.AllFailed(report.failures())
+            else -> SaveEvent.PartiallySaved(
+                savedVaultNames = report.succeeded.map { it.vaultName },
+                failed = report.failures(),
+            )
         }
     }
 
