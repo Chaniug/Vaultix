@@ -93,6 +93,17 @@ internal object PasskeyOriginPolicy {
         return Verdict.Ok
     }
 
+    /**
+     * 原生 App 的 `android:apk-key-hash:` 兜底是否允许：**仅原生流程**（系统未给
+     * `clientDataHash`）可用。
+     *
+     * 浏览器流程必须用真实 `https://` origin；自证 origin 读取失败时应回落到
+     * `requestJson` / [check]，不能用浏览器包名的签名哈希冒充网页 origin ——
+     * 否则 RP 校验必败（且绕过 rpId 主机校验）。
+     * 对应 KeePassDX 4.6.1「Improve Passkey signature if the applicationId is a browser」。
+     */
+    fun allowApkKeyHashFallback(clientDataHash: ByteArray?): Boolean = clientDataHash == null
+
     /** 原生 App origin 前缀（与 [CallingAppOrigin] 的推导同源，避免两处字面量漂移）。 */
     private const val APK_KEY_HASH_PREFIX = "android:apk-key-hash:"
 

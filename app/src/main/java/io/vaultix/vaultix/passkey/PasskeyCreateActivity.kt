@@ -213,22 +213,32 @@ class PasskeyCreateActivity : FragmentActivity() {
         //   三条都仍是"实际来源"，不是凭空构造；下面 PasskeyOriginPolicy 照旧严格校验。
         val originFromProvider = intent.getStringExtra(PasskeyProviderIntents.EXTRA_ORIGIN)
             ?.takeIf { it.isNotBlank() }
+        // clientDataHash 只挂在 CreatePublicKeyCredentialRequest 上（基类没有）→ 需下转型。
+        // 由 Service 经 Intent 透传（对齐 GET 侧的 `option.clientDataHash`）。
+        // 必须提前到 origin 推导之前：浏览器流程不得走 apk-key-hash 兜底（见下）。
+        clientDataHash = intent.getByteArrayExtra(PasskeyProviderIntents.EXTRA_CLIENT_DATA_HASH)
+        browserFlow = clientDataHash != null
+
         val originFromCaller = CallingAppOrigin.originOrNull(providerReq?.callingAppInfo)
             ?.takeIf { it.isNotBlank() }
             // ★ 原生 App 流程（Telegram 等）：CallingAppInfo 没有网页 origin，
             //   按 AndroidX / Bitwarden / Bastion 的既定做法，用调用方签名证书哈希
             //   推导 `android:apk-key-hash:<base64url>` 作为 origin。
-            ?: CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
-                ?.takeIf { it.isNotBlank() }
+            // ⚠️ 只在**非浏览器流程**（clientDataHash == null）启用兜底：
+            //   浏览器流程若自证 origin 读取失败，必须留给 requestJson / Policy，
+            //   否则会把 `android:apk-key-hash:<浏览器签名>` 当网页 origin 写进
+            //   clientDataJSON，必然被 RP 拒绝（也会绕过 rpId 主机校验）。
+            ?: if (PasskeyOriginPolicy.allowApkKeyHashFallback(clientDataHash)) {
+                CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
+                    ?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
         val originFromRequest = runCatching {
             JSONObject(requestJson).optString("origin").takeIf { it.isNotBlank() }
         }.getOrNull()
         origin = originFromProvider ?: originFromCaller ?: originFromRequest.orEmpty()
         callerPackageName = CallingAppOrigin.packageNameOrNull(providerReq?.callingAppInfo).orEmpty()
-        // clientDataHash 只挂在 CreatePublicKeyCredentialRequest 上（基类没有）→ 需下转型。
-        // 由 Service 经 Intent 透传（对齐 GET 侧的 `option.clientDataHash`）。
-        clientDataHash = intent.getByteArrayExtra(PasskeyProviderIntents.EXTRA_CLIENT_DATA_HASH)
-        browserFlow = clientDataHash != null
 
         if (requestJson.isBlank() || rpId.isBlank()) {
             fail(CreateCredentialUnknownException("Missing create parameters"))

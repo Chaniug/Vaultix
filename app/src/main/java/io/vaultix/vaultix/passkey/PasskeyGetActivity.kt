@@ -200,18 +200,25 @@ class PasskeyGetActivity : FragmentActivity() {
         // Vaultix 此前的取法多了一级兜底 `?: "https://$rpId"`，但**顺序错了**：它把
         // 「浏览器给的 origin」排在「请求 JSON 的 rpId」之前，且在两者都空时**构造**一个
         // 猜的 origin（rpId 可能是空串，就得到 "https://"）。现按 Bitwarden 的顺序重排。
+        // 判定「本次是否走浏览器/外部哈希流程」：有 clientDataHash 即外部给哈希。
+        val browserFlow = clientDataHash != null
         val originFromCaller = callingOrigin?.takeIf { it.isNotBlank() }
             // ★ 原生 App 流程（Telegram 等）：无网页 origin 时按调用方签名证书哈希
             //   推导 `android:apk-key-hash:<base64url>`（对齐 Bitwarden / Bastion）。
-            ?: CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
-                ?.takeIf { it.isNotBlank() }
+            // ⚠️ 仅限**非浏览器流程**：浏览器流程自证 origin 缺失时应回落到
+            //   requestJson 的 rpId（下方 originFromRequest），不能用浏览器包名的
+            //   apk-key-hash 冒充网页 origin —— 否则 RP 校验必败（也绕过主机校验）。
+            ?: if (PasskeyOriginPolicy.allowApkKeyHashFallback(clientDataHash)) {
+                CallingAppOrigin.apkKeyHashOriginOrNull(providerReq?.callingAppInfo)
+                    ?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
         val originFromRequest = runCatching {
             val json = JSONObject(requestJson)
             val host = UriMatcher.hostOf(json.optString("rpId", ""))
             host?.let { prefixHttpsIfNecessary(it) }
         }.getOrNull()
-        // 判定「本次是否走浏览器/外部哈希流程」：有 clientDataHash 即外部给哈希。
-        val browserFlow = clientDataHash != null
         origin = originFromCaller ?: originFromRequest.orEmpty()
         AutofillLogger.d(
             "PK origin caller=${originFromCaller ?: "-"} request=${originFromRequest ?: "-"} " +

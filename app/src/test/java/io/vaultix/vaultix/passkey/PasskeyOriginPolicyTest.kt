@@ -9,6 +9,7 @@
 package io.vaultix.vaultix.passkey
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -148,5 +149,14 @@ class PasskeyOriginPolicyTest {
         // 豁免只认 apk-key-hash 前缀；别的 `android:` origin 仍按主机校验被拒。
         assertRejected("android:foo:bar", "example.com")
         assertRejected("android:apk-key-hash", "example.com")
+    }
+
+    @Test
+    fun `apk-key-hash 兜底只在原生流程启用`() {
+        // 原生 App 流程系统不给 clientDataHash ⇒ 允许用调用方签名哈希。
+        assertTrue(PasskeyOriginPolicy.allowApkKeyHashFallback(null))
+        // 浏览器流程给了 clientDataHash ⇒ 禁止兜底，必须用真实 https origin。
+        assertFalse(PasskeyOriginPolicy.allowApkKeyHashFallback(ByteArray(32)))
+        assertFalse(PasskeyOriginPolicy.allowApkKeyHashFallback(ByteArray(0)))
     }
 }
