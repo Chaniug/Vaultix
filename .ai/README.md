@@ -18,7 +18,9 @@
   `OK (14 tests)`；生产红线 / UI 文案 / 同步契约等门禁全绿。
 - 真源：[`decisions/新建多库写入-定稿.md`](./decisions/新建多库写入-定稿.md) **§7**
   + [`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) **§9**（改动清单 / 门禁 / 6 条验收）。
-- CI：`Android CI (Debug)` run **#643**（`2d3f7af6`）结论待补。**未合 rele、未发版**。
+- **✅ CI（网页实证）**：`Android CI (Debug)` run **#643**（`2d3f7af6`）**success**（4m53s，
+  单测 **2073 例 0 失败**）；preview → **`v0.13.18-dev-2d3f7af`**，资产 `Vaultix-2d3f7af.apk`
+  （36.2 MB）。文档门禁 #308 success。**未合 rele、未发版**。
 
 ## 📦 上轮（2026-12-19 · 新建时可同时保存到多个已解锁库 · main `6976b502`）
 
