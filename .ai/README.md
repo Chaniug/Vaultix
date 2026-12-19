@@ -2,41 +2,32 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-19 · **Telegram 实机闭环 + 流程门控回归修复 + 上游调研** · main `45f80f26`）
+## 🔍 本轮（2026-12-19 · **新建时可同时保存到多个已解锁库** · main `6976b502`）
 
-- 用户「telegram 的 app 创建的通行密钥好像无法保存下来，看看别的项目有没有解决方案」⇒
-  取证（Bitwarden / Bastion / AndroidX）：原生 App 流程 `CallingAppInfo.origin` 为空，
-  `PasskeyCreateActivity` 推导出 `origin=""` 被 `PasskeyOriginPolicy.check` 拒绝 ⇒
-  `Origin does not match relying party`，密钥**根本没写进库**。
-- 修法（对齐 AndroidX `WebInfoUtils` / Bitwarden `getAppOrigin()` / Bastion `PasskeyOriginResolver`）：
-  `CallingAppOrigin.apkKeyHashOriginOrNull` 从 `signingInfo.apkContentsSigners[0]` 的证书 DER 算
-  SHA-256 → base64url → `android:apk-key-hash:<hash>`；`PasskeyOriginPolicy` 对合法形态放行
-  （前缀 + 43 位 base64url，其他 `android:` 不得借豁免）；Create/Get 两侧原生流程（非浏览器
-  `clientDataHash`）补推导并在 `clientDataJSON` 写 `androidPackageName = 调用方包名`；
-  CP 层 `buildCreateResponse` 也补推导。新增 3 组单测（`PasskeyOriginPolicyTest` 8 → 11）。
-- 本地：detekt 全绿；`check_passkey_origin_handoff.py`（含 7 组变异）全绿；其余静态门禁全绿；
-  用缓存 kotlinc 单编 `PasskeyOriginPolicy` 相关并跑 JUnit `OK (11 tests)`。
-- 推 `main`：`e3a4c5ea..09bc5969`（代码）+ `eb46d33d`（文档）；**未合 rele、未发版**。
-- **CI 修复（2026-12-19 用户「dev好像没有出包啊」）**：run #639（`09bc5969`）failure —
-  `PasskeyGetActivity.kt:469 Unresolved reference 'browserFlow'`（局部变量作用域误用）
-  ⇒ `d3268164` 改用字段 `clientDataHash != null` 判定并更正注释。
-- **✅ CI（GitHub API 实证）**：run **#640**（`d3268164`）**success**，两 job
-  （`Lint, test diagnostics, and debug build` / `Sandbox unit tests`）均 success；
-  preview Release tag `preview` → `d3268164`，名 `v0.13.18-dev-d326816`，
-  资产 `Vaultix-d326816.apk`（37,852,730 B）。真源
-  [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §12.6。
-- **实机验收**：用户确认 **Telegram 现在可正常添加通行密钥**，上一轮问题闭环。
-- **回归修复 `45f80f26`（对标 KeePassDX 4.6.1 #2659）**：`apk-key-hash` 回退此前未区分流程，
-  未知浏览器自证 origin 失败时会拿浏览器包名的 apk-key-hash 绕过 rpId 主机校验且必被 RP 拒
-  ⇒ 新增 `PasskeyOriginPolicy.allowApkKeyHashFallback(clientDataHash)`（仅 `clientDataHash == null`
-  原生流程启用），Create/Get/CP 三处统一走该判据；单测 11 → 12，`OK (12 tests)`。
-- **上游调研**：Vaultix 剩余细节/bug、与 Bitwarden 的功能差距、Monica V1.0.331~335 /
-  Keyguard 3.12~3.15 / KeePassDX 4.6.0~4.6.2 / Bitwarden Android 2026.11~12 可借鉴清单
-  → [`EVAL-上游更新与差距分析-2026-12-19.md`](./EVAL-上游更新与差距分析-2026-12-19.md)
-  （本轮只调研不动功能代码；待用户拍板优先级）。
-- **✅ CI（网页实证）**：`Android CI (Debug)` run **#641**（`45f80f26`）**success**（4m34s，
-  两 job 均 success）；preview Release → `v0.13.18-dev-45f80f2`，资产 `Vaultix-45f80f2.apk`；
-  文档提交 `83e95997` 的 `AI docs consistency` run **#303** success。
+- 用户「保存的时候能选存到哪个库、单库还是多库」，并**两次收窄**边界：
+  「最小的应该只是在新增这一块做改动」「修改和删除应该独立地去解决，不能笼统地，
+  要避免数据产生污染」⇒ **只做新建**（条目 / 验证码 / 通行密钥新建登录三处入口），
+  编辑 / 删除 / 同步 / 数据结构一律不动，**不做跨库配对表**。
+- 新增唯一真源 `ui/common/SaveTargets.kt`：默认只勾当前库、未解锁库置灰不可选、
+  至少留一个目标、目标 id **去重 + 过滤未解锁 + 按库列表顺序**输出（杜绝重复写入）；
+  跨库副本清 `id`、清非本库 `folderId`（文件夹 id 是库内局部标识，带过去会挂错）；
+  逐库独立 try/catch，`CancellationException` 原样上抛；成功判据取 `outcome != null`。
+- 共用 UI `SaveTargetSection.kt`（单库时不渲染 ⇒ 单库用户界面零变化）；
+  部分失败**必须可见**：条目/验证码走 Snackbar，通行密钥先弹确认框再回传已创建的成功响应。
+- 本地：detekt CLI **先红后修**（`ItemFormDialog` 163→上限内、`saveEventOf` 6 return→`when`）；
+  隔离源码树**真编译 + 真跑** `SaveTargetsTest` `OK (16 tests)`；13 个 `check_*.py` + 编码门禁全绿。
+- 真源：[`decisions/新建多库写入-定稿.md`](./decisions/新建多库写入-定稿.md)（边界/规则/取舍）
+  + [`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md)（改动清单/门禁/验收）。
+- **✅ CI（网页实证）**：`Android CI (Debug)` run **#642**（`6976b502`）**success**（5m3s，
+  含 `:app:testFullDebugUnitTest`）；preview Release → **`v0.13.18-dev-6976b50`**，
+  资产 `Vaultix-6976b50.apk`（36.1 MB）。**未合 rele、未发版**。
+
+## 📦 上轮（2026-12-19 · Telegram 实机闭环 + 流程门控回归修复 + 上游调研 · main `45f80f26`）
+
+- Telegram 原生 passkey 落库闭环（`apk-key-hash` origin 推导）+ 回归修复 `45f80f26`
+  （兜底仅限原生流程）；CI #640 / #641 均 success，preview `Vaultix-45f80f2.apk`。
+- 上游差距与借鉴调研 → [`EVAL-上游更新与差距分析-2026-12-19.md`](./EVAL-上游更新与差距分析-2026-12-19.md)。
+- 细节真源：[`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §12.1~§12.7。
 
 ## 📦 上轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
 
