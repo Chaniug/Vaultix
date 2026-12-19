@@ -52,6 +52,15 @@ fun SaveTargetSection(
     selectedIds: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * 已解锁但**本次不能作为目标**的库（例如通行密钥要写「同一条目」，而该库里
+     * 匹配不到或匹配到多条）。置灰不可勾，原因由 [notes] 说明 —— 不能让用户勾了却没写。
+     */
+    blockedIds: Set<String> = emptySet(),
+    /** 逐库补充说明（调用方组装好的整句，组件只负责显示）。 */
+    notes: List<String> = emptyList(),
+    /** 底部语义说明；默认「各库独立副本」，通行密钥写同一条目时由调用方换一句。 */
+    hintRes: Int = R.string.save_target_hint,
 ) {
     if (targets.size <= 1) return
     Column(modifier = modifier.fillMaxWidth()) {
@@ -62,9 +71,10 @@ fun SaveTargetSection(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
             targets.forEach { vault ->
+                val pickable = vault.unlocked && vault.id !in blockedIds
                 FilterChip(
-                    selected = vault.unlocked && vault.id in selectedIds,
-                    enabled = vault.unlocked,
+                    selected = pickable && vault.id in selectedIds,
+                    enabled = pickable,
                     onClick = { onSelectionChange(toggleSaveTarget(selectedIds, vault.id, targets)) },
                     label = {
                         Text(
@@ -82,10 +92,17 @@ fun SaveTargetSection(
         }
         Spacer(Modifier.height(Spacing.xs))
         Text(
-            text = stringResource(R.string.save_target_hint),
+            text = stringResource(hintRes),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        notes.forEach { note ->
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(Spacing.md))
     }
 }

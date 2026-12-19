@@ -149,16 +149,20 @@ fun VaultItem.forSaveTarget(targetVaultId: String, formVaultId: String?): VaultI
 /**
  * 单个目标库的写入结果。
  *
- * ⚠️ 成功判据是 [outcome] 非空，不是 `error == null`：仓储失败时异常的 `message`
- * 可能为 null（例如无消息的异常），那种失败仍必须算失败。
+ * ⚠️ 成功判据是 [outcome] 非空**或** [alreadyPresent]，不是 `error == null`：仓储失败时异常的
+ * `message` 可能为 null（例如无消息的异常），那种失败仍必须算失败。
+ *
+ * [alreadyPresent] = 该库**本来就已是目标状态**（例如那条登录条目已含同一个 credentialId），
+ * 于是**没有调用仓储**：既不能算失败，也不该谎报"刚写了一次"。
  */
 data class VaultWriteResult(
     val vaultId: String,
     val vaultName: String,
     val outcome: VaultSaveOutcome?,
     val error: String?,
+    val alreadyPresent: Boolean = false,
 ) {
-    val succeeded: Boolean get() = outcome != null
+    val succeeded: Boolean get() = outcome != null || alreadyPresent
 }
 
 /** 一次多库写入的汇总（保持目标库顺序）。 */
