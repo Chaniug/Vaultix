@@ -2,7 +2,7 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-19 · **Telegram 原生 App 通行密钥修复 + 修 CI 编译错误出 dev 包** · main `d3268164`）
+## 🔍 本轮（2026-12-19 · **Telegram 实机闭环 + 流程门控回归修复 + 上游调研** · main `45f80f26`）
 
 - 用户「telegram 的 app 创建的通行密钥好像无法保存下来，看看别的项目有没有解决方案」⇒
   取证（Bitwarden / Bastion / AndroidX）：原生 App 流程 `CallingAppInfo.origin` 为空，
@@ -25,7 +25,15 @@
   preview Release tag `preview` → `d3268164`，名 `v0.13.18-dev-d326816`，
   资产 `Vaultix-d326816.apk`（37,852,730 B）。真源
   [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §12.6。
-- 待用户真机验证 Telegram 创建 passkey 能否落库。
+- **实机验收**：用户确认 **Telegram 现在可正常添加通行密钥**，上一轮问题闭环。
+- **回归修复 `45f80f26`（对标 KeePassDX 4.6.1 #2659）**：`apk-key-hash` 回退此前未区分流程，
+  未知浏览器自证 origin 失败时会拿浏览器包名的 apk-key-hash 绕过 rpId 主机校验且必被 RP 拒
+  ⇒ 新增 `PasskeyOriginPolicy.allowApkKeyHashFallback(clientDataHash)`（仅 `clientDataHash == null`
+  原生流程启用），Create/Get/CP 三处统一走该判据；单测 11 → 12，`OK (12 tests)`。
+- **上游调研**：Vaultix 剩余细节/bug、与 Bitwarden 的功能差距、Monica V1.0.331~335 /
+  Keyguard 3.12~3.15 / KeePassDX 4.6.0~4.6.2 / Bitwarden Android 2026.11~12 可借鉴清单
+  → [`EVAL-上游更新与差距分析-2026-12-19.md`](./EVAL-上游更新与差距分析-2026-12-19.md)
+  （本轮只调研不动功能代码；待用户拍板优先级）。
 
 ## 📦 上轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
 
