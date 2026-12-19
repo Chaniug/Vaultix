@@ -41,10 +41,13 @@ import io.vaultix.vaultix.ui.theme.Spacing
  * - 有多个库时列出全部库：未解锁的库置灰并标「（未解锁）」，让用户知道为什么不能选
  *   （而不是只显示一个孤零零的当前库，让人以为其它库不存在）；
  * - 已解锁的库是多选筹码（FilterChip），默认只勾当前库；至少保留一个勾选；
- * - 下方一行说明清楚语义：各库独立副本，之后修改/删除互不影响。
+ * - 勾了 **≥2 个库**时才在下方说明语义（各库独立副本，之后修改/删除互不影响）——
+ *   只勾一个库时那句话没有指代对象（2026-12-19 C2）。
  *
  * 抽到独立文件：ItemFormDialog / TotpCodesScreen / PasskeyCreateActivity 三处都要用，
  * 且它们各自已被 detekt 门禁盯得很紧，不能再复制三份。
+ * 2026-12-19 方案 B 起，条目表单不再平铺本区，而是把它放进 [VaultTargetSheet]；
+ * 验证码与通行密钥两处仍平铺 —— 它们的表单短，没有首屏被顶掉的问题。
  */
 @Composable
 fun SaveTargetSection(
@@ -91,11 +94,16 @@ fun SaveTargetSection(
             }
         }
         Spacer(Modifier.height(Spacing.xs))
-        Text(
-            text = stringResource(hintRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // C2（2026-12-19）：语义说明**只在真的勾了 ≥2 个库时**出现。
+        // 只勾一个库时「各库各存一份独立副本」这句话没有指代对象，纯属每次都占 32dp；
+        // 而勾第二个库的那一刻，正是用户需要知道"这是两份独立副本"的时刻。
+        if (selectedIds.size > 1) {
+            Text(
+                text = stringResource(hintRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         notes.forEach { note ->
             Text(
                 text = note,

@@ -25,8 +25,12 @@ import org.junit.Test
 class ItemFormLayoutRulesTest {
 
     private val repoRoot: File = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
-    private val form: String =
-        stripComments(File(repoRoot, "java/io/vaultix/vaultix/ui/common/ItemFormDialog.kt").readText())
+    private val form: String = readSource("ItemFormDialog.kt")
+    private val ownerBar: String = readSource("ItemOwnerBar.kt")
+    private val typeSheet: String = readSource("ItemTypeChoiceSheet.kt")
+
+    private fun readSource(name: String): String =
+        stripComments(File(repoRoot, "java/io/vaultix/vaultix/ui/common/$name").readText())
 
     @Test
     fun `身份分组按字段定位而不是硬编码下标`() {
@@ -53,15 +57,67 @@ class ItemFormLayoutRulesTest {
 
     @Test
     fun `新建表单说明类型创建后不可更改`() {
+        // 2026-12-19 C4：这句从表单常驻灰字搬进**类型弹层顶部**（首屏省 16~32dp）。
+        // 断言跟着搬，不是删掉 —— 「创建后不可更改」仍必须在用户选类型的那一刻看得到，
+        // 否则编辑态找不到类型选择器会被当成 bug。
         assertTrue(
-            "类型筹码下方必须说明「创建后不可更改」，否则编辑态找不到类型选择器会被当成 bug",
-            form.contains("R.string.item_type_locked_hint"),
+            "类型弹层顶部必须说明「创建后不可更改」，否则编辑态找不到类型选择器会被当成 bug",
+            typeSheet.contains("R.string.item_type_locked_hint"),
+        )
+        assertTrue(
+            "KDBX 裁剪说明也必须在同一个弹层里，否则用户以为「功能没做完」",
+            typeSheet.contains("R.string.item_type_kdbx_hint"),
         )
     }
 
-    /** 只剥整行 `//` 注释：断言全是代码原文，块注释不必处理。 */
+    @Test
+    fun `元信息走归属条而不是平铺在字段之前`() {
+        // 2026-12-19 方案 B：库 + 文件夹 + 类型原来占 353dp，把密码顶到屏幕外。
+        assertTrue(
+            "名称下方必须是 ItemOwnerBar（一行状态筹码），不能退回三段带标题的表单区",
+            form.contains("ItemOwnerBar("),
+        )
+        assertTrue(
+            "表单正文不得再平铺「保存到库」区（它已进 VaultTargetSheet）",
+            !form.contains("SaveTargetSection("),
+        )
+        assertTrue(
+            "卡 1 只装类型专属字段：TypeFieldsCard 而不是带归属分界的旧写法",
+            form.contains("private fun TypeFieldsCard(") && !form.contains("TypeFieldsDivider"),
+        )
+    }
+
+    @Test
+    fun `类型与库都只有一个热区`() {
+        // C3：原来「当前类型卡片」+「更换类型」按钮两个控件干同一件事，横向多占 ~120dp。
+        assertTrue(
+            "类型筹码整枚即入口，直接开 TypeChoiceSheet",
+            ownerBar.contains("TypeChoiceSheet("),
+        )
+        // ⚠️ 断言只写**资源名**、不写 `R.string.` 前缀：该字符串已随按钮一起删除
+        //    （被"取代"的删，见 check_orphan_strings 判据），写成完整引用会被
+        //    check_compile_smells 当成悬空资源引用判红。
+        assertTrue(
+            "不得再出现第二个「更换类型」按钮",
+            !form.contains("item_type_change") && !ownerBar.contains("item_type_change"),
+        )
+        assertTrue(
+            "单库 / 编辑态不出库筹码（没有可选意义）",
+            ownerBar.contains("if (saveTargets.targets.size <= 1) return null"),
+        )
+    }
+
+    /**
+     * 剥掉注释行（`//` 与 KDoc / 块注释）：断言全是**代码原文**。
+     *
+     * 2026-12-19 起必须连 KDoc 一起剥：方案 B 的注释里正在解释「原 `TypeFieldsDivider`
+     * 为什么被取代」，不剥的话「不得再出现旧写法」这类断言会被自己的注释判红。
+     */
     private fun stripComments(text: String): String = text
         .lines()
-        .filterNot { it.trim().startsWith("//") }
+        .filterNot {
+            val head = it.trim()
+            head.startsWith("//") || head.startsWith("*") || head.startsWith("/*")
+        }
         .joinToString("\n")
 }

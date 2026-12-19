@@ -1062,9 +1062,9 @@
     <!-- A3：KDBX 库只支持前两种（见 ItemTypePolicy）。表单裁剪后补一行说明，
          否则用户只看到两枚筹码会以为"功能没做完"，而不是"这个库就这两种" -->
     <string name="item_type_kdbx_hint">卡、身份与 SSH 信息会存为条目的自定义字段，在电脑上可于「高级」中查看</string>
-    <string name="item_type_change">更换类型</string>
     <!-- 类型只在新建时可选：编辑态改类型会让原类型载荷失去意义，写路径有类型守恒守卫。
-         在筹码下方说清这件事，避免用户编辑时反复去找那个"消失的类型选择器"。 -->
+         2026-12-19 方案 B：这句从表单常驻灰字搬进**类型弹层顶部** —— 要看规则的人
+         点进来才看，不填类型的人不必每次都读一遍（首屏省 16~32dp）。 -->
     <string name="item_type_locked_hint">类型决定下方字段，创建后不可更改</string>
 
     <!-- 条目列表 S7 -->
@@ -1152,7 +1152,9 @@
     <string name="item_field_unnamed">未命名字段</string>
     <string name="item_reveal_value">显示/隐藏值</string>
     <string name="item_name_required">名称不能为空</string>
-    <string name="item_name_placeholder">未命名条目</string>
+    <!-- 2026-12-19 C5：占位改成**动作式**文案。原文「未命名条目」与真值同字号
+         （headlineSmall），只靠颜色区分 ⇒ 用户以为名字已经有了，点保存才报错。 -->
+    <string name="item_name_placeholder">给这条起个名字</string>
     <!-- 密码强度（评分卡移植 Bastion，见 core:common PasswordStrength 溯源声明） -->
     <string name="password_strength_weak">弱</string>
     <string name="password_strength_fair">一般</string>
@@ -1173,6 +1175,9 @@
     <string name="save_target_saved">已保存到「%1$s」</string>
     <string name="save_target_vault_failed">「%1$s」保存失败：%2$s</string>
     <string name="save_target_partial">已保存到「%1$s」；%2$s</string>
+    <!-- 2026-12-19 方案 B：归属条上的库筹码是**摘要**，勾了多个时写「首个库名 +N」，
+         完整名单在弹层里逐个带勾选态列着（串一长串两边都读不清）。 -->
+    <string name="item_owner_vault_multi">%1$s +%2$d</string>
 
     <!-- 条目详情 S9 / 编辑 -->
     <string name="action_edit">编辑</string>

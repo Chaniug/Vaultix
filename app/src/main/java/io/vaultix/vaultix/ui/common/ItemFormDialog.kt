@@ -1,7 +1,6 @@
 package io.vaultix.vaultix.ui.common
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,9 +30,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Star
@@ -54,9 +50,6 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
@@ -83,8 +76,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -117,7 +108,6 @@ import io.vaultix.vaultix.ui.qr.QrScannerContent
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
-import io.vaultix.vaultix.ui.folders.FolderNameDialog
 
 /**
  * 条目表单对话框（新建 / 编辑共用，Docs/08 S10）。
@@ -409,7 +399,7 @@ private fun FormDialogHosts(
 }
 
 /**
- * 表单正文的三个区块：**身份区 → 卡 1（归属 + 类型专属字段）→ 尾段（附加内容 / 安全选项）**。
+ * 表单正文的三个区块：**身份区 → 归属条 → 卡 1（类型专属字段）→ 尾段（附加内容 / 安全选项）**。
  *
  * ## 为什么抽出来（2026-11-09，第三次撞 `LongMethod`）
  *
@@ -454,67 +444,58 @@ private fun ItemFormBody(
         // WiFi 模式下名称即 SSID，字段名换成「网络名称」，避免用户以为是条目备注名。
         nameLabelRes = if (wifi.enabled) R.string.item_field_wifi_ssid else R.string.item_field_name,
     )
-    Spacer(Modifier.height(Spacing.lg))
-    // 卡片 1：归属（文件夹 / 类型）+ 该类型的专属字段。
-    // ⚠️ 两块**合并成一张卡**：文件夹与类型都是"这条目属于哪"的元信息，
-    //    分成两张会多出一次 24dp 卡间距 + 一张没有标题的卡（见 [FormHeader]）。
-    FormGroupCard {
-        // 保存到库（仅新建且多库时显示；单库 / 编辑态 targets 为空或 1 个 ⇒ 组件自己不渲染）
-        SaveTargetSection(
-            targets = saveTargets.targets,
-            selectedIds = saveTargets.selectedIds,
-            onSelectionChange = saveTargets.onSelectionChange,
-        )
-        FormHeader(
-            folders = folders,
-            folderId = folderId,
-            onFolderSelect = onFolderSelect,
-            onCreateFolder = onCreateFolder,
-            // 虚拟筹码（WiFi/条码）与其它类型同处一行，切走时由 toSelection() 清 marker，
-            // 故不再锁死类型选择——否则用户点 WiFi 后被困住无法切回。
-            typeEditable = typeEditable,
-            selected = selectedChoice(fields.type, wifi.enabled, barcode.enabled),
-            choices = buildChoices(selectableTypes),
-            onChoiceSelect = fields.onTypeChange,
-        )
-        // 类型专属字段。
-        // ⚠️ 安全笔记**没有**专属字段 ⇒ 该分支不出任何内容（否则会留一段空白）。
-        // ⚠️ 刻意写成 `when` 而不是「先 `if` 再 `when`」：本函数圈复杂度已顶在
-        //    detekt 上限 14，多一个分支就会红 —— 用 `when` 保持分支数不变。
-        when (fields.type) {
-            // 安全笔记本身无专属字段；条码是它的虚拟子形态，共用这一分支（不增 when 分支数）。
-            // 判断下沉到 [BarcodeOrEmpty]，避免本函数圈复杂度越过 detekt 上限。
-            VaultItemType.SecureNote -> BarcodeOrEmpty(barcode, fields)
-            VaultItemType.Login -> TypeFieldsDivider {
-                if (wifi.enabled) {
-                    WifiFields(
-                        meta = wifi.meta,
-                        onMetaChange = wifi.onMetaChange,
-                        username = fields.username,
-                        onUsernameChange = fields.onUsernameChange,
-                        password = fields.password,
-                        onPasswordChange = fields.onPasswordChange,
-                        onScan = wifi.onScan,
-                        scanError = wifi.scanError,
-                    )
-                } else {
-                    LoginFields(
-                        username = fields.username,
-                        onUsernameChange = fields.onUsernameChange,
-                        password = fields.password,
-                        onPasswordChange = fields.onPasswordChange,
-                        uris = fields.uris,
-                        totp = fields.totp,
-                        onTotpChange = fields.onTotpChange,
-                        onScanTotp = onScanTotp,
-                        onPickApp = onPickApp,
-                    )
-                }
+    // 归属条（2026-12-19 方案 B）：类型 / 库 / 文件夹压成**一行状态筹码**，
+    // 各自点开自己的弹层。此前三段带分区标题的表单区共占 353dp，把密码顶到屏幕外。
+    // ⚠️ 与身份区之间的留白由归属条自己出：三者都不可选时它整块不渲染，
+    //    调用方再垫一段 Spacer 就会在编辑态凭空多出 12dp。
+    ItemOwnerBar(
+        // 编辑态类型固定 ⇒ 传 null，不给一个点开也没得选的类型筹码。
+        type = selectedChoice(fields.type, wifi.enabled, barcode.enabled).takeIf { typeEditable },
+        typeChoices = buildChoices(selectableTypes),
+        onTypeSelect = fields.onTypeChange,
+        saveTargets = saveTargets,
+        folders = folders,
+        folderId = folderId,
+        onFolderSelect = onFolderSelect,
+        onCreateFolder = onCreateFolder,
+    )
+    // 卡片 1：只装**该类型的专属字段**。归属已上移到归属条，卡里不再有元信息。
+    // ⚠️ 安全笔记**没有**专属字段 ⇒ 该分支连卡都不出（否则会留一张 32dp 的空卡）。
+    // ⚠️ 刻意写成 `when` 而不是「先 `if` 再 `when`」：本函数圈复杂度已顶在
+    //    detekt 上限 14，多一个分支就会红 —— 用 `when` 保持分支数不变。
+    when (fields.type) {
+        // 安全笔记本身无专属字段；条码是它的虚拟子形态，共用这一分支（不增 when 分支数）。
+        // 判断下沉到 [BarcodeOrEmpty]，避免本函数圈复杂度越过 detekt 上限。
+        VaultItemType.SecureNote -> BarcodeOrEmpty(barcode, fields)
+        VaultItemType.Login -> TypeFieldsCard {
+            if (wifi.enabled) {
+                WifiFields(
+                    meta = wifi.meta,
+                    onMetaChange = wifi.onMetaChange,
+                    username = fields.username,
+                    onUsernameChange = fields.onUsernameChange,
+                    password = fields.password,
+                    onPasswordChange = fields.onPasswordChange,
+                    onScan = wifi.onScan,
+                    scanError = wifi.scanError,
+                )
+            } else {
+                LoginFields(
+                    username = fields.username,
+                    onUsernameChange = fields.onUsernameChange,
+                    password = fields.password,
+                    onPasswordChange = fields.onPasswordChange,
+                    uris = fields.uris,
+                    totp = fields.totp,
+                    onTotpChange = fields.onTotpChange,
+                    onScanTotp = onScanTotp,
+                    onPickApp = onPickApp,
+                )
             }
-            VaultItemType.Card -> TypeFieldsDivider { CardFields(lists.cardValues) }
-            VaultItemType.Identity -> TypeFieldsDivider { IdentityFields(lists.identityValues) }
-            VaultItemType.SshKey -> TypeFieldsDivider { SshKeyFields(lists.sshValues) }
         }
+        VaultItemType.Card -> TypeFieldsCard { CardFields(lists.cardValues) }
+        VaultItemType.Identity -> TypeFieldsCard { IdentityFields(lists.identityValues) }
+        VaultItemType.SshKey -> TypeFieldsCard { SshKeyFields(lists.sshValues) }
     }
     ItemFormTail(
         customFields = lists.customFields,
@@ -890,83 +871,21 @@ internal fun FormGroupCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /**
- * 卡 1 内部「归属 → 类型专属字段」之间的**分界**。
+ * 类型专属字段的**卡片**（2026-12-19 方案 B 后取代原 `TypeFieldsDivider`）。
  *
- * 2026-11-09（P1 第 5 条）之前，这两块是**两张独立的卡**，中间隔 24dp。
- * 合并成一张后需要一条视觉分界，否则「文件夹下拉框」和它下面的「用户名输入框」
- * 会贴在一起、被当成一件事（8.4：卡内小节之间 16dp，但这里语义跨度更大）。
+ * 归属（库 / 文件夹 / 类型）已上移成名称下方的一行 [ItemOwnerBar]，卡 1 里只剩
+ * "这条目装了什么"。因此原来那条「归属 → 字段」的分界线没有两侧可分了 ——
+ * 留着会在卡片顶部凭空多出一条横线 + 32dp 留白。
  *
- * ⚠️ 用分隔线而不是再加 24dp 留白：留白在**同一张卡里**表达不了层级，
- *    只会让人以为排版错了（卡内没有"这是另一张卡"的意思）。
- *    折线 + 上下各 16dp，正好是"卡内换了一个话题"的量级。
- *
- * ⚠️ 必须是 `ColumnScope` 的**扩展函数**：`content: @Composable ColumnScope.() -> Unit`
- *    是带接收者的 lambda，只有处在 `ColumnScope` 里才能调用，也才能把该作用域
- *    继续传给内部（否则 Compose 编译器会把它当成多出一个 `p1` 参数的普通 lambda）。
+ * ⚠️ 卡与归属条之间用 `Spacing.md`(12dp)：它们是**同级两块**（元信息 / 内容），
+ *    不是卡内小节，但也不需要 24dp 的卡间距 —— 归属条只有一行 32dp 高。
+ * ⚠️ 安全笔记没有专属字段 ⇒ 由 [BarcodeOrEmpty] 的守卫决定**整卡不出**，
+ *    不能在这里无条件包卡（否则空类型会留一张 32dp 的空白卡）。
  */
 @Composable
-private fun ColumnScope.TypeFieldsDivider(content: @Composable ColumnScope.() -> Unit) {
-    Spacer(Modifier.height(Spacing.lg))
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    Spacer(Modifier.height(Spacing.lg))
-    content()
-}
-
-/**
- * 表单头部：文件夹（库里有文件夹才显示）+ 类型选择（仅新建显示）。
- * 抽出的目的：控制主函数长度与圈复杂度；顺序对齐 Bitwarden 官方
- * （文件夹在最上，其次类型、名称）。
- *
- * ⚠️ 2026-10-04 观感：**字段↔字段 12dp，字段↔分区标题 8dp**。
- *    此前两处都是 8dp ⇒ 「文件夹 → 类型 → 名称」这三个控件
- *    加上各自的分区标题后，是一片等距的 8dp —— 眼睛分不出
- *    "这里换了一个控件"和"这里换了一个话题"。
- */
-@Composable
-private fun FormHeader(
-    folders: List<VaultFolder>,
-    folderId: String?,
-    onFolderSelect: (String?) -> Unit,
-    onCreateFolder: ((name: String, onCreated: (String) -> Unit) -> Unit)?,
-    typeEditable: Boolean,
-    selected: FormTypeChoice,
-    choices: List<FormTypeChoice>,
-    onChoiceSelect: (FormTypeChoice) -> Unit,
-) {
-    if (folders.isNotEmpty()) {
-        SectionLabel(text = stringResource(R.string.item_folder), icon = Icons.Filled.Folder)
-        Spacer(Modifier.height(Spacing.sm))
-        FolderPicker(
-            folders = folders,
-            selectedId = folderId,
-            onSelect = onFolderSelect,
-            onCreateFolder = onCreateFolder,
-        )
-        Spacer(Modifier.height(Spacing.md))
-    }
-    if (typeEditable) {
-        SectionLabel(text = stringResource(R.string.item_field_type), icon = Icons.Filled.Category)
-        Spacer(Modifier.height(Spacing.sm))
-        TypePicker(choices = choices, selected = selected, onSelect = onChoiceSelect)
-        // 类型只在新建时可选：说清"为什么编辑页找不到类型选择器"，
-        // 比让用户对着守恒守卫猜要省事。bodySmall + 次级色，不跟分区标题抢层级。
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            text = stringResource(R.string.item_type_locked_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // A3：被裁剪过的库（KDBX）补一行说明 —— 否则用户只看到两个筹码，
-        // 会以为"功能没做完"而不是"这个库只支持这两种"。
-        if (choices.size < VaultItemType.entries.size + 2) {
-            Text(
-                text = stringResource(R.string.item_type_kdbx_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(Spacing.md))
-    }
+private fun TypeFieldsCard(content: @Composable ColumnScope.() -> Unit) {
+    Spacer(Modifier.height(Spacing.md))
+    FormGroupCard(content)
 }
 
 /**
@@ -1110,272 +1029,6 @@ private fun RepromptToggle(
 }
 
 /**
- * 文件夹选择（对齐 Bitwarden：名称上方）。
- *
- * 只在 [folders] 非空时由调用方渲染——未解锁 / 库还没有文件夹时隐藏，
- * 不显示一个「永远无选项」的下拉。
- *
- * ## 2026-11-09：补「新建文件夹」入口（用户反馈第 1 条）
- *
- * 此前这里**只能从既有文件夹里挑**，用户想在新建条目的同时建一个新分类，
- * 只能先退出表单 → 去文件夹页建 → 再回来重填。而文件夹创建能力早就有了
- * （`FolderRepository.createFolder` + [io.vaultix.vaultix.ui.folders.FolderNameDialog]），
- * 纯粹是这个下拉没接上 —— 与 #255「资源存在但没接线」同一种失败。
- *
- * ⚠️ 新建成功后**自动选中**新文件夹：用户点「新建文件夹」的意图就是"我想把这条
- *    放进那个还不存在的分类里"，建完停在"无文件夹"等于让他再点一次。
- *
- * @param onCreateFolder 非空才显示「新建文件夹」那一项；为 null 表示调用方
- *   没有写能力（读-only 场景），此时下拉退化成纯选择器。
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FolderPicker(
-    folders: List<VaultFolder>,
-    selectedId: String?,
-    onSelect: (String?) -> Unit,
-    onCreateFolder: ((name: String, onCreated: (String) -> Unit) -> Unit)? = null,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    var creating by remember { mutableStateOf(false) }
-    val selected = folders.firstOrNull { it.id == selectedId }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = selected?.name ?: stringResource(R.string.item_folder_none),
-            onValueChange = {},
-            readOnly = true,
-            label = { FormFieldLabel(R.string.item_folder) },
-            leadingIcon = { FieldIcon(Icons.Filled.Folder) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.item_folder_none)) },
-                onClick = {
-                    onSelect(null)
-                    expanded = false
-                },
-            )
-            folders.forEach { folder ->
-                DropdownMenuItem(
-                    text = { Text(folder.name) },
-                    onClick = {
-                        onSelect(folder.id)
-                        expanded = false
-                    },
-                )
-            }
-            if (onCreateFolder != null) {
-                // 与上面几项用一条分隔线隔开：它是**动作**，不是**选项**。
-                // 混成一排的话，用户扫列表时会把"新建文件夹"当成一个叫这名字的文件夹。
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(R.string.folder_create_new),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.CreateNewFolder,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        creating = true
-                    },
-                )
-            }
-        }
-    }
-    if (creating && onCreateFolder != null) {
-        FolderNameDialog(
-            title = stringResource(R.string.folder_create_new),
-            initialName = "",
-            busy = false,
-            onDismiss = { creating = false },
-            onConfirm = { name ->
-                creating = false
-                onCreateFolder(name) { newId -> onSelect(newId) }
-            },
-        )
-    }
-}
-
-/**
- * 新建条目的类型选择：一行可选筹码，选中态即当前类型。
- *
- * 2026-12-09：筹码含 WiFi / 条码两枚虚拟项（底层仍是 Login / SecureNote + marker）。
- * ★ 用等宽网格而非 FlowRow：6~7 枚时字数不同的筹码参差难看（用户真机反馈），
- *   等宽 2 列对齐且每枚都是完整点击热区。
- *
- * @param choices 真实类型 + 两个虚拟筹码（见 [buildChoices]）。
- */
-/**
- * 类型选择器（折叠式，2026-12-09 用户拍板）。
- *
- * 默认只显示**当前类型一行**（≈50dp）+「更换类型」按钮；点更换才弹底部面板展示全部 7 枚。
- * 起因：7 枚 56dp 大卡片常驻占约 248dp，把密码字段顶到屏幕外，而新建密码时根本不需要动类型。
- * 折叠后 WiFi / 条码仍在弹层里、且保留 B 方案大卡片与按下手感，入口没被藏掉。
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TypePicker(
-    choices: List<FormTypeChoice>,
-    selected: FormTypeChoice,
-    onSelect: (FormTypeChoice) -> Unit,
-) {
-    var sheetOpen by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // 当前类型：复用同一张卡片样式，但不可点（点它等于点「更换」，统一入口）。
-        TypeChoiceCard(
-            choice = selected,
-            selected = true,
-            onSelect = { sheetOpen = true },
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(Spacing.sm))
-        OutlinedButton(onClick = { sheetOpen = true }) {
-            Text(stringResource(R.string.item_type_change))
-        }
-    }
-    if (sheetOpen) {
-        TypeChoiceSheet(
-            choices = choices,
-            selected = selected,
-            onSelect = { choice ->
-                sheetOpen = false
-                onSelect(choice)
-            },
-            onDismiss = { sheetOpen = false },
-        )
-    }
-}
-
-/** 类型选择弹层：全部筹码仍用 B 方案大卡片网格，选中即关闭。 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TypeChoiceSheet(
-    choices: List<FormTypeChoice>,
-    selected: FormTypeChoice,
-    onSelect: (FormTypeChoice) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)
-                .padding(bottom = Spacing.xl),
-        ) {
-            SectionLabel(text = stringResource(R.string.item_field_type), icon = Icons.Filled.Category)
-            Spacer(Modifier.height(Spacing.md))
-            choices.chunked(2).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    row.forEach { choice ->
-                        TypeChoiceCard(
-                            choice = choice,
-                            selected = choice == selected,
-                            onSelect = { onSelect(choice) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(Spacing.sm))
-            }
-        }
-    }
-}
-
-/**
- * 类型筹码卡片（方案 B，2026-12-09 用户拍板）：图标在上、文字在下，56dp 高大卡片。
- *
- * 按下反馈：手指按下 → 卡片缩小到 0.94 + 底色变主色浅调 + 边框变主色；抬起即选中。
- * 用 [detectTapGestures] 的 onPress + tryAwaitRelease 实现「按下立刻有反馈」，
- * 而不是等抬起才变色——后者在系统里手感是"迟钝"。
- */
-@Composable
-private fun TypeChoiceCard(
-    choice: FormTypeChoice,
-    selected: Boolean,
-    onSelect: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var pressed by remember { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
-    val container = when {
-        selected -> scheme.primary
-        pressed -> scheme.primaryContainer
-        else -> scheme.surfaceVariant
-    }
-    val content = if (selected) scheme.onPrimary else scheme.onSurface
-    Card(
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier
-            .heightIn(min = 56.dp)
-            .graphicsLayer {
-                val scale = if (pressed) 0.94f else 1f
-                scaleX = scale
-                scaleY = scale
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        pressed = true
-                        val released = tryAwaitRelease()
-                        pressed = false
-                        if (released) onSelect()
-                    },
-                )
-            },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm, horizontal = Spacing.xs),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = choiceIcon(choice),
-                contentDescription = null,
-                modifier = Modifier.size(UiSize.InlineIcon),
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(choice.labelRes()),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-/** 类型筹码 → 图标（与详情页 / 表单分区保持同一套语义）。 */
-private fun choiceIcon(choice: FormTypeChoice): ImageVector = when (choice) {
-    is FormTypeChoice.Real -> when (choice.type) {
-        VaultItemType.Login -> Icons.Filled.Key
-        VaultItemType.SecureNote -> Icons.Filled.Notes
-        VaultItemType.Card -> Icons.Filled.CreditCard
-        VaultItemType.Identity -> Icons.Filled.Person
-        VaultItemType.SshKey -> Icons.Filled.Language
-    }
-    FormTypeChoice.Wifi -> Icons.Filled.Wifi
-    FormTypeChoice.Barcode -> Icons.Filled.QrCode2
-}
-
-/**
  * WiFi 表单的接线容器（值 + 回调打包成单一参数传入 [ItemFormBody]）。
  * 用普通类而非 data class：只在组合期构造，不参与相等比较。
  */
@@ -1426,11 +1079,17 @@ private fun wifiAuthLabel(auth: String): Int {
     }
 }
 
-/** 条码模式的字段区；非条码的普通安全笔记不显示任何专属字段。 */
+/**
+ * 条码模式的字段区；非条码的普通安全笔记**连卡都不出**。
+ *
+ * ⚠️ 2026-12-19 方案 B 后不再需要 `ColumnScope` 接收者：卡片由 [TypeFieldsCard] 自己包，
+ *    本函数只是"要不要出这张卡"的守卫。留着接收者会要求调用方处在 ColumnScope 里，
+ *    而 `ItemFormBody` 现在直接在壳的正文里排 `when`，没有那层接收者。
+ */
 @Composable
-private fun ColumnScope.BarcodeOrEmpty(barcode: BarcodeFormState, fields: FormBodyFields) {
+private fun BarcodeOrEmpty(barcode: BarcodeFormState, fields: FormBodyFields) {
     if (!barcode.enabled) return
-    TypeFieldsDivider {
+    TypeFieldsCard {
         BarcodeFields(
             meta = barcode.meta,
             onMetaChange = barcode.onMetaChange,
