@@ -34,6 +34,9 @@
   Keyguard 3.12~3.15 / KeePassDX 4.6.0~4.6.2 / Bitwarden Android 2026.11~12 可借鉴清单
   → [`EVAL-上游更新与差距分析-2026-12-19.md`](./EVAL-上游更新与差距分析-2026-12-19.md)
   （本轮只调研不动功能代码；待用户拍板优先级）。
+- **✅ CI（网页实证）**：`Android CI (Debug)` run **#641**（`45f80f26`）**success**（4m34s，
+  两 job 均 success）；preview Release → `v0.13.18-dev-45f80f2`，资产 `Vaultix-45f80f2.apk`；
+  文档提交 `83e95997` 的 `AI docs consistency` run **#303** success。
 
 ## 📦 上轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
 
