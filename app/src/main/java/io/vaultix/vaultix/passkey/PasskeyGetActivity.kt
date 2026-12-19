@@ -459,14 +459,15 @@ class PasskeyGetActivity : FragmentActivity() {
             //
             // 两条流程的**唯一差别**是签名覆盖哪份哈希（见下方 signature 分支）；
             // 回传的 clientDataJSON 一律是这份自建的真实 JSON —— 它供 RP 读明文校验，
-            // 与签名用的哈希互不冲突。androidPackageName 一律传 null：浏览器那份 JSON
-            // 没有该字段，写进去会让 RP 重算哈希时与浏览器签名值不符（Bastion 实测：
-            // Microsoft 登录失败）。
+            // 与签名用的哈希互不冲突。androidPackageName：浏览器流程传 null ——
+            // 浏览器那份 JSON 没有该字段，写进去会让 RP 重算哈希时与浏览器签名值不符
+            // （Bastion 实测：Microsoft 登录失败）；原生 App 流程写调用方包名（对齐
+            // Bitwarden `ClientData.DefaultWithExtraData` / Bastion）。
             val clientDataBytes = WebAuthn.buildGetClientDataJson(
                 challenge = challenge,
                 origin = origin,
                 includeCrossOrigin = true,
-                androidPackageName = if (browserFlow) null else callerPackageName,
+                androidPackageName = if (clientDataHash != null) null else callerPackageName,
             )
             // 仅日志诊断：浏览器流程下通常为 false 属预期（系统那份哈希来自浏览器）。
             AutofillLogger.d(
