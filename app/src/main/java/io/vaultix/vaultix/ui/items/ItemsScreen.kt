@@ -892,6 +892,16 @@ private fun ItemsBody(
     /** 「这个库在哪 · 有多少条」（null = 未知则不画）。见 [ItemsScreen] 里的 `vaultCard`。 */
     vaultCard: VaultCardInfo? = null,
 ) {
+    // ★ 前方预取（2026-12-20）：可见窗口之后一屏的远程站点图标提前 enqueue 进 Coil 内存缓存
+    //   （非品牌站点首次进入视野时「首字母 → 图标」闪烁的根治点，见 SiteIconPrefetch.kt）。
+    //   挂在 ItemsBody（而非 ItemsList）里：ItemsList 的 LazyColumn DSL 里不宜再嵌 LaunchedEffect，
+    //   而这里两样输入（groups、collapsedGroups）都在身边。
+    SiteIconPrefetchEffect(
+        listState = listState,
+        allItems = remember(groups, collapsedGroups) { visibleItemsInOrder(groups, collapsedGroups) },
+        serverOrigin = state.vault?.origin,
+        showIcon = showIcon,
+    )
     if (visibleItems.isEmpty()) {
         // 空态 / 搜不到：同样要让位，否则文案与插画被半透明顶栏压住。
         // ⚠️ 库锁定时**不能**显示「还没有保存的密码」——那是本页最误导人的一句话
