@@ -19,7 +19,11 @@
 - 测试：`ItemFormLayoutRulesTest` **+3 例 = 8 例** 真编译真跑全绿；
   新增 `CardWalletViewModelMultiVaultTest`（3 例）隔离树真编译真跑 **OK (3 tests)**；
   detekt **0 issue**；静态门禁全绿（存量 2 条孤立字符串未动）。
-- 真源：[`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) **§12**。
+- 真源：[`SESSION-2026-12-19.md`](./SESSION-2026-12-19.md) **§12**；定稿补 §8
+  （[`decisions/新建条目表单-归属条定稿-2026-12-19.md`](./decisions/新建条目表单-归属条定稿-2026-12-19.md)）。
+- **main `548ba914`**；`Android CI (Debug)` 50493370524 **success**（约 4m30s，两 job 全绿）、
+  `AI docs consistency` 50493370421 **success**；preview `v0.13.18-dev-548ba91`
+  （`Vaultix-548ba91.apk`）。**未合 rele、未发正式版**；待真机验收 5 条。
 
 ## 📦 上轮（2026-12-19 · **新建条目表单归属条（方案 B）+ C1–C5** · main `e2b42ee6`）
 
