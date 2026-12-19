@@ -2,7 +2,7 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-15 夜 · **Telegram 原生 App 通行密钥创建被拒** · main `09bc5969`）
+## 🔍 本轮（2026-12-19 · **Telegram 原生 App 通行密钥修复 + 修 CI 编译错误出 dev 包** · main `d3268164`）
 
 - 用户「telegram 的 app 创建的通行密钥好像无法保存下来，看看别的项目有没有解决方案」⇒
   取证（Bitwarden / Bastion / AndroidX）：原生 App 流程 `CallingAppInfo.origin` 为空，
@@ -16,8 +16,15 @@
   CP 层 `buildCreateResponse` 也补推导。新增 3 组单测（`PasskeyOriginPolicyTest` 8 → 11）。
 - 本地：detekt 全绿；`check_passkey_origin_handoff.py`（含 7 组变异）全绿；其余静态门禁全绿；
   用缓存 kotlinc 单编 `PasskeyOriginPolicy` 相关并跑 JUnit `OK (11 tests)`。
-- 已推 `main`（`e3a4c5ea..09bc5969`）；**未合 rele、未发版**。
-- ⚠️ CI conclusion 待补查（匿名 API 限流）；真源 [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §12。
+- 推 `main`：`e3a4c5ea..09bc5969`（代码）+ `eb46d33d`（文档）；**未合 rele、未发版**。
+- **CI 修复（2026-12-19 用户「dev好像没有出包啊」）**：run #639（`09bc5969`）failure —
+  `PasskeyGetActivity.kt:469 Unresolved reference 'browserFlow'`（局部变量作用域误用）
+  ⇒ `d3268164` 改用字段 `clientDataHash != null` 判定并更正注释。
+- **✅ CI（GitHub API 实证）**：run **#640**（`d3268164`）**success**，两 job
+  （`Lint, test diagnostics, and debug build` / `Sandbox unit tests`）均 success；
+  preview Release tag `preview` → `d3268164`，名 `v0.13.18-dev-d326816`，
+  资产 `Vaultix-d326816.apk`（37,852,730 B）。真源
+  [`SESSION-2026-12-15.md`](./SESSION-2026-12-15.md) §12.6。
 - 待用户真机验证 Telegram 创建 passkey 能否落库。
 
 ## 📦 上轮（2026-12-15 · **v0.13.18 正式发布** · rele/tag `0f4297de`）
