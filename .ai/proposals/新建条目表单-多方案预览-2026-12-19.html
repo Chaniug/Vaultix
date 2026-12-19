@@ -162,7 +162,7 @@
 
 <div class="wrap">
   <h1>新建条目表单 · 首屏密度整改</h1>
-  <p class="lead">2026-12-19 · 依据用户真机截图 · <b>只评估未施工</b>，选定后再动代码。
+  <p class="lead">2026-12-19 · 依据用户真机截图 · <b>方案 B 已拍板并落地</b>（main <code>e2b42ee6</code>）。
     不动 8.4 已定稿的「4dp 顶角 / 字段名 14sp / 四级间距阶梯」，只动<b>顺序、密度与重复元素</b>。</p>
 
   <div class="banner">
@@ -407,7 +407,7 @@
     </div>
   </div>
 
-  <p class="pick">当前选中：<b id="picked">方案 B · 归属条（推荐）</b>　—— 点上面任意卡片可切换。</p>
+  <p class="pick">当前选中：<b id="picked">方案 B · 归属条（已落地）</b>　—— 点上面任意卡片可切换对照。</p>
 
   <h2 class="sec">三 · 共通修正 C1–C5（与方案无关，可独立先落）</h2>
   <p class="secsub">这五条是「重复与冗余」，无论选哪个方案都建议吃掉。</p>
@@ -440,14 +440,22 @@
     C 的收益不比 B 多，代价却是结构性的。
   </div>
 
-  <h2 class="sec">五 · 需要你拍板的三件事</h2>
-  <p class="secsub">定了我就按纪律施工：新组件独立文件（避开 detekt 行数/复杂度）、文案进 strings.xml、先改门禁断言再改实现。</p>
+  <h2 class="sec">五 · 已拍板并落地（2026-12-19 20:49）</h2>
+  <p class="secsub">用户「按照你推荐的做吧。」⇒ 方案 B + C1–C5 全要 + 接受多库勾选进弹层。施工提交 main <code>e2b42ee6</code>。</p>
   <table>
-    <tr><th style="width:52px">#</th><th>问题</th><th>我的默认选择</th></tr>
-    <tr><td>1</td><td>选 A / B / C 哪个？</td><td><b>B</b></td></tr>
-    <tr><td>2</td><td>C1–C5 是否全要？（C4 要改一条门禁断言，C5 会动名称占位文案）</td><td><b>全要</b></td></tr>
-    <tr><td>3</td><td>接受「多库勾选从平铺筹码改为弹层内勾选」吗？</td><td><b>接受</b>（弹层里文案与置灰规则原样保留）</td></tr>
+    <tr><th style="width:52px">#</th><th>问题</th><th>拍板结果</th><th>落点</th></tr>
+    <tr><td>1</td><td>选 A / B / C 哪个？</td><td class="good"><b>B</b></td><td><code>ItemOwnerBar.kt</code> + <code>ItemOwnerSheets.kt</code> + <code>ItemTypeChoiceSheet.kt</code>（三个新文件）</td></tr>
+    <tr><td>2</td><td>C1–C5 是否全要？</td><td class="good"><b>全要</b></td><td>C4 的断言<b>跟着搬</b>到弹层文件并加一条 KDBX 说明断言，没有删断言</td></tr>
+    <tr><td>3</td><td>接受多库勾选进弹层？</td><td class="good"><b>接受</b></td><td>库弹层<b>复用</b> <code>SaveTargetSection</code>，多选 / 未解锁置灰 / 逐库说明原样保留</td></tr>
   </table>
+
+  <div class="key">
+    <b>实测口径</b>：元信息 353dp → <b>44dp</b>；用户名框顶边 ≈541 → <b>≈232dp</b>，
+    密码底边 ≈687 → <b>≈378dp</b>（可视 ≈684dp）⇒ 用户名 / 密码 / 网址 / 验证码全部进首屏。
+    <code>ItemFormDialog.kt</code> 2594 → 2252 行；detekt 全量 0 issue，
+    <code>ItemFormLayoutRulesTest</code> 真编译真跑 <b>OK (5 tests)</b>（新增 2 例钉住归属条与单热区）。
+    真机验收清单见 <code>Docs/progress/next-steps.md</code>。
+  </div>
 </div>
 
 <script>
@@ -457,7 +465,7 @@
     '现状':'现状（仅作对照，不施工）',
     '共通修正':'只做共通修正 C1–C5',
     'A':'方案 A · 元信息下沉',
-    'B':'方案 B · 归属条（推荐）',
+    'B':'方案 B · 归属条（已落地）',
     'C':'方案 C · 分步表单（不推荐）'
   };
   grid.addEventListener('click', function(e){
