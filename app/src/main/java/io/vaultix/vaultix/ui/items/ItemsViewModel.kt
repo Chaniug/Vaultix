@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vaultix.data.repository.BitwardenSyncOrchestrator
-import io.vaultix.common.logging.VaultixLog
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.FolderRepository
 import io.vaultix.domain.ItemRepository
@@ -26,9 +25,15 @@ import io.vaultix.model.VaultOrganization
 import io.vaultix.model.VaultSummary
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.ItemFilter
+import io.vaultix.vaultix.ui.common.MultiVaultWriteReport
+import io.vaultix.vaultix.ui.common.SaveTargetVault
 import io.vaultix.vaultix.ui.common.SyncBadge
 import io.vaultix.vaultix.ui.common.SyncStatusDot
+import io.vaultix.vaultix.ui.common.VaultWriteFailure
+import io.vaultix.vaultix.ui.common.resolveSaveTargetIds
 import io.vaultix.vaultix.ui.common.resolveSyncDot
+import io.vaultix.vaultix.ui.common.toSaveTargetVaults
+import io.vaultix.vaultix.ui.common.writeItemToTargets
 import io.vaultix.vaultix.session.ActiveVaultStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -44,7 +49,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -135,6 +139,18 @@ class ItemsViewModel @Inject constructor(
 
         /** 「按住后滑动删除」成功：提示已移入回收站（可恢复）。 */
         data class Deleted(val title: String) : SaveEvent
+
+        /** 多库新建全部成功：携带目标库名（按写入顺序）。 */
+        data class SavedToVaults(val vaultNames: List<String>) : SaveEvent
+
+        /** 多库新建部分成功：已成功库名 + 失败明细，UI 必须把失败说出来（不静默）。 */
+        data class PartiallySaved(
+            val savedVaultNames: List<String>,
+            val failed: List<VaultWriteFailure>,
+        ) : SaveEvent
+
+        /** 多库新建全部失败：失败明细（库名 + 原因）。 */
+        data class AllFailed(val failed: List<VaultWriteFailure>) : SaveEvent
     }
 
     data class UiState(
@@ -269,6 +285,16 @@ class ItemsViewModel @Inject constructor(
     /** 该库的文件夹列表（未解锁 / 尚无文件夹时为空，UI 据此隐藏下拉）。 */
     val folders: StateFlow<List<VaultFolder>> = vaultIdState
         .flatMapLatest { id -> folderRepository.observeFolders(id) }
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+
+    /**
+     * 新建表单的「保存到库」候选（全部库 + 实时解锁态）。
+     *
+     * 解锁态直接来自 `observeVaults()`（它与 `isVaultUnlocked` 同源，KDBX / Bitwarden
+     * 两种会话模型都覆盖）；未解锁库在表单里显示为不可选（不参与多库写入）。
+     */
+    val saveTargets: StateFlow<List<SaveTargetVault>> = vaultRepository.observeVaults()
+        .map { it.toSaveTargetVaults() }
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     /**
@@ -601,8 +627,22 @@ class ItemsViewModel @Inject constructor(
      *
      * 入参是表单回传的**完整条目快照**，因此类型由表单决定
      * （登录 / 银行卡 / 身份 / 安全笔记 / SSH 均可新建），不再固定为登录条目。
+     *
+     * 单库版本保持不变（只写当前库，事件与历史一致）；多库走下面的重载。
      */
     fun createItem(item: VaultItem) {
+        createItem(item, targetVaultIds = setOf(vaultId))
+    }
+
+    /**
+     * 新建条目到指定目标库（新建表单勾选多个已解锁库时调用）。
+     *
+     * - 目标经 [resolveSaveTargetIds] 去重 / 过滤未解锁 / 兜底当前库，避免重复写入或写进锁定库；
+     * - 逐库独立写入（[writeItemToTargets]）：一个库失败不影响其它库，部分失败必须可见；
+     * - 每个目标库只拿到自己的副本（id 清空；非当前库清空 folderId，避免跨库文件夹污染）；
+     * - 只有**新建**走多库；编辑 / 删除仍各自在所在库独立进行，不做跨库联动。
+     */
+    fun createItem(item: VaultItem, targetVaultIds: Collection<String>) {
         if (_state.value.saving || item.title.isBlank()) return
         _state.update { it.copy(saving = true) }
         // ★ #297（2026-11-16）：闸门复位 + 异常收口，两件事缺一不可。
@@ -615,47 +655,44 @@ class ItemsViewModel @Inject constructor(
         //      没跑 ⇒ 待推送队列一条 op 都没有 ⇒ 接着点同步只能得到「无改动」。
         //      ⚠️ `saving` 是**闸门**而不只是 UI 态：它卡住 = 所有新建被吞掉。
         //
-        //   ② 异常本身也必须在这里收口。`viewModelScope` 用的是监督作用域，
-        //      逃出去的异常直接进 `CoroutineExceptionHandler` ⇒ **App 崩溃**。
-        //      所以"闸门复位"不能只在 `finally` 里做做样子，得真的把异常接住，
-        //      落成一条 [SaveEvent.Failed] 让用户看到原因。
-        @Suppress("TooGenericExceptionCaught") // 见下方 catch 的注释：边界本就该宽
+        //   ② 异常收口下沉到 [writeItemToTargets]（逐库 try/catch，CancellationException
+        //      原样上抛）：写路径异常不能逃逸到 `CoroutineExceptionHandler` 把 App 带崩；
+        //      每个库的失败都落成可见的 SaveEvent 明细。
         viewModelScope.launch {
-            val outcome = try {
-                itemRepository.createItem(
-                    vaultId = vaultId,
-                    item = item.copy(id = ""), // id 由 data 层分配本地 uuid
+            val formVaultId = vaultId
+            val available = saveTargets.value
+            val report = try {
+                writeItemToTargets(
+                    itemRepository = itemRepository,
+                    item = item,
+                    targetVaultIds = resolveSaveTargetIds(targetVaultIds, available, formVaultId),
+                    formVaultId = formVaultId,
+                    vaultNames = available.associate { it.id to it.name },
                 )
-            } catch (e: CancellationException) {
-                throw e // 结构化并发：取消必须原样向上传，不能当成保存失败
-            } catch (e: Throwable) {
-                // ⚠️ 必须是 `Throwable` 而不是 `Exception`：Android 上 `mockk` 的
-                //    默认答案会把「没打桩的调用」落成 `AssertionError`（`Error` 分支），
-                //    `Exception` 接不住 ⇒ 闸门复位看着正常、实际漏了一整类中断。
-                //    语义上也该宽：能让写路径中断的东西，全都得留痕并提示用户。
-                //    ⚠️ 不接 `CancellationException` —— 它在上一分支已原样上抛。
-                VaultixLog.w(SYNC_TAG) {
-                    "写路径中断：createItem 抛出 ${e::class.simpleName} ⇒ 本地未落库、队列未入队"
-                }
-                Result.failure(e)
             } finally {
                 // ⚠️ 顺序要紧：`saving` 必须在 catch 之后、finally 里复位 ——
-                //    放在 catch 的 `return` 路径上会漏掉 CancellationException 之外的中断。
+                //    放在成功/失败的某条路径上会漏掉 CancellationException 之外的其它中断。
                 _state.update { it.copy(saving = false) }
             }
-            if (outcome.isSuccess) {
-                VaultixLog.w(SYNC_TAG) { "写路径收口：createItem 已返回（成功）" }
-            }
-            val event = outcome.fold(
-                onSuccess = { saved ->
-                    when (saved) {
-                        VaultSaveOutcome.Synced -> SaveEvent.SavedSynced
-                        VaultSaveOutcome.Queued -> SaveEvent.SavedQueued
-                    }
-                },
-                onFailure = { error -> SaveEvent.Failed(error.message) },
+            _saveEvents.send(saveEventOf(report))
+        }
+    }
+
+    /** 多库写入结果 → 提示事件（单库沿用历史事件，多库带库名/失败明细）。 */
+    private fun saveEventOf(report: MultiVaultWriteReport): SaveEvent {
+        val single = report.singleResult
+        return when {
+            single != null && !single.succeeded -> SaveEvent.Failed(single.error)
+            // 单库：事件与多库功能上线前完全一致（#297 的闸门测试钉着这三种）。
+            single != null && single.outcome == VaultSaveOutcome.Queued -> SaveEvent.SavedQueued
+            single != null -> SaveEvent.SavedSynced
+            report.results.isEmpty() -> SaveEvent.Failed(null)
+            report.allSucceeded -> SaveEvent.SavedToVaults(report.succeeded.map { it.vaultName })
+            report.succeeded.isEmpty() -> SaveEvent.AllFailed(report.failures())
+            else -> SaveEvent.PartiallySaved(
+                savedVaultNames = report.succeeded.map { it.vaultName },
+                failed = report.failures(),
             )
-            _saveEvents.send(event)
         }
     }
 
@@ -663,10 +700,3 @@ class ItemsViewModel @Inject constructor(
         const val ARG_VAULT_ID = "vaultId"
     }
 }
-
-/**
- * 与 data 层 `ItemRepositoryImpl.SYNC_TAG`、`ItemDetailViewModel.SYNC_TAG`
- * **同一个 tag**（#297）：写路径与推送路径共用 `VaultixSync`，
- * 一次保存的完整链路在日志里是连续的一串，出问题时能一眼看出断在哪一环。
- */
-private const val SYNC_TAG = "VaultixSync"

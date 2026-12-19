@@ -108,6 +108,12 @@ import io.vaultix.vaultix.ui.common.EntryCard
 import io.vaultix.vaultix.ui.common.EntryCardIconSpacing
 import io.vaultix.vaultix.ui.common.EntryCardTextSpacing
 import io.vaultix.vaultix.ui.common.EntryCardTitleLineHeight
+import io.vaultix.vaultix.ui.common.SaveTargetVault
+import io.vaultix.vaultix.ui.common.SaveTargetSection
+import io.vaultix.vaultix.ui.common.multiVaultFailureMessage
+import io.vaultix.vaultix.ui.common.multiVaultPartialMessage
+import io.vaultix.vaultix.ui.common.multiVaultSavedMessage
+import io.vaultix.vaultix.ui.common.rememberSaveTargetSelection
 import io.vaultix.vaultix.ui.common.PressAndSwipeToDelete
 import io.vaultix.vaultix.ui.common.SelectionActionBar
 import io.vaultix.vaultix.ui.common.SiteIconByHost
@@ -604,16 +610,44 @@ private fun TotpDialogs(
     onBindingChange: (TotpEntry?) -> Unit,
     onImportOpenChange: (Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
+    val saveTargets by viewModel.saveTargets.collectAsStateWithLifecycle()
+    // 保存结果提示（多库部分失败 / 失败必须可见）：复用页面唯一 Snackbar 宿主。
+    LaunchedEffect(viewModel) {
+        viewModel.saveEvents.collect { event ->
+            val message = when (event) {
+                is TotpCodesViewModel.SaveEvent.SavedToVaults ->
+                    multiVaultSavedMessage(context, event.vaultNames)
+                is TotpCodesViewModel.SaveEvent.PartiallySaved ->
+                    multiVaultPartialMessage(context, event.savedVaultNames, event.failed)
+                is TotpCodesViewModel.SaveEvent.AllFailed ->
+                    context.getString(
+                        R.string.item_save_failed,
+                        multiVaultFailureMessage(context, event.failed),
+                    )
+                is TotpCodesViewModel.SaveEvent.Failed ->
+                    context.getString(
+                        R.string.item_save_failed,
+                        event.message ?: context.getString(R.string.error_unknown_no_detail),
+                    )
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
     editing?.let { entry ->
         TotpEditDialog(
             entry = entry,
+            // 编辑既有验证码永远只改当前库：不显示多选目标（空列表 ⇒ 组件不渲染）。
+            saveTargets = if (entry.totpRaw.isEmpty()) saveTargets else emptyList(),
+            currentVaultId = viewModel.vaultId,
             onDismiss = { onEditingChange(null) },
-            onSave = { issuer, account, config ->
+            onSave = { issuer, account, config, targets ->
                 viewModel.saveTotp(
                     entryId = entry.itemId.takeIf { it.isNotEmpty() && entry.totpRaw.isNotEmpty() },
                     issuer = issuer,
                     account = account,
                     config = config,
+                    targetVaultIds = targets,
                 )
                 onEditingChange(null)
             },
@@ -1417,8 +1451,11 @@ private const val DEFAULT_EDIT_DIGITS = 6
 @Composable
 private fun TotpEditDialog(
     entry: TotpEntry,
+    /** 新建时可选的「保存到库」目标（单库 / 编辑态为空表 ⇒ 不显示选择区）。 */
+    saveTargets: List<SaveTargetVault>,
+    currentVaultId: String?,
     onDismiss: () -> Unit,
-    onSave: (issuer: String, account: String, config: TotpConfig) -> Unit,
+    onSave: (issuer: String, account: String, config: TotpConfig, targets: Set<String>) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     var issuer by remember { mutableStateOf(entry.issuer) }
@@ -1434,6 +1471,8 @@ private fun TotpEditDialog(
     var showRemoveConfirm by remember { mutableStateOf(false) }
     // 扫码覆盖层（2026-11-09）：全屏 Dialog 内嵌相机，结果直接回填 secret。
     var scanning by remember { mutableStateOf(false) }
+    // 保存到库：与条目表单共用同一个助手（默认只勾当前库，勾选可跨重建保持）。
+    val targetSelection = rememberSaveTargetSelection(saveTargets, currentVaultId, resetKey = entry)
 
     // 与 ItemFormDialog 同一条纪律：壳不知道脏不脏，由调用点判。
     // 这里字段少且都是值类型，直接与进入时的 entry 比即可（新增时是一张空白模板，
@@ -1493,6 +1532,7 @@ private fun TotpEditDialog(
                     issuer,
                     account,
                     buildTotpConfig(type, secret, period, digits, algorithm, counter, pin),
+                    targetSelection.resolvedIds(currentVaultId),
                 )
             }
         },
@@ -1506,6 +1546,12 @@ private fun TotpEditDialog(
         // 字段间距 12dp（8.4 §74 阶梯第 2 档）。此前是裸 16sp + 8dp，
         // 两页并排看完全像两套设计。
         FormGroupCard {
+            // 新建时可保存到多个已解锁库（单库 / 编辑态不渲染）。
+            SaveTargetSection(
+                targets = targetSelection.targets,
+                selectedIds = targetSelection.selectedIds,
+                onSelectionChange = targetSelection.onSelectionChange,
+            )
             TypeDropdown(type) { type = it }
             Spacer(Modifier.height(Spacing.md))
             OutlinedTextField(

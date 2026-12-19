@@ -151,6 +151,15 @@ fun ItemFormDialog(
     typeEditable: Boolean = false,
     selectableTypes: List<VaultItemType> = VaultItemType.entries.toList(),
     /**
+     * 新建时可选的「保存到库」目标（全部库 + 解锁态）。
+     *
+     * ⚠️ 编辑态由调用方传 emptyList() —— 修改永远只作用于当前库，不跨库联动
+     *    （2026-12-19 约定：多库只在**新建**时做，修改/删除各库独立）。
+     */
+    saveTargets: List<SaveTargetVault> = emptyList(),
+    /** 表单所属当前库 id：默认勾选与文件夹归属判断的基准。 */
+    currentVaultId: String? = null,
+    /**
      * 下拉里的「新建文件夹」（2026-11-09）。null = 本场景没有写能力，不显示该入口。
      *
      * 签名是 `(name, onCreated) -> Unit` 而不是 `suspend`：建库名要走仓储的挂起写，
@@ -159,7 +168,8 @@ fun ItemFormDialog(
      */
     onCreateFolder: ((name: String, onCreated: (String) -> Unit) -> Unit)? = null,
     onDismiss: () -> Unit,
-    onSave: (VaultItem) -> Unit,
+    /** 回传（表单快照, 本次新建要写入的目标库 id 集合）；编辑态目标集合可忽略。 */
+    onSave: (VaultItem, Set<String>) -> Unit,
 ) {
     // A3：初始类型不在该库可选集里时（KDBX 库收到 Card 初始值 —— 正常路径不会，
     // 但库摘要加载中 / 状态复现时可能出现），兜到可选集的第一个，
@@ -172,15 +182,9 @@ fun ItemFormDialog(
     var password by rememberSaveable(initial) { mutableStateOf(initial.password) }
     var notes by rememberSaveable(initial) { mutableStateOf(initial.notes) }
     var totp by rememberSaveable(initial) { mutableStateOf(initial.totp.orEmpty()) }
-    val uris = rememberSaveable(initial, saver = STRING_LIST_SAVER) {
-        mutableStateListOf<String>().apply { addAll(initial.uris.map { it.uri }) }
-    }
-    val cardValues = rememberSaveable(initial, saver = STRING_LIST_SAVER) {
-        mutableStateListOf<String>().apply { addAll(cardValuesOf(initial.card)) }
-    }
-    val identityValues = rememberSaveable(initial, saver = STRING_LIST_SAVER) {
-        mutableStateListOf<String>().apply { addAll(identityValuesOf(initial.identity)) }
-    }
+    val uris = rememberFormStrings(initial) { item -> item.uris.map { it.uri } }
+    val cardValues = rememberFormStrings(initial) { cardValuesOf(it.card) }
+    val identityValues = rememberFormStrings(initial) { identityValuesOf(it.identity) }
     // SSH 三项（私钥 / 公钥 / 指纹）。指纹原本为空而公钥可解析时，**初始化即补上**：
     // 导入来的条目常缺指纹，补它是纯收益。而已存有指纹时绝不覆盖，避免静默重写数据。
     val sshValues = rememberSaveable(initial, saver = STRING_LIST_SAVER) {
@@ -215,6 +219,8 @@ fun ItemFormDialog(
     var showNameError by rememberSaveable { mutableStateOf(false) }
     var scanning by rememberSaveable { mutableStateOf(false) }
     var showAppPicker by rememberSaveable { mutableStateOf(false) }
+    // 保存到库：勾选与规范化都收在共用助手里（本函数贴着 detekt LongMethod 上限）。
+    val targetSelection = rememberSaveTargetSelection(saveTargets, currentVaultId, resetKey = initial)
 
     // ★ 2026-11-05：判脏与保存**共用同一个快照构造**。
     //   分开写两套判据必然漂移 —— 会出现「明明没改却拦着不让走」或「改了却不拦」。
@@ -273,7 +279,8 @@ fun ItemFormDialog(
             if (name.isBlank()) {
                 showNameError = true
             } else {
-                onSave(snapshot())
+                // 目标库在点保存时再规范化一次（去重 / 过滤未解锁 / 至少一个）。
+                onSave(snapshot(), targetSelection.resolvedIds(currentVaultId))
             }
         },
     ) {
@@ -316,6 +323,7 @@ fun ItemFormDialog(
             onCreateFolder = onCreateFolder,
             typeEditable = typeEditable,
             selectableTypes = selectableTypes,
+            saveTargets = targetSelection,
             onScanTotp = { scanning = true },
             onPickApp = { showAppPicker = true },
             wifi = WifiFormState(
@@ -427,6 +435,7 @@ private fun ItemFormBody(
     onCreateFolder: ((name: String, onCreated: (String) -> Unit) -> Unit)?,
     typeEditable: Boolean,
     selectableTypes: List<VaultItemType>,
+    saveTargets: SaveTargetSelectionState,
     onScanTotp: () -> Unit,
     onPickApp: () -> Unit,
     wifi: WifiFormState,
@@ -450,6 +459,12 @@ private fun ItemFormBody(
     // ⚠️ 两块**合并成一张卡**：文件夹与类型都是"这条目属于哪"的元信息，
     //    分成两张会多出一次 24dp 卡间距 + 一张没有标题的卡（见 [FormHeader]）。
     FormGroupCard {
+        // 保存到库（仅新建且多库时显示；单库 / 编辑态 targets 为空或 1 个 ⇒ 组件自己不渲染）
+        SaveTargetSection(
+            targets = saveTargets.targets,
+            selectedIds = saveTargets.selectedIds,
+            onSelectionChange = saveTargets.onSelectionChange,
+        )
         FormHeader(
             folders = folders,
             folderId = folderId,
@@ -681,7 +696,7 @@ private fun AppPickerHost(show: Boolean, uris: SnapshotStateList<String>, onDism
  * 分区标题一级加，不把每个输入框都包进卡片 —— 那样会把表单撑得更长）。
  */
 @Composable
-private fun SectionLabel(text: String, icon: ImageVector) {
+internal fun SectionLabel(text: String, icon: ImageVector) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(UiSize.TightGap),
@@ -2421,6 +2436,21 @@ private val STRING_LIST_SAVER = listSaver<SnapshotStateList<String>, String>(
     save = { it.toList() },
     restore = { mutableStateListOf<String>().apply { addAll(it) } },
 )
+
+/**
+ * 表单里「一组字符串字段」的可保存状态（URI / 银行卡 / 身份三处同构）。
+ *
+ * 抽出来是为把 [ItemFormDialog] 留在 detekt `LongMethod` 上限内：三处各 3 行的
+ * `rememberSaveable + saver + apply` 是同一手法，写三遍只是把主函数撑长。
+ * 语义完全不变：key 仍是 `initial`，恢复仍走 [STRING_LIST_SAVER]。
+ */
+@Composable
+private fun rememberFormStrings(
+    initial: VaultItem,
+    of: (VaultItem) -> List<String>,
+): SnapshotStateList<String> = rememberSaveable(initial, saver = STRING_LIST_SAVER) {
+    mutableStateListOf<String>().apply { addAll(of(initial)) }
+}
 
 /** 银行卡可编辑字段标签（顺序 = [cardValuesOf] / [buildCard]，必须与之一一对应）。 */
 private val CARD_LABELS = listOf(

@@ -309,7 +309,8 @@ private fun CardCreationDialogs(
             saving = saving,
             typeEditable = false,
             onDismiss = onDismiss,
-            onSave = onSave,
+            // 卡包新建当前保持写当前库（多库保存只覆盖条目/验证码/通行密钥新建入口）。
+            onSave = { item, _ -> onSave(item) },
         )
     }
 }

@@ -1165,6 +1165,15 @@
     <string name="item_saved_queued">已保存到本地 · 正在同步到云端</string>
     <string name="item_save_failed">保存失败：%1$s</string>
 
+    <!-- 新建保存到库（多库保存：仅新建时可选多个已解锁库，各库独立副本） -->
+    <string name="save_target_label">保存到库</string>
+    <string name="save_target_vault_locked">%1$s（未解锁）</string>
+    <string name="save_target_hint">可同时勾选多个已解锁的库；各库各存一份独立副本，之后修改/删除互不影响</string>
+    <string name="save_target_name_separator">、</string>
+    <string name="save_target_saved">已保存到「%1$s」</string>
+    <string name="save_target_vault_failed">「%1$s」保存失败：%2$s</string>
+    <string name="save_target_partial">已保存到「%1$s」；%2$s</string>
+
     <!-- 条目详情 S9 / 编辑 -->
     <string name="action_edit">编辑</string>
     <string name="action_delete">删除</string>
@@ -1604,6 +1613,7 @@
     <string name="passkey_create_done">已创建通行密钥</string>
     <string name="passkey_create_failed">创建失败：%1$s</string>
     <string name="passkey_create_new_login">新建登录条目</string>
+    <string name="passkey_partial_save_title">通行密钥已创建</string>
 
     <!-- 通行密钥断言（GET）确认 / 设备验证 -->
     <string name="passkey_auth_title">使用通行密钥登录</string>
