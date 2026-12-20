@@ -36,6 +36,7 @@ import io.vaultix.vaultix.ui.common.resolveSyncDot
 import io.vaultix.vaultix.ui.common.toSaveTargetVaults
 import io.vaultix.vaultix.ui.common.writeItemToTargets
 import io.vaultix.vaultix.session.ActiveVaultStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -474,6 +476,8 @@ class ItemsViewModel @Inject constructor(
                 state.query,
             )
         }
+        // 过滤 / 排序是纯 CPU 计算，不占主线程（与 `observeState` 解码同一条节奏）。
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
