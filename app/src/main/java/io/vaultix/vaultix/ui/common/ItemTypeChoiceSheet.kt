@@ -8,6 +8,7 @@
  */
 package io.vaultix.vaultix.ui.common
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.R
@@ -149,16 +152,15 @@ private fun TypeChoiceCard(
     modifier: Modifier = Modifier,
 ) {
     var pressed by remember { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
-    val container = when {
-        selected -> scheme.primary
-        pressed -> scheme.primaryContainer
-        else -> scheme.surfaceVariant
-    }
-    val content = if (selected) scheme.onPrimary else scheme.onSurface
+    // 2026-12-20：每类自己的语义色（未选中 = 浅底 + 强调色字/图标；选中 = 强调色满底 +
+    // onContent 反白）。选中的那枚不再统一吃 primary，一眼能看出"我选的是哪种"。
+    val palette = paletteFor(choice)
+    val container = if (selected) palette.content else palette.container
+    val content = if (selected) palette.onContent else palette.content
     Card(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
         shape = RoundedCornerShape(TYPE_CARD_CORNER),
+        border = if (pressed && !selected) BorderStroke(PRESSED_BORDER, palette.content) else null,
         modifier = modifier
             .heightIn(min = TYPE_CARD_MIN_HEIGHT)
             .graphicsLayer {
@@ -188,10 +190,15 @@ private fun TypeChoiceCard(
                 modifier = Modifier.size(UiSize.InlineIcon),
             )
             Spacer(Modifier.height(2.dp))
+            // 2026-12-20 实机反馈「类型如果字数多了的话，也没有完整显示，字都被遮住了」：
+            // 原 `maxLines = 1` 没写 overflow，默认是 Clip ⇒ 大字重/大字号下直接切字。
+            // 现在允许两行居中换行，极端情况走省略号，绝不再硬裁。
             Text(
                 text = stringResource(choice.labelRes()),
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -203,6 +210,9 @@ private val TYPE_CARD_MIN_HEIGHT = 56.dp
 
 /** 按下时的缩放比（原值 0.94f，命名后便于 grep 与复用）。 */
 private const val PRESS_SCALE = 0.94f
+
+/** 未选中按下时的描边粗细：只提示"按到了"，不改底色（底色是类型身份，不能闪）。 */
+private val PRESSED_BORDER = 1.5.dp
 
 /** 类型筹码 → 图标（与详情页 / 归属条保持同一套语义）。 */
 internal fun choiceIcon(choice: FormTypeChoice): ImageVector = when (choice) {

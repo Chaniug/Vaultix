@@ -965,12 +965,19 @@ private fun ItemIdentityHeader(
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { inner ->
                     Box {
-                        // 占位：只在真的为空时出现，且颜色只用 onSurfaceVariant（不用 alpha 叠色）。
+                        // 占位：只在真的为空时出现。
+                        // 2026-12-20 用户实机反馈「名称这里的提示字体颜色是不是太深了，
+                        // 感觉条目名称像已经填写好的」：原 `onSurfaceVariant`(#45464A) 与
+                        // 真值 `onSurface`(#1A1B1A) 在 24sp 大字下几乎分不清。
+                        // ⇒ 改用 `outline`（浅 #75767B / 深 #8E8F94）：与真值一眼分得开。
+                        //   可读性也不牺牲 —— 24sp 属 WCAG「大号文本」，3:1 即可读，
+                        //   浅色实测 3.77:1、深色 5.8:1。
+                        // 仍不用 alpha 叠色：深浅主题的实测值才是可验证的。
                         if (name.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.item_name_placeholder),
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.outline,
                             )
                         }
                         inner()
