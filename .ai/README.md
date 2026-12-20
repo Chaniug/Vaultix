@@ -2,6 +2,25 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
+## 🎨 最新状态（2026-12-20 早 · **新建条目表单观感三修** · main `80a16bdd`）
+
+- 用户实机反馈新建条目页：①「名称提示字体颜色太深，像已经填写好的」；②「类型 / 保存位置 /
+  文件夹三个选择框效果不好，`val…`、`无…` 被截，类型字数多也被遮住」；③「每种类型是否
+  用不同颜色显示」。
+- ① 名称占位 `onSurfaceVariant` → **`outline`**（浅 #75767B / 深 #8E8F94，24sp 大号文本
+  实测 3.77:1 / 5.8:1）。
+- ② 归属条 `AssistChip` → **自绘两行分格 `OwnerTileRow` / `OwnerTile`**：第一行「图标 +
+  字段名（类型 / 保存到库 / 文件夹）+ ▾」，第二行当前值独占整格宽度（`valk.kdbx` /
+  `无文件夹` / `条码/二维码` 不再截字，超长才省略）。
+- ③ 新增 `ItemTypeColors.kt`：7 种类型各自语义色（`ItemTypePalette` 浅/深两套，WCAG
+  实测全 ≥4.5:1，`ItemTypeColorsTest` 3 例钉住）；类型弹层卡片未选中 = 类型浅底 + 强调色
+  字/图标、选中 = 强调色满底 + 反白；类型名 `maxLines = 2` + 居中 + `Ellipsis` 不再硬裁。
+- 验证：`app` 单元测试全绿、detekt **0 issue**、静态门禁全绿（存量 `IntRange` 误报除外）。
+  `ItemFormLayoutRulesTest` 更新 + 新增 3 例。
+- 真源：[`SESSION-2026-12-20.md`](./SESSION-2026-12-20.md)。CI 结果见下条回填。
+- ⏳ 未提交：Baseline Profile（方式 A）接入的 working tree 改动（`baselineprofile/` +
+  三个 Gradle 文件，插件已换 `1.6.0-alpha04`）待单独提交。
+
 ## 🚀 最新发布（2026-12-19 晚 · **v0.13.19 正式发布** · rele/tag `df63a760`）
 
 - 用户「真机检验这些没有问题。准备发一个 release 吧」⇒ 先回填归属条三修的真机验收
