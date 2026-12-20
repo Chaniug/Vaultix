@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -80,7 +81,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.domain.VaultSyncStatus
 import io.vaultix.model.KdbxCloudSyncStatus
@@ -211,6 +212,7 @@ fun VaultListScreen(
     val quickUnlockSuggest by viewModel.quickUnlockSuggest.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     var vaultToRemove by remember { mutableStateOf<VaultSummary?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -234,17 +236,17 @@ fun VaultListScreen(
         viewModel.events.collect { event ->
             when (event) {
                 VaultListViewModel.Event.Removed ->
-                    snackbarHostState.showSnackbar(context.getString(R.string.vault_removed))
+                    snackbarHostState.showSnackbar(resources.getString(R.string.vault_removed))
                 is VaultListViewModel.Event.RemoveFailed ->
                     snackbarHostState.showSnackbar(
-                        context.getString(R.string.item_save_failed, event.notice.resolve(context)),
+                        resources.getString(R.string.item_save_failed, event.notice.resolve(context)),
                     )
                 // KDBX 网盘同步的结果：成功走 snackbar。
                 is VaultListViewModel.Event.KdbxSynced ->
                     snackbarHostState.showSnackbar(event.notice.resolve(context))
                 is VaultListViewModel.Event.KdbxSyncFailed ->
                     snackbarHostState.showSnackbar(
-                        context.getString(
+                        resources.getString(
                             R.string.kdbx_conflict_resolve_failed,
                             event.notice.resolve(context),
                         ),

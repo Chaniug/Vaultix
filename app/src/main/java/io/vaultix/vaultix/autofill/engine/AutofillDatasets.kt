@@ -166,6 +166,9 @@ object AutofillDatasets {
      * 组装一个 Dataset：[entries] 为「目标字段 → 待填值」，为空表示无可填字段（返回 null）。
      * [authIntent] 非空时该条目需先认证（主密码二次验证）再回填。
      */
+    // API 37 起单参 setValue(id, value) 标记弃用（引导新 Field API，仅 API 37+ 有）；
+    // minSdk 26 仍需旧重载，故局部抑制而不切到 setField。
+    @Suppress("DEPRECATION")
     fun build(
         context: Context,
         entries: List<Pair<AutofillId, String>>,

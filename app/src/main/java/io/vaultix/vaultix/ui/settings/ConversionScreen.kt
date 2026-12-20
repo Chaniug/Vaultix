@@ -74,10 +74,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.domain.JsonImportPreview
 import io.vaultix.vaultix.R
@@ -265,6 +266,7 @@ private fun rememberConversionSafHandlers(
     onKdbxFilePicked: (String) -> Unit,
 ): ConversionSafLaunchers {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     // ---- 读：JSON 方向 ----
@@ -276,7 +278,7 @@ private fun rememberConversionSafHandlers(
         scope.launch {
             val bytes = withContext(Dispatchers.IO) { readAllBytes(context, uri) }
             if (bytes == null) {
-                snackbarHostState.showSnackbar(context.getString(R.string.conversion_read_failed))
+                snackbarHostState.showSnackbar(resources.getString(R.string.conversion_read_failed))
             } else {
                 onJsonFileContent(bytes.toString(Charsets.UTF_8))
             }
@@ -292,7 +294,7 @@ private fun rememberConversionSafHandlers(
         scope.launch {
             val bytes = withContext(Dispatchers.IO) { readAllBytes(context, uri) }
             if (bytes == null) {
-                snackbarHostState.showSnackbar(context.getString(R.string.conversion_read_failed))
+                snackbarHostState.showSnackbar(resources.getString(R.string.conversion_read_failed))
             } else {
                 onKdbxFileBytes(bytes)
             }
@@ -310,11 +312,11 @@ private fun rememberConversionSafHandlers(
             val ok = withContext(Dispatchers.IO) { writeBytes(context, uri, pending.bytes) }
             if (ok) {
                 snackbarHostState.showSnackbar(
-                    context.getString(R.string.conversion_kdbx_success, pending.itemCount),
+                    resources.getString(R.string.conversion_kdbx_success, pending.itemCount),
                 )
             } else {
                 snackbarHostState.showSnackbar(
-                    context.getString(R.string.conversion_save_failed, ""),
+                    resources.getString(R.string.conversion_save_failed, ""),
                 )
             }
         }
@@ -333,11 +335,11 @@ private fun rememberConversionSafHandlers(
             }
             if (ok) {
                 snackbarHostState.showSnackbar(
-                    context.getString(R.string.conversion_json_success, pending.itemCount),
+                    resources.getString(R.string.conversion_json_success, pending.itemCount),
                 )
             } else {
                 snackbarHostState.showSnackbar(
-                    context.getString(R.string.conversion_save_failed, ""),
+                    resources.getString(R.string.conversion_save_failed, ""),
                 )
             }
         }

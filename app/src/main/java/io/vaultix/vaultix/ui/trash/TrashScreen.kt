@@ -38,10 +38,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogTextButton
@@ -65,7 +65,7 @@ fun TrashScreen(
     val trashRows by viewModel.trashRows.collectAsStateWithLifecycle()
     val autoDeleteDays by viewModel.autoDeleteDays.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     var pendingForeverDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var showAutoDeleteDialog by rememberSaveable { mutableStateOf(false) }
@@ -73,19 +73,19 @@ fun TrashScreen(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             val message = when (event) {
-                is TrashViewModel.UiEvent.Restored -> context.getString(
+                is TrashViewModel.UiEvent.Restored -> resources.getString(
                     if (event.synced) R.string.trash_restore_synced else R.string.trash_restore_queued,
                 )
-                is TrashViewModel.UiEvent.DeletedForever -> context.getString(
+                is TrashViewModel.UiEvent.DeletedForever -> resources.getString(
                     if (event.synced) R.string.trash_deleted_forever else R.string.trash_delete_queued,
                 )
                 is TrashViewModel.UiEvent.AutoCleaned ->
-                    context.getString(R.string.trash_auto_cleaned, event.count)
+                    resources.getString(R.string.trash_auto_cleaned, event.count)
                 is TrashViewModel.UiEvent.Failed ->
                     // 兜底理由同 ItemsScreen（见 TrashViewModel.UiEvent.Failed 的 KDoc）。
-                    context.getString(
+                    resources.getString(
                         R.string.item_save_failed,
-                        event.message ?: context.getString(R.string.error_unknown_no_detail),
+                        event.message ?: resources.getString(R.string.error_unknown_no_detail),
                     )
             }
             snackbarHostState.showSnackbar(message)

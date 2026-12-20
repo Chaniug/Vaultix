@@ -101,6 +101,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -112,7 +113,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
@@ -1050,15 +1051,16 @@ private fun rememberGroupedItems(
     groupMode: ItemsGroupMode,
 ): List<ItemsGroup> {
     val context = LocalContext.current
+    val resources = LocalResources.current
     return remember(visibleItems, folders, groupMode) {
         groupItems(
             items = visibleItems,
             folders = folders,
             mode = groupMode,
-            typeLabel = { context.getString(itemTypeLabelRes(it.type)) },
-            unnamedLabel = context.getString(R.string.items_item_unnamed),
-            noFolderLabel = context.getString(R.string.items_group_no_folder),
-            ungroupedLabel = context.getString(R.string.items_group_ungrouped),
+            typeLabel = { resources.getString(itemTypeLabelRes(it.type)) },
+            unnamedLabel = resources.getString(R.string.items_item_unnamed),
+            noFolderLabel = resources.getString(R.string.items_group_no_folder),
+            ungroupedLabel = resources.getString(R.string.items_group_ungrouped),
             // 应用键翻中文走 AppLabel（customFields 别名优先，装了再 PackageManager），
             // 翻不出来兜底显示包名本身 —— 与详情页「关联应用」的显示口径一致。
             siteLabel = { key, isApp ->
@@ -1079,28 +1081,29 @@ private fun SaveEventSnackbar(
     hostState: SnackbarHostState,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(Unit) {
         viewModel.saveEvents.collect { event ->
             val message = when (event) {
                 ItemsViewModel.SaveEvent.SavedSynced ->
-                    context.getString(R.string.item_saved_synced)
+                    resources.getString(R.string.item_saved_synced)
                 ItemsViewModel.SaveEvent.SavedQueued ->
-                    context.getString(R.string.item_saved_queued)
+                    resources.getString(R.string.item_saved_queued)
                 is ItemsViewModel.SaveEvent.Failed ->
                     // ⚠️ 异常没带 message 时在这里兜一句话，**不在 ViewModel 里**：
                     //   "没细节时说什么"是呈现决定。见 SaveEvent.Failed 的 KDoc。
-                    context.getString(
+                    resources.getString(
                         R.string.item_save_failed,
-                        event.message ?: context.getString(R.string.error_unknown_no_detail),
+                        event.message ?: resources.getString(R.string.error_unknown_no_detail),
                     )
                 is ItemsViewModel.SaveEvent.Deleted ->
-                    context.getString(R.string.items_deleted_to_trash, event.title)
+                    resources.getString(R.string.items_deleted_to_trash, event.title)
                 is ItemsViewModel.SaveEvent.SavedToVaults ->
                     multiVaultSavedMessage(context, event.vaultNames)
                 is ItemsViewModel.SaveEvent.PartiallySaved ->
                     multiVaultPartialMessage(context, event.savedVaultNames, event.failed)
                 is ItemsViewModel.SaveEvent.AllFailed ->
-                    context.getString(
+                    resources.getString(
                         R.string.item_save_failed,
                         multiVaultFailureMessage(context, event.failed),
                     )

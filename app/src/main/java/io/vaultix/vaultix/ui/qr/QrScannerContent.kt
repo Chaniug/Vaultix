@@ -11,6 +11,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.clickable
@@ -372,7 +374,17 @@ private fun CameraPreview(
                 }
                 val analysis = ImageAnalysis.Builder()
                     // 截图/远距离场景下码可能只占画面一小块，明确请求 720p 让定位图案有足够像素
-                    .setTargetResolution(Size(SCAN_TARGET_WIDTH, SCAN_TARGET_HEIGHT))
+                    // （setTargetResolution 已弃用 ⇒ ResolutionSelector + CLOSEST_HIGHER_THEN_LOWER）。
+                    .setResolutionSelector(
+                        ResolutionSelector.Builder()
+                            .setResolutionStrategy(
+                                ResolutionStrategy(
+                                    Size(SCAN_TARGET_WIDTH, SCAN_TARGET_HEIGHT),
+                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                                ),
+                            )
+                            .build(),
+                    )
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                     .also { it.setAnalyzer(analyzerExecutor, QrAnalyzer(onResult, onResultWithFormat)) }

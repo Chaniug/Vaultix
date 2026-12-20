@@ -32,6 +32,7 @@ import io.vaultix.vaultix.ui.common.resolveSaveTargetIds
 import io.vaultix.vaultix.ui.common.supportsCardEntries
 import io.vaultix.vaultix.ui.common.toSaveTargetVaults
 import io.vaultix.vaultix.ui.common.writeItemToTargets
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +54,7 @@ import javax.inject.Inject
  * 库 id 取自 [ActiveVaultStore]（**不是**路由参数）——主界面是 Tab 容器，
  * 不携带 vaultId（Docs/progress/main-shell-migration.md A4）。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CardWalletViewModel @Inject constructor(
     private val activeVaultStore: ActiveVaultStore,

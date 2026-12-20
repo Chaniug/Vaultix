@@ -3,6 +3,7 @@ package io.vaultix.data.repository.kdbx
 import io.vaultix.data.kdbx.KdbxFileSource
 import io.vaultix.data.kdbx.KdbxFileStat
 import io.vaultix.data.kdbx.KdbxFileWriteResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -35,6 +36,7 @@ import org.junit.Test
  * ⚠️ 原 B1 的「令牌相同 ⇒ 一次都不下载」不再是**同步**契约：令牌比较已挪进后台校验。
  *   现在的契约是「有缓存 ⇒ 这一次的 `read()` 不等网络」。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class CachedKdbxFileSourceTest {
 
     private val key = "webdav:cred-1:https://dav.example.com/valkjin.kdbx"

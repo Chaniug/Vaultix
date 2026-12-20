@@ -44,8 +44,8 @@ class FillAssistRepository @Inject constructor(
      */
     fun currentRules(): FillAssistRules {
         snapshot?.let { return it }
-        val parsed = readCache()?.forms
-            ?.takeIf { it.isNotEmpty() }
+        val parsed = readCache().forms
+            .takeIf { it.isNotEmpty() }
             ?.let(FillAssistJsonParser::parseForms)
             ?: FillAssistRules.EMPTY
         snapshot = parsed

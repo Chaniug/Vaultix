@@ -26,6 +26,8 @@ import io.vaultix.vaultix.autofill.model.ParsedStructure
 object AutofillSaveInfo {
 
     fun build(parsed: ParsedStructure): SaveInfo? {
+        // SaveInfo.Builder 需要 API 27+；API 26 上不挂保存提示（好过运行时 NoSuchMethodError）。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
         val ids: List<AutofillId> = listOfNotNull(parsed.usernameId, parsed.passwordId)
         if (ids.isEmpty()) return null
         val types = SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD

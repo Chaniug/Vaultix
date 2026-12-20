@@ -47,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -862,7 +863,9 @@ private fun PasskeyCreateSheet(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(stringResource(R.string.passkey_select_vault)) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier = Modifier
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth(),
                         )
                         ExposedDropdownMenu(expanded = vaultExpanded, onDismissRequest = { vaultExpanded = false }) {
                             vaults.forEach { (id, name) ->
@@ -903,7 +906,9 @@ private fun PasskeyCreateSheet(
                             singleLine = true,
                             label = { Text(stringResource(R.string.passkey_create_choose_login)) },
                             placeholder = { Text(stringResource(R.string.items_search_hint)) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier = Modifier
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                                .fillMaxWidth(),
                         )
                         ExposedDropdownMenu(expanded = loginExpanded, onDismissRequest = {
                             loginExpanded = false

@@ -11,6 +11,7 @@
  */
 package io.vaultix.vaultix.autofill.shortcut
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
@@ -57,6 +58,7 @@ class AutofillTileService : TileService() {
         // 无需持有资源：磁贴不可见时不查询任何数据
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated") // < API 34 只能用旧的 Intent 重载，PendingIntent 重载是 API 34+
     override fun onClick() {
         val pending = PendingIntent.getActivity(
             this,

@@ -423,8 +423,8 @@ class KdbxToolFieldsRoundTripTest {
         // 用户会以为"我明明删了"；自动填充也还会拿它去匹配。
         // 两套都要清：新写侧产出的 KP2A_URL_n + 历史库可能遗留的 VPX_URL_n。
         assertThat(entry!!.fields["KP2A_URL_1"]).isNull()
-        assertThat(entry!!.fields["VPX_URL_1"]).isNull()
-        assertThat(rereadUrls(entry!!.fields)).isEmpty()
+        assertThat(entry.fields["VPX_URL_1"]).isNull()
+        assertThat(rereadUrls(entry.fields)).isEmpty()
     }
 
     // ---------------------------------------------------------------- 字段区归属

@@ -21,6 +21,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.newSingleThreadContext
@@ -56,6 +57,7 @@ import org.junit.Test
  * 「两把锁包的是不是同一把钥匙」只取决于 HouseKeyStore 的逻辑，与封装算法无关。
  * 房间信封用**真的** [VaultixCrypto] AES-GCM（纯 JVM 可用），篡改用例才有效。
  */
+@OptIn(DelicateCoroutinesApi::class)
 class HouseKeyStoreTest {
 
     /** 内存版凭据仓（putString/getString/remove/keysWithPrefix 全走它）。 */
@@ -88,7 +90,7 @@ class HouseKeyStoreTest {
             true
         }
         every { credentials.getString(any()) } answers { store[firstArg()] }
-        every { credentials.remove(any()) } answers { store.remove(firstArg<String>()); Unit }
+        every { credentials.remove(any()) } answers { store -= firstArg<String>() }
         every { credentials.keysWithPrefix(any()) } answers {
             store.keys.filter { it.startsWith(firstArg<String>()) }
         }

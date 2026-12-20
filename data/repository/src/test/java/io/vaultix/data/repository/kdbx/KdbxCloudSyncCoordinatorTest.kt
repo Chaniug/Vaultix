@@ -19,6 +19,7 @@ import io.vaultix.data.kdbx.KdbxFileStat
 import io.vaultix.model.KdbxCloudSyncStatus
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -49,6 +50,7 @@ import org.junit.Test
  * ⚠️ 「零调用」有假绿风险（装置配错、压根没进这个分支）⇒
  *    配了反证用例 [本地没改时_确实下载并替换会话]，同一套装置下必须看到 1 次。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class KdbxCloudSyncCoordinatorTest {
 
     @Test

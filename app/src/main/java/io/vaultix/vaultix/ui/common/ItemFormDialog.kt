@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -46,6 +46,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -601,13 +602,13 @@ private fun ItemFormTail(
         Spacer(Modifier.height(Spacing.sm))
         CustomFieldsEditor(fields = customFields)
         Spacer(Modifier.height(Spacing.lg))
-        SectionLabel(text = stringResource(R.string.section_notes), icon = Icons.Filled.Notes)
+        SectionLabel(text = stringResource(R.string.section_notes), icon = Icons.AutoMirrored.Filled.Notes)
         Spacer(Modifier.height(Spacing.sm))
         OutlinedTextField(
             value = notes,
             onValueChange = onNotesChange,
             label = { FormFieldLabel(R.string.item_field_notes) },
-            leadingIcon = { FieldIcon(Icons.Filled.Notes) },
+            leadingIcon = { FieldIcon(Icons.AutoMirrored.Filled.Notes) },
             minLines = 2,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -1173,7 +1174,7 @@ private fun BarcodeFields(
             label = { FormFieldLabel(R.string.item_field_barcode_format) },
             leadingIcon = { FieldIcon(Icons.Filled.QrCode2) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(),
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             BARCODE_FORMATS.forEach { format ->
@@ -1283,7 +1284,7 @@ private fun WifiFields(
             trailingIcon = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = authExpanded)
             },
-            modifier = Modifier.fillMaxWidth().menuAnchor(),
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
         ExposedDropdownMenu(
             expanded = authExpanded,
@@ -1985,7 +1986,7 @@ private fun CustomFieldEditor(
                 readOnly = true,
                 label = { FormFieldLabel(R.string.item_field_type) },
                 leadingIcon = { FieldIcon(Icons.Filled.Category) },
-                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
             )
             ExposedDropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
                 CustomFieldType.entries.forEach { type ->
@@ -2080,7 +2081,7 @@ private fun LinkedValueInput(
             readOnly = true,
             label = { FormFieldLabel(R.string.item_field_value) },
             leadingIcon = { FieldIcon(Icons.Filled.Category) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             VaultLinkedId.entries.forEach { id ->

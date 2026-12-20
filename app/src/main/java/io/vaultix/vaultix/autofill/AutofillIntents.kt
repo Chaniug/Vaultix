@@ -15,6 +15,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.view.autofill.AutofillId
+import androidx.core.content.IntentCompat
 import io.vaultix.vaultix.autofill.model.FillCategory
 
 /** Service ↔ AutofillActivity 的 Intent 约定。 */
@@ -139,7 +140,9 @@ object AutofillIntents {
 
     /** 待回填的「目标字段 → 值」（与 [AutofillIntents.create] 入参顺序一致）。 */
     fun entriesOf(intent: Intent): List<Pair<AutofillId, String>> {
-        val ids = intent.getParcelableArrayListExtra<AutofillId>(EXTRA_IDS).orEmpty()
+        val ids = IntentCompat
+            .getParcelableArrayListExtra(intent, EXTRA_IDS, AutofillId::class.java)
+            .orEmpty()
         val values = intent.getStringArrayListExtra(EXTRA_VALUES).orEmpty()
         val size = minOf(ids.size, values.size)
         return (0 until size).map { index -> ids[index] to values[index] }

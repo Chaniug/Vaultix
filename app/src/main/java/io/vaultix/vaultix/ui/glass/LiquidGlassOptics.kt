@@ -226,13 +226,16 @@ internal fun androidBlurEffect(radiusPx: Float): RenderEffect? {
  * ⚠️ 用 `createChainEffect(saturation, blur)` —— outer 先算还是后算，Compose/RenderEffect
  *    的口径是 **outer 作用于 inner 的结果**，所以饱和度必须放第一个参数。
  */
-private fun saturatedBlur(blur: RenderEffect): RenderEffect = runCatching {
-    val matrix = ColorMatrix().apply { setSaturation(LiquidGlass.SATURATION) }
-    RenderEffect.createChainEffect(
-        RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)),
-        blur,
-    )
-}.getOrNull() ?: blur
+private fun saturatedBlur(blur: RenderEffect): RenderEffect {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return blur
+    return runCatching {
+        val matrix = ColorMatrix().apply { setSaturation(LiquidGlass.SATURATION) }
+        RenderEffect.createChainEffect(
+            RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)),
+            blur,
+        )
+    }.getOrNull() ?: blur
+}
 
 /**
  * 一次失败后钉住降级。

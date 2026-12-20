@@ -4,7 +4,7 @@ import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -143,4 +143,4 @@ fun deviceCanAuthenticate(context: android.content.Context): Boolean {
 /** 当前 Compose 宿主是否可承载 BiometricPrompt（MainActivity 已改 FragmentActivity）。 */
 @Composable
 fun rememberFragmentActivity(): FragmentActivity? =
-    LocalContext.current as? FragmentActivity
+    LocalActivity.current as? FragmentActivity

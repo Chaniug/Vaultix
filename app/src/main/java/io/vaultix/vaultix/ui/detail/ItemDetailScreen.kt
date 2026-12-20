@@ -67,11 +67,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import androidx.compose.ui.text.font.FontWeight
@@ -131,8 +132,8 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Tune
@@ -648,6 +649,7 @@ fun ItemDetailScreen(
     val organizationNames by viewModel.organizationNames.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val resources = LocalResources.current
     // 沉浸式浮动顶栏用：内容滚动状态 → 顶栏收起比例（与密码 / 验证码 / 卡包页同一套）。
     val scrollState = rememberScrollState()
     val listCollapse = rememberScrollCollapseFraction(scrollState)
@@ -667,7 +669,7 @@ fun ItemDetailScreen(
                     if (!opened) {
                         // 打不开（无应用认领该类型）≠ 下载失败：明文已经解密落盘了。
                         snackbarHostState.showSnackbar(
-                            context.getString(R.string.attachment_downloaded_open_failed),
+                            resources.getString(R.string.attachment_downloaded_open_failed),
                         )
                     }
                 }
@@ -1207,7 +1209,7 @@ private val TIMESTAMP_FORMAT: DateTimeFormatter =
 @Composable
 private fun NotesSection(notes: String) {
     Column {
-        SectionTitle(text = stringResource(R.string.section_notes), icon = Icons.Filled.Notes)
+        SectionTitle(text = stringResource(R.string.section_notes), icon = Icons.AutoMirrored.Filled.Notes)
         DetailCard {
             Text(
                 text = notes,
@@ -1497,7 +1499,7 @@ private fun AppRow(
             {
                 IconButton(onClick = onOpen) {
                     Icon(
-                        Icons.Filled.OpenInNew,
+                        Icons.AutoMirrored.Filled.OpenInNew,
                         contentDescription = stringResource(R.string.item_open_app),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(UiSize.InlineIcon),
@@ -2075,6 +2077,7 @@ private fun AttachmentsSection(
     onTooLarge: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var pendingRemove by remember { mutableStateOf<VaultAttachment?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -2092,7 +2095,7 @@ private fun AttachmentsSection(
                 val displayName = queryDisplayName(context, uri)
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: return@withContext null
-                (displayName ?: context.getString(R.string.attachment_unnamed)) to bytes
+                (displayName ?: resources.getString(R.string.attachment_unnamed)) to bytes
             }
             if (picked != null) onAdd(picked.first, picked.second)
         }

@@ -66,7 +66,7 @@ class KdbxItemWriterTest {
         assertThat(entry!!.fields.title?.content).isEqualTo("GitHub")
         // 条目 id 与 uuid 必须能互相算回来（否则 UI 点进去会找不到）。
         assertThat(itemIdOf(result.entryUuid!!)).isEqualTo("kdbx-entry:${result.entryUuid}")
-        assertThat(entryUuidOf(itemIdOf(result.entryUuid!!))).isEqualTo(result.entryUuid)
+        assertThat(entryUuidOf(itemIdOf(result.entryUuid))).isEqualTo(result.entryUuid)
     }
 
     @Test

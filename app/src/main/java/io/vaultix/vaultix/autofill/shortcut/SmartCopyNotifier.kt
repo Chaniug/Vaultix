@@ -13,6 +13,7 @@
 package io.vaultix.vaultix.autofill.shortcut
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -52,6 +53,7 @@ class SmartCopyNotifier @Inject constructor(
      * 复制密码 → 发接力通知（有用户名才发，否则一条通知没意义）。
      * 剪贴板自动清除延迟取自用户偏好（`clipboardClearMs`，0 = 不清除）。
      */
+    @SuppressLint("MissingPermission") // canNotify() 已显式检查 POST_NOTIFICATIONS 与系统通知总开关
     suspend fun copyPasswordThenOfferUsername(
         title: String,
         username: String,

@@ -208,7 +208,7 @@ private fun Entry.toVaultItem(
         //    没有才回落到库里记的名字，再没有就给占位名 —— **不丢这一条**。
         attachments = binaries.mapNotNull { ref ->
             val hash = ref.hash.hex()
-            val name = ref.name?.takeIf { it.isNotBlank() }
+            val name = ref.name.takeIf { it.isNotBlank() }
                 ?: binaryNames[hash]
                 ?: KDBX_FALLBACK_ATTACHMENT_NAME
             binaryNames[hash] = name

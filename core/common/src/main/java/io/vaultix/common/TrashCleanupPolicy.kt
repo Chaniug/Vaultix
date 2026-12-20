@@ -16,7 +16,7 @@
  */
 package io.vaultix.common
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * 回收站自动清理策略（批次③，对齐 Bastion TrashViewModel）。

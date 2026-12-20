@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Wifi
@@ -218,7 +218,7 @@ private val PRESSED_BORDER = 1.5.dp
 internal fun choiceIcon(choice: FormTypeChoice): ImageVector = when (choice) {
     is FormTypeChoice.Real -> when (choice.type) {
         VaultItemType.Login -> Icons.Filled.Key
-        VaultItemType.SecureNote -> Icons.Filled.Notes
+        VaultItemType.SecureNote -> Icons.AutoMirrored.Filled.Notes
         VaultItemType.Card -> Icons.Filled.CreditCard
         VaultItemType.Identity -> Icons.Filled.Person
         VaultItemType.SshKey -> Icons.Filled.Language

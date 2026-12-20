@@ -49,6 +49,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -79,6 +80,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -91,7 +93,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -611,6 +613,7 @@ private fun TotpDialogs(
     onImportOpenChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val saveTargets by viewModel.saveTargets.collectAsStateWithLifecycle()
     // 保存结果提示（多库部分失败 / 失败必须可见）：复用页面唯一 Snackbar 宿主。
     LaunchedEffect(viewModel) {
@@ -621,14 +624,14 @@ private fun TotpDialogs(
                 is TotpCodesViewModel.SaveEvent.PartiallySaved ->
                     multiVaultPartialMessage(context, event.savedVaultNames, event.failed)
                 is TotpCodesViewModel.SaveEvent.AllFailed ->
-                    context.getString(
+                    resources.getString(
                         R.string.item_save_failed,
                         multiVaultFailureMessage(context, event.failed),
                     )
                 is TotpCodesViewModel.SaveEvent.Failed ->
-                    context.getString(
+                    resources.getString(
                         R.string.item_save_failed,
-                        event.message ?: context.getString(R.string.error_unknown_no_detail),
+                        event.message ?: resources.getString(R.string.error_unknown_no_detail),
                     )
             }
             snackbarHostState.showSnackbar(message)
@@ -1938,7 +1941,7 @@ private fun ImportDialogWithOutcome(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     // 事件回调（非 composition）里无法调 stringResource，提前解析固定文案
     val invalidMessage = stringResource(R.string.totp_import_invalid)
     val unsupportedMessage = stringResource(R.string.totp_import_unsupported)
@@ -1949,7 +1952,7 @@ private fun ImportDialogWithOutcome(
                 is ImportOutcome.Single -> onSingle(outcome.entry)
                 is ImportOutcome.Multiple -> scope.launch {
                     snackbarHostState.showSnackbar(
-                        context.getString(R.string.totp_import_imported, outcome.count),
+                        resources.getString(R.string.totp_import_imported, outcome.count),
                     )
                 }
                 ImportOutcome.Unsupported -> scope.launch {
@@ -2018,7 +2021,7 @@ private fun TypeDropdown(value: OtpType, onSelected: (OtpType) -> Unit) {
             readOnly = true,
             label = { FormFieldText(stringResource(R.string.totp_field_type)) },
             leadingIcon = { FieldIcon(Icons.Filled.Category) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             OtpType.entries.forEach { candidate ->
@@ -2052,7 +2055,7 @@ private fun AlgorithmDropdown(value: String, onSelected: (String) -> Unit) {
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(R.string.totp_field_algorithm)) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ALGORITHMS.forEach { alg ->

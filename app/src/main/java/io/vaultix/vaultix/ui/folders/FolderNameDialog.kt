@@ -107,7 +107,7 @@ fun FolderNameDialog(
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(
-                    onDone = { if (canConfirm) onConfirm((verdict as FolderNamePolicy.Verdict.Ok).name) },
+                    onDone = { if (canConfirm) onConfirm(verdict.name) },
                 ),
             )
             Spacer(Modifier.height(Spacing.md))

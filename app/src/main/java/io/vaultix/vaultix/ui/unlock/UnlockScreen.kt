@@ -22,7 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Pin
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -62,7 +62,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -247,11 +247,11 @@ fun UnlockScreen(
             // 它是**次要出口**，不能与主解锁按钮抢视觉焦点（同 2026-09-13 指纹图标的取舍）。
             // ⚠️ 条件与 `switchVisible` 同源（不重复写一遍）：它的高度已经算进上方的
             // PIN 让位，两处漂移就会出现「算进去了却没显示」或反之。
-            // `switchVisible` 只用来决定"要不要画"，取回调仍走 `onSwitchVault?.let` ——
-            // 函数参数是 `val` 但不做智能转换，`if (switchVisible)` 里直接当非空用编译不过。
+            // `switchVisible` 是 `onSwitchVault != null && …`：K2 支持布尔变量收窄，
+            // 进入分支后 onSwitchVault 已被证明非空（不需要 `?.`）。
             if (switchVisible) {
                 Spacer(Modifier.height(Spacing.sm))
-                onSwitchVault?.let { switch ->
+                onSwitchVault.let { switch ->
                     TextButton(onClick = switch, enabled = !state.submitting) {
                         Icon(
                             Icons.Filled.SwapHoriz,
@@ -989,7 +989,7 @@ private fun PinPad(state: UnlockViewModel.UiState, viewModel: UnlockViewModel) {
                 modifier = Modifier.size(PIN_KEY_SIZE),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Backspace,
+                    imageVector = Icons.AutoMirrored.Filled.Backspace,
                     contentDescription = stringResource(R.string.pin_unlock_backspace),
                 )
             }

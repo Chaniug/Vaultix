@@ -1,10 +1,9 @@
 package io.vaultix.vaultix.ui.theme
 
-import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 
 /**
  * 防截屏（FLAG_SECURE）：开关来自设置页「安全 → 防截屏」
@@ -15,7 +14,7 @@ import androidx.compose.ui.platform.LocalContext
  */
 @Composable
 fun ScreenSecurityEffect(enabled: Boolean) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
 
     DisposableEffect(enabled) {
         if (activity == null) return@DisposableEffect onDispose {}
