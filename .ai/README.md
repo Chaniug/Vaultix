@@ -2,6 +2,27 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
+## 🔄 最新状态（2026-12-20 上午 · **库菜单：上次同步 + 冲突就地处理 + 切换库换样式** · main `169be40d`）
+
+- 用户回问上轮两问：① ⋮ 菜单「库状态这里还有更多状态吗（冲突有覆盖按钮 / 最近同步时间 / 别的）」；
+  ②「切换密码库的按钮有点不好看，有其他的风格或者形式吗」。
+- ① **最近同步时间**：`VaultSummary.lastSyncedAt` 透传已有 Room 列 `vaults.lastSyncedAt`
+  （12-15 误判「无时间戳」已纠正在 SESSION §6.3），新增 `SyncAgo.kt` 相对时间分档
+  （刚刚 / N 分钟前 / N 小时前 / N 天前 / 月日），身份带状态行下显示「上次同步 2 分钟前」
+  —— 仅网盘 KDBX（`syncLine != null`）；本地库 / Bitwarden 不显示。
+- ① **冲突就地处理**：`MenuSyncAction` 冲突分支与顶部提示条（`Notice.conflict`）动作从
+  「重试 / 去密码库页」改为「选择」→ 直接弹既有 `KdbxConflictDialog` 三选项
+  （本地覆盖云端 / 云端覆盖本地 / 稍后）→ `ItemsViewModel.resolveKdbxConflict`；
+  不做一键覆盖（两个方向都会永久丢一边改动）。新文案 `items_sync_conflict_resolve`。
+- ② **切换库按钮新样式**：去掉三连条外层 `surfaceContainer` 灰轨道（原淡蓝椭圆浮在灰底里
+  像 tab 选中态），三格独立直立：切换库 = 独立 tonal 主按钮（`primaryContainer` +
+  `onPrimaryContainer`），同步 / 锁定 = 透明幽灵按钮；等宽同高、顺序、单库退化不变。
+- 测试：`SyncAgoTest`（新，4 例）+ `ItemsMoreMenuGroupingTest` 更新与新增 3 例；
+  `:app:testFullDebugUnitTest`、`:data:repository:testDebugUnitTest`、`:core:model:testDebugUnitTest`
+  全绿；detekt 0 issue；静态门禁全绿。预览：`/workspace/vaultix-vault-menu-ui-preview.html`。
+- 真源：[`SESSION-2026-12-20.md`](./SESSION-2026-12-20.md) **§6**。
+- **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `50561098655` **completed/success**（`169be40d`）。
+
 ## 🎨 最新状态（2026-12-20 早 · **新建条目表单观感三修** · main `80a16bdd`）
 
 - 用户实机反馈新建条目页：①「名称提示字体颜色太深，像已经填写好的」；②「类型 / 保存位置 /

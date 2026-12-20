@@ -66,6 +66,14 @@
   判据可核算：顶部让位 + 名称区 + 元信息 ⇒ 字段顶边必须留在可视区内。
   **动新建表单布局前必读**
   [`decisions/新建条目表单-归属条定稿-2026-12-19.md`](./decisions/新建条目表单-归属条定稿-2026-12-19.md)
+- **库菜单（⋮）两段式 + 底部操作条（2026-12-20 换样式）**：`DropdownMenuPopup` 两段
+  `MenuGroup`（身份带淡底 + 动作区白卡）。身份带状态行下显示「上次同步 N 分钟前」
+  （`VaultSummary.lastSyncedAt` 透传 `vaults.lastSyncedAt`，仅网盘 KDBX；不要在本地库上编造）。
+  冲突在条目页就地处理：`MenuSyncAction` / 横幅 `Notice.conflict` → `KdbxConflictDialog`
+  三选项 → `ItemsViewModel.resolveKdbxConflict`；**禁止一键覆盖**（两个方向各自永久丢一边）。
+  底部操作条**不再套 `surfaceContainer` 灰轨道**（12-20 用户否掉的「灰底里淡蓝椭圆像选中态」）：
+  同步 / 锁定为透明幽灵按钮，切换库为 `primaryContainer` + `onPrimaryContainer` 独立 tonal
+  主按钮；等宽同高、单库时中间整格消失。门禁 `ItemsMoreMenuGroupingTest` 钉住。
 
 ## 3. 里程碑
 | 期 | 内容 | 状态 |
