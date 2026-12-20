@@ -73,7 +73,7 @@
   `keystore.properties` 被 gitignore，指向 `D:/vaultix-release.jks`，别名 `vaultix`，
   keytool 指纹与 APK 一致。
 - 设计意图：自 2026-09-17 起本项目故意用发布密钥签 debug 包
-  （[app/build.gradle.kts:156-167](file:///D:/Vaultix/app/build.gradle.kts#L156-L167)），
+  （[app/build.gradle.kts:156-167](../app/build.gradle.kts#L156-L167)），
   让 debug / release / CI 产物可互相覆盖安装。
 
 ### §4.2 仓库配置（取证）
