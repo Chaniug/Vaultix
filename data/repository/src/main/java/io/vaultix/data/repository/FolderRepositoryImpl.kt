@@ -10,7 +10,6 @@ package io.vaultix.data.repository
 
 import io.vaultix.crypto.SymmetricCryptoKey
 import io.vaultix.crypto.VaultixCrypto
-import io.vaultix.crypto.di.CryptoDispatcher
 import io.vaultix.data.bitwarden.di.BitwardenApiFactory
 import io.vaultix.data.bitwarden.api.BitwardenVaultApi
 import io.vaultix.data.bitwarden.model.FolderRequest
@@ -26,8 +25,8 @@ import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,7 +42,8 @@ import retrofit2.HttpException
  * ## 读路径
  *
  * 与 [ItemRepositoryImpl.observeItems] 同一链路形态：Room 密文快照 ×
- * 解锁状态 → 会话密钥解密。解密在注入的 crypto 调度器上执行；
+ * 解锁状态 → 会话密钥解密。解密跑在不限并发的 `Dispatchers.Default`（不与
+ * `@CryptoDispatcher` 的 2 槽 KDF / 批量加解密互相排队）；
  * 个别损坏的名称跳过（列表可浏览优先），未解锁返回空列表。
  *
  * ## 2026-10-13 起 KDBX 库也走这里（A2）
@@ -67,6 +67,7 @@ import retrofit2.HttpException
  * 而"远端成功、本地没写"最坏也只是重启后短暂看不到，下次同步就补回来了。
  * ⇒ 两条失败路径的代价不对称，顺序不能反。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class FolderRepositoryImpl @Inject constructor(
     private val folderDao: FolderDao,
@@ -76,7 +77,6 @@ class FolderRepositoryImpl @Inject constructor(
     private val kdbxItemWrites: KdbxItemRepository,
     private val apiFactory: BitwardenApiFactory,
     private val crypto: VaultixCrypto,
-    @CryptoDispatcher private val cryptoDispatcher: CoroutineDispatcher,
 ) : FolderRepository {
 
     // ------------------------------------------------------------------ 读
@@ -95,7 +95,8 @@ class FolderRepositoryImpl @Inject constructor(
                         .map { (rows, isUnlocked) ->
                             if (!isUnlocked) emptyList() else decodeAll(vaultId, rows)
                         }
-                        .flowOn(cryptoDispatcher)
+                        // 读侧解码不占 @CryptoDispatcher 的 2 槽（见类 KDoc / ItemRepositoryImpl.observeState）。
+                        .flowOn(Dispatchers.Default)
                 }
             }
 

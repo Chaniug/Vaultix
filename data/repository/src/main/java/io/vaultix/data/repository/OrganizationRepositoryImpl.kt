@@ -10,7 +10,6 @@ package io.vaultix.data.repository
 
 import io.vaultix.crypto.SymmetricCryptoKey
 import io.vaultix.crypto.VaultixCrypto
-import io.vaultix.crypto.di.CryptoDispatcher
 import io.vaultix.database.dao.CollectionDao
 import io.vaultix.database.dao.OrganizationDao
 import io.vaultix.database.entity.CollectionEntity
@@ -18,7 +17,7 @@ import io.vaultix.database.entity.OrganizationEntity
 import io.vaultix.domain.OrganizationRepository
 import io.vaultix.model.VaultCollection
 import io.vaultix.model.VaultOrganization
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -53,7 +52,6 @@ class OrganizationRepositoryImpl @Inject constructor(
     private val collectionDao: CollectionDao,
     private val sessions: VaultSessionManager,
     private val crypto: VaultixCrypto,
-    @CryptoDispatcher private val cryptoDispatcher: CoroutineDispatcher,
 ) : OrganizationRepository {
 
     override fun observeOrganizations(vaultId: String): Flow<List<VaultOrganization>> =
@@ -64,7 +62,8 @@ class OrganizationRepositoryImpl @Inject constructor(
             .combine(collectionDao.observeByVault(vaultId)) { (rows, unlocked), _ ->
                 if (!unlocked) emptyList<VaultOrganization>() else decodeOrganizations(vaultId, rows)
             }
-            .flowOn(cryptoDispatcher)
+            // 读侧解密跑在不限并发的 Default，不与 @CryptoDispatcher 的 2 槽 KDF/批量加解密排队。
+            .flowOn(Dispatchers.Default)
 
     override fun observeCollections(vaultId: String): Flow<List<VaultCollection>> =
         combine(
@@ -77,7 +76,7 @@ class OrganizationRepositoryImpl @Inject constructor(
             } else {
                 decodeCollections(vaultId, collectionRows, orgRows)
             }
-        }.flowOn(cryptoDispatcher)
+        }.flowOn(Dispatchers.Default)
 
     private suspend fun decodeOrganizations(
         vaultId: String,

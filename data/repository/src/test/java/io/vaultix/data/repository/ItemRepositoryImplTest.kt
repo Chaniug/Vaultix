@@ -33,6 +33,7 @@ import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -40,7 +41,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,8 +57,8 @@ import java.time.Instant
  * - softDelete：本地标记 deletedDate（列表立即隐藏）+ SOFT_DELETE 入队（无 payload）；
  * - observe：未解锁返回空，解锁后明文往返一致（含 password）。
  *
- * 注：单测刻意直连 Dispatchers.Default（绕过 DI 门禁），生产注入点在
- * ItemRepositoryImpl 构造（@CryptoDispatcher），此处不做注入分层。
+ * 注：单测刻意直连 Dispatchers.Default（绕过 DI 门禁）—— `VaultixCrypto` 构造仍注入
+ * @CryptoDispatcher，`ItemRepositoryImpl` 读路径已完成 P1-3 整改、直接使用不限并发的 Default。
  */
 @Suppress("InjectDispatcher")
 class ItemRepositoryImplTest {
@@ -120,7 +123,6 @@ class ItemRepositoryImplTest {
             // 附件上传/删除（P0 · 2026-11-28）：本文件暂无写方向用例，relaxed mock 即可。
             attachmentUploader = mockk(relaxed = true),
             apiFactory = mockk(relaxed = true),
-            cryptoDispatcher = Dispatchers.Default,
         )
         // 读路径分流要先问「这个库是什么类型」（见 observeItems）：
         // 默认 mock 返回空列表 → 种类解析成 null → 走 Bitwarden 分支，与历史行为一致。
@@ -483,6 +485,53 @@ class ItemRepositoryImplTest {
         assertEquals("工作账号", item.notes)
     }
 
+    @Test
+    fun observeItems_incrementalDecode_reusesUnchangedRow_andClearsOnLock() = runTest {
+        fun rowOf(id: String, item: VaultItem = plainItem(id)) = CipherEntity(
+            id = id,
+            vaultId = vaultId,
+            type = 1,
+            encryptedPayload = BitwardenJson.encodeToString(
+                mapper.toRequest(item, key).toStoredCipherDto(id, "rev"),
+            ),
+            revisionDate = "rev",
+        )
+        fun encoded(item: VaultItem, id: String): String = BitwardenJson.encodeToString(
+            mapper.toRequest(item, key).toStoredCipherDto(id, "rev"),
+        )
+
+        val rowA = rowOf("cipher-a")
+        val rowB = rowOf("cipher-b")
+        val rows = MutableStateFlow(listOf(rowA, rowB))
+        every { cipherDao.observeByVault(vaultId) } returns rows
+
+        sessions.unlock(vaultId, key)
+        val first = repo.observeItems(vaultId).first { it.size == 2 }
+        val firstA = first.first { it.id == "cipher-a" }
+        val firstB = first.first { it.id == "cipher-b" }
+
+        // 只改 cipher-b 的密文：cipher-a 行未变 ⇒ 复用同一 VaultItem 实例（不重复解密）；
+        // cipher-b 行变了 ⇒ 重新解码出新实例。
+        val updatedB = rowB.copy(
+            encryptedPayload = encoded(plainItem("cipher-b").copy(title = "GitLab"), "cipher-b"),
+        )
+        rows.value = listOf(rowA, updatedB)
+        val second = repo.observeItems(vaultId).first { list -> list.any { it.title == "GitLab" } }
+        assertSame(firstA, second.first { it.id == "cipher-a" })
+        assertEquals("GitLab", second.first { it.id == "cipher-b" }.title)
+        assertNotSame(firstB, second.first { it.id == "cipher-b" })
+
+        // 锁库（`lock` 会清零密钥对象）⇒ 清空明文缓存；重新解锁用**预先复制的同一把密钥**，
+        // 必须解码出**新实例**（不复用锁前的明文对象）。
+        val reUnlockKey = key.duplicate()
+        sessions.lock(vaultId)
+        assertTrue(repo.observeItems(vaultId).first { it.isEmpty() }.isEmpty())
+        sessions.unlock(vaultId, reUnlockKey)
+        val third = repo.observeItems(vaultId).first { it.isNotEmpty() }
+        assertNotSame(firstA, third.first { it.id == "cipher-a" })
+        assertEquals("GitLab", third.first { it.id == "cipher-b" }.title)
+    }
+
     // ---- 自动填充空库判定（锁态可用的密文行数，不能复用 observeItems）----
 
     @Test
@@ -682,7 +731,6 @@ class ItemRepositoryImplTest {
             // 附件上传/删除（P0 · 2026-11-28）：本文件暂无写方向用例，relaxed mock 即可。
             attachmentUploader = mockk(relaxed = true),
             apiFactory = mockk(relaxed = true),
-            cryptoDispatcher = Dispatchers.Default,
         )
 
         probedRepo.restoreItem(vaultId, "cipher-5")
@@ -1094,7 +1142,6 @@ class ItemRepositoryImplTest {
             // 附件上传/删除（P0 · 2026-11-28）：本文件暂无写方向用例，relaxed mock 即可。
             attachmentUploader = mockk(relaxed = true),
             apiFactory = mockk(relaxed = true),
-            cryptoDispatcher = Dispatchers.Default,
         )
 
         // —— 公共桩 ——
