@@ -21,7 +21,7 @@
   `:app:testFullDebugUnitTest`、`:data:repository:testDebugUnitTest`、`:core:model:testDebugUnitTest`
   全绿；detekt 0 issue；静态门禁全绿。预览：`/workspace/vaultix-vault-menu-ui-preview.html`。
 - 真源：[`SESSION-2026-12-20.md`](./SESSION-2026-12-20.md) **§6**。
-- **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `50561098655` **completed/success**（`169be40d`）。
+- **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `50561098655` **completed/success**（`169be40d`）；`AI docs consistency` run `50561707073` **completed/success**（`0922dd3d`）。
 
 ## 🎨 最新状态（2026-12-20 早 · **新建条目表单观感三修** · main `80a16bdd`）
 
