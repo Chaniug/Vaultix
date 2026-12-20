@@ -112,4 +112,14 @@ data class VaultSummary(
     val origin: String,
     val unlocked: Boolean = false,
     val syncStatus: KdbxCloudSyncStatus? = null,
+    /**
+     * 最近一次与云端对齐（成功同步）的时间戳（毫秒）；null = 从未同步 / 该库不适用。
+     *
+     * ⚠️ 数据来源是 `vaults.lastSyncedAt`（**早已存在**的 Room 列，由
+     * `KdbxSyncOrchestrator.markResolved` 在 `IN_SYNC` 时写入），本字段只做透传 ——
+     * 2026-12-15 定稿曾因误以为「无时间戳字段」而决定不显示同步时间，2026-12-20
+     * 查实列已在、写入链路已在，只差 `VaultSummary` 这一层没带出来。
+     * 本地 SAF 库 / Bitwarden 库为 null（本地没有"另一端"），UI 据此不显示时间。
+     */
+    val lastSyncedAt: Long? = null,
 )

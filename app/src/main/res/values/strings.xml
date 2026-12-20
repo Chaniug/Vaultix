@@ -197,7 +197,9 @@
     <!-- 2026-11-08：KDBX 库级上传态。保存落盘那一刻就要说"正在上传"，
          别等详情页的状态通知（整文件上传 5–60s，期间列表页原本全程无反馈）。 -->
     <!-- 列表页没有冲突三选项对话框：如实引导到「密码库」页，不编造"已同步"。 -->
-    <string name="items_sync_conflict_go_to_vaults">同步冲突，请到「密码库」页选择保留哪一版</string>
+    <!-- 2026-12-20：条目页也能直接处理冲突（⋮ 菜单/横幅就地弹冲突三选项对话框），
+         不再只能引导去「密码库」页。 -->
+    <string name="items_sync_conflict_resolve">同步冲突，本地与云端都有修改，请选择保留哪一版</string>
     <string name="vault_item_count_only">%1$d 个条目</string>
     <!-- ⋮ 菜单的动作分组标题（2026-09-30 方案 B）：把"去哪"与"做什么"分开。
          「锁定」不归任何一组，单独用分隔线隔开（破坏性动作不挨着常用动作）。 -->
@@ -1254,6 +1256,16 @@
     <string name="kdbx_sync_downloaded">已从云端更新</string>
     <string name="kdbx_sync_kept_local">已用本地覆盖云端</string>
     <string name="kdbx_sync_kept_remote">已用云端覆盖本地</string>
+    <!-- 2026-12-20：⋮ 菜单身份带的「上次同步」时间（vaults.lastSyncedAt 透传）。
+         ⚠️ 只给有云端来源的 KDBX 显示；本地文件没有"另一端"，不显示。 -->
+    <string name="kdbx_sync_last_synced">上次同步 %1$s</string>
+    <string name="sync_ago_just_now">刚刚</string>
+    <string name="sync_ago_minutes">%1$d 分钟前</string>
+    <string name="sync_ago_hours">%1$d 小时前</string>
+    <string name="sync_ago_days">%1$d 天前</string>
+    <string name="sync_ago_on_date">%1$d月%2$d日</string>
+    <!-- 冲突提示条的动作按钮：打开冲突三选项对话框（不是"重试"——重试解不了冲突）。 -->
+    <string name="action_resolve">选择</string>
     <!-- ⚠️ 2026-11-10 晚：这条**只**留给"云端库的来源解析不出来"（畸形 origin）。
          本地 KDBX 点同步不再用它 —— 那时它读起来像"用户漏配了一项"，
          而真相是"这个文件本来就不需要云端"。那种情况用 `kdbx_sync_local_only`。 -->
