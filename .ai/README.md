@@ -17,7 +17,8 @@
   字/图标、选中 = 强调色满底 + 反白；类型名 `maxLines = 2` + 居中 + `Ellipsis` 不再硬裁。
 - 验证：`app` 单元测试全绿、detekt **0 issue**、静态门禁全绿（存量 `IntRange` 误报除外）。
   `ItemFormLayoutRulesTest` 更新 + 新增 3 例。
-- 真源：[`SESSION-2026-12-20.md`](./SESSION-2026-12-20.md)。CI 结果见下条回填。
+- **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `50558695879` **completed/success**（`80a16bdd`）；`AI docs consistency` run `50558795513` **completed/success**（`435cf95b`）。
+- 真源：[`SESSION-2026-12-20.md`](./SESSION-2026-12-20.md)。
 - ⏳ 未提交：Baseline Profile（方式 A）接入的 working tree 改动（`baselineprofile/` +
   三个 Gradle 文件，插件已换 `1.6.0-alpha04`）待单独提交。
 
