@@ -152,6 +152,15 @@ data class VaultCardInfo(
      *    本地文件没有"另一端"，写「已同步」就是在一句话里编造了一个不存在的远端。
      */
     val syncLine: Int? = null,
+
+    /**
+     * ⋮ 菜单身份带「上次同步」用的时间戳（毫秒；null = 不显示）。
+     *
+     * 直接透传 `VaultSummary.lastSyncedAt`：**只有网盘 KDBX** 有值（本地 SAF 库与
+     * Bitwarden 库为 null）。菜单在 [syncLine] 非空（= 有远端）且本字段非空时，
+     * 于状态行下方追加「上次同步 2 分钟前」（相对时间见 `SyncAgo.kt`）。
+     */
+    val lastSyncedAt: Long? = null,
 )
 
 /**
@@ -215,6 +224,8 @@ fun vaultCardInfoOf(vault: VaultSummary, itemCount: Int): VaultCardInfo = VaultC
     // ★ 2026-11-10 第三轮：浮层卡片的**第三行**。判据只此一份 ——
     //   与「库列表卡片」共用下面那个纯函数，别在页面里再拼一遍。
     syncLine = vaultSyncLineResOf(vault.kind, vault.origin, vault.syncStatus),
+    // 2026-12-20：最近一次与云端对齐的时间（网盘 KDBX 才有值；本地库 / Bitwarden 为 null）。
+    lastSyncedAt = vault.lastSyncedAt,
 )
 
 /**

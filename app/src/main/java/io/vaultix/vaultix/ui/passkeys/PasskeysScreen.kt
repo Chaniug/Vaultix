@@ -8,6 +8,7 @@
  */
 package io.vaultix.vaultix.ui.passkeys
 
+import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,18 +52,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogTextButton
@@ -84,6 +86,7 @@ import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.toggleSelection
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
+import kotlinx.coroutines.launch
 
 /** 通行密钥列表的卡片间距（与密码条目 / 验证码 / 卡包三个列表一致）。 */
 private val PASSKEY_CARD_GAP = Spacing.sm
@@ -493,7 +496,8 @@ private fun BoxScope.PasskeysOverlayTopBar(
 @Composable
 private fun PasskeyDetailDialog(row: PasskeyRow, onDismiss: () -> Unit, onDelete: () -> Unit) {
     val c = row.credential
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     // ★ 2026-11-05：此前「详情」框右下角唯一主按钮就是删除，文案还是从验证码页借来的
     //   「移除」——用户点开是为了看信息，却把最危险的动作放在唯一的主位上。
     //   ⇒ 详情框只留「关闭」，删除改成左侧 error 色按钮 + 二次确认（写明不可撤销）。
@@ -530,7 +534,15 @@ private fun PasskeyDetailDialog(row: PasskeyRow, onDismiss: () -> Unit, onDelete
                     modifier = Modifier.weight(1f),
                 )
                 if (c.credentialId.isNotBlank()) {
-                    IconButton(onClick = { clipboard.setText(AnnotatedString(c.credentialId)) }) {
+                    IconButton(
+                        onClick = {
+                            clipboardScope.launch {
+                                clipboard.setClipEntry(
+                                    ClipEntry(ClipData.newPlainText("credentialId", c.credentialId)),
+                                )
+                            }
+                        },
+                    ) {
                         Icon(
                             Icons.Filled.ContentCopy,
                             contentDescription = stringResource(R.string.action_copy),

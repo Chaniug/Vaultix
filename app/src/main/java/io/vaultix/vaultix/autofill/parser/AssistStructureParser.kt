@@ -14,6 +14,7 @@ package io.vaultix.vaultix.autofill.parser
 
 import android.app.assist.AssistStructure
 import android.app.assist.AssistStructure.ViewNode
+import android.os.Build
 import android.view.View
 import io.vaultix.vaultix.autofill.fillassist.FillAssistMatcher
 import io.vaultix.vaultix.autofill.fillassist.FillAssistRules
@@ -197,7 +198,7 @@ object AssistStructureParser {
                             htmlTag = node.htmlInfo?.tag,
                             htmlAttributes = node.htmlInfo?.attributes?.map { it.first to it.second },
                             idEntry = node.idEntry,
-                            viewHint = node.hint?.toString(),
+                            viewHint = node.hint,
                             formSignal = signal,
                         ),
                     ),
@@ -316,7 +317,9 @@ object AssistStructureParser {
         val byPath = mutableMapOf<NodePath, ViewNode>()
         val projection = project(node, emptyList(), byPath)
         val target = FillTargetResolver.resolveFillTarget(projection) ?: return null
-        val path = target.identity as? NodePath ?: return null
+        // `NodePath` 是 `List<Int>` 的 typealias，泛型擦除下不能直接 `as? NodePath`；
+        // 逐元素安全转换 —— 形状不符即当作无路径（与原先查不到路径返回 null 同语义）。
+        val path: NodePath = (target.identity as? List<*>)?.map { it as? Int ?: return null } ?: return null
         return byPath[path]
     }
 
@@ -436,7 +439,9 @@ object AssistStructureParser {
         fun visit(node: ViewNode?) {
             if (node == null) return
             if (domain == null) domain = node.webDomain?.takeIf { it.isNotBlank() }
-            if (scheme == null) scheme = node.webScheme?.takeIf { it.isNotBlank() }
+            if (scheme == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                scheme = node.webScheme?.takeIf { it.isNotBlank() }
+            }
             if (idPackage == null) idPackage = usableIdPackage(node.idPackage)
             for (index in 0 until node.childCount) visit(node.getChildAt(index))
         }

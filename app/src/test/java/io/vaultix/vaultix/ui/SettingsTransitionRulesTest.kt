@@ -27,8 +27,12 @@ class SettingsTransitionRulesTest {
     private val mainRoot: File = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
     private val uiDir = File(mainRoot, "java/io/vaultix/vaultix/ui")
 
-    private fun navSource(): String = File(uiDir, "VaultixApp.kt").readText()
-    private fun transitionsSource(): String = File(uiDir, "shell/SettingsTransitions.kt").readText()
+    // Windows 上 git autocrlf 会把源码检出成 CRLF；源码扫描统一归一到 LF，免得
+    // `indexOf("\n}\n")` 这类判据在 Windows 上误报「settingsGraph 没有结束括号」。
+    private fun normalizedText(file: File): String = file.readText().replace("\r\n", "\n")
+
+    private fun navSource(): String = normalizedText(File(uiDir, "VaultixApp.kt"))
+    private fun transitionsSource(): String = normalizedText(File(uiDir, "shell/SettingsTransitions.kt"))
 
     /** 取出 settingsGraph 的函数体（到下一个顶格 `}` 为止）。 */
     private fun settingsGraphBody(source: String): String {

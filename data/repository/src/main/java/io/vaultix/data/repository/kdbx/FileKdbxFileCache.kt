@@ -97,7 +97,6 @@ class FileKdbxFileCache(private val root: File) : KdbxFileCache {
                 runCatching { tmp.delete() }
             }
         }.onFailure { runCatching { tmp.delete() } }
-        Unit
     }
 
     override suspend fun remove(key: String): Unit = withContext(Dispatchers.IO) {

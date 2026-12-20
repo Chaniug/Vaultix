@@ -12,6 +12,7 @@
 package io.vaultix.vaultix.autofill
 
 import android.content.Intent
+import android.os.Build
 import android.os.CancellationSignal
 import android.service.autofill.AutofillService
 import android.service.autofill.FillCallback
@@ -386,7 +387,7 @@ class VaultixAutofillService : AutofillService() {
                 //   （FillResponse 上已挂整表认证 / 一个 dataset 都没有），我方两条都不满足，
                 //   但厂商 ROM 的 framework 实现未必一致。头是锦上添花，
                 //   **绝不能因为它让整次填充失败** —— 用户要的是密码能填进去。
-                runCatching { AutofillDatasets.header(this@VaultixAutofillService, count)?.let { b.setHeader(it) } }
+                attachBrandHeader(b, count)
                 b.build() to count
             } else {
                 null to 0
@@ -422,6 +423,17 @@ class VaultixAutofillService : AutofillService() {
                 saveInfo = saveInfo,
             )
         }
+    }
+
+    /**
+     * 给响应挂品牌头（`FillResponse.Builder.setHeader` 仅 API 28+）。
+     *
+     * 抽成独立函数而不是在 `buildResponse` 里多套一层 `if`：后者会把主函数的
+     * 圈复杂度顶过 detekt 阈值；头本身是锦上添花，失败吞掉也不能影响整次填充。
+     */
+    private fun attachBrandHeader(builder: FillResponse.Builder, count: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        runCatching { AutofillDatasets.header(this, count)?.let { builder.setHeader(it) } }
     }
 
     /**

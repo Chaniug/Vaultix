@@ -11,6 +11,7 @@ import io.vaultix.data.kdbx.KdbxFileSource
 import io.vaultix.data.kdbx.KdbxFileStat
 import io.vaultix.database.dao.VaultDao
 import io.vaultix.database.entity.VaultEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -45,6 +46,7 @@ import org.junit.Test
  * ⇒ 配了 [两边都没变_才把远端当前版本记为基线] 作为反证：
  * 同一套装置下，该推进的时候**确实**推进到了 T1。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class KdbxSyncOrchestratorTest {
 
     @Test

@@ -151,8 +151,7 @@ class LegacyQuickUnlockCleanupTest {
             stored.filter { it.startsWith(prefix) }
         }
         every { credentials.remove(any()) } answers { call ->
-            stored.remove(call.invocation.args.first() as String)
-            Unit
+            stored -= call.invocation.args.first() as String
         }
         withPreferenceKeys(emptySet())
 

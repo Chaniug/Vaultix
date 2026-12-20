@@ -316,12 +316,12 @@ open class OneDriveGraphClient(
                 //      原先只写了 ② ③，于是"无基线"直接变成"无条件覆盖同名文件"。
                 //      现在②③之间仍有可能走到③，但调用方（OneDriveKdbxFileSource）
                 //      会补写后读回校验兜底，见该类的 write。
-                if (forceReplace) {
-                    Unit
-                } else if (failIfExists) {
-                    header("If-None-Match", "*")
-                } else if (!expectedETag.isNullOrBlank()) {
-                    header("If-Match", expectedETag)
+                if (!forceReplace) {
+                    if (failIfExists) {
+                        header("If-None-Match", "*")
+                    } else if (!expectedETag.isNullOrBlank()) {
+                        header("If-Match", expectedETag)
+                    }
                 }
             }
             .build()

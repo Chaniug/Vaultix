@@ -102,7 +102,6 @@ class FolderRepositoryImplTest {
             kdbxItemWrites = kdbxItemWrites,
             apiFactory = apiFactory,
             crypto = crypto,
-            cryptoDispatcher = Dispatchers.Default,
         )
     }
 

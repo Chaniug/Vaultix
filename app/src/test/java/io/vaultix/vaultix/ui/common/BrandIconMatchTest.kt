@@ -56,6 +56,51 @@ class BrandIconMatchTest {
     }
 
     @Test
+    fun `新增的国内大站别名与精确命中`() {
+        // 2026-12-19 扩充到 408 个后补的：域名与图标名对不上的走别名，
+        // 对得上的走精确命中（qq.com → 新加的 qq）。
+        assertSlug("qq.com", "qq")
+        assertSlug("docs.qq.com", "qq")
+        assertSlug("music.163.com", "neteasecloudmusic")
+        assertSlug("163.com", "neteasecloudmusic")
+        assertSlug("126.com", "neteasecloudmusic")
+        assertSlug("dianping.com", "dazhongdianping")
+        assertSlug("weibo.com", "sinaweibo")
+        assertSlug("weibo.cn", "sinaweibo")
+        assertSlug("alibaba.com", "alibabadotcom")
+        assertSlug("xiaohongshu.com", "xiaohongshu")
+        assertSlug("juejin.cn", "juejin")
+        assertSlug("v2ex.com", "v2ex")
+        assertSlug("gitee.com", "gitee")
+        assertSlug("csdn.net", "csdn")
+        assertSlug("douban.com", "douban")
+        assertSlug("meituan.com", "meituan")
+        assertSlug("github.com", "github")
+        assertSlug("gist.github.com", "github")
+    }
+
+    @Test
+    fun `新增别名的反例不许抢走更精确的子域`() {
+        // `weixin.qq.com` 的标签是 weixin → wechat；`qq.com` 本身是 qq，两者不能串。
+        assertSlug("weixin.qq.com", "wechat")
+        assertSlug("work.weixin.qq.com", "wechat")
+        // 网易云音乐的子域仍归主域标签。
+        assertSlug("music.163.com", "neteasecloudmusic")
+        // 未知的 163 系子域不能因为别名表有 163 就张冠李戴。
+        assertSlug("mail.126.com", "neteasecloudmusic")
+    }
+
+    @Test
+    fun `新增的 AI 与开发工具品牌可命中`() {
+        assertSlug("deepseek.com", "deepseek")
+        assertSlug("kimi.com", "kimi")
+        assertSlug("qwen.ai", "qwen")
+        assertSlug("cursor.com", "cursor")
+        assertSlug("claude.ai", "claude")
+        assertSlug("open.spotify.com", "spotify")
+    }
+
+    @Test
     fun `前缀匹配救回带后缀的品牌域名`() {
         assertSlug("login.microsoftonline.com", "microsoft")
     }
@@ -123,7 +168,7 @@ class BrandIconMatchTest {
     }
 
     private companion object {
-        /** 当前是 229 个；留出余量，只拦"大面积丢失"。 */
-        const val MIN_EXPECTED_ICONS = 200
+        /** 当前是 408 个；留出余量，只拦"大面积丢失"。 */
+        const val MIN_EXPECTED_ICONS = 380
     }
 }

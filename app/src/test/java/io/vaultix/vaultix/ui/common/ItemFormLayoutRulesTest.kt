@@ -109,25 +109,74 @@ class ItemFormLayoutRulesTest {
     }
 
     @Test
-    fun `归属条筹码等宽铺满一行_不再横向滚动被推出屏幕`() {
+    fun `归属条分格等宽铺满一行_不再横向滚动被推出屏幕`() {
         // 2026-12-19 21:05 实机反馈「选取文件夹的按钮比较靠右，视觉效果不太好吧」：
         // 三枚贴合内容宽 + 横向滚动的筹码，第三枚会被另两枚挤出屏幕右沿。
-        // ⇒ 改用 weight(1f) 等宽铺满（OwnerChipRow），且不得再用 horizontalScroll。
+        // ⇒ 改用 weight(1f) 等宽铺满（OwnerTileRow），且不得再用 horizontalScroll。
         assertTrue(
-            "归属条必须用等宽铺满一行的 OwnerChipRow",
-            ownerBar.contains("private fun OwnerChipRow("),
+            "归属条必须用等宽铺满一行的 OwnerTileRow",
+            ownerBar.contains("private fun OwnerTileRow("),
         )
         assertTrue(
-            "徽章必须 weight(1f) 等宽",
+            "分格必须 weight(1f) 等宽",
             ownerBar.contains("modifier = Modifier.weight(1f)"),
         )
         assertTrue(
-            "不得再用横向滚动把第三枚推出屏幕",
+            "不得再用横向滚动把第三格推出屏幕",
             !ownerBar.contains("horizontalScroll(") && !ownerBar.contains("rememberScrollState("),
         )
         assertTrue(
-            "不得再有单枚宽度上限（等宽后无意义）",
+            "不得再有单格宽度上限（等宽后无意义）",
             !ownerBar.contains("OWNER_CHIP_MAX_WIDTH"),
+        )
+    }
+
+    @Test
+    fun `归属条每格是说明加值_值不再被 AssistChip 的图标挤成两个字`() {
+        // 2026-12-20 实机反馈：三枚 AssistChip 被截成「val…」「无…」「条码/二维码被遮住」。
+        // ⇒ 自绘分格：第一行「图标 + 字段名 + ▾」，第二行独占整格宽度的当前值。
+        assertTrue(
+            "归属条不得退回 AssistChip（chrome 占掉 ~76dp 只剩两个字）",
+            !ownerBar.contains("AssistChip("),
+        )
+        assertTrue(
+            "每格必须有字段名（caption）说明这一格是什么",
+            ownerBar.contains("caption = stringResource(R.string.item_field_type)") &&
+                ownerBar.contains("caption = stringResource(R.string.save_target_label)") &&
+                ownerBar.contains("caption = stringResource(R.string.item_folder)"),
+        )
+        assertTrue(
+            "当前值必须走 maxLines=1 + Ellipsis，不得 Clip 硬裁",
+            ownerBar.contains("overflow = TextOverflow.Ellipsis"),
+        )
+        assertTrue(
+            "类型格必须取该类型的语义配色",
+            ownerBar.contains("paletteFor(type)"),
+        )
+    }
+
+    @Test
+    fun `名称占位用浅色_不再像已经填好的值`() {
+        // 2026-12-20 实机反馈「名称这里的提示字体颜色太深了，感觉像已经填写好的」：
+        // 占位改走 outline（浅色 3.77:1 / 深色 5.8:1，24sp 大号文本过 AA），不用 onSurfaceVariant。
+        assertTrue(
+            "名称占位必须用 outline",
+            form.contains("color = MaterialTheme.colorScheme.outline"),
+        )
+    }
+
+    @Test
+    fun `类型弹层每类一色且文字不再被裁切`() {
+        // 2026-12-20 实机反馈：类型弹层全是同一灰底 + 长名称被遮住；
+        // 用户问「每种类型是否考虑用不同颜色来显示类型的多样呢」。
+        assertTrue(
+            "类型卡片必须取各自的类型配色",
+            typeSheet.contains("val palette = paletteFor(choice)"),
+        )
+        assertTrue(
+            "类型卡片文字必须允许换行/省略号，不得默认 Clip",
+            typeSheet.contains("overflow = TextOverflow.Ellipsis") &&
+                !typeSheet.contains("maxLines = 1,"),
         )
     }
 

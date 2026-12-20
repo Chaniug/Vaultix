@@ -66,10 +66,12 @@ class VaultExportRepositoryImpl @Inject constructor(
 
     override suspend fun exportEncryptedJson(vaultId: String, exportPassword: String): String {
         if (!isUnlocked(vaultId)) throw VaultNotUnlockedException(vaultId)
+        // 先取当前快照，再进 cryptoDispatcher：folders 是冷流、解密要占用读侧调度器，
+        // 若放在 withContext(cryptoDispatcher) 内会「占着 1 槽又等读解密」，
+        // 第 2 槽被其他长任务占住时互相等待（见 SESSION-2026-12-20-part2 §6.4）。
+        val items = itemRepository.observeItems(vaultId).first()
+        val folders = folderRepository.observeFolders(vaultId).first()
         return withContext(cryptoDispatcher) {
-            // 取当前快照（first() 拿一次已解密列表即可，导出是一次性批处理）。
-            val items = itemRepository.observeItems(vaultId).first()
-            val folders = folderRepository.observeFolders(vaultId).first()
             facade.export(folders = folders, items = items, exportPassword = exportPassword)
         }
     }

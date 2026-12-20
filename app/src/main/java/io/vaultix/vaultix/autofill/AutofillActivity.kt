@@ -479,13 +479,18 @@ class AutofillActivity : FragmentActivity() {
                 // ⚠️ CP 流程**没有暂存可回灌**（暂存只由 onFillRequest 写入）：直接收工，
                 // 系统会重新取一次候选；这里若去 deliverPendingFill() 拿到 null 后 finish，
                 // 行为上与直接 finish 等价，但会把「无暂存」伪装成「回灌失败」，日志难读。
-                BiometricUnlockOutcome.Ready ->
-                    withContext(Dispatchers.Main) {
-                        // ⚠️ CP 流程**必须回 `RESULT_OK`，不能只 finish** ——
-                        //    否则面板把这次解锁动作当成"没完成"并**不停重发**
-                        //    PendingIntent。实证见 [finishCredentialFlowUnlocked]。
-                        if (credentialFlow) finishCredentialFlowUnlocked() else deliverPendingFill()
+                BiometricUnlockOutcome.Ready -> {
+                    // ⚠️ CP 流程**必须回 `RESULT_OK`，不能只 finish** ——
+                    //    否则面板把这次解锁动作当成"没完成"并**不停重发**
+                    //    PendingIntent。实证见 [finishCredentialFlowUnlocked]。
+                    // P0-1：只有 CP 收尾是 Main 专属；普通路回填留在当前 IO 协程，
+                    //       重活不进 Main（setResult 由 deliverPendingFill 自己切回）。
+                    if (credentialFlow) {
+                        withContext(Dispatchers.Main) { finishCredentialFlowUnlocked() }
+                    } else {
+                        deliverPendingFill()
                     }
+                }
 
                 is BiometricUnlockOutcome.Prompt -> withContext(Dispatchers.Main) {
                     BiometricPrompter(this@AutofillActivity).authenticate(
@@ -651,11 +656,14 @@ class AutofillActivity : FragmentActivity() {
             // 于是「指纹过了却要干等三秒」——而且系统 autofill 框架在等我们交响应，
             // 连宿主 QQ 的输入交互都被拖住（用户实测反馈）。
             val result = unlockAll(pending.copy(rest = emptyList()), cipher)
-            withContext(Dispatchers.Main) {
-                when {
-                    // CP 流程无暂存可回灌：解锁**成功**就回 RESULT_OK 收工
-                    // （见 finishCredentialFlowUnlocked 的 KDoc —— 少了它面板会死循环）。
-                    credentialFlow && result.first is RoomUnlockOutcome.Opened -> {
+            // ★ P0-1：Main 块只留真正的 UI/框架收尾（PendingIntentHandler / setResult）。
+            //   普通 autofill 路的 deliverPendingFill 留在当前 IO 协程：回填里的
+            //   DB/DataStore 读取与图标解码全在后台，setResult 那一步由它自己切回 Main。
+            when {
+                // CP 流程无暂存可回灌：解锁**成功**就回 RESULT_OK 收工
+                // （见 finishCredentialFlowUnlocked 的 KDoc —— 少了它面板会死循环）。
+                credentialFlow && result.first is RoomUnlockOutcome.Opened -> {
+                    withContext(Dispatchers.Main) {
                         // ★ 标记「本流程内刚完成过设备验证」。
                         //
                         // 为什么在这里、只在这里：用户刚为**完成 CP 认证动作**做过一次
@@ -672,35 +680,40 @@ class AutofillActivity : FragmentActivity() {
                         //
                         // ⚠️ 绝不由「库已解锁」这类**状态**反推（决策文档 §3 I2）：
                         // 解锁可能来自主密码、可能发生在很久以前。
-                        CredentialProviderRequestManager.markUserPreVerified()
-                        AutofillLogger.d("CP unlock → 标记 UV 已完成（供候选断言复用）")
+                        // CredentialProviderRequestManager 仅 API 34+ 存在；低版本不走 CP 流程，
+                        // 这里显式门控（也满足 lint NewApi，不依赖上游调用链保证）。
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            CredentialProviderRequestManager.markUserPreVerified()
+                            AutofillLogger.d("CP unlock → 标记 UV 已完成（供候选断言复用）")
+                        }
                         // ★ 其余库同样改后台补开（2026-09-29）：CP 流程的收尾要重建候选，
                         //   其余库未开会让候选缺项 —— 但不能为它挡住 RESULT_OK 的回执
                         //   （面板在等，见 finishCredentialFlowUnlocked 的 KDoc）。
                         openRemainingInBackground(pending, result.lockOpened)
                         finishCredentialFlowUnlocked()
                     }
+                }
 
-                    // 认证过了但解封失败（KEK 失效 / 主密码被改过）：**不能谎报成功**，
-                    // 保持默认的 CANCELED 让用户重试或改走主密码。
-                    credentialFlow -> {
-                        AutofillLogger.d(
-                            "CP 解封未成功（first=${result.first::class.simpleName}）→ 不回 OK，也不标记 UV",
-                        )
-                        finish()
-                    }
+                // 认证过了但解封失败（KEK 失效 / 主密码被改过）：**不能谎报成功**，
+                // 保持默认的 CANCELED 让用户重试或改走主密码。
+                credentialFlow -> {
+                    AutofillLogger.d(
+                        "CP 解封未成功（first=${result.first::class.simpleName}）→ 不回 OK，也不标记 UV",
+                    )
+                    withContext(Dispatchers.Main) { finish() }
+                }
 
-                    else -> {
-                        AutofillLogger.d(
-                            "unlockAllAndFinish: 解封结果 first=${result.first::class.simpleName} " +
-                                "opened=${result.restOpened} failed=${result.restFailed}",
-                        )
-                        // ★ 交付**先于**补开其余库（2026-09-29）：`deliverPendingFill()` 是
-                        //   用户等的那一步（条目出现在输入框下方），必须第一优先；其余库
-                        //   在交付完成后再异步补开（`openRemainingInBackground`）。
-                        deliverPendingFill()
-                        openRemainingInBackground(pending, result.lockOpened)
-                    }
+                else -> {
+                    AutofillLogger.d(
+                        "unlockAllAndFinish: 解封结果 first=${result.first::class.simpleName} " +
+                            "opened=${result.restOpened} failed=${result.restFailed}",
+                    )
+                    // ★ 交付**先于**补开其余库（2026-09-29）：`deliverPendingFill()` 是
+                    //   用户等的那一步（条目出现在输入框下方），必须第一优先；其余库
+                    //   在交付完成后再异步补开（`openRemainingInBackground`）。
+                    //   P0-1：回填重活留在当前 IO 协程，不再被外层 Main 块包住。
+                    deliverPendingFill()
+                    openRemainingInBackground(pending, result.lockOpened)
                 }
             }
         }
@@ -896,33 +909,50 @@ class AutofillActivity : FragmentActivity() {
     private suspend fun buildPendingResponse(
         parsed: io.vaultix.vaultix.autofill.model.ParsedStructure,
     ): android.service.autofill.FillResponse? {
-        val unlocked = vaultRepository.observeUnlockedVaultIds().first()
-        AutofillLogger.d("buildPendingResponse: unlocked=${unlocked.size}")
-        if (unlocked.isEmpty()) return null
-        val sources = candidates.singleActiveVault(unlocked)
-        val vault = candidates.collectCandidates(sources)
-        val webDomain = candidates.webDomainOf(parsed)
-        val matched = candidates.matchLogins(vault.credentials, parsed, webDomain)
-        val plan = FillPlanner.plan(
-            context = AutofillCredentialMapper.toFillContext(parsed, webDomain),
-            matchedLogins = matched,
-            cards = vault.cards,
-            identities = vault.identities,
-            totpProvider = AutofillDatasetFactory::totpCode,
-            serverOrigin = vault.serverOrigin,
-        )
-        val copyTotp = runCatching { prefs.autoCopyTotp.first() }.getOrDefault(true)
-        val builder = android.service.autofill.FillResponse.Builder()
-        var added = 0
-        // 上限保护同服务端：FillResponse 经 Binder 传输有大小限制。
-        for (suggestion in plan.suggestions.take(maxUnlockDatasets)) {
-            val dataset = AutofillDatasetFactory
-                .datasetFor(this, parsed, suggestion, copyTotp, totpTickets) ?: continue
-            builder.addDataset(dataset)
-            added++
+        // ★ P0-1/P0-2：DB / DataStore 读取、候选匹配、图标磁盘解码全部在 IO 完成
+        //   （对齐 Service 的 prepareIcon 契约）；Main 只做 AutofillValue.forText /
+        //   Dataset.Builder 的纯对象组装，零磁盘 I/O。
+        val (suggestions, copyTotp, icons) = withContext(Dispatchers.IO) {
+            val unlocked = vaultRepository.observeUnlockedVaultIds().first()
+            AutofillLogger.d("buildPendingResponse: unlocked=${unlocked.size}")
+            if (unlocked.isEmpty()) return@withContext null
+            val sources = candidates.singleActiveVault(unlocked)
+            val vault = candidates.collectCandidates(sources)
+            val webDomain = candidates.webDomainOf(parsed)
+            val matched = candidates.matchLogins(vault.credentials, parsed, webDomain)
+            val plan = FillPlanner.plan(
+                context = AutofillCredentialMapper.toFillContext(parsed, webDomain),
+                matchedLogins = matched,
+                cards = vault.cards,
+                identities = vault.identities,
+                totpProvider = AutofillDatasetFactory::totpCode,
+                serverOrigin = vault.serverOrigin,
+            )
+            val copyTotp = runCatching { prefs.autoCopyTotp.first() }.getOrDefault(true)
+            // 上限保护同服务端：FillResponse 经 Binder 传输有大小限制。
+            val suggestions = plan.suggestions.take(maxUnlockDatasets)
+            val icons = suggestions.map { AutofillDatasetFactory.prepareIcon(this@AutofillActivity, it) }
+            Triple(suggestions, copyTotp, icons)
+        } ?: return null
+
+        return withContext(Dispatchers.Main) {
+            val builder = android.service.autofill.FillResponse.Builder()
+            var added = 0
+            suggestions.forEachIndexed { index, suggestion ->
+                val dataset = AutofillDatasetFactory.datasetFor(
+                    context = this@AutofillActivity,
+                    parsed = parsed,
+                    suggestion = suggestion,
+                    copyTotpEnabled = copyTotp,
+                    totpTickets = totpTickets,
+                    icon = icons[index],
+                ) ?: return@forEachIndexed
+                builder.addDataset(dataset)
+                added++
+            }
+            AutofillLogger.d("buildPendingResponse: datasets=$added")
+            if (added > 0) builder.build() else null
         }
-        AutofillLogger.d("buildPendingResponse: datasets=$added")
-        return if (added > 0) builder.build() else null
     }
 
     /** 「解锁即回填」一次最多列出的条目数（Binder 传输上限保护，同服务端）。 */

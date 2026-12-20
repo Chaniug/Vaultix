@@ -127,7 +127,7 @@ fun confirmedAfterAccepted(
     chunkStart: Long,
     chunkEndExclusive: Long,
 ): Long {
-    val raw = ranges?.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.orEmpty()
+    val raw = ranges?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }.orEmpty()
     if (raw.isEmpty()) return chunkEndExclusive
     val start = parseRangeStart(raw.first()) ?: return chunkEndExclusive
     // 2xx 但服务端说缺口就在这一片的起点 ⇒ 它其实没收下这片。

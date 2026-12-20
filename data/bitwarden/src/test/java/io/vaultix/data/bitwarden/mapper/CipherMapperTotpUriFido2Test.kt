@@ -110,16 +110,16 @@ class CipherMapperTotpUriFido2Test {
         assertEquals(1, request.type)
         assertEquals(
             "https://x.com",
-            crypto.decryptToString(request.login!!.uris!!.single().uri!!, accountKey),
+            crypto.decryptToString(request.login!!.uris.single().uri!!, accountKey),
         )
-        assertEquals(3, request.login!!.uris!!.single().match) // Exact = 3
+        assertEquals(3, request.login.uris.single().match) // Exact = 3
         assertEquals(
             "JBSWY3DPEHPK3PXP",
-            crypto.decryptToString(request.login!!.totp!!, accountKey),
+            crypto.decryptToString(request.login.totp!!, accountKey),
         )
         // 通行密钥随登录条目写回：credentialId / rpId / rpName / keyAlgorithm / counter 均加密落地
-        assertEquals(1, request.login!!.fido2Credentials.size)
-        val written = request.login!!.fido2Credentials[0]
+        assertEquals(1, request.login.fido2Credentials.size)
+        val written = request.login.fido2Credentials[0]
         assertEquals("new-cid", crypto.decryptToString(written.credentialId!!, accountKey))
         assertEquals("x.com", crypto.decryptToString(written.rpId!!, accountKey))
         assertEquals("X Corp", crypto.decryptToString(written.rpName!!, accountKey))
@@ -367,7 +367,7 @@ class CipherMapperTotpUriFido2Test {
         assertEquals(listOf(damaged), request.login!!.fido2Credentials)
         assertEquals(
             "KEY-X",
-            crypto.decryptToString(request.login!!.fido2Credentials.single().keyValue!!, accountKey),
+            crypto.decryptToString(request.login.fido2Credentials.single().keyValue!!, accountKey),
         )
     }
 
@@ -423,7 +423,7 @@ class CipherMapperTotpUriFido2Test {
         val request = mapper.toUpdateRequest(updatedItem, stored, accountKey)
 
         assertEquals(2, request.login!!.fido2Credentials.size)
-        val ids = request.login!!.fido2Credentials.map {
+        val ids = request.login.fido2Credentials.map {
             crypto.decryptToString(it.credentialId!!, accountKey)
         }
         assertEquals(listOf("existing-cid", "added-cid"), ids)

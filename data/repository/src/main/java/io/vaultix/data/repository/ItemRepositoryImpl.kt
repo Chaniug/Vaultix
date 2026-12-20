@@ -1,8 +1,8 @@
 package io.vaultix.data.repository
 
-import io.vaultix.crypto.di.CryptoDispatcher
 import io.vaultix.common.TrashCleanupPolicy
 import io.vaultix.common.logging.VaultixLog
+import io.vaultix.crypto.SymmetricCryptoKey
 import io.vaultix.data.bitwarden.attachment.BitwardenAttachmentUploader
 import io.vaultix.data.bitwarden.di.BitwardenApiFactory
 import io.vaultix.data.bitwarden.mapper.CipherMapper
@@ -25,9 +25,9 @@ import io.vaultix.model.VaultFido2Credential
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultKind
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,8 +51,9 @@ import javax.inject.Singleton
  * 条目读写实现。
  *
  * 读取链路：Room 密文快照（CipherDto JSON，EncString 字段）→ 会话密钥 → 明文
- * [VaultItem]。解密在注入的 crypto 调度器上执行（Docs/10：加解密切 Default 类，
- * 统一走 core:crypto 的 @CryptoDispatcher，避免硬编码），只在解锁会话内进行；
+ * [VaultItem]。读侧解码跑在**不限并发的 `Dispatchers.Default`**（与 [kdbxItems] /
+ * [kdbxTrash] 同款）：@CryptoDispatcher 只有 2 槽且被 KDF / 批量导出转换占用，
+ * 读解密挂上去会被排队数秒（见 `.ai/SESSION-2026-12-20-part2.md` §6）。只在解锁会话内进行；
  * 损坏条目跳过，不拖垮整个列表。
  *
  * 写入链路：
@@ -61,6 +62,7 @@ import javax.inject.Singleton
  * - 更新：沿用原 id 覆盖密文行 → UPDATE 入队 → 轻量推送（PUT /ciphers/{id}）；
  * - 软删除：本地行标记 deletedDate（列表立即隐藏）→ SOFT_DELETE 入队 → 轻量推送。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class ItemRepositoryImpl @Inject constructor(
     private val vaultDao: VaultDao,
@@ -101,7 +103,6 @@ class ItemRepositoryImpl @Inject constructor(
     private val attachmentUploader: BitwardenAttachmentUploader,
     /** 删除走专用端点；与上传共用的按库 API 工厂。 */
     private val apiFactory: BitwardenApiFactory,
-    @CryptoDispatcher private val cryptoDispatcher: CoroutineDispatcher,
 ) : ItemRepository {
 
     // ---- 解密结果缓存（2026-09-29，对齐 Bitwarden decryptCipherListResultStateFlow）----
@@ -239,7 +240,8 @@ class ItemRepositoryImpl @Inject constructor(
                         .map { (rows, isUnlocked) ->
                             if (!isUnlocked) emptyList() else decodeTrashRows(vaultId, rows)
                         }
-                        .flowOn(cryptoDispatcher)
+                        // 读侧解码不与该 2 槽的 KDF / 批量加解密互相排队（见 [observeState]）。
+                        .flowOn(Dispatchers.Default)
                 }
             }
 
@@ -607,7 +609,7 @@ class ItemRepositoryImpl @Inject constructor(
         require(sessions.isUnlocked(vaultId)) { "库未解锁，无法上传附件：$vaultId" }
         val row = vaultDao.get(vaultId) ?: error("库不存在：$vaultId")
         val server = row.origin
-            ?.takeIf { VaultKind.fromName(row.kind) == VaultKind.BITWARDEN }
+            .takeIf { VaultKind.fromName(row.kind) == VaultKind.BITWARDEN }
             ?: error("只有 Bitwarden 库支持上传附件")
         val existing = cipherDao.get(itemId) ?: error("条目不存在：$itemId")
         val dto = runCatching { json.decodeFromString<CipherDto>(existing.encryptedPayload) }
@@ -646,7 +648,7 @@ class ItemRepositoryImpl @Inject constructor(
         require(sessions.isUnlocked(vaultId)) { "库未解锁，无法删除附件：$vaultId" }
         val row = vaultDao.get(vaultId) ?: error("库不存在：$vaultId")
         val server = row.origin
-            ?.takeIf { VaultKind.fromName(row.kind) == VaultKind.BITWARDEN }
+            .takeIf { VaultKind.fromName(row.kind) == VaultKind.BITWARDEN }
             ?: error("只有 Bitwarden 库支持删除附件")
         val response = apiFactory.vault(server).deleteAttachment(itemId, attachmentId)
         // 404 = 服务端已不存在，视同成功（与 bastion 参考一致）。
@@ -684,15 +686,73 @@ class ItemRepositoryImpl @Inject constructor(
 
     // ---- 内部 ----
 
-    /** Room 密文行流 + 解锁状态 → 已解密明文列表流（在注入的 crypto 调度器上解码）。 */
-    private fun observeState(vaultId: String, source: Flow<List<CipherEntity>>): Flow<List<VaultItem>> =
-        combine(source, sessions.unlockedIds) { rows, unlocked ->
+    /** Room 密文行流 + 解锁状态 → 已解密明文列表流（在 `Dispatchers.Default` 上增量解码）。 */
+    private fun observeState(vaultId: String, source: Flow<List<CipherEntity>>): Flow<List<VaultItem>> {
+        // ⚠️ 与这条流同生共死（单收集器串行访问，用普通 Map 即可）：行密文没变就复用
+        //    已解密的 VaultItem 实例，避免每次 Room 失效都把整库重跑一遍 JSON 解析 +
+        //    逐字段 AES 解密。写入 / 同步 / 软删只重解真正变化的行；复用的同一个实例
+        //    也让 Compose 跳过未变行（不需要额外的稳定性标注）。
+        //    锁库（!isUnlocked）、空库、换密钥时都必须清空缓存，明文不留存。
+        val cache = DecodedRowsCache()
+        return combine(source, sessions.unlockedIds) { rows, unlocked ->
             rows to (vaultId in unlocked)
         }
             .map { (rows, isUnlocked) ->
-                if (!isUnlocked) emptyList() else decodeAll(vaultId, rows)
+                if (!isUnlocked) {
+                    cache.clear()
+                    emptyList()
+                } else {
+                    decodeAll(vaultId, rows, cache)
+                }
             }
-            .flowOn(cryptoDispatcher)
+            // 纯 AES 解密不该挂 @CryptoDispatcher（limitedParallelism(2)）：那只为限 Argon2id
+            // 内存峰值；导出 / 转换的秒级任务占槽时，列表刷新与自动填充解密会被排在其后。
+            .flowOn(Dispatchers.Default)
+    }
+
+    /**
+     * [observeState] 的增量解码缓存：行 id → (密文快照, 解密结果 / null = 坏行)。
+     *
+     * - 只由单条流的单个收集器串行访问，不需要并发容器；
+     * - [key] 用引用比较：换密钥（重新解锁注册了新密钥实例）时整表作废；
+     * - 每次解码按当前行 id 裁剪，已删 / 入回收站 / 清库的行不再占着明文。
+     */
+    private class DecodedRowsCache {
+        private val entries = HashMap<String, CachedRow>()
+        private var key: SymmetricCryptoKey? = null
+
+        fun clear() {
+            entries.clear()
+            key = null
+        }
+
+        fun decode(
+            rows: List<CipherEntity>,
+            key: SymmetricCryptoKey,
+            decode: (CipherEntity) -> VaultItem?,
+        ): List<VaultItem> {
+            if (this.key !== key) {
+                entries.clear()
+                this.key = key
+            }
+            val out = ArrayList<VaultItem>(rows.size)
+            val liveIds = HashSet<String>(rows.size)
+            for (row in rows) {
+                liveIds += row.id
+                val cached = entries[row.id]
+                val item = if (cached != null && cached.payload == row.encryptedPayload) {
+                    cached.item
+                } else {
+                    decode(row).also { entries[row.id] = CachedRow(row.encryptedPayload, it) }
+                }
+                if (item != null) out += item
+            }
+            entries.keys.retainAll(liveIds)
+            return out
+        }
+
+        private class CachedRow(val payload: String, val item: VaultItem?)
+    }
 
     /**
      * 解密当前快照。
@@ -716,11 +776,22 @@ class ItemRepositoryImpl @Inject constructor(
      *    否则一个正常空库会变成"反复要求解锁"。
      * ⚠️ 只有**全部**失败才作废：个别行损坏（编码不兼容等）不该把整个会话打掉。
      */
-    private suspend fun decodeAll(vaultId: String, rows: List<CipherEntity>): List<VaultItem> {
-        val key = sessions.keyOf(vaultId) ?: return emptyList()
-        // 真·空库：直接返回（见上，不能落到下面的"全部失败"判据里）。
-        if (rows.isEmpty()) return emptyList()
-        val decoded = rows.mapNotNull { row ->
+    private suspend fun decodeAll(
+        vaultId: String,
+        rows: List<CipherEntity>,
+        cache: DecodedRowsCache,
+    ): List<VaultItem> {
+        val key = sessions.keyOf(vaultId)
+        if (key == null) {
+            cache.clear()
+            return emptyList()
+        }
+        // 真·空库：直接返回（见上，不能落到下面的"全部失败"判据里）；同时清空缓存。
+        if (rows.isEmpty()) {
+            cache.clear()
+            return emptyList()
+        }
+        val decoded = cache.decode(rows, key) { row ->
             runCatching { json.decodeFromString<CipherDto>(row.encryptedPayload) }
                 .getOrNull()
                 ?.let { dto -> mapper.toDomain(dto, key) }

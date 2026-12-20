@@ -27,7 +27,7 @@ class WebDavCredentialStoreTest {
         mockk<SecureCredentialStore>().apply {
             every { putString(any(), any()) } answers { backing[firstArg()] = secondArg() }
             every { getString(any()) } answers { backing[firstArg()] }
-            every { remove(any()) } answers { backing.remove(firstArg()); Unit }
+            every { remove(any()) } answers { backing -= firstArg<String>() }
         },
     )
 

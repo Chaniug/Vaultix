@@ -95,7 +95,7 @@ class ItemsMoreMenuGroupingTest {
     private val moreMenu: String by lazy { bodyOf("ItemsMoreMenu") }
     private val group: String by lazy { bodyOf("MenuGroup") }
     private val navItems: String by lazy { bodyOf("MenuNavItems") }
-    /** 2026-12-15：底部两图标行升级为三连一体操作条（同步 / 切换库 / 锁定）。 */
+    /** 2026-12-15：底部两图标行升级为三连操作条（同步 / 切换库 / 锁定）；12-20 换样式。 */
     private val actionBar: String by lazy { bodyOf("MenuActionBar") }
     private val vaultHeader: String by lazy { bodyOf("MenuVaultHeader") }
     /** 状态灯配色函数体（common 层）。 */
@@ -207,6 +207,85 @@ class ItemsMoreMenuGroupingTest {
         assertTrue(
             "三连条里必须有且只有一格 highlighted = true（切换库的视觉焦点）",
             Regex("""highlighted\s*=\s*true""").findAll(actionBar).count() == 1,
+        )
+        // 2026-12-20 用户反馈「切换密码库的按钮有点不好看」：原灰色胶囊轨道里的
+        // 淡蓝高亮格像 tab 选中态 ⇒ 去掉整条 surfaceContainer 轨道，三格独立直立。
+        assertTrue(
+            "操作条不得再画整条 surfaceContainer 灰色轨道（12-20 被否的形态）",
+            !actionBar.contains("surfaceContainer"),
+        )
+        assertTrue(
+            "三格之间要有 spacedBy 间隙（独立按钮而非一条轨道里的格子）",
+            actionBar.contains("Arrangement.spacedBy("),
+        )
+    }
+
+    @Test
+    fun `切换库主按钮用 primaryContainer 底配 onPrimaryContainer 字色`() {
+        // 2026-12-20：tonal 主按钮口径（M3 FilledTonal）——不再用 primary 在当前底上凑对比度。
+        val cell = bodyOf("MenuActionCell")
+        assertTrue(
+            "高亮格底色必须是 primaryContainer",
+            cell.contains("MaterialTheme.colorScheme.primaryContainer"),
+        )
+        assertTrue(
+            "高亮格图标/文字必须是 onPrimaryContainer",
+            cell.contains("onPrimaryContainer"),
+        )
+    }
+
+    @Test
+    fun `冲突提示条打开三选项对话框而不是走重试`() {
+        // 2026-12-20：用户在条目页也能处理冲突；「重试」解不了冲突，必须走三选项对话框
+        // （两个覆盖方向都会永久丢失一边改动，不允许一键覆盖）。
+        val syncAction = bodyOf("MenuSyncAction")
+        assertTrue(
+            "冲突提示条的动作必须走 onConflictAction",
+            syncAction.contains("onConflictAction"),
+        )
+        assertTrue(
+            "冲突文案必须用 items_sync_conflict_resolve",
+            syncAction.contains("R.string.items_sync_conflict_resolve"),
+        )
+        assertTrue(
+            "冲突动作按钮文案必须是「选择」（action_resolve）",
+            syncAction.contains("R.string.action_resolve"),
+        )
+        assertTrue(
+            "ItemsMoreMenu 必须承载冲突对话框（KdbxConflictDialog）",
+            moreMenu.contains("KdbxConflictDialog("),
+        )
+        assertTrue(
+            "ItemsMoreMenu 必须把选择结果交给 onResolveConflict",
+            moreMenu.contains("onResolveConflict("),
+        )
+        assertTrue(
+            "MenuVaultHeader 调用 MenuSyncAction 时必须传 onConflictAction",
+            vaultHeader.contains("onConflictAction = onConflictAction"),
+        )
+        val syncHost = bodyOf("ItemsSyncNoteHost")
+        assertTrue(
+            "提示条宿主也必须弹 KdbxConflictDialog（横幅上的冲突也能就地处理）",
+            syncHost.contains("KdbxConflictDialog("),
+        )
+    }
+
+    @Test
+    fun `身份带必须显示上次同步相对时间`() {
+        // 2026-12-20：vaults.lastSyncedAt 早已存在，透传到 VaultSummary/VaultCardInfo 后
+        // 在身份带显示「上次同步 2 分钟前」；只在有远端（syncLine != null）时显示。
+        assertTrue(
+            "MenuVaultHeader 必须读 card.lastSyncedAt",
+            vaultHeader.contains("card.lastSyncedAt"),
+        )
+        assertTrue(
+            "MenuVaultHeader 必须用 kdbx_sync_last_synced 文案 + syncAgoLabel",
+            vaultHeader.contains("R.string.kdbx_sync_last_synced") &&
+                vaultHeader.contains("syncAgoLabel("),
+        )
+        assertTrue(
+            "上次同步只在有远端（lineRes != null）时显示",
+            vaultHeader.contains("lineRes != null && card.lastSyncedAt != null"),
         )
     }
 

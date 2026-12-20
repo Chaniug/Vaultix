@@ -8,7 +8,7 @@
  */
 package io.vaultix.common
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,6 +20,7 @@ import org.junit.Test
  * cutoff / 到期判断 / 剩余天数倒计时 / 0 天与脏数据守卫。
  */
 @Suppress("MagicNumber")
+@OptIn(kotlin.time.ExperimentalTime::class)
 class TrashCleanupPolicyTest {
 
     private companion object {

@@ -218,7 +218,8 @@ private fun groupBySite(
             return@forEach
         }
         buckets.getOrPut(key.key) { mutableListOf() }.add(item)
-        titles[key.key] = siteLabel(key.value, key.isApp)
+        // 同一站点 / 应用的多条只翻一次标题（应用标题要查 PackageManager，属于 IPC）。
+        if (key.key !in titles) titles[key.key] = siteLabel(key.value, key.isApp)
     }
     val grouped = buckets.entries
         .filter { it.value.size >= MIN_SITE_GROUP_SIZE }

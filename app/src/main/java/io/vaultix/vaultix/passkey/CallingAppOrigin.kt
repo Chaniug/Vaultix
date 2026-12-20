@@ -43,6 +43,7 @@
  */
 package io.vaultix.vaultix.passkey
 
+import android.os.Build
 import androidx.credentials.provider.CallingAppInfo
 import io.vaultix.common.WebAuthn
 import java.security.MessageDigest
@@ -116,13 +117,16 @@ object CallingAppOrigin {
      * `Signature.toByteArray()`（证书 DER），对齐 Bitwarden `getAppSigningSignatureFingerprint`
      * 与 AndroidX `WebAuthnUtilsApi28.appInfoToOrigin`。
      */
-    private fun signerDigestOrNull(info: CallingAppInfo): ByteArray? = runCatching {
-        val signingInfo = info.signingInfo
-        if (signingInfo.hasMultipleSigners()) return@runCatching null
-        val signers = signingInfo.apkContentsSigners
-        if (signers.isEmpty()) return@runCatching null
-        MessageDigest.getInstance("SHA-256").digest(signers.first().toByteArray())
-    }.getOrNull()
+    private fun signerDigestOrNull(info: CallingAppInfo): ByteArray? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        return runCatching {
+            val signingInfo = info.signingInfo
+            if (signingInfo.hasMultipleSigners()) return@runCatching null
+            val signers = signingInfo.apkContentsSigners
+            if (signers.isEmpty()) return@runCatching null
+            MessageDigest.getInstance("SHA-256").digest(signers.first().toByteArray())
+        }.getOrNull()
+    }
 
     /**
      * 调用方声明的 origin（如 `https://example.com`）；不可得时返回 null。

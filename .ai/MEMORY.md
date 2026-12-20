@@ -56,12 +56,24 @@
   （账号相同 + 站点相容；缺网址时还要标题相同，真源 `passkey/PasskeyLoginMatch.kt`）；
   **匹配 0 条 / ≥2 条一律不写**（不猜、不自动新建），同一 `credentialId` 不重复追加、
   已存在则不调仓储。条目字段一概不动，编辑/删除仍各库独立。
-- **表单首屏只放「要填的东西」（2026-12-19 定稿）**：新建条目的归属（类型 / 库 / 文件夹）
-  是"当前选择的摘要 + 一键更改"，压成名称下方**一行 `AssistChip` 归属条**（44dp），
+- **表单首屏只放「要填的东西」（2026-12-19 定稿；2026-12-20 观感三修）**：新建条目的归属
+  （类型 / 库 / 文件夹）是"当前选择的摘要 + 一键更改"，压成名称下方**一行两行分格归属条**
+  （`OwnerTileRow` / `OwnerTile`，56dp；第一行字段名 + ▾，第二行当前值独占整格宽），
   选项与规则说明全进各自弹层 —— 此前三段带分区标题的表单区占 **353dp**，把密码顶到屏幕外。
+  ⚠️ 2026-12-20：别退回 `AssistChip`（chrome 吃 ~68–76dp，104dp 格里只剩两个字会被截）；
+  类型格 / 类型弹层走 `ItemTypeColors.kt` 的**类别色**（固定 7 色，不跟强调色档位与动态取色变），
+  名称占位用 `outline` 而不是 `onSurfaceVariant`（否则 24sp 大字看着像已填值）。
   判据可核算：顶部让位 + 名称区 + 元信息 ⇒ 字段顶边必须留在可视区内。
   **动新建表单布局前必读**
   [`decisions/新建条目表单-归属条定稿-2026-12-19.md`](./decisions/新建条目表单-归属条定稿-2026-12-19.md)
+- **库菜单（⋮）两段式 + 底部操作条（2026-12-20 换样式）**：`DropdownMenuPopup` 两段
+  `MenuGroup`（身份带淡底 + 动作区白卡）。身份带状态行下显示「上次同步 N 分钟前」
+  （`VaultSummary.lastSyncedAt` 透传 `vaults.lastSyncedAt`，仅网盘 KDBX；不要在本地库上编造）。
+  冲突在条目页就地处理：`MenuSyncAction` / 横幅 `Notice.conflict` → `KdbxConflictDialog`
+  三选项 → `ItemsViewModel.resolveKdbxConflict`；**禁止一键覆盖**（两个方向各自永久丢一边）。
+  底部操作条**不再套 `surfaceContainer` 灰轨道**（12-20 用户否掉的「灰底里淡蓝椭圆像选中态」）：
+  同步 / 锁定为透明幽灵按钮，切换库为 `primaryContainer` + `onPrimaryContainer` 独立 tonal
+  主按钮；等宽同高、单库时中间整格消失。门禁 `ItemsMoreMenuGroupingTest` 钉住。
 
 ## 3. 里程碑
 | 期 | 内容 | 状态 |

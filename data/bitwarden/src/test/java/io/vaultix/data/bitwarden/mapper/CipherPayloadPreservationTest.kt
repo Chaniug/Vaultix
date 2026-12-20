@@ -117,18 +117,18 @@ class CipherPayloadPreservationTest {
         assertEquals(1, request.type)
         assertEquals("新名", crypto.decryptToString(request.name!!, accountKey))
         assertEquals("new@user", crypto.decryptToString(request.login!!.username!!, accountKey))
-        assertEquals("new-pass", crypto.decryptToString(request.login!!.password!!, accountKey))
+        assertEquals("new-pass", crypto.decryptToString(request.login.password!!, accountKey))
         // uri/totp 为用户可编辑段：按表单明文重新加密覆盖（非沿用服务端旧密文）
         assertEquals(
             "https://site.example",
-            crypto.decryptToString(request.login!!.uris!!.single().uri!!, accountKey),
+            crypto.decryptToString(request.login.uris.single().uri!!, accountKey),
         )
-        assertEquals(1, request.login!!.uris!!.single().match) // Host = 1
-        assertEquals("otpauth-secret", crypto.decryptToString(request.login!!.totp!!, accountKey))
+        assertEquals(1, request.login.uris.single().match) // Host = 1
+        assertEquals("otpauth-secret", crypto.decryptToString(request.login.totp!!, accountKey))
         // fido2：命中 stored 的条目**原样沿用服务端密文**（不重加密），密钥材料一字不改。
         // ★ P0 回归：此前是整表按模型重加密，模型里 keyValue 为空即把服务端私钥材料
         // 覆写成 null（官方客户端与其它设备此后同样无法签名，不可逆）。
-        val fido = request.login!!.fido2Credentials!!.single()
+        val fido = request.login.fido2Credentials.single()
         assertEquals("fido-cid", crypto.decryptToString(fido.credentialId!!, accountKey))
         assertEquals("FIDO-KEY-MATERIAL", crypto.decryptToString(fido.keyValue!!, accountKey))
         // 自定义字段按**表单意图**写回并重新加密（UI 原样带回 → 明文往返不变）
@@ -180,7 +180,7 @@ class CipherPayloadPreservationTest {
         assertEquals("白金卡（改名）", crypto.decryptToString(request.name!!, accountKey))
         assertNull(request.login)
         assertEquals("enc:holder", request.card!!.cardholderName)
-        assertEquals("enc:4111", request.card!!.number)
+        assertEquals("enc:4111", request.card.number)
         assertEquals("enc:fn", request.identity!!.firstName)
         assertEquals("enc:pub", request.sshKey!!.publicKey)
         assertEquals(0, request.secureNote!!.type)

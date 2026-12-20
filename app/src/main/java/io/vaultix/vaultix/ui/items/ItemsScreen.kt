@@ -101,6 +101,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -112,7 +113,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
@@ -145,7 +146,12 @@ import io.vaultix.vaultix.ui.common.EntryCardTitleLineHeight
 import io.vaultix.vaultix.ui.common.ItemFormDialog
 import io.vaultix.vaultix.ui.common.PressAndSwipeToDelete
 import io.vaultix.vaultix.ui.common.SelectionActionBar
+import io.vaultix.vaultix.ui.common.KdbxConflictChoice
+import io.vaultix.vaultix.ui.common.KdbxConflictDialog
+import io.vaultix.vaultix.ui.common.SyncAgo
 import io.vaultix.vaultix.ui.common.SyncBadge
+import io.vaultix.vaultix.ui.common.syncAgoLabel
+import io.vaultix.vaultix.ui.common.syncAgoOf
 import io.vaultix.vaultix.ui.common.SyncStatusDot
 import io.vaultix.vaultix.ui.common.SiteIcon
 import io.vaultix.vaultix.ui.common.syncStatusDotColor
@@ -687,11 +693,11 @@ fun ItemsScreen(
                 // 也透不出内容（用户反馈的「上方不能透明、不够沉浸」）。
                 // 同步横幅是列表的**兄弟节点**（不随列表滚动），必须自己让开状态栏高度，
                 // 否则会被顶栏半透明地压住；对应地，它可见时列表只留筛选行高，免得叠出空白。
-                SyncNoteBanner(
+                ItemsSyncNoteHost(
+                    viewModel = viewModel,
                     note = state.syncNote,
                     topPadding = if (searchActive) 0.dp else barPadding,
-                    onDismiss = viewModel::dismissSyncNote,
-                    onRetry = viewModel::retrySync,
+                    vaultName = state.vault?.name.orEmpty(),
                 )
                 ItemsPullToRefresh(
                     syncing = syncing,
@@ -892,6 +898,16 @@ private fun ItemsBody(
     /** 「这个库在哪 · 有多少条」（null = 未知则不画）。见 [ItemsScreen] 里的 `vaultCard`。 */
     vaultCard: VaultCardInfo? = null,
 ) {
+    // ★ 前方预取（2026-12-20）：可见窗口之后一屏的远程站点图标提前 enqueue 进 Coil 内存缓存
+    //   （非品牌站点首次进入视野时「首字母 → 图标」闪烁的根治点，见 SiteIconPrefetch.kt）。
+    //   挂在 ItemsBody（而非 ItemsList）里：ItemsList 的 LazyColumn DSL 里不宜再嵌 LaunchedEffect，
+    //   而这里两样输入（groups、collapsedGroups）都在身边。
+    SiteIconPrefetchEffect(
+        listState = listState,
+        allItems = remember(groups, collapsedGroups) { visibleItemsInOrder(groups, collapsedGroups) },
+        serverOrigin = state.vault?.origin,
+        showIcon = showIcon,
+    )
     if (visibleItems.isEmpty()) {
         // 空态 / 搜不到：同样要让位，否则文案与插画被半透明顶栏压住。
         // ⚠️ 库锁定时**不能**显示「还没有保存的密码」——那是本页最误导人的一句话
@@ -1035,15 +1051,16 @@ private fun rememberGroupedItems(
     groupMode: ItemsGroupMode,
 ): List<ItemsGroup> {
     val context = LocalContext.current
+    val resources = LocalResources.current
     return remember(visibleItems, folders, groupMode) {
         groupItems(
             items = visibleItems,
             folders = folders,
             mode = groupMode,
-            typeLabel = { context.getString(itemTypeLabelRes(it.type)) },
-            unnamedLabel = context.getString(R.string.items_item_unnamed),
-            noFolderLabel = context.getString(R.string.items_group_no_folder),
-            ungroupedLabel = context.getString(R.string.items_group_ungrouped),
+            typeLabel = { resources.getString(itemTypeLabelRes(it.type)) },
+            unnamedLabel = resources.getString(R.string.items_item_unnamed),
+            noFolderLabel = resources.getString(R.string.items_group_no_folder),
+            ungroupedLabel = resources.getString(R.string.items_group_ungrouped),
             // 应用键翻中文走 AppLabel（customFields 别名优先，装了再 PackageManager），
             // 翻不出来兜底显示包名本身 —— 与详情页「关联应用」的显示口径一致。
             siteLabel = { key, isApp ->
@@ -1064,28 +1081,29 @@ private fun SaveEventSnackbar(
     hostState: SnackbarHostState,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(Unit) {
         viewModel.saveEvents.collect { event ->
             val message = when (event) {
                 ItemsViewModel.SaveEvent.SavedSynced ->
-                    context.getString(R.string.item_saved_synced)
+                    resources.getString(R.string.item_saved_synced)
                 ItemsViewModel.SaveEvent.SavedQueued ->
-                    context.getString(R.string.item_saved_queued)
+                    resources.getString(R.string.item_saved_queued)
                 is ItemsViewModel.SaveEvent.Failed ->
                     // ⚠️ 异常没带 message 时在这里兜一句话，**不在 ViewModel 里**：
                     //   "没细节时说什么"是呈现决定。见 SaveEvent.Failed 的 KDoc。
-                    context.getString(
+                    resources.getString(
                         R.string.item_save_failed,
-                        event.message ?: context.getString(R.string.error_unknown_no_detail),
+                        event.message ?: resources.getString(R.string.error_unknown_no_detail),
                     )
                 is ItemsViewModel.SaveEvent.Deleted ->
-                    context.getString(R.string.items_deleted_to_trash, event.title)
+                    resources.getString(R.string.items_deleted_to_trash, event.title)
                 is ItemsViewModel.SaveEvent.SavedToVaults ->
                     multiVaultSavedMessage(context, event.vaultNames)
                 is ItemsViewModel.SaveEvent.PartiallySaved ->
                     multiVaultPartialMessage(context, event.savedVaultNames, event.failed)
                 is ItemsViewModel.SaveEvent.AllFailed ->
-                    context.getString(
+                    resources.getString(
                         R.string.item_save_failed,
                         multiVaultFailureMessage(context, event.failed),
                     )
@@ -1206,6 +1224,7 @@ private fun BoxScope.ItemsTopLayer(
         onOpenTrash = onOpenTrash,
         onOpenFolders = onOpenFolders,
         onRetrySync = viewModel::retrySync,
+        onResolveConflict = viewModel::resolveKdbxConflict,
         onLock = { viewModel.lockNow(onLocked) },
         onSwitchVault = onSwitchVault,
         vaultCard = vaultCard,
@@ -1240,6 +1259,8 @@ private fun BoxScope.ItemsTopBar(
     onOpenTrash: () -> Unit,
     onOpenFolders: () -> Unit,
     onRetrySync: () -> Unit,
+    /** 2026-12-20：冲突时在条目页直接弹三选项对话框并执行选择（不再赶去「密码库」页）。 */
+    onResolveConflict: (KdbxConflictChoice) -> Unit,
     onLock: () -> Unit,
     onSwitchVault: (() -> Unit)?,
     /** 当前库（给 ⋮ 菜单顶部的卡片用）；null = 库未知，卡片不画。 */
@@ -1290,6 +1311,7 @@ private fun BoxScope.ItemsTopBar(
                 onOpenTrash = onOpenTrash,
                 onOpenFolders = onOpenFolders,
                 onRetrySync = onRetrySync,
+                onResolveConflict = onResolveConflict,
                 onLock = onLock,
             )
         },
@@ -1337,9 +1359,13 @@ private fun ItemsMoreMenu(
     onOpenTrash: () -> Unit,
     onOpenFolders: () -> Unit,
     onRetrySync: () -> Unit,
+    /** 2026-12-20：冲突三选项对话框的选择结果。 */
+    onResolveConflict: (KdbxConflictChoice) -> Unit,
     onLock: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // 冲突三选项对话框（2026-12-20）：在条目页就地拍板，不再只能去「密码库」页。
+    var conflictDialogOpen by remember { mutableStateOf(false) }
     // 三组共享一个 interactionSource：M3 分组菜单的"悬停变圆角"是按组算的，
     // 各自 remember 会让鼠标从一组划到另一组时圆角闪一下。触屏无关，平板 / DeX 有关。
     val groupInteraction = remember { MutableInteractionSource() }
@@ -1356,6 +1382,10 @@ private fun ItemsMoreMenu(
                     MenuVaultHeader(
                         card = vaultCard,
                         onSyncAction = onRetrySync,
+                        onConflictAction = {
+                            expanded = false
+                            conflictDialogOpen = true
+                        },
                     )
                 }
                 MenuGroupGap()
@@ -1389,6 +1419,20 @@ private fun ItemsMoreMenu(
                 )
             }
         }
+    }
+    // 冲突对话框放在 DropdownMenuPopup 之外：先收起菜单再弹三选项，避免两层窗口叠着。
+    if (conflictDialogOpen) {
+        KdbxConflictDialog(
+            vaultName = vaultCard?.name.orEmpty(),
+            onChoose = { choice ->
+                conflictDialogOpen = false
+                onResolveConflict(choice)
+            },
+            onDismiss = {
+                conflictDialogOpen = false
+                onResolveConflict(KdbxConflictChoice.DecideLater)
+            },
+        )
     }
 }
 
@@ -1508,6 +1552,7 @@ private fun MenuGroupGap() {
 private fun MenuVaultHeader(
     card: VaultCardInfo,
     onSyncAction: (() -> Unit)?,
+    onConflictAction: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -1582,34 +1627,66 @@ private fun MenuVaultHeader(
                     }
                 }
             }
+            // 2026-12-20：最近一次与云端对齐的时间（`vaults.lastSyncedAt` 透传）。
+            // 只在有远端（`syncLine != null`）且有时间戳时显示；本地库 / Bitwarden /
+            // 从未同步不显示 —— 本地文件没有"另一端"，不给它编一个同步时间。
+            if (lineRes != null && card.lastSyncedAt != null) {
+                syncAgoOf(System.currentTimeMillis(), card.lastSyncedAt)?.let { ago ->
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        text = stringResource(
+                            R.string.kdbx_sync_last_synced,
+                            syncAgoLabel(ago),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
             // 2026-12-15：需要用户动手的同步状态（远端有更新 / 失败 / 冲突）在这里
             // 升级成一条带动作按钮的提示。底下一行文字已说"什么状态"，这里回答"怎么办"。
             if (onSyncAction != null) {
-                MenuSyncAction(card = card, onAction = onSyncAction)
+                MenuSyncAction(
+                    card = card,
+                    onAction = onSyncAction,
+                    onConflictAction = onConflictAction,
+                )
             }
         }
     }
 }
 
 /**
- * 身份带里"需要用户动手"的同步提示（2026-12-15）—— 回答"我该做什么"。
+ * 身份带里"需要用户动手"的同步提示（2026-12-15，2026-12-20 升级冲突动作）——
+ * 回答"我该做什么"。
  *
  * 只认 [SyncBadge] 里三种要动手的状态：远端有更新（拉取）/ 上传失败（重试）/
- * 冲突（去密码库页拍板）。其余（含 `PENDING` 等一会儿就好、Bitwarden 库）不画，
- * 避免菜单里出现一排永远在闪的提示。
+ * 冲突（**就地打开三选项对话框拍板**）。其余（含 `PENDING` 等一会儿就好、Bitwarden 库）
+ * 不画，避免菜单里出现一排永远在闪的提示。
  *
- * ⚠️ 按钮动作统一走 onAction（= ViewModel.retrySync）：它对 REMOTE_CHANGED 会真的
- *   `pull()`、对冲突会给"去密码库页拍板"的提示，不是死键。文案复用现有 banner 串。
+ * ⚠️ 动作分流（2026-12-20）：冲突**不走** `onAction`（= `retrySync`）——
+ *    重试解不了冲突（编排器会再次拒写，只剩一句"去密码库页"）；改为
+ *    `onConflictAction` 打开 [KdbxConflictDialog]，用户在本地/云端两个覆盖方向与
+ *    「稍后」之间选择，由 `ItemsViewModel.resolveKdbxConflict` 执行。
+ *    ⚠️ 不做成"一键覆盖"按钮：两个覆盖方向都会**永久丢弃**一边的改动，必须让用户
+ *    在对话框里看清后果后选（见 `KdbxConflictDialog` 的 KDoc）。
+ *    其余状态仍走 onAction：REMOTE_CHANGED 真 `pull()`、FAILED 重试。
  */
 @Composable
-private fun MenuSyncAction(card: VaultCardInfo, onAction: () -> Unit) {
+private fun MenuSyncAction(
+    card: VaultCardInfo,
+    onAction: () -> Unit,
+    onConflictAction: () -> Unit,
+) {
     val badge = card.syncBadge
     val textRes = when (badge) {
         SyncBadge.REMOTE_CHANGED -> R.string.kdbx_remote_changed_banner
         SyncBadge.FAILED -> R.string.kdbx_upload_failed_banner
-        SyncBadge.CONFLICT -> R.string.items_sync_conflict_go_to_vaults
+        SyncBadge.CONFLICT -> R.string.items_sync_conflict_resolve
         SyncBadge.PENDING, null -> return
     }
+    val isConflict = badge == SyncBadge.CONFLICT
     val color = syncBadgeColor(badge)
     Row(
         modifier = Modifier
@@ -1617,7 +1694,10 @@ private fun MenuSyncAction(card: VaultCardInfo, onAction: () -> Unit) {
             .padding(top = Spacing.sm)
             .clip(VaultixCorner.Panel)
             .background(color.copy(alpha = MENU_SYNC_ACTION_BG_ALPHA))
-            .clickable(role = Role.Button, onClick = onAction)
+            .clickable(
+                role = Role.Button,
+                onClick = if (isConflict) onConflictAction else onAction,
+            )
             .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1630,7 +1710,11 @@ private fun MenuSyncAction(card: VaultCardInfo, onAction: () -> Unit) {
         Spacer(Modifier.width(Spacing.xs))
         Text(
             text = stringResource(
-                if (badge == SyncBadge.REMOTE_CHANGED) R.string.items_sync else R.string.action_retry,
+                when {
+                    isConflict -> R.string.action_resolve
+                    badge == SyncBadge.REMOTE_CHANGED -> R.string.items_sync
+                    else -> R.string.action_retry
+                },
             ),
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = color,
@@ -1727,14 +1811,24 @@ private class MenuNavItem(
 )
 
 /**
- * 动作区底部的**三连一体操作条**（2026-12-15 用户定稿方案 ③）：
- * `[⟳ 同步] [⇄ 切换库] [🔒 锁定]` 三个等宽格嵌在同一条圆角轨道里，
- * 中间「切换库」用 `primaryContainer` 底 + `primary` 图标做成视觉焦点 ——
- * 三者同高、同圆角、同一条底，读起来是"一组"而不是三个散落按钮（用户原话：
- * 「切换库的按钮和同步与锁库的按钮要保持一种和谐的美观」）。
+ * 动作区底部的**三连操作条**（2026-12-15 定稿方案 ③；2026-12-20 按用户反馈换样式）：
+ * `[⟳ 同步] [⇄ 切换密码库] [🔒 锁定]` 三个等宽格，单库时中间整格消失。
+ *
+ * ## 2026-12-20 为什么去掉灰色轨道
+ *
+ * 用户实机圈图反馈「切换密码库的按钮有点不好看」。原实现三格嵌在一条
+ * `surfaceContainer` 灰色胶囊轨道里、只有中间格铺 `primaryContainer` 淡蓝实底 ——
+ * 灰底上的淡蓝椭圆读起来像 **tab 的选中态**（"我被选中了吗"），不像一个动作按钮，
+ * 另两格没有底也让三格视觉不平衡。
+ *
+ * 现在：**去掉外层灰轨道**，三格独立直立在动作区白卡上，彼此留 [Spacing.xs] 间隙：
+ * - 中间「切换密码库」= 独立的 tonal 主按钮（`primaryContainer` 实底 +
+ *   `onPrimaryContainer` 图标/文字，M3 FilledTonal 按钮口径，对比度更稳）；
+ * - 两侧「同步 / 锁定」= 透明幽灵按钮（`onSurfaceVariant` 图标/文字，仅按压涟漪）；
+ * - 几何不变：三格等宽同高、`VaultixCorner.Pill` 胶囊圆角；同步仍在左、锁定仍在最右。
  *
  * ## 为什么切换库居中且高亮
- * 它是这次改造的主角（从导航组挪下来），居中 + 焦点色让它一眼可见；
+ * 它是这次改造的主角（从导航组挪下来），居中 + 主按钮色让它一眼可见；
  * 两侧保留"同步在左、锁定在最右"的既有安全约定 —— 锁定仍在最右、离拇指最远。
  *
  * ## 单库退化
@@ -1742,8 +1836,8 @@ private class MenuNavItem(
  * 不留空槽、不显示死键（与旧实现"单库隐藏切换库项"同一纪律）。
  *
  * ⚠️ 锁定**不染 error 红**：锁库可恢复，不是不可逆动作。
- * ⚠️ 轨道底色用 `surfaceContainer`（比动作区白卡略深一档）而非 `primaryContainer`
- *    整条上色 —— 只在中间格用强调色，避免"强调色不整屏/整条铺色"的老问题。
+ * ⚠️ 不要再把三格包进整条 `surfaceContainer` 底 —— 那正是 12-20 被否的形态
+ *    （`ItemsMoreMenuGroupingTest` 钉住操作条内不得再画整条轨道底色）。
  */
 @Composable
 private fun MenuActionBar(
@@ -1754,10 +1848,8 @@ private fun MenuActionBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
-            .clip(VaultixCorner.Pill)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(Spacing.xs),
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MenuActionCell(
@@ -1785,10 +1877,12 @@ private fun MenuActionBar(
 }
 
 /**
- * 三连条里的**一格**：图标 + 文字，整格可点。
+ * 操作条里的**一格**：图标 + 文字，整格可点。
  *
- * [highlighted] 只改底色与图标色（中间「切换库」用），不改尺寸 —— 三格几何一致
- * 才是"和谐"的来源。读屏由整格 `contentDescription` 给名字，图标不重复播报。
+ * [highlighted] = tonal 主按钮（中间「切换库」：`primaryContainer` 底 +
+ * `onPrimaryContainer` 图标/文字）；false = 透明幽灵按钮（`onSurfaceVariant`）。
+ * 只改底色与图标/文字色，不改尺寸 —— 三格几何一致才是"和谐"的来源。
+ * 读屏由整格 `contentDescription` 给名字，图标不重复播报。
  */
 @Composable
 private fun MenuActionCell(
@@ -1804,7 +1898,7 @@ private fun MenuActionCell(
         Color.Transparent
     }
     val tint = if (highlighted) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -2382,6 +2476,52 @@ private val ItemsViewModel.SyncNote.isWarningLike: Boolean
  *   挂一条常驻横幅会让用户把「本地已保存」误读成「删除还在卡着」。
  *   上传状态由 ⋮ 状态点与详情页角标表达，失败时角标给重试入口。
  */
+/**
+ * 同步提示条 + 冲突对话框宿主（2026-12-20）。
+ *
+ * 条目页的冲突提示条（`Notice.conflict = true`，来自 `kdbxAttentionNoteOf` 或手动同步
+ * 返回 `Conflict`）动作按钮「选择」在这里打开 [KdbxConflictDialog] 三选项，选择结果交给
+ * `ItemsViewModel.resolveKdbxConflict`；其它警告仍走 `retrySync`。
+ *
+ * 为什么把对话框宿主放在这里而不是 `ItemsScreen` 主函数：主函数贴着 detekt
+ * `LongMethod` 门禁线（同 [ItemDisplayOptionsHost] / [NewItemDialogHost] 的教训）。
+ */
+@Composable
+private fun ItemsSyncNoteHost(
+    viewModel: ItemsViewModel,
+    note: ItemsViewModel.SyncNote?,
+    topPadding: Dp,
+    vaultName: String,
+) {
+    var conflictDialogOpen by remember { mutableStateOf(false) }
+    val isConflict = (note as? ItemsViewModel.SyncNote.Notice)?.conflict == true
+    SyncNoteBanner(
+        note = note,
+        topPadding = topPadding,
+        onDismiss = viewModel::dismissSyncNote,
+        onRetry = {
+            if (isConflict) {
+                conflictDialogOpen = true
+            } else {
+                viewModel.retrySync()
+            }
+        },
+    )
+    if (conflictDialogOpen) {
+        KdbxConflictDialog(
+            vaultName = vaultName,
+            onChoose = { choice ->
+                conflictDialogOpen = false
+                viewModel.resolveKdbxConflict(choice)
+            },
+            onDismiss = {
+                conflictDialogOpen = false
+                viewModel.resolveKdbxConflict(KdbxConflictChoice.DecideLater)
+            },
+        )
+    }
+}
+
 @Composable
 private fun SyncNoteBanner(
     note: ItemsViewModel.SyncNote?,
@@ -2524,7 +2664,11 @@ private fun SyncNoticeRow(note: ItemsViewModel.SyncNote.Notice, onRetry: () -> U
         )
         if (note.warning) {
             TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.action_retry))
+                Text(
+                    stringResource(
+                        if (note.conflict) R.string.action_resolve else R.string.action_retry,
+                    ),
+                )
             }
         }
     }

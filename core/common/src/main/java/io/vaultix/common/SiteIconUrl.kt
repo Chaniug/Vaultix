@@ -69,7 +69,22 @@ object SiteIconUrl {
         .mapNotNull { hostOfUri(it) }
         .firstOrNull()
 
-    /** 单个 uri → 域名（非网站形态返回 null）。 */
+    /**
+     * 单个 uri → 域名（非网站形态返回 null）。
+     *
+     * ## 为什么 `URI()` 解析失败时要回退手工提取
+     *
+     * `java.net.URI` 是 RFC 2396 的**严格**解析器：条目的网址里只要有中文域名
+     * （`https://例子.中国`）、未转义空格（很多网站文档里复制来的 `https://example.com/a b`）、
+     * 或是只出现在查询串里的 `|` / `"` / `{` 之类字符，构造函数会直接抛
+     * `URISyntaxException` —— 结果是**整条图标丢失**（`hostOfUri` 返回 null ⇒ 连"问服务器"
+     * 这一步都到不了）。用户看到的现象是"这个网站从来没图标"，但域名本身是好的。
+     *
+     * 主机名这部分根本不需要 URI 那套路径/查询/片段的语法 —— 回退只需按
+     * `scheme://` 切掉、取到第一个 `/ ? #` 之前、去掉 `user@` 前缀与 `:port`，
+     * 再交给 [sanitizeHost] 做白名单（路径注入依旧被挡）。**只对 http(s) 生效**：
+     * 其它 scheme 在回退路径里同样直接拒绝。
+     */
     fun hostOfUri(uri: String?): String? {
         val raw = uri?.trim().orEmpty()
         if (raw.isEmpty()) return null
@@ -77,13 +92,36 @@ object SiteIconUrl {
         // 非网址绑定（应用 / iOS / 其它 scheme）一律不参与图标
         if (lower.startsWith("androidapp://") || lower.startsWith("android-app://")) return null
         if (lower.startsWith("iosapp://")) return null
-        val parsed = runCatching {
-            URI(if (lower.contains("://")) raw else "https://$raw")
-        }.getOrNull() ?: return null
-        // 只认 http(s)：`content://` / `file://` 之类没有站点图标可言
-        val scheme = parsed.scheme?.lowercase(Locale.ROOT)
+        val candidate = if (lower.contains("://")) raw else "https://$raw"
+        val parsed = runCatching { URI(candidate) }.getOrNull()
+        if (parsed != null) {
+            // 只认 http(s)：`content://` / `file://` 之类没有站点图标可言
+            val scheme = parsed.scheme?.lowercase(Locale.ROOT)
+            if (scheme != "http" && scheme != "https") return null
+            return sanitizeHost(parsed.host)
+        }
+        return hostOfUnparseableHttpUrl(candidate)
+    }
+
+    /**
+     * `URI` 解析失败（RFC 2396 严格模式拒收中文/空格等）时的**手工回退**。
+     *
+     * 只接受 `http(s)://` 开头的串；取第一个 `/ ? #` 之前的部分当 authority，
+     * 去掉 `user@` 与 `:port`，最后仍交 [sanitizeHost] 白名单校验 ——
+     * 回退路径**不能**成为绕过路径注入检查的后门。
+     */
+    private fun hostOfUnparseableHttpUrl(candidate: String): String? {
+        val schemeEnd = candidate.indexOf("://")
+        if (schemeEnd <= 0) return null
+        val scheme = candidate.substring(0, schemeEnd).lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return null
-        return sanitizeHost(parsed.host)
+        val rest = candidate.substring(schemeEnd + 3)
+        val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
+        val hostPort = authority.substringAfterLast('@')
+        // IPv6 字面量 `[::1]:8080` 没有站点图标（sanitizeHost 也会拒），直接 null。
+        if (hostPort.startsWith('[')) return null
+        val host = hostPort.substringBefore(':')
+        return sanitizeHost(host)
     }
 
     /**

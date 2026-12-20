@@ -128,4 +128,44 @@ class SiteIconUrlTest {
         )
         assertThat(url).isEqualTo("https://vault.bitwarden.com/icons/github.com/icon.png")
     }
+
+    @Test
+    fun hostOfUriFallsBackWhenRfcStrictParsingRejects() {
+        // 空格（网站文档里复制的链接常带）、查询串里的 `|`：URI() 直接抛 URISyntaxException，
+        // 旧实现整条图标丢失 —— 回退手工提主机名后仍能拿到域名。
+        assertThat(SiteIconUrl.hostOfUri("https://example.com/some path?q=a|b"))
+            .isEqualTo("example.com")
+        assertThat(SiteIconUrl.hostOfUri("https://www.example.com/?next=1|2"))
+            .isEqualTo("www.example.com")
+    }
+
+    @Test
+    fun hostOfUriFallbackKeepsPathInjectionBlocked() {
+        // ★ 回退路径不能成为绕过白名单的后门：主机名部分依旧只认字母/数字/.-
+        listOf(
+            "https://evil.com/../../admin?x=1 |",
+            "https://evil.com?a=b c",
+            "https://evil.com#a b",
+            "https://evil com/x",
+            "https://evil..com/a b",
+            "https://user@evil.com:8080/a b",
+        ).forEach { hostile ->
+            val host = SiteIconUrl.hostOfUri(hostile)
+            if (host != null) {
+                assertThat(host).matches("[a-z0-9.-]+")
+                assertThat(SiteIconUrl.forHost("https://vault.example.com", host)).isNotNull()
+            }
+        }
+        assertThat(SiteIconUrl.hostOfUri("https://evil com/x")).isNull()
+        assertThat(SiteIconUrl.hostOfUri("https://evil..com/a b")).isNull()
+        assertThat(SiteIconUrl.hostOfUri("https://user@evil.com:8080/a b")).isEqualTo("evil.com")
+    }
+
+    @Test
+    fun hostOfUriFallbackRejectsNonHttpOrHostless() {
+        assertThat(SiteIconUrl.hostOfUri("ftp://example.com/a b")).isNull()
+        assertThat(SiteIconUrl.hostOfUri("androidapp://com.example.app/x y")).isNull()
+        assertThat(SiteIconUrl.hostOfUri("https://a b")).isNull()
+        assertThat(SiteIconUrl.hostOfUri("https://[::1]:8080/a b")).isNull()
+    }
 }

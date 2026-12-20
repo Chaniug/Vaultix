@@ -9,34 +9,42 @@
 package io.vaultix.vaultix.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import io.vaultix.model.VaultFolder
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.Spacing
-import io.vaultix.vaultix.ui.theme.UiSize
+import io.vaultix.vaultix.ui.theme.VaultixCorner
 
 /**
- * 新建条目的**归属条**（2026-12-19 方案 B，用户拍板）。
+ * 新建条目的**归属条**（2026-12-19 方案 B，用户拍板；2026-12-20 改成分格信息块）。
  *
  * ## 为什么要有它（问题能算出来，不是凭感觉）
  *
@@ -46,13 +54,24 @@ import io.vaultix.vaultix.ui.theme.UiSize
  * ⇒ **密码框正好被裁掉**（用户真机截图即此状）。
  *
  * 「这条目属于哪」本来就不是要**填**的东西，是"当前选择的摘要 + 一键更改"。
- * 用一行筹码表达比用三个输入框表达更诚实：353dp → ~48dp，账号密码回到首屏。
+ * 用一行信息块表达比用三个输入框表达更诚实：353dp → ~56dp，账号密码回到首屏。
+ *
+ * ## 2026-12-20 为什么从 `AssistChip` 改成「说明 + 值」两行分格
+ *
+ * 用户实机截图里三枚等宽 `AssistChip` 被截成「val…」「无…」「条码/二维码」被遮住：
+ * 一枚只有 ~104dp 宽，而 `AssistChip` 自带 16dp 起始内边距 + 18dp 前置图标 +
+ * 8dp 间距 + 18dp 尾箭头 + 8dp 尾距 ≈ 76dp 都是 chrome，留给文字只剩 ~30dp（两个字）。
+ * ⇒ 换成**自绘的分格底块**（无边框、圆角 tonal 底，整格可点）：
+ * - 第一行是「小图标 + 字段名（类型 / 保存到库 / 文件夹）+ ▾」—— 说明这一格是什么；
+ * - 第二行是**当前值**，独占整格宽度（~88dp），「valk.kdbx」「无文件夹」「条码/二维码」
+ *   都能完整显示，只有超长名字才省略（完整名字在弹层里）。
+ * 同时字段名从"无头笑脸"变回明确标签：用户看到「无…」时不用猜"无什么"。
  *
  * ## 边界
  *
- * - 类型筹码只在 [type] 非空（= 新建且类型可选）时出现；编辑态类型固定，不给假入口；
- * - 库筹码只在**多于一个库**时出现（单库 / 编辑态没有可选意义）；
- * - 文件夹筹码只在库里**有文件夹**时出现，不给一个永远无选项的下拉；
+ * - 类型格只在 [type] 非空（= 新建且类型可选）时出现；编辑态类型固定，不给假入口；
+ * - 库格只在**多于一个库**时出现（单库 / 编辑态没有可选意义）；
+ * - 文件夹格只在库里**有文件夹**时出现，不给一个永远无选项的下拉；
  * - 三者都不出现时本组件不占任何高度（编辑一个没有文件夹的库 = 与改造前一致）。
  *
  * ⚠️ 独立文件：`ItemFormDialog` 已贴 detekt `LongMethod` 上限，同文件私有函数的圈复杂度
@@ -74,7 +93,7 @@ internal fun ItemOwnerBar(
     // 三者都不可选（编辑一个没有文件夹的单库）⇒ 整块不渲染，连留白都不出。
     if (type == null && vaultLabel == null && folders.isEmpty()) return
     Spacer(Modifier.height(Spacing.md))
-    OwnerChipRow(
+    OwnerTileRow(
         type = type,
         vaultLabel = vaultLabel,
         folderLabel = if (folders.isNotEmpty()) ownerFolderLabel(folders, folderId) else null,
@@ -108,24 +127,16 @@ internal fun ItemOwnerBar(
 private enum class OwnerSheet { None, Type, Vault, Folder }
 
 /**
- * 归属条的**一行筹码**（2026-12-19 用户实机反馈：「选取文件夹的按钮比较靠右，
- * 视觉效果不太好吧」）。
+ * 归属条的**一行三格**（2026-12-19 等宽铺满；2026-12-20 改为「说明 + 值」分格）。
  *
- * ## 为什么不能把三枚筹码等分 / 顶到右边
- *
- * 改造前是「`Row` + 横向滚动 + 三枚各自贴合内容宽的 `AssistChip`」——
- * 第三枚（文件夹）在 `valk.kdbx +1` 与「无」都不短的时候被**挤出屏幕右沿**，
- * 屏幕上一半是"第三个按钮卡在最右边"，这正是"靠右"的观感。
- * 把三枚 `weight(1f)` 等分同样不行：「登录 / valk.kdbx / 无」四个字的长短差太多，
- * 窄屏上库名会被截成两三个字。
- * ⇒ 两枚**固定宽度**的同款 `AssistChip`：每枚撑满自身 `1f`，图标贴左、值在中间可省略、
- *   `▾` 收在同一位置 —— 一眼看得出"这三样是同一个层级的三个属性"，
- *   窄屏也不会把任何一枚推出屏幕（长库名在弹层里有全名）。
+ * 每格 `weight(1f)` 等宽：一眼看得出"这三样是同一个层级的三个属性"，
+ * 窄屏也不会把任何一枚推出屏幕。类型格带该类型的**语义色底**（见 [ItemTypePalette]），
+ * 库 / 文件夹格用中性 tonal 底（`surfaceContainerHigh`），不抢类型的颜色身份。
  *
  * @param folderLabel null = 库里没有文件夹（不给一个永远无选项的下拉）。
  */
 @Composable
-private fun OwnerChipRow(
+private fun OwnerTileRow(
     type: FormTypeChoice?,
     vaultLabel: String?,
     folderLabel: String?,
@@ -136,25 +147,35 @@ private fun OwnerChipRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (type != null) {
-            OwnerChip(
+            val palette = paletteFor(type)
+            OwnerTile(
                 icon = choiceIcon(type),
-                label = stringResource(type.labelRes()),
+                caption = stringResource(R.string.item_field_type),
+                value = stringResource(type.labelRes()),
+                container = palette.container,
+                accent = palette.content,
                 onClick = { onClick(OwnerSheet.Type) },
                 modifier = Modifier.weight(1f),
             )
         }
         if (vaultLabel != null) {
-            OwnerChip(
+            OwnerTile(
                 icon = Icons.Filled.Save,
-                label = vaultLabel,
+                caption = stringResource(R.string.save_target_label),
+                value = vaultLabel,
+                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                accent = MaterialTheme.colorScheme.onSurface,
                 onClick = { onClick(OwnerSheet.Vault) },
                 modifier = Modifier.weight(1f),
             )
         }
         if (folderLabel != null) {
-            OwnerChip(
+            OwnerTile(
                 icon = Icons.Filled.Folder,
-                label = folderLabel,
+                caption = stringResource(R.string.item_folder),
+                value = folderLabel,
+                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                accent = MaterialTheme.colorScheme.onSurface,
                 onClick = { onClick(OwnerSheet.Folder) },
                 modifier = Modifier.weight(1f),
             )
@@ -163,44 +184,85 @@ private fun OwnerChipRow(
 }
 
 /**
- * 归属条上的一枚筹码：图标 + 当前值 + `▾`。
+ * 归属条上的一格：第一行「图标 + 字段名 + ▾」，第二行**当前值**。
  *
- * 整枚都是热区（C3：不再有"卡片 + 另一个按钮"两个控件干同一件事）。
- * 宽 = 调用方 `weight` 分配给它的宽度（同一行等宽），图标贴左、值在中间可省略、
- * `▾` 收在同一位置；完整名字在弹层里看。
+ * 整格都是热区（C3：不再有"卡片 + 另一个按钮"两个控件干同一件事）。
+ * 宽 = 调用方 `weight` 分配给它的宽度（同一行等宽），值独占整格内宽、`maxLines = 1`
+ * 且 `Ellipsis`（不再像 `AssistChip` 那样被图标和箭头挤成两个字）。
+ *
+ * @param container 格底（类型格=类型浅底，中性格=surfaceContainerHigh）。
+ * @param accent 图标与值文字的颜色（类型格=类型强调色，中性格=onSurface）。
  */
 @Composable
-private fun OwnerChip(
+private fun OwnerTile(
     icon: ImageVector,
-    label: String,
+    caption: String,
+    value: String,
+    container: Color,
+    accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AssistChip(
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
         onClick = onClick,
-        label = { Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(UiSize.InlineIcon),
+        shape = VaultixCorner.Small,
+        color = container,
+        modifier = modifier.heightIn(min = OWNER_TILE_MIN_HEIGHT),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(OWNER_TILE_CAPTION_ICON),
+                )
+                Spacer(Modifier.width(Spacing.xs))
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = muted,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(OWNER_TILE_CHEVRON_GAP))
+                Icon(
+                    imageVector = Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = muted,
+                    modifier = Modifier.size(OWNER_TILE_CHEVRON),
+                )
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        },
-        trailingIcon = {
-            Icon(
-                imageVector = Icons.Filled.ExpandMore,
-                contentDescription = null,
-                modifier = Modifier.size(UiSize.InlineIcon),
-            )
-        },
-        modifier = modifier,
-    )
+        }
+    }
 }
 
+/** 分格最小高度：两行内容 16 + 20 + 上下 8×2 ≈ 52，取 56 与类型卡片同档。 */
+private val OWNER_TILE_MIN_HEIGHT = 56.dp
+
+/** 第一行字段名前的图标：比主图标小一档，给第二行的值让出宽度。 */
+private val OWNER_TILE_CAPTION_ICON = 14.dp
+
+/** 字段名后的下拉箭头：只作"可点开"的暗示，不占第二行的宽度。 */
+private val OWNER_TILE_CHEVRON = 12.dp
+
+private val OWNER_TILE_CHEVRON_GAP = 2.dp
+
 /**
- * 库筹码上的文案；返回 null = **不显示这枚筹码**（单库 / 编辑态没有可选意义）。
+ * 库格上的文案；返回 null = **不显示这格**（单库 / 编辑态没有可选意义）。
  *
- * 勾了多个时写「首个库名 +N」而不是把名字全串起来：筹码是**摘要**，
+ * 勾了多个时写「首个库名 +N」而不是把名字全串起来：归属条是**摘要**，
  * 完整名单在弹层里逐个带勾选态列着，串一长串反而两边都读不清。
  */
 @Composable
@@ -216,7 +278,7 @@ internal fun ownerVaultLabel(saveTargets: SaveTargetSelectionState): String? {
     }
 }
 
-/** 文件夹筹码上的文案：没选 / 选中的文件夹已不在列表里 ⇒ 「无文件夹」。 */
+/** 文件夹格上的文案：没选 / 选中的文件夹已不在列表里 ⇒ 「无文件夹」。 */
 @Composable
 internal fun ownerFolderLabel(folders: List<VaultFolder>, folderId: String?): String =
     folders.firstOrNull { it.id == folderId }?.name ?: stringResource(R.string.item_folder_none)

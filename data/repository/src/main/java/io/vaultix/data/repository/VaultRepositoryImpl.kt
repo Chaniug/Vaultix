@@ -157,6 +157,9 @@ class VaultRepositoryImpl @Inject constructor(
                     // null 原样传下去（= 该库不适用网盘同步），**不要**兜底成 LOCAL_ONLY：
                     // 那会让 Bitwarden 库在 UI 上凭空长出一个「仅本地」角标。
                     syncStatus = KdbxCloudSyncStatus.fromName(row.syncStatus),
+                    // 最近一次对齐时间（vaults.lastSyncedAt，早已存在的列）：
+                    // 本地 SAF / Bitwarden 行为 null，UI 据此不显示「上次同步」。
+                    lastSyncedAt = row.lastSyncedAt,
                 )
             }
         }

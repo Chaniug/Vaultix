@@ -16,7 +16,7 @@
  */
 package io.vaultix.common
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * 回收站自动清理策略（批次③，对齐 Bastion TrashViewModel）。
@@ -39,6 +39,7 @@ object TrashCleanupPolicy {
      * 兼容本地 `Instant.toString()`（毫秒精度）与服务端微秒 / 纳秒精度格式
      * （ISO-8601 小数秒 0-9 位均可）。
      */
+    @OptIn(kotlin.time.ExperimentalTime::class)
     fun deletedAtMillis(deletedDate: String?): Long? =
         deletedDate?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() }
 

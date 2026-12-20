@@ -328,11 +328,11 @@ internal object KdbxTransformKeyCache {
     }
 
     private class CachingProvider(private val contentDigest: ByteArray) : KdfProvider {
-        override fun transformKey(parameters: KdfParameters, compositeKey: ByteArray): ByteArray =
+        override fun transformKey(kdfParameters: KdfParameters, compositeKey: ByteArray): ByteArray =
             getOrCompute(contentDigest, compositeKey) {
                 // 经 Java 桥取 kotpass 的默认实现（它是 internal object，
                 // Kotlin 源码直接引用会 INVISIBLE_REFERENCE，见桥接类 KDoc）。
-                KotpassKdfBridge.defaultProvider().transformKey(parameters, compositeKey)
+                KotpassKdfBridge.defaultProvider().transformKey(kdfParameters, compositeKey)
             }
     }
 
@@ -352,8 +352,8 @@ internal object KdbxTransformKeyCache {
         private var composite: ByteArray? = null
         private var derived: ByteArray? = null
 
-        override fun transformKey(parameters: KdfParameters, compositeKey: ByteArray): ByteArray {
-            val result = KotpassKdfBridge.defaultProvider().transformKey(parameters, compositeKey)
+        override fun transformKey(kdfParameters: KdfParameters, compositeKey: ByteArray): ByteArray {
+            val result = KotpassKdfBridge.defaultProvider().transformKey(kdfParameters, compositeKey)
             record(compositeKey, result)
             return result
         }

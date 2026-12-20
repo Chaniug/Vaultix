@@ -54,6 +54,11 @@ internal fun brandSlugForHost(host: String?): String? {
     if (baseIndex < 0) return null
     val base = labels[baseIndex]
 
+    // ⓪ 子域覆盖：少数「品牌在子域、主域是别家平台」的站点（如 `weixin.qq.com`
+    //    → 微信，而不是主域 `qq` 的 QQ 标志）。**必须先于主域标签查**，否则
+    //    主域精确命中会先把 `qq.com` 的 qq 图标贴上去。
+    subdomainOverride(labels, baseIndex)?.let { return it }
+
     // ①②③ 主域标签优先，再逐级往左看子域；每一级都先查别名再查精确匹配。
     //
     // ⚠️ 必须**逐级**做"别名→精确"，不能先把所有别名查一遍：
@@ -70,6 +75,24 @@ internal fun brandSlugForHost(host: String?): String? {
         BrandIconCatalog.slugsLongestFirst.firstOrNull { slug ->
             slug.length >= PREFIX_MIN_SLUG_LEN && base.startsWith(slug)
         }?.let { return it }
+    }
+    return null
+}
+
+/**
+ * 子域覆盖的查找（见 [SUBDOMAIN_OVERRIDES]）。
+ *
+ * 单独成函数而不是内联在 [brandSlugForHost] 里：主匹配链已贴着 detekt 的
+ * `CyclomaticComplexMethod ≤14`（2026-12-19 实测 15 被挡），把循环搬出来
+ * 才能既保留"子域先于主域"的顺序又不超阈值。
+ *
+ * @param labels 已拆好的主机标签。
+ * @param baseIndex 主域标签的下标（其之前的都是子域）。
+ */
+private fun subdomainOverride(labels: List<String>, baseIndex: Int): String? {
+    for (i in 0 until baseIndex) {
+        val slug = SUBDOMAIN_OVERRIDES[labels[i]] ?: continue
+        if (BrandIconCatalog.of(slug) != null) return slug
     }
     return null
 }
@@ -125,9 +148,33 @@ private val ALIASES = mapOf(
     "azure" to "microsoft",
     // 阿里云：域名是 aliyun，图标包里叫 alibabacloud。
     "aliyun" to "alibabacloud",
+    // 阿里巴巴主站：包内是 alibabadotcom。
+    "alibaba" to "alibabadotcom",
     // 谷歌的企业邮局用独立域名。
     "googlemail" to "gmail",
-    // 腾讯系：图标包里只有 wechat（没有 qq）。
+    // 网易：163 / 126 邮箱与网易云音乐共用一个「网易」标志（包内 neteasecloudmusic）。
+    "163" to "neteasecloudmusic",
+    "126" to "neteasecloudmusic",
+    "netease" to "neteasecloudmusic",
+    // 大众点评：域名是 dianping，包内是 dazhongdianping。
+    "dianping" to "dazhongdianping",
+    // 微博：weibo.com / weibo.cn 的主机标签是 weibo，包内是 sinaweibo。
+    "weibo" to "sinaweibo",
+)
+
+/**
+ * **子域覆盖**表：标签出现在主域之前（子域）时命中，且**优先于主域标签**。
+ *
+ * 只登记「主域本身有另一个品牌、但子域其实是别的产品」的情况 ——
+ * `weixin.qq.com` 若按主域查是 `qq`（QQ 的标志），而它其实是微信。整条域名是
+ * 平台的子域（`qq.com` 下的 `weixin` 不是 `qq` 品牌的子产品）。
+ *
+ * ⚠️ 与 [ALIASES] 分开、且**不参与主域标签的逐级匹配**：放回 [ALIASES] 会让
+ * `weixin.com` 这种主域也叫 weixin 的域名被标成微信（实际它不是腾讯的），
+ * 也让 `live.google.com` 式「子域恰好同名」的陷阱重新出现。
+ */
+private val SUBDOMAIN_OVERRIDES = mapOf(
+    // 微信网页版 / 企业微信（work.weixin.qq.com）都在 weixin.qq.com 之下。
     "weixin" to "wechat",
 )
 

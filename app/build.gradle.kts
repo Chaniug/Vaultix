@@ -15,8 +15,12 @@ plugins {
  * 版本名的**单一来源**（versionName 与 versionCode 都由它派生，杜绝两处各写一遍）：
  * ① CI 注入的 `-PversionName`（如 `0.3.0-dev-abc1234`）；② 否则读仓库根 `VERSION` 文件。
  */
+// ⚠️ 用 providers.fileContents 而不是 file.readText()：Gradle 配置缓存要能跟踪
+//    VERSION 文件内容为输入（直接 File 读不会被记录 ⇒ 改了版本号还复用旧缓存）。
 val vaultixVersionName: String = providers.gradleProperty("versionName").getOrElse(
-    rootProject.file("VERSION").takeIf { it.exists() }?.readText()?.trim()?.ifEmpty { null }
+    providers.fileContents(rootProject.layout.projectDirectory.file("VERSION"))
+        .asText.orNull
+        ?.trim()?.ifEmpty { null }
         ?: "0.1.0",
 )
 
@@ -94,9 +98,13 @@ android {
      * 写 `java.util.Properties()` 会被 `java`（JavaPluginExtension）**遮蔽**，
      * 报 `Unresolved reference 'util'` —— 与"属性名写错"长得一模一样的假象。
      */
+    // 同样走 providers.fileContents：keystore.properties 是配置缓存输入，
+    // 否则缓存复用期间换了密钥/密码，签名配置仍是旧的（静默用错签名）。
+    val keystoreText = providers.fileContents(
+        rootProject.layout.projectDirectory.file("keystore.properties"),
+    ).asText.orNull
     val keystoreProps = Properties().apply {
-        val file = rootProject.file("keystore.properties")
-        if (file.exists()) file.inputStream().use { load(it) }
+        if (keystoreText != null) keystoreText.reader().use { load(it) }
     }
 
     fun signingValue(envKey: String, propKey: String): String? =

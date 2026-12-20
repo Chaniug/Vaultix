@@ -73,7 +73,6 @@ class OrganizationRepositoryImplTest {
             collectionDao = collectionDao,
             sessions = sessions,
             crypto = crypto,
-            cryptoDispatcher = Dispatchers.Default,
         )
     }
 

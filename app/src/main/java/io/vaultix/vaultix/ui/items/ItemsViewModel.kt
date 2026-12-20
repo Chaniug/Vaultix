@@ -25,6 +25,7 @@ import io.vaultix.model.VaultOrganization
 import io.vaultix.model.VaultSummary
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.ItemFilter
+import io.vaultix.vaultix.ui.common.KdbxConflictChoice
 import io.vaultix.vaultix.ui.common.MultiVaultWriteReport
 import io.vaultix.vaultix.ui.common.SaveTargetVault
 import io.vaultix.vaultix.ui.common.SyncBadge
@@ -35,6 +36,7 @@ import io.vaultix.vaultix.ui.common.resolveSyncDot
 import io.vaultix.vaultix.ui.common.toSaveTargetVaults
 import io.vaultix.vaultix.ui.common.writeItemToTargets
 import io.vaultix.vaultix.session.ActiveVaultStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -117,12 +120,16 @@ class ItemsViewModel @Inject constructor(
          * ⚠️ 文案走 `@StringRes` 而不是 `String`：ViewModel 不该持 Context，中文也不该
          *   抄进 Kotlin（审计 §3.4）。[detail] 是底层已翻译好的失败原因，原样展示。
          *
-         * @param warning true = 失败 / 需用户处理，横幅常驻并给「重试」；false = 自动消失。
+         * @param warning true = 失败 / 需用户处理，横幅常驻并给动作按钮；false = 自动消失。
+         * @param conflict true = 这是「本地与云端都有修改」的冲突提示：横幅动作按钮
+         *   打开冲突三选项对话框（`KdbxConflictDialog`），而不是无意义的「重试」
+         *   （重试解不了冲突，见 2026-12-20 条目页就地解冲突）。
          */
         data class Notice(
             @StringRes val resId: Int,
             val detail: String? = null,
             val warning: Boolean = false,
+            val conflict: Boolean = false,
         ) : SyncNote
     }
 
@@ -469,6 +476,8 @@ class ItemsViewModel @Inject constructor(
                 state.query,
             )
         }
+        // 过滤 / 排序是纯 CPU 计算，不占主线程（与 `observeState` 解码同一条节奏）。
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
@@ -540,7 +549,11 @@ class ItemsViewModel @Inject constructor(
                 is KdbxSyncReport.StaleBaseline ->
                     SyncNote.Notice(R.string.kdbx_sync_stale_baseline, warning = true)
                 is KdbxSyncReport.Conflict ->
-                    SyncNote.Notice(R.string.items_sync_conflict_go_to_vaults, warning = true)
+                    SyncNote.Notice(
+                        R.string.items_sync_conflict_resolve,
+                        warning = true,
+                        conflict = true,
+                    )
                 is KdbxSyncReport.Failed -> SyncNote.Notice(
                     resId = R.string.kdbx_sync_failed,
                     detail = settled.reason,
@@ -548,6 +561,95 @@ class ItemsViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /**
+     * 条目页就地处理 KDBX 冲突（2026-12-20）：弹 [io.vaultix.vaultix.ui.common.KdbxConflictDialog]
+     * 三选项后由本方法执行 —— 不再只能把用户赶去「密码库」页。
+     *
+     * ## 为什么必须经过确认对话框而不是一个「覆盖」按钮
+     *
+     * 「用本地覆盖云端」与「用远端覆盖本地」**各自会永久丢掉一边的改动**（`KdbxSyncRepository`
+     * 的 KDoc 原话：UI 必须先弹确认）。单按钮直接 `resolveUsingLocal` 等于把误触代价放大成
+     * 静默丢数据，且用户不知道被丢掉的是哪一边。⇒ 菜单与横幅的动作只负责打开三选项对话框，
+     * 选择结果回到这里执行（与 `VaultListViewModel.resolveKdbxConflict` 同一套仓储调用）。
+     *
+     * 结果写入 [_manualSyncNote]（成功提示 / 失败原因），与手动同步共用同一条提示条通道。
+     * 异常兜底：尽力 `defer` 把状态从 SYNCING 拉回 CONFLICT，并如实提示（同 #242 的教训）。
+     */
+    fun resolveKdbxConflict(choice: KdbxConflictChoice) {
+        if (_kdbxManualRunning.value) return
+        val id = vaultId
+        viewModelScope.launch {
+            _kdbxManualRunning.value = true
+            val outcome = runCatching {
+                when (choice) {
+                    KdbxConflictChoice.KeepLocalUpload ->
+                        kdbxSyncRepository.resolveUsingLocal(id)
+
+                    KdbxConflictChoice.KeepRemoteDownload ->
+                        kdbxSyncRepository.resolveUsingRemote(id)
+
+                    KdbxConflictChoice.DecideLater -> {
+                        kdbxSyncRepository.defer(id)
+                        null
+                    }
+                }
+            }
+            _kdbxManualRunning.value = false
+            outcome.fold(
+                onSuccess = { report ->
+                    _manualSyncNote.value = when {
+                        choice == KdbxConflictChoice.DecideLater -> null
+                        report == null -> null
+                        else -> resolveReportToNote(report, choice)
+                    }
+                },
+                onFailure = { error ->
+                    // 异常兜底：先尽力把状态拉回 CONFLICT（可再次触发），再如实报错。
+                    // ⚠️ 兜底动作本身失败也不能吞掉原始异常（两层 runCatching 刻意保留）。
+                    runCatching { kdbxSyncRepository.defer(id) }
+                    _manualSyncNote.value = SyncNote.Notice(
+                        resId = R.string.kdbx_sync_resolve_failed,
+                        detail = error.message?.takeIf { it.isNotBlank() },
+                        warning = true,
+                    )
+                },
+            )
+        }
+    }
+
+    /** 冲突解决（覆盖/保留）的仓储结果 → 提示条文案（与 `VaultListViewModel.emitResolve` 同口径）。 */
+    private fun resolveReportToNote(
+        report: KdbxSyncReport,
+        choice: KdbxConflictChoice,
+    ): SyncNote = when (report) {
+        is KdbxSyncReport.Uploaded,
+        is KdbxSyncReport.Downloaded,
+        is KdbxSyncReport.InSync,
+        -> SyncNote.Notice(
+            if (choice == KdbxConflictChoice.KeepLocalUpload) {
+                R.string.kdbx_sync_kept_local
+            } else {
+                R.string.kdbx_sync_kept_remote
+            },
+        )
+
+        is KdbxSyncReport.Failed ->
+            SyncNote.Notice(R.string.kdbx_sync_failed, detail = report.reason, warning = true)
+
+        // 覆盖期间远端又变了（极端竞态）：不能报成功，否则用户以为已经覆盖。
+        is KdbxSyncReport.Conflict ->
+            SyncNote.Notice(R.string.kdbx_sync_remote_changed_again, warning = true)
+
+        is KdbxSyncReport.NeedsReload ->
+            SyncNote.Notice(R.string.kdbx_sync_needs_reload, warning = true)
+
+        is KdbxSyncReport.NoCloudSource ->
+            SyncNote.Notice(R.string.kdbx_sync_no_cloud_source, warning = true)
+
+        is KdbxSyncReport.StaleBaseline ->
+            SyncNote.Notice(R.string.kdbx_sync_stale_baseline, warning = true)
     }
 
     /** 提示条已展示（或已超时）后清除：同时清掉手动同步结果，否则会被三源合成立刻重放。 */
@@ -616,7 +718,11 @@ class ItemsViewModel @Inject constructor(
         when (SyncBadge.of(status)) {
             SyncBadge.FAILED -> SyncNote.Notice(R.string.kdbx_upload_failed_banner, warning = true)
             SyncBadge.CONFLICT ->
-                SyncNote.Notice(R.string.items_sync_conflict_go_to_vaults, warning = true)
+                SyncNote.Notice(
+                    R.string.items_sync_conflict_resolve,
+                    warning = true,
+                    conflict = true,
+                )
             SyncBadge.REMOTE_CHANGED ->
                 SyncNote.Notice(R.string.kdbx_remote_changed_banner, warning = true)
             SyncBadge.PENDING, null -> null

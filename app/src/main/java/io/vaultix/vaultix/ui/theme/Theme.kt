@@ -123,7 +123,9 @@ fun VaultixTheme(
     }
     // ⚠️ #285：版本门控走 [supportsDynamicColor] 单一真源，与设置页共用同一个事实。
     val base = when {
-        dynamicColor && supportsDynamicColor() ->
+        // 末尾的显式 SDK_INT 判断是给 lint NewApi 看的（supportsDynamicColor() 已含同一门槛，
+        // 且 ThemeDefaultRulesTest 要求保留 "dynamicColor && supportsDynamicColor()" 原串）。
+        dynamicColor && supportsDynamicColor() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         darkTheme -> colorSchemeOf(accentPalette, dark = true)
         else -> colorSchemeOf(accentPalette, dark = false)

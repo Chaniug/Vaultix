@@ -65,10 +65,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.domain.ImportPlan
 import io.vaultix.vaultix.R
@@ -243,6 +244,7 @@ private fun rememberSafHandlers(
     onImportFileContent: (String?) -> Unit,
 ): ManagedActivityResultLauncher<Array<String>, Uri?> {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     // SAF 保存（导出）：拿到目标 URI 后把内容写进去。
@@ -259,7 +261,7 @@ private fun rememberSafHandlers(
             if (ok) {
                 viewModel.onExportFileSaved()
             } else {
-                snackbarHostState.showSnackbar(context.getString(R.string.export_failed, ""))
+                snackbarHostState.showSnackbar(resources.getString(R.string.export_failed, ""))
             }
         }
     }
@@ -277,7 +279,7 @@ private fun rememberSafHandlers(
             if (content != null) {
                 onImportFileContent(content)
             } else {
-                snackbarHostState.showSnackbar(context.getString(R.string.import_error_malformed))
+                snackbarHostState.showSnackbar(resources.getString(R.string.import_error_malformed))
             }
         }
     }
@@ -291,13 +293,13 @@ private fun rememberSafHandlers(
                     saveLauncher.launch(event.fileName)
                 }
                 ImportExportViewModel.Event.ExportDone ->
-                    snackbarHostState.showSnackbar(context.getString(R.string.export_success))
+                    snackbarHostState.showSnackbar(resources.getString(R.string.export_success))
                 is ImportExportViewModel.Event.ImportDone ->
                     snackbarHostState.showSnackbar(
                         if (event.result.skipped == 0) {
-                            context.getString(R.string.import_success, event.result.written)
+                            resources.getString(R.string.import_success, event.result.written)
                         } else {
-                            context.getString(
+                            resources.getString(
                                 R.string.import_success_with_skips,
                                 event.result.written,
                                 event.result.skipped,

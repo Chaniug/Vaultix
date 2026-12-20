@@ -2,7 +2,99 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔍 本轮（2026-12-19 晚 · **归属条实机反馈三修 + 卡包新建补多库**）
+## 🔄 最新状态（2026-12-20 · **流畅度诊断 + autofill 卡顿修复 + 签名核对 ✅ 三项全部完成**）
+
+- **诊断（已完成）**：真机 gfxinfo + 静态审查 HONOR BKQ-AN00 ⇒ **中等卡顿、瓶颈在 UI/主线程**
+  （Slow UI thread 200 帧，GPU 非瓶颈 99 分位 8ms）；根因 = autofill 解锁回填在**主线程**做图标磁盘 I/O
+  + DB/DataStore 读取的不对称 bug（Service 主线已有 `prepareIcon`，回填路径漏了）。
+- **修复（已完成，用户已接受）**：只改 2 文件（autofill/`AutofillActivity.kt` +
+  `engine/AutofillDatasetFactory.kt`），把回填的 DB/DataStore 读取 + 候选匹配 + `prepareIcon` 图标预生成
+  挪到 **IO 段**，`FillResponse` 组装留 Main；结果集 / 图标 / 异常 / 生命周期不变。
+  `compileFullDebugKotlin` 通过；autofill 单测 full / offline **各 205 passed, 0 failed**。
+- **本机构建（已完成）**：APK 构建成功，并以 AS 调试模式安装到手机。
+- **签名核对（已完成 ✅ 一致）**：本机 APK 与 GitHub Release APK（稳定版 + 预览版）**同一张证书**
+  （DN `CN=Vaultix, O=Vaultix`，SHA-256 `7e6c8c07...c1fd8`，RSA 2048，仅 v2），可互相覆盖安装、无冲突。
+  项目自 2026-09-17 起故意用发布密钥签 debug 包（非 Android 默认 debug 签名）；CI 从 Secret 解码同一把固定密钥。
+  ⚠️ 本机有未提交改动 ⇒ 与预览包代码内容可能不同，但**签名证书相同**，覆盖安装没问题；全程只读。
+- **P1-3 已修复（方案 A + C）**：复核发现生产 KDF 不在 `@CryptoDispatcher` 上（走 `Dispatchers.IO`）；
+  真正占 2 槽的是导出/转换的秒级 KDF，且读侧 items/trash/folders/orgs/collections 全量解密也挤在 2 槽。
+  已把五路读侧解码改到不限并发的 `Dispatchers.Default`（三个仓储构造移除该注入），
+  `exportEncryptedJson` 改为先取快照再进 `cryptoDispatcher`。单测 363 全过、app 编译与 detekt 通过；
+  `assembleFullDebug` 已重新出包并 `adb install -r` 到 HONOR BKQ-AN00（13:49），MainActivity 正常拉起无崩溃。详见 SESSION part2 §6–§7。
+- **占用 / 流畅度优化批次 1（2026-12-20 下午）**：真机 debug 态基线 PSS ~288–320MB（含 `mDebugging=true`）、
+  存储 ~2.2MB、空闲 CPU 0%。落地：① `ItemRepositoryImpl.observeState` 增量解码缓存（未变行复用 `VaultItem`
+  实例，锁库/空库/换密钥/删行清空裁剪，保留全部失败作废会话语义）；② `ItemsViewModel.visibleItems` 过滤排序
+  `.flowOn(Dispatchers.Default)`；③ `groupBySite` 同 key 标签只查一次。仓库单测 364 + items UI 68 全过、detekt 0 issue；
+  已重新出包并 `adb install -r`（14:09），MainActivity 正常。后续项见 SESSION part2 §8.4。
+- **编译提速 + 警告清理（2026-12-20 下午晚些）**：启用 Gradle 配置缓存（`org.gradle.configuration-cache=true`，
+  `VERSION` / `keystore.properties` 改 `providers.fileContents` 确保 CC 输入可跟踪）⇒ 空转构建 10s→2s；
+  修复 Windows CRLF 导致 `SettingsTransitionRulesTest` 失败（离线单测 881 全过）；
+  清空全部 Kotlin 编译警告（hiltViewModel 新包、AutoMirrored 图标、menuAnchor 新签名、LocalClipboard、
+  CameraX ResolutionSelector、MSAL parameters、opt-in/`!!`/冗余安全调用等）；Android Lint 50 error→0
+  （含 API 26/28/31/34 门控、`LocalResources`、`LocalActivity`）。剩余 lint warning 282（多为未用资源/清单属性）。
+  详见 SESSION part2 §9。
+- 真源：[`SESSION-2026-12-20-part2.md`](./SESSION-2026-12-20-part2.md) **§1~§9**（签名核对 §4、P1-3 §6–§7、占用优化 §8、编译与警告 §9）。
+
+## 🔄 最新状态（2026-12-20 上午 · **库菜单：上次同步 + 冲突就地处理 + 切换库换样式** · main `169be40d`）
+
+- 用户回问上轮两问：① ⋮ 菜单「库状态这里还有更多状态吗（冲突有覆盖按钮 / 最近同步时间 / 别的）」；
+  ②「切换密码库的按钮有点不好看，有其他的风格或者形式吗」。
+- ① **最近同步时间**：`VaultSummary.lastSyncedAt` 透传已有 Room 列 `vaults.lastSyncedAt`
+  （12-15 误判「无时间戳」已纠正在 SESSION §6.3），新增 `SyncAgo.kt` 相对时间分档
+  （刚刚 / N 分钟前 / N 小时前 / N 天前 / 月日），身份带状态行下显示「上次同步 2 分钟前」
+  —— 仅网盘 KDBX（`syncLine != null`）；本地库 / Bitwarden 不显示。
+- ① **冲突就地处理**：`MenuSyncAction` 冲突分支与顶部提示条（`Notice.conflict`）动作从
+  「重试 / 去密码库页」改为「选择」→ 直接弹既有 `KdbxConflictDialog` 三选项
+  （本地覆盖云端 / 云端覆盖本地 / 稍后）→ `ItemsViewModel.resolveKdbxConflict`；
+  不做一键覆盖（两个方向都会永久丢一边改动）。新文案 `items_sync_conflict_resolve`。
+- ② **切换库按钮新样式**：去掉三连条外层 `surfaceContainer` 灰轨道（原淡蓝椭圆浮在灰底里
+  像 tab 选中态），三格独立直立：切换库 = 独立 tonal 主按钮（`primaryContainer` +
+  `onPrimaryContainer`），同步 / 锁定 = 透明幽灵按钮；等宽同高、顺序、单库退化不变。
+- 测试：`SyncAgoTest`（新，4 例）+ `ItemsMoreMenuGroupingTest` 更新与新增 3 例；
+  `:app:testFullDebugUnitTest`、`:data:repository:testDebugUnitTest`、`:core:model:testDebugUnitTest`
+  全绿；detekt 0 issue；静态门禁全绿。预览：`/workspace/vaultix-vault-menu-ui-preview.html`。
+- 真源：[`SESSION-2026-12-20.md`](./SESSION-2026-12-20.md) **§6**。
+- **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `50561098655` **completed/success**（`169be40d`）；`AI docs consistency` run `50561707073` **completed/success**（`0922dd3d`）。
+
+## 🎨 最新状态（2026-12-20 早 · **新建条目表单观感三修** · main `80a16bdd`）
+
+- 用户实机反馈新建条目页：①「名称提示字体颜色太深，像已经填写好的」；②「类型 / 保存位置 /
+  文件夹三个选择框效果不好，`val…`、`无…` 被截，类型字数多也被遮住」；③「每种类型是否
+  用不同颜色显示」。
+- ① 名称占位 `onSurfaceVariant` → **`outline`**（浅 #75767B / 深 #8E8F94，24sp 大号文本
+  实测 3.77:1 / 5.8:1）。
+- ② 归属条 `AssistChip` → **自绘两行分格 `OwnerTileRow` / `OwnerTile`**：第一行「图标 +
+  字段名（类型 / 保存到库 / 文件夹）+ ▾」，第二行当前值独占整格宽度（`valk.kdbx` /
+  `无文件夹` / `条码/二维码` 不再截字，超长才省略）。
+- ③ 新增 `ItemTypeColors.kt`：7 种类型各自语义色（`ItemTypePalette` 浅/深两套，WCAG
+  实测全 ≥4.5:1，`ItemTypeColorsTest` 3 例钉住）；类型弹层卡片未选中 = 类型浅底 + 强调色
+  字/图标、选中 = 强调色满底 + 反白；类型名 `maxLines = 2` + 居中 + `Ellipsis` 不再硬裁。
+- 验证：`app` 单元测试全绿、detekt **0 issue**、静态门禁全绿（存量 `IntRange` 误报除外）。
+  `ItemFormLayoutRulesTest` 更新 + 新增 3 例。
+- **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `50558695879` **completed/success**（`80a16bdd`）；`AI docs consistency` run `50558795513` **completed/success**（`435cf95b`）。
+- 真源：[`SESSION-2026-12-20.md`](./SESSION-2026-12-20.md)。
+- ⏳ 未提交：Baseline Profile（方式 A）接入的 working tree 改动（`baselineprofile/` +
+  三个 Gradle 文件，插件已换 `1.6.0-alpha04`）待单独提交。
+
+## 🚀 最新发布（2026-12-19 晚 · **v0.13.19 正式发布** · rele/tag `df63a760`）
+
+- 用户「真机检验这些没有问题。准备发一个 release 吧」⇒ 先回填归属条三修的真机验收
+  （`548ba914` 通过），再发版：`VERSION` `0.13.18 → 0.13.19`（main `d242d82c`），
+  手写 [`Docs/release-notes/v0.13.19.md`](../Docs/release-notes/v0.13.19.md) 覆盖 v0.13.18 以来
+  36 个提交的用户可见价值：新建多库保存（条目 / 验证码 / 通行密钥）+ 通行密钥写进多库
+  同一条登录 + apk-key-hash 原生流程放行 + 新建条目表单归属条（一行类型 / 库 / 文件夹筹码）
+  + 卡包新建补多库保存。
+- 远端 rele 真值 `e3a4c5ea`（`v0.13.18` 之后的对齐合并，`ls-remote` 实证）上
+  `rele-release` `--no-ff` 合并 `origin/main` 得 `df63a760`，推 `rele-release:rele` 触发发版。
+- **✅ CI（API conclusion 实证）**：`AI docs consistency` #319 run `50497267489` success；
+  `Android Stable Release` run **`50497354985`** `completed/success`（约 6m30s）；
+  tag `v0.13.19` → `df63a760`；Release **Latest** / 非 prerelease / 非 draft；
+  资产 `Vaultix-v0.13.19.apk`（7,162,110 B）+ `checksums-sha256.txt`，
+  APK SHA-256 `c037abb2…7fda6d`；发布页 https://github.com/Chaniug/Vaultix/releases/tag/v0.13.19。
+- 文档回填只在 main、**不再推 rele**（避免二次发版）。本版无数据格式变更、老库可覆盖安装。
+- 另记：[`EVAL-Rattle-形式化验证语言-2026-12-19.md`](./EVAL-Rattle-形式化验证语言-2026-12-19.md)（用户问 Anthropic 的 Rattle 是否有帮助 ⇒ 研究预览 / 只管 x86-64 Linux，与 Android 无直接关系，不引入；可借鉴「契约 + 门禁」）。
+
+## 🔍 上轮（2026-12-19 晚 · **归属条实机反馈三修 + 卡包新建补多库** · main `548ba914`）
 
 - 用户实机三点：①「选取文件夹的按钮比较靠右」②「给这条起个名字的提示有点 low」
   ③「验证码 / 卡包新建好像都没有选择库的选项」。
@@ -23,7 +115,7 @@
   （[`decisions/新建条目表单-归属条定稿-2026-12-19.md`](./decisions/新建条目表单-归属条定稿-2026-12-19.md)）。
 - **main `548ba914`**；`Android CI (Debug)` 50493370524 **success**（约 4m30s，两 job 全绿）、
   `AI docs consistency` 50493370421 **success**；preview `v0.13.18-dev-548ba91`
-  （`Vaultix-548ba91.apk`）。**未合 rele、未发正式版**；待真机验收 5 条。
+  （`Vaultix-548ba91.apk`）。✅ 用户 22:08 真机验收通过；已随 **v0.13.19** 发布。
 
 ## 📦 上轮（2026-12-19 · **新建条目表单归属条（方案 B）+ C1–C5** · main `e2b42ee6`）
 

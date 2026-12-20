@@ -33,6 +33,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
+import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
 import io.vaultix.vaultix.autofill.model.FillCategory
 import kotlin.math.abs
@@ -125,6 +126,7 @@ private fun backdropColor(context: Context): Int {
  *
  * ⚠️ 只查缓存，**不发起网络请求**：填充响应卡在系统超时上，为一枚 24dp 图标去联网不值。
  */
+@OptIn(ExperimentalCoilApi::class)
 private fun readCachedIcon(context: Context, url: String): Bitmap? = runCatching {
     val snapshot = context.imageLoader.diskCache?.openSnapshot(url) ?: return null
     snapshot.use { BitmapFactory.decodeFile(it.data.toFile().absolutePath) }

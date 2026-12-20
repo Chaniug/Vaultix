@@ -17,6 +17,7 @@ import android.app.Activity
 import android.content.Context
 import android.os.PowerManager
 import com.microsoft.identity.client.AcquireTokenParameters
+import com.microsoft.identity.client.AcquireTokenSilentParameters
 import com.microsoft.identity.client.AuthenticationCallback
 import com.microsoft.identity.client.IAccount
 import com.microsoft.identity.client.IAuthenticationResult
@@ -236,11 +237,13 @@ class OneDriveAuthManager @Inject constructor(
         return withContext(Dispatchers.IO) {
             throwIfSilentRefreshBlockedByPowerState()
             val result = try {
-                application.acquireTokenSilent(
-                    SCOPES.toTypedArray(),
-                    account,
-                    account.authority ?: COMMON_AUTHORITY,
-                )
+                // 旧三参 acquireTokenSilent(Array, IAccount, String) 已弃用；改用参数对象重载。
+                val parameters = AcquireTokenSilentParameters.Builder()
+                    .withScopes(SCOPES)
+                    .forAccount(account)
+                    .fromAuthority(account.authority)
+                    .build()
+                application.acquireTokenSilent(parameters)
             } catch (exception: MsalException) {
                 // 只在这里 throw 一次（映射逻辑收进 [toRefreshFailure]，它本身不抛）。
                 throw exception.toRefreshFailure()
@@ -335,8 +338,8 @@ class OneDriveAuthManager @Inject constructor(
     }
 
     private fun IAccount.toSession(accessToken: String? = null): OneDriveAccountSession {
-        val resolvedId = id?.takeIf { it.isNotBlank() }
-            ?: username?.takeIf { it.isNotBlank() }
+        val resolvedId = id.takeIf { it.isNotBlank() }
+            ?: username.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("OneDrive 账户标识为空")
         val resolvedUsername = username.orEmpty()
         val resolvedDisplayName = claims?.get("name") as? String

@@ -82,10 +82,11 @@ object AutofillDatasetFactory {
          */
         totpTickets: TotpTicketStore? = null,
         /**
-         * 图标来源（#308）：为 null 时维持旧行为（按 [FillSuggestion.iconUrl] 现算）；
-         * 主线程组装路径应传后台经 [prepareIcon] 算好的 [IconSource.Ready]，避免在 Main 读磁盘。
+         * 图标来源（#308）：**必传**，由调用方在后台经 [prepareIcon] 算好后传入；
+         * 主线程组装路径传 [IconSource.Ready]，确保 Main 零磁盘 I/O。
+         * 仍想现算的调用方传 [IconSource.FromUrl]（自行保证不在 Main 调用）。
          */
-        icon: IconSource? = null,
+        icon: IconSource,
     ): Dataset? {
         val entries = AutofillDatasets.entriesFor(parsed, suggestion)
         if (entries.isEmpty()) return null
@@ -105,7 +106,7 @@ object AutofillDatasetFactory {
             category = suggestion.category,
             // 图标优先用**站点图标**，取不到才画字母头像（见 [AutofillItemIcon]）：
             // 面板里一屏可能全是同一类条目，靠类别矢量图标分不出谁是谁。
-            icon = icon ?: IconSource.FromUrl(suggestion.iconUrl),
+            icon = icon,
         )
     }
 
@@ -165,7 +166,14 @@ object AutofillDatasetFactory {
         context: Context,
         parsed: ParsedStructure,
         suggestion: FillSuggestion,
-    ): Dataset? = datasetFor(context, parsed, suggestion, copyTotpEnabled = false)
+    ): Dataset? = datasetFor(
+        context = context,
+        parsed = parsed,
+        suggestion = suggestion,
+        copyTotpEnabled = false,
+        // 维持旧行为：历史调用点均不在 Main，按 URL 现算（等价于原来的 icon=null 回退）。
+        icon = IconSource.FromUrl(suggestion.iconUrl),
+    )
 
     /** TOTP 密钥 → 当前验证码；解析或计算失败返回 null（不阻塞账号密码填充）。 */
     fun totpCode(raw: String): String? = runCatching {
