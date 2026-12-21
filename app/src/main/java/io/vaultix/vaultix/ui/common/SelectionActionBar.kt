@@ -20,6 +20,7 @@
  */
 package io.vaultix.vaultix.ui.common
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,13 +43,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
+import io.vaultix.vaultix.ui.glass.isDarkSurface
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
+import io.vaultix.vaultix.ui.theme.VaultixCorner
 
 /** 操作条的水平内边距（与列表卡片的 16dp 对齐）。 */
 private val BAR_PADDING = Spacing.lg
@@ -121,6 +134,18 @@ fun SelectionActionBar(
             },
         )
     }
+    // 2026-12-21（液态玻璃延伸 · P0）：开关打开时改成**悬浮玻璃胶囊条**（叠在 Dock 上方）；
+    // 关闭时保持原来的通栏实色条，一行不改。
+    if (LocalLiquidGlassEnabled.current) {
+        SelectionGlassBar(
+            selectedCount = selectedCount,
+            dockInset = dockInset,
+            onClear = onClear,
+            onRequestDelete = { showConfirm = true },
+            modifier = modifier,
+        )
+        return
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -169,3 +194,106 @@ fun SelectionActionBar(
         }
     }
 }
+
+/**
+ * 悬浮玻璃版多选操作条（2026-12-21，液态玻璃延伸 · P0）。
+ *
+ * 与底部 Dock 同款「悬浮胶囊」形态：左右留白 12dp、叠在 Dock 之上（`dockInset` 让位），
+ * 底色为半透 surfaceContainerHigh + 顶光 + 1dp 渐隐高光描边（见 [drawGlassBar]）。
+ *
+ * ⚠️ 这是**静态玻璃外观**、没有真模糊：本组件位于页面 `Scaffold.bottomBar` 里，
+ *   在玻璃录源子树**之内**，不能采样同一份录源（一边录一边读同一 layer 行为未定义）。
+ *   要真模糊需要把多选状态上抛到壳层，列为下一批。
+ */
+@Composable
+private fun SelectionGlassBar(
+    selectedCount: Int,
+    dockInset: Dp,
+    onClear: () -> Unit,
+    onRequestDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkSurface(scheme.surface)
+    val fill = scheme.surfaceContainerHigh.copy(
+        alpha = if (dark) GLASS_BAR_FILL_DARK else GLASS_BAR_FILL_LIGHT,
+    )
+    // 主 Tab 页 dockInset = Dock 的整块占位（含上下留白）；二级页 0 ⇒ 只留底部呼吸。
+    val bottomGap = if (dockInset > 0.dp) dockInset + Spacing.xs else Spacing.md
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = Spacing.md, end = Spacing.md, bottom = bottomGap),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(VaultixCorner.Pill)
+                .drawBehind { drawGlassBar(fill = fill) }
+                .padding(
+                    start = Spacing.md,
+                    end = Spacing.md,
+                    top = Spacing.xs,
+                    bottom = Spacing.xs,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClear) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.action_clear_selection),
+                )
+            }
+            Text(
+                text = stringResource(R.string.selection_count, selectedCount),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.weight(1f))
+            TextButton(
+                onClick = onRequestDelete,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = scheme.error,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = UiSize.TightGap),
+                )
+                Text(stringResource(R.string.action_delete_selected))
+            }
+        }
+    }
+}
+
+/** 悬浮玻璃条的三层光效：半透底 + 顶光竖向渐变 + 1dp 渐隐高光描边（只画颜色，不碰尺寸）。 */
+private fun DrawScope.drawGlassBar(fill: Color) {
+    drawRect(color = fill)
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = GLASS_BAR_TOP_SHEEN), Color.Transparent),
+        ),
+    )
+    val strokeWidth = GLASS_BAR_STROKE.toPx()
+    val inset = strokeWidth / 2f
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = GLASS_BAR_RIM_TOP),
+                Color.White.copy(alpha = GLASS_BAR_RIM_BOTTOM),
+            ),
+        ),
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - strokeWidth, size.height - strokeWidth),
+        cornerRadius = CornerRadius((size.height - strokeWidth) / 2f),
+        style = Stroke(width = strokeWidth),
+    )
+}
+
+private const val GLASS_BAR_FILL_DARK = 0.72f
+private const val GLASS_BAR_FILL_LIGHT = 0.82f
+private const val GLASS_BAR_TOP_SHEEN = 0.14f
+private const val GLASS_BAR_RIM_TOP = 0.45f
+private const val GLASS_BAR_RIM_BOTTOM = 0.08f
+private val GLASS_BAR_STROKE = 1.dp

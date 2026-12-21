@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 液态玻璃底栏 · 光照折射配方对照</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --onprimary:#FFFFFF; --tonal:#E7EBFA; --accent:#2A4291;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1000px}
+  .lead b{color:var(--ink)}
+  h2{font-size:17px;margin:34px 0 6px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 14px;max-width:1000px}
+  .diag{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0 4px}
+  .diag .box{flex:1 1 280px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:12px 16px}
+  .diag .box.bad{border-color:#EFC7C7;background:#FDF6F6}
+  .diag .box.good{border-color:#C3DDD0;background:#F4FBF7}
+  .diag .k{font-size:12px;color:var(--muted)}
+  .diag .v{font-size:15px;font-weight:700;margin-top:2px}
+  .diag .d{font-size:12px;color:var(--muted);margin-top:4px}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:14px}
+  @media(max-width:1280px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:14px;display:flex;flex-direction:column;gap:9px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.13)}
+  .phone{position:relative;width:100%;aspect-ratio:360/720;border-radius:26px;overflow:hidden;
+    border:4px solid #2B3140;background:#F3F5FB;box-shadow:0 10px 24px rgba(20,28,50,.16)}
+  .phone canvas{display:block;width:100%;height:100%}
+  .ttl{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.cur{background:#F1E3E3;color:#8A3C3C}
+  .tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.alt{background:#E8F3ED;color:#1E6B52}
+  .ratio{font-size:11px;color:var(--muted)}
+  .ratio b{color:var(--ink)}
+  .params{display:flex;flex-wrap:wrap;gap:5px}
+  .params span{font-size:11px;background:var(--bg);border:1px solid var(--line);
+    border-radius:6px;padding:2px 6px;color:var(--muted);white-space:nowrap}
+  .params span.hot{background:#EAF0FF;border-color:#C7D6F7;color:#2A4291;font-weight:600}
+  .desc{font-size:12px;color:var(--muted);margin:0;min-height:56px}
+  .src{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px}
+  table{border-collapse:collapse;width:100%;background:var(--panel);border-radius:14px;
+    overflow:hidden;border:1px solid var(--line);margin-top:8px;font-size:13px}
+  th{ text-align:left;font-size:12px;color:var(--muted);font-weight:600;
+    padding:10px 12px;background:#F2F4FA;border-bottom:1px solid var(--line)}
+  td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+  td b{font-weight:600}
+  td .u{font-size:11px;color:var(--muted);word-break:break-all}
+  .foot{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.7}
+  .foot code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:12px}
+  a{color:var(--primary);text-decoration:none}
+  a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix · 液态玻璃底栏 —— 光照折射配方对照</h1>
+  <p class="lead">
+    查了 GitHub 上几个做得好的液态玻璃实现，对照我们自己的 <code>ui/glass/</code> 后，差距不在「缺特效」，而在
+    <b>比例</b>：现在的配方是 <b>模糊 24dp / 折射 5dp</b>，折射位移比模糊半径还小（0.21×）——模糊把底下的内容糊成
+    灰雾后，折射就没有任何可弯折的细节了，所以看着像磨砂板而不像液态玻璃。开源的标准配方正相反：
+    <b>模糊压到 3–5dp、折射拉到 14–24dp（≥ 2× 模糊半径）</b>。
+  </p>
+
+  <div class="diag">
+    <div class="box bad">
+      <div class="k">现状 · 当前配方（LiquidGlass.kt）</div>
+      <div class="v">模糊 24dp · 折射 5dp · 色散 1.2dp</div>
+      <div class="d">折射/模糊 = 0.21× → 折射被 24dp 的模糊吃掉，只剩磨砂感</div>
+    </div>
+    <div class="box good">
+      <div class="k">开源标准配方</div>
+      <div class="v">模糊 3–5dp · 折射 ≥ 2× 模糊半径</div>
+      <div class="d">liquid-miuix：2.5× 最稳 · liquid-glass-dock：模糊 5dp + 折射 24dp</div>
+    </div>
+    <div class="box">
+      <div class="k">要改的只剩一组常量</div>
+      <div class="v">模糊 ↓ · 折射 ↑ · 色散 ↑ · 饱和 1.5</div>
+      <div class="d">按压透镜 / 触摸光晕 / rim 高光 / 降级链路全部保留</div>
+    </div>
+  </div>
+
+  <h2>四个配方（同一张列表背景、同一条底栏，只有光学参数不同）</h2>
+  <p class="sub">下面四个手机里的内容完全一样，只看玻璃本身。推荐 A。参数是候选默认值，不是给用户的开关——选定后写死为一套常量。</p>
+  <div class="grid" id="grid"></div>
+
+  <h2>参考项目：他们怎么做光照 / 折射 / 材质</h2>
+  <p class="sub">按 GitHub / 公开资料整理（2026-12-21）。「模糊要小、折射要大」是这些项目共同的结论。</p>
+  <table>
+    <thead>
+      <tr><th style="width:20%">项目</th><th style="width:44%">做法（光照 / 折射 / 材质）</th><th>关键数值 / 可抄的点</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>Kyant0/AndroidLiquidGlass</b>（Backdrop）<div class="u">≈4.5k★ · Apache-2.0 · Compose Multiplatform 库</div></td>
+        <td>2.0 统一 RuntimeShader 接口；blur + 折射 + 高光 + 色散整条效果链；示例含 LiquidBottomTabs（底栏）</td>
+        <td>最完整的「标准效果链」；可自定义，我们只需要它的默认档</td>
+      </tr>
+      <tr>
+        <td><b>hjphh11/liquid-glass-dock</b><div class="u">MIT · Compose AGSL + 单文件网页</div></td>
+        <td>AGSL 圆角矩形双曲折射 + 三通道色散 + 菲涅尔边缘高光；双绘 + 锐利采样（选中项在玻璃里清晰）；按压形变 1→1.08</td>
+        <td><b>模糊 5dp · saturate 1.5 · tint 深 24% / 浅 34% · 折射 24dp</b>；原话「模糊加到 20dp 以上就成毛玻璃板」</td>
+      </tr>
+      <tr>
+        <td><b>VatsalDC/compose-liquid-glass-nav</b><div class="u">Apache-2.0 · 依赖 Haze 2.2.0 haze-glass</div></td>
+        <td>「不模糊不染色，只弯折真实页面」；双捕获（页面 / 页面+胶囊）让气泡里能看见底栏本身</td>
+        <td>零模糊纯折射路线；深浅两套悬浮胶囊 + 原生通栏两种底栏</td>
+      </tr>
+      <tr>
+        <td><b>Square Liquid Glass 设计系统</b><div class="u">博客拆解</div></td>
+        <td>效果链：vibrancy（饱和 1+0.5×v）→ blur → 透镜折射 → 高光边缘 → 阴影/染色；AGSL 用 SDF + 菲涅尔轮廓光</td>
+        <td>透镜上限 LENS_MAX_DP = 48dp；连续曲率圆角；触摸处高光点亮</td>
+      </tr>
+      <tr>
+        <td><b>Tyranor-Next</b><div class="u">CSDN 拆解</div></td>
+        <td>液态玻璃透镜：可见栏 / 采样副本 / 移动透镜 三层采样；色散挂整栏（长直边才是彩虹带）</td>
+        <td>模糊半径从 18dp 收到 <b>3dp</b>——低模糊保留高频对比，色散才有东西可分离</td>
+      </tr>
+      <tr>
+        <td><b>liquid-miuix</b>（miuix-blur）<div class="u">MIUI / HyperOS 风格</div></td>
+        <td>vibrancy ×1.5 → blur 5dp → lens(refractionHeight, refractionAmount, depthEffect)</td>
+        <td><b>折射位移 ≥ 2× 模糊半径（2.5× 更稳）</b>；玻璃要自己的半透明填充，背景要比卡片暗一档</td>
+      </tr>
+      <tr>
+        <td><b>pdd-LiquidGlass / HeyBox-LiquidGlass</b><div class="u">LSPosed 模块</div></td>
+        <td>单 pass AGSL 透镜管线：圆角矩形 SDF 折射 + 边缘色散 + 重力/触摸高光；液滴选中动效</td>
+        <td>折射强度 60dp / 边缘带 16dp / 色散 0.12；同一套 SDF 位移公式</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="foot">
+    示意：浏览器用 Canvas 逐像素复刻了 <code>LiquidGlassOptics.kt</code> 的同一套公式（SDF 法线位移 + 三通道色散 + 边缘暗线 / 中心通透 / 边缘高光 + 半透明填充），
+    模糊用 CSS <code>blur()</code> 近似 Android <code>RenderEffect</code>——与真机 AGSL 输出是近似、不是像素级一致，最终以真机为准。<br>
+    对应源码：<code>ui/glass/LiquidGlass.kt</code>（参数表 + 层 B 绘制）· <code>LiquidGlassOptics.kt</code>（AGSL 折射）· <code>LiquidGlassSource.kt</code>（源→消费）。
+  </div>
+</div>
+
+<script>
+(function(){
+  const W = 360, H = 720, S = 2;
+
+  const OPTIONS = [
+    { name:'现在这版', tag:'现状 · 对照', cls:'cur', hot:'',
+      blur:24, depth:5, part:1.2, sat:1.38, fill:.44,
+      desc:'模糊 24dp 把内容糊成灰雾，折射只剩 5dp、又被吃在雾里——看着像磨砂板。',
+      note:'LiquidGlass.kt 现值' },
+    { name:'方案 A · 标准配方', tag:'推荐', cls:'rec', hot:'hot', rec:true,
+      blur:5, depth:14, part:2.8, sat:1.50, fill:.34,
+      desc:'把比例翻正：小模糊（5dp）+ 强折射（14dp ≈ 2.8× 模糊半径），色散与饱和提一档。只改常量。',
+      note:'对齐 liquid-glass-dock 5dp/24dp 与 miuix 2.5× 法则' },
+    { name:'方案 B · 强透镜', tag:'备选', cls:'alt', hot:'hot',
+      blur:4, depth:24, part:4.2, sat:1.50, fill:.30,
+      desc:'liquid-glass-dock 的 24dp 折射档：弯折与边缘色散最明显，液态感最强，也最「晃」。',
+      note:'liquid-glass-dock 外玻璃值' },
+    { name:'方案 C · 零模糊', tag:'备选', cls:'alt', hot:'hot',
+      blur:0, depth:12, part:2.4, sat:1.00, fill:.22,
+      desc:'Haze glass 路线：不模糊、只弯折真实页面。文字直接穿过玻璃，底栏可读性需真机确认。',
+      note:'VatsalDC / Haze haze-glass' }
+  ];
+
+  function rrPath(c,x,y,w,h,r){
+    c.beginPath();
+    c.moveTo(x+r,y);
+    c.arcTo(x+w,y,x+w,y+h,r);
+    c.arcTo(x+w,y+h,x,y+h,r);
+    c.arcTo(x,y+h,x,y,r);
+    c.arcTo(x,y,x+w,y,r);
+    c.closePath();
+  }
+
+  function drawScreen(c){
+    c.fillStyle = '#F3F5FB';
+    c.fillRect(0,0,W,H);
+
+    // 状态栏
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = '#5C6577';
+    c.font = '600 11px "Segoe UI","Microsoft YaHei",sans-serif';
+    c.fillText('9:41', 20, 26);
+    c.fillStyle = '#A9B3C9';
+    c.beginPath(); c.arc(298, 22, 3, 0, Math.PI*2); c.fill();
+    c.beginPath(); c.arc(308, 22, 3, 0, Math.PI*2); c.fill();
+    c.beginPath(); c.arc(318, 22, 3, 0, Math.PI*2); c.fill();
+    c.strokeStyle = '#A9B3C9'; c.lineWidth = 1.5;
+    rrPath(c, 330, 17, 14, 9, 2.5); c.stroke();
+    c.fillStyle = '#A9B3C9'; c.fillRect(332, 19, 8, 5.5);
+
+    // 标题
+    c.fillStyle = '#1C2230';
+    c.font = '700 23px "Segoe UI","Microsoft YaHei",sans-serif';
+    c.fillText('密码库', 20, 80);
+    c.fillStyle = '#7A8498';
+    c.font = '500 12px "Segoe UI","Microsoft YaHei",sans-serif';
+    c.fillText('12 个条目 · 已解锁', 20, 100);
+
+    // 头像
+    c.beginPath(); c.arc(330, 74, 16, 0, Math.PI*2);
+    c.fillStyle = '#E7EBFA'; c.fill();
+    c.fillStyle = '#3B5BC4'; c.font = '700 13px "Segoe UI","Microsoft YaHei",sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('九', 330, 75);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+
+    // 搜索条
+    rrPath(c, 16, 112, 328, 42, 21);
+    c.fillStyle = '#E8ECF5'; c.fill();
+    c.strokeStyle = '#8A94A8'; c.lineWidth = 1.6;
+    c.beginPath(); c.arc(34, 131, 5, 0, Math.PI*2); c.stroke();
+    c.beginPath(); c.moveTo(38, 135); c.lineTo(41.5, 138.5); c.stroke();
+    c.fillStyle = '#8A94A8';
+    c.font = '13px "Segoe UI","Microsoft YaHei",sans-serif';
+    c.fillText('搜索密码库', 50, 138);
+
+    // 列表
+    const rows = [
+      ['GitHub','github.com','#24292F','G'],
+      ['Google','accounts.google.com','#4285F4','G'],
+      ['支付宝','alipay.com','#1677FF','支'],
+      ['微信','weixin.qq.com','#07C160','微'],
+      ['Apple','appleid.apple.com','#1D1D1F','A'],
+      ['Notion','notion.so','#111111','N'],
+      ['Microsoft','login.microsoftonline.com','#0078D4','M'],
+      ['X','x.com','#0F1419','X']
+    ];
+    let y = 170;
+    for (let i = 0; i < rows.length; i++){
+      const [name, sub, color, letter] = rows[i];
+      rrPath(c, 14, y, 332, 60, 16);
+      c.fillStyle = '#FFFFFF'; c.fill();
+      c.strokeStyle = 'rgba(120,135,170,.16)'; c.lineWidth = 1;
+      rrPath(c, 14.5, y + 0.5, 331, 59, 16); c.stroke();
+
+      rrPath(c, 26, y + 12, 36, 36, 10);
+      c.fillStyle = color; c.fill();
+      c.fillStyle = '#FFFFFF';
+      c.font = '700 15px "Segoe UI","Microsoft YaHei",sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(letter, 44, y + 31);
+
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = '#1C2230';
+      c.font = '600 14px "Segoe UI","Microsoft YaHei",sans-serif';
+      c.fillText(name, 74, y + 28);
+      c.fillStyle = '#7A8498';
+      c.font = '12px "Segoe UI","Microsoft YaHei",sans-serif';
+      c.fillText(sub, 74, y + 47);
+
+      y += 68;
+    }
+  }
+
+  function sdRoundBox(x, y, hw, hh, r){
+    const qx = Math.abs(x) - hw + r;
+    const qy = Math.abs(y) - hh + r;
+    return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r;
+  }
+
+  function smoothstep(e0, e1, x){
+    let t = (x - e0) / (e1 - e0);
+    t = Math.max(0, Math.min(1, t));
+    return t * t * (3 - 2 * t);
+  }
+
+  function makeSharp(){
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    const x = cv.getContext('2d');
+    x.scale(S, S);
+    drawScreen(x);
+    return cv;
+  }
+
+  function makeBlur(sharp, opt){
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    const x = cv.getContext('2d');
+    const parts = [];
+    if (opt.blur > 0) parts.push('blur(' + (opt.blur * S) + 'px)');
+    if (opt.sat !== 1) parts.push('saturate(' + opt.sat + ')');
+    if (parts.length) x.filter = parts.join(' ');
+    x.drawImage(sharp, 0, 0);
+    return cv;
+  }
+
+  function applyGlass(out, bdata, opt){
+    const bx0 = Math.floor(12 * S), by0 = Math.floor(640 * S);
+    const bw = Math.ceil(336 * S), bh = Math.ceil(60 * S);
+    const img = out.getImageData(bx0, by0, bw, bh);
+    const data = img.data;
+    const SW = W * S, SH = H * S;
+
+    const cx = 180, cy = 670, hw = 168, hh = 30, rad = 30;
+    const depth = opt.depth, part = opt.part;
+    const FILL = [0.957, 0.961, 0.980];
+
+    function sample(xdp, ydp, ch){
+      let xi = Math.round(xdp * S), yi = Math.round(ydp * S);
+      if (xi < 0) xi = 0; if (xi >= SW) xi = SW - 1;
+      if (yi < 0) yi = 0; if (yi >= SH) yi = SH - 1;
+      return bdata[(yi * SW + xi) * 4 + ch] / 255;
+    }
+    function clampX(v){ return v < 12 ? 12 : (v > 348 ? 348 : v); }
+    function clampY(v){ return v < 640 ? 640 : (v > 700 ? 700 : v); }
+
+    for (let yy = 0; yy < bh; yy++){
+      for (let xx = 0; xx < bw; xx++){
+        const px = (bx0 + xx + 0.5) / S, py = (by0 + yy + 0.5) / S;
+        const d = sdRoundBox(px - cx, py - cy, hw, hh, rad);
+        if (d >= 0.8) continue;
+        const cov = 1 - smoothstep(-0.8, 0.8, d);
+        if (cov <= 0.001) continue;
+
+        const inset = Math.max(0, -d);
+        const band = 1 - smoothstep(0, depth * 3, inset);
+        let nx = 0, ny = 1;
+        if (band > 0.001){
+          const e = 0.5;
+          const gx = sdRoundBox(px + e - cx, py - cy, hw, hh, rad) -
+                     sdRoundBox(px - e - cx, py - cy, hw, hh, rad);
+          const gy = sdRoundBox(px - cx, py + e - cy, hw, hh, rad) -
+                     sdRoundBox(px - cx, py - e - cy, hw, hh, rad);
+          const gl = Math.hypot(gx, gy);
+          if (gl > 1e-6){ nx = gx / gl; ny = gy / gl; }
+        }
+
+        const shift = depth * band;
+        const p = part * band;
+        const sx = clampX(px + nx * shift), sy = clampY(py + ny * shift);
+        const rx = clampX(px + nx * (shift + p)), ry = clampY(py + ny * (shift + p));
+        const bxx = clampX(px + nx * (shift - p)), byy = clampY(py + ny * (shift - p));
+
+        let r = sample(rx, ry, 0);
+        let g = sample(sx, sy, 1);
+        let b = sample(bxx, byy, 2);
+
+        const dk = 1 - 0.18 * (1 - smoothstep(0, 0.6, inset));
+        r *= dk; g *= dk; b *= dk;
+
+        const cl = 0.075 * (1 - band);
+        r += (1 - r) * cl; g += (1 - g) * cl; b += (1 - b) * cl;
+
+        const shn = 0.10 * Math.abs(ny) * band;
+        r += (1 - r) * shn; g += (1 - g) * shn; b += (1 - b) * shn;
+
+        r = r * (1 - opt.fill) + FILL[0] * opt.fill;
+        g = g * (1 - opt.fill) + FILL[1] * opt.fill;
+        b = b * (1 - opt.fill) + FILL[2] * opt.fill;
+
+        const i = (yy * bw + xx) * 4;
+        data[i]     = Math.round((data[i] / 255 * (1 - cov) + r * cov) * 255);
+        data[i + 1] = Math.round((data[i + 1] / 255 * (1 - cov) + g * cov) * 255);
+        data[i + 2] = Math.round((data[i + 2] / 255 * (1 - cov) + b * cov) * 255);
+      }
+    }
+    out.putImageData(img, bx0, by0);
+  }
+
+  function drawTabIcon(c, kind, x, y, color){
+    c.fillStyle = color; c.strokeStyle = color;
+    if (kind === 'lock'){
+      c.beginPath();
+      c.arc(x, y - 4, 4.6, Math.PI, 0);
+      c.lineWidth = 2; c.stroke();
+      rrPath(c, x - 8.5, y - 3, 17, 12.5, 3);
+      c.fill();
+    } else if (kind === 'shield'){
+      c.beginPath();
+      c.moveTo(x, y - 10);
+      c.bezierCurveTo(x + 8, y - 7.5, x + 9, y - 4, x + 9, y - 1);
+      c.bezierCurveTo(x + 9, y + 5, x + 5, y + 9, x, y + 11);
+      c.bezierCurveTo(x - 5, y + 9, x - 9, y + 5, x - 9, y - 1);
+      c.bezierCurveTo(x - 9, y - 4, x - 8, y - 7.5, x, y - 10);
+      c.fill();
+    } else if (kind === 'wallet'){
+      rrPath(c, x - 10, y - 7, 20, 14, 4);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      c.beginPath(); c.arc(x + 4, y, 2.2, 0, Math.PI * 2); c.fill();
+    } else if (kind === 'gear'){
+      c.lineWidth = 2.4; c.lineCap = 'round';
+      for (let k = 0; k < 8; k++){
+        const a = k * Math.PI / 4;
+        c.beginPath();
+        c.moveTo(x + Math.cos(a) * 6.2, y + Math.sin(a) * 6.2);
+        c.lineTo(x + Math.cos(a) * 9.2, y + Math.sin(a) * 9.2);
+        c.stroke();
+      }
+      c.beginPath();
+      c.arc(x, y, 6, 0, Math.PI * 2);
+      c.arc(x, y, 3.2, 0, Math.PI * 2, true);
+      c.fill();
+    }
+  }
+
+  function drawDockIcons(c){
+    c.save();
+    c.setTransform(S, 0, 0, S, 0, 0);
+
+    // 选中 pill（密码）
+    rrPath(c, 43, 646, 54, 48, 24);
+    c.fillStyle = 'rgba(59,91,196,.14)'; c.fill();
+
+    const ICON_Y = 661, LABEL_Y = 690;
+    const font = '500 10px "Segoe UI","Microsoft YaHei",sans-serif';
+    const tabs = [
+      { x: 70,  label: '密码',   kind: 'lock',   sel: true },
+      { x: 126, label: '验证码', kind: 'shield', sel: false },
+      { x: 234, label: '卡包',   kind: 'wallet', sel: false },
+      { x: 292, label: '设置',   kind: 'gear',   sel: false }
+    ];
+    for (const t of tabs){
+      const col = t.sel ? '#3B5BC4' : '#4B5568';
+      drawTabIcon(c, t.kind, t.x, ICON_Y, col);
+      c.fillStyle = col; c.font = font;
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.fillText(t.label, t.x, LABEL_Y);
+    }
+
+    // 中央 +
+    rrPath(c, 156, 645, 48, 46, 15);
+    c.fillStyle = '#3B5BC4'; c.fill();
+    c.strokeStyle = '#FFFFFF'; c.lineWidth = 2.6; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(172, 668); c.lineTo(188, 668); c.stroke();
+    c.beginPath(); c.moveTo(180, 660); c.lineTo(180, 676); c.stroke();
+
+    c.restore();
+  }
+
+  function renderOption(cv, opt){
+    cv.width = W * S; cv.height = H * S;
+    const out = cv.getContext('2d');
+    const sharp = makeSharp();
+    const blur = makeBlur(sharp, opt);
+    out.drawImage(sharp, 0, 0);
+
+    const bx = blur.getContext('2d');
+    const bdata = bx.getImageData(0, 0, W * S, H * S).data;
+    applyGlass(out, bdata, opt);
+
+    drawDockIcons(out);
+  }
+
+  const grid = document.getElementById('grid');
+  OPTIONS.forEach(function(opt){
+    const el = document.createElement('div');
+    el.className = 'card' + (opt.rec ? ' rec' : '');
+    el.innerHTML =
+      '<div class="phone"><canvas></canvas></div>' +
+      '<div class="ttl">' + opt.name + '<span class="tag ' + opt.cls + '">' + opt.tag + '</span></div>' +
+      '<div class="ratio">折射 / 模糊 = <b>' +
+        (opt.blur > 0 ? (opt.depth / opt.blur).toFixed(2) + '×' : '∞（无模糊）') + '</b></div>' +
+      '<div class="params">' +
+        '<span class="' + opt.hot + '">模糊 ' + opt.blur + 'dp</span>' +
+        '<span class="' + opt.hot + '">折射 ' + opt.depth + 'dp</span>' +
+        '<span class="' + opt.hot + '">色散 ' + opt.part + 'dp</span>' +
+        '<span class="' + opt.hot + '">饱和 ' + opt.sat.toFixed(2) + '</span>' +
+        '<span class="' + opt.hot + '">填充 ' + Math.round(opt.fill * 100) + '%</span>' +
+      '</div>' +
+      '<p class="desc">' + opt.desc + '</p>' +
+      '<div class="src">' + opt.note + '</div>';
+    grid.appendChild(el);
+    renderOption(el.querySelector('canvas'), opt);
+  });
+})();
+</script>
+</body>
+</html>

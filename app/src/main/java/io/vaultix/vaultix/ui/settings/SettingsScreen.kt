@@ -1047,8 +1047,8 @@ private fun DisplaySection(
             },
         )
         SettingsDivider()
-        // 液态玻璃底栏（2026-10-27 用户需求）：与「主题模式」同组 —— 它属于观感，
-        // 而且和 OLED 纯黑一样是"整体外形"级别的开关，不是某一页的局部选项。
+        // 液态玻璃（2026-10-27 用户需求；2026-12-21 从「液态玻璃底栏」统一升级为全局开关，
+        // 底栏 / 面板 / 菜单 / 浮件共用）：与「主题模式」同组 —— 属于整体观感级开关。
         SettingsRow(
             icon = { Icon(Icons.Filled.BlurOn, contentDescription = null) },
             title = stringResource(R.string.setting_liquid_glass),

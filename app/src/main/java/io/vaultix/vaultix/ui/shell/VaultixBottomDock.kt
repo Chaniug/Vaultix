@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -53,6 +54,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -71,8 +73,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -88,6 +92,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.glass.DockMaterial
+import io.vaultix.vaultix.ui.glass.GlassBubbleInkDark
+import io.vaultix.vaultix.ui.glass.GlassBubbleInkLight
 import io.vaultix.vaultix.ui.glass.GlassPress
 import io.vaultix.vaultix.ui.glass.LiquidGlassLayer
 import io.vaultix.vaultix.ui.glass.LiquidGlassSource
@@ -135,6 +141,9 @@ private const val DOCK_PRESS_SCALE = 0.88f
 
 /** 加号的按压缩放：比 tab 更克制，且绝不改变「+」符号本身。 */
 private const val ADD_PRESS_SCALE = 0.90f
+
+/** 液态玻璃档的玻璃珠尺寸（52dp 圆，嵌在 60dp 的 DockBarHeight 正中 ⇒ 上下各留 4dp）。 */
+private val DOCK_BUBBLE_SIZE = 52.dp
 
 /** 图标 one-shot 弹跳的起点：0.76 → 1.0，spring 过冲后停在 1.0。 */
 private const val ICON_BOUNCE_START = 0.76f
@@ -534,6 +543,7 @@ private fun DockRow(
             AddButton(
                 currentTab = selected,
                 onAdd = onAdd,
+                glass = glass,
             )
         }
 
@@ -553,13 +563,25 @@ private fun DockRow(
 }
 
 /**
- * 中央「+」：主色圆角方形（52×48dp，圆角 16dp，图标 26dp）。
+ * 中央「+」：液态玻璃档 = 52dp 嵌入式玻璃珠（D′），其余档 = 实心 primary 方块（52×48，圆角 16dp）。
  *
  * ## ⚠️ 不许旋转（2026-11-09 用户在预览页当场否决）
  * 「+」有四次对称，旋转 90° 的终态与初始态完全相同 ⇒ 松手后看不到任何结果；
  * 而过渡过程中它会变成「×」，× 在界面语义里是「关闭 / 取消」，与「新建」相反。
  * ⇒ 这里只做压缩回弹，符号恒为「+」。
  * 判据：**动作按钮的形状变化，不能让用户以为它变成了另一个功能。**
+ *
+ * ## 2026-12-21 晚第九轮（D′ 内嵌玻璃珠）→ 第十轮修订（用户：「玻璃珠的光照效果有点蠢，
+ * 没有液态玻璃的那种效果」）
+ * 上一版是手工画的「静态径向渐变 + 白点 + rim」—— 只是贴纸式高光，动起来只把白点提亮，
+ * 确实没有液态玻璃的味。⇒ 现在玻璃珠**直接复用底栏同一套 [LiquidGlassLayer] + `drawGlass`**
+ * （同一份 [LiquidGlassStyle]：沿用底栏的 surface / 明暗收敛）：
+ * ① 填充 → ② 上沿渐隐高光带 → ③ 沿轮廓内阴影 → ④ 通透厚度（中心提亮 + 下沿渐晕）→
+ * ⑤ 按压表面流光（光斑 + 斜扫光带）→ ⑥ 镜面 rim（按压增亮）→ ⑦ 按压焦点 rim 高光。
+ * `source = null`：不自己采样背景（不做 blur）—— 珠就叠在底栏的玻璃层上，透出的就是
+ * 底栏已经模糊过的背景。「光」的「活」全交给 [GlassPress]：`pressIntensity` 用
+ * [GlassPressInSpec]（亮 120ms / 灭 360ms）驱动，和底栏按压是同一套光影。
+ * 磨砂 / 实色档（`glass = false`）保持原实心 `primary` 方块。
  *
  * 用自绘 Box + clickable（与 [DockTabItem] 同一模式），不用 Surface 的默认 ripple：
  * 玻璃态下 ripple 会被半透明层吃掉（见 [DockTabItem] KDoc）。
@@ -568,6 +590,8 @@ private fun DockRow(
 private fun AddButton(
     currentTab: VaultixNavItem,
     onAdd: (VaultixNavItem) -> Unit,
+    /** true = 液态玻璃档：按钮底 = 嵌入式玻璃珠（同底栏的 [LiquidGlassLayer]）。 */
+    glass: Boolean = false,
 ) {
     val addLabel = stringResource(R.string.nav_add)
     val interactionSource = remember { MutableInteractionSource() }
@@ -576,16 +600,53 @@ private fun AddButton(
         targetValue = if (pressed) ADD_PRESS_SCALE else 1f,
         animationSpec = DockSpring,
     )
+    // 按压强度（0→1）：收成 State 交给玻璃层在绘制期读（不进组合读值、不参与尺寸/布局）。
+    val pressIntensity = animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = GlassPressInSpec,
+    )
+    val bubblePress = remember {
+        derivedStateOf { GlassPress(intensity = pressIntensity.value) }
+    }
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkSurface(scheme.surface)
+    val bubbleStyle = liquidGlassStyle(
+        darkTheme = dark,
+        surface = scheme.surfaceContainerHigh,
+        onSurface = scheme.onSurface,
+        blurAvailable = true,
+        material = DockMaterial.Liquid,
+    )
+    val addIcon: @Composable () -> Unit = {
+        Icon(
+            imageVector = Icons.Default.Add,
+            // 整项已在 Box 层声明名字，图标不重复播报。
+            contentDescription = null,
+            tint = when {
+                !glass -> scheme.onPrimary
+                dark -> GlassBubbleInkDark
+                else -> GlassBubbleInkLight
+            },
+            modifier = Modifier.size(26.dp),
+        )
+    }
     Box(
         modifier = Modifier
             .width(52.dp)
-            .height(48.dp)
+            .height(if (glass) DOCK_BUBBLE_SIZE else 48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(VaultixCorner.Panel)
-            .background(MaterialTheme.colorScheme.primary)
+            .then(
+                if (glass) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clip(VaultixCorner.Panel)
+                        .background(scheme.primary)
+                },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -595,15 +656,28 @@ private fun AddButton(
             .semantics { contentDescription = addLabel },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Default.Add,
-            // 整项已在 Box 层声明名字，图标不重复播报。
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(26.dp),
-        )
+        if (glass) {
+            LiquidGlassLayer(
+                shape = CircleShape,
+                enabled = true,
+                source = null,
+                style = bubbleStyle,
+                material = DockMaterial.Liquid,
+                press = bubblePress,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                // 内容必须撑满 52×52：LiquidGlassLayer 的层 B 按内容量高，
+                // 只放一个 26dp 图标会让 shape 变成 52×26 的扁椭圆。
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    addIcon()
+                }
+            }
+        } else {
+            addIcon()
+        }
     }
 }
+
 
 /**
  * 底栏单个 tab 项（悬浮胶囊内的图标 + 文字）。

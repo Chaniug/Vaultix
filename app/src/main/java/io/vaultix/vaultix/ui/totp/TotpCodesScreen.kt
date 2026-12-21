@@ -59,7 +59,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -105,6 +104,7 @@ import io.vaultix.model.VaultItem
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.common.CloudSyncIcon
+import io.vaultix.vaultix.ui.common.DockInsetSnackbarHost
 import io.vaultix.vaultix.ui.common.EmptyState
 import io.vaultix.vaultix.ui.common.EntryCard
 import io.vaultix.vaultix.ui.common.EntryCardIconSpacing
@@ -207,7 +207,9 @@ fun TotpCodesScreen(
     LaunchedEffect(Unit) { viewModel.refresh() }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // 悬浮底栏是叠层（不在 Scaffold.bottomBar）⇒ Snackbar 默认落屏幕底部会被胶囊遮住；
+        // 按 bottomInset 抬到 Dock 之上（同 SelectionActionBar 的 dockInset 做法，2026-12-21）。
+        snackbarHost = { DockInsetSnackbarHost(snackbarHostState, bottomInset) },
         // 顶栏改为**浮在内容之上**的画法（沉浸式，见 [VaultixExpressiveTopBar]）：
         // Scaffold 不再为顶栏预留空间，状态栏内边距由顶栏自己处理。
         contentWindowInsets = if (searchActive) {

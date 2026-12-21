@@ -2,20 +2,28 @@ package io.vaultix.vaultix.ui.items
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +45,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -75,10 +85,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,13 +104,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -110,7 +125,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -121,10 +138,16 @@ import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultOrganization
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.GlassOverlayHost
+import io.vaultix.vaultix.ui.glass.LiquidGlassSheet
+import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
+import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
+import io.vaultix.vaultix.ui.glass.isDarkSurface
 import io.vaultix.vaultix.ui.common.AppLabel
 import io.vaultix.vaultix.ui.common.Capability
 import io.vaultix.vaultix.ui.common.CapabilityIcon
 import io.vaultix.vaultix.ui.common.EmptyState
+import io.vaultix.vaultix.ui.common.DockInsetSnackbarHost
 import io.vaultix.vaultix.ui.common.capabilityTint
 import io.vaultix.vaultix.ui.common.CloudSyncIcon
 import io.vaultix.vaultix.ui.common.KdbxSourceTarget
@@ -174,11 +197,11 @@ import io.vaultix.vaultix.ui.common.syncBadgeLabel
 import io.vaultix.vaultix.ui.common.vaultCardInfoOf
 import io.vaultix.vaultix.ui.common.vaultTopBarTitle
 import io.vaultix.vaultix.ui.common.vaultOriginLabel
-import io.vaultix.vaultix.ui.common.VaultixMorphingProgressBar
 import io.vaultix.vaultix.ui.shell.BottomDockOccupiedHeight
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
@@ -604,6 +627,8 @@ fun ItemsScreen(
     val showIcon by viewModel.showIcon.collectAsStateWithLifecycle()
     val jumpToTop by viewModel.filterJumpToTop.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    // 下拉刷新 state 提到这里：整页叠层的顶栏细线共享同一份拖动/同步进度（2026-12-21 方案 A）。
+    val pullState = rememberPullToRefreshState()
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var displayOptionsOpen by rememberSaveable { mutableStateOf(false) }
@@ -650,7 +675,8 @@ fun ItemsScreen(
     SaveEventSnackbar(viewModel = viewModel, hostState = snackbarHostState)
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // 悬浮底栏是叠层 ⇒ Snackbar 按 bottomInset 抬到 Dock 之上（同 SelectionActionBar 的 dockInset）。
+        snackbarHost = { DockInsetSnackbarHost(snackbarHostState, bottomInset) },
         // 顶栏改为**浮在内容之上**（沉浸式，见 [VaultixExpressiveTopBar]）：
         // Scaffold 不再为顶栏预留高度，状态栏内边距由顶栏自己处理。
         contentWindowInsets =
@@ -702,6 +728,7 @@ fun ItemsScreen(
                 ItemsPullToRefresh(
                     syncing = syncing,
                     onRefresh = viewModel::retrySync,
+                    state = pullState,
                 ) {
                     // 空态与列表的分流抽到 [ItemsBody]：本函数已贴着 detekt 的
                     // LongMethod ≤150（内联分支会直接顶破），且这里的参数传递本就很长。
@@ -754,6 +781,13 @@ fun ItemsScreen(
                     viewModel = viewModel,
                 )
             }
+            // 方案 A 顶栏下沿细线：整页叠层，按 barPadding 定位（在同步横幅之上，不占布局）。
+            PullRefreshHairline(
+                state = pullState,
+                syncing = syncing,
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .padding(top = if (searchActive) 0.dp else barPadding),
+            )
         }
     }
 
@@ -999,48 +1033,99 @@ private fun LockedItemsState(onUnlock: () -> Unit) {
 }
 
 /**
- * 下拉刷新的伸手区（含指示器让位）。
+ * 下拉刷新的伸手区：只留 M3 的嵌套滚动检测 + 触发（松手才刷新、阈值 96dp）。
  *
- * ⚠️ 指示器默认贴在**容器顶部**（= 整页最上面），而列表首条要到 [topInset]
- * （状态栏 + 72dp 顶栏）之下才开始横向铺开。于是下拉时「指示器上方 + 指示器到首条之间」
- * 会露出两段纯背景 —— 正是用户反馈的「下拉处有一块很大的空隙」。
- * 把指示器整体下移到顶栏之下：空隙消失，它正好出现在「内容开始的地方」，
- * 与首条视觉上连成一体。
+ * 指示器画法已移出本函数（2026-12-21 方案 A）：由 [PullRefreshHairline] 作为整页叠层画在
+ * 顶栏下沿。历史：M3 默认 Indicator 压在容器顶部（首条卡片上）——既会露「指示器到首条之间
+ * 一段纯背景」的空隙，又会盖住首卡文字（用户 2026-12-21 截图反馈「太显眼」）。
  */
 @Composable
 private fun ItemsPullToRefresh(
     syncing: Boolean,
     onRefresh: () -> Unit,
+    state: PullToRefreshState,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val pullState = rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = syncing,
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize(),
-        state = pullState,
-        // ⚠️ 2026-09-13 用户嫌默认指示器"一块白、压着站点图标"，当时直接置空 ⇒
-        //    下拉手势还在，却**全程零反馈**（2026-11-08 真机复现：用户不知道同步跑没跑）。
-        //    ⇒ 恢复指示器，但换掉那块白：用 `primaryContainer` 作底、`onPrimaryContainer`
-        //    作进度色，并固定在容器顶部居中（不再压在首条卡片左侧）。
-        //    只在 `syncing` 时绘制，静止时一个节点都不渲染，不占列表空间。
-        indicator = {
-            if (syncing) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = Spacing.sm),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    VaultixMorphingProgress(indicatorSize = 32.dp)
-                }
-            }
-        },
+        state = state,
+        // 2026-12-21「拖动即进度 · 松手才刷新」：
+        //   • Material3 的触发点在 onPreFling（松手）—— 拖动期间绝不会触发；
+        //   • 此前只在 syncing 时才画指示器 ⇒ 拖动过程 0 反馈，手一松就同步，体感像误触；
+        //   • 同日用户拍板方案 A：指示器不再用 M3 那个 40dp 圆底 Indicator（压在首卡上太抢眼，
+        //     而同步横幅已说明状态），改由整页叠层的 [PullRefreshHairline]（顶栏下沿 2dp 细线）
+        //     表达 —— slot 留空，免得默认 Indicator 又画出来；
+        //   • threshold 80 → 96dp（DragMultiplier 0.5 ⇒ 实际要拉 192dp），进一步防误触。
+        threshold = 96.dp,
+        indicator = {},
         content = content,
     )
+}
+
+/** 下拉刷新细线的几何：2dp 高 · 扫光段占 35% · 一次滑过 1200ms（同 `VaultixMorphingProgressBar` 节奏）。 */
+private val PULL_LINE_HEIGHT = 2.dp
+private const val PULL_LINE_SEGMENT = 0.35f
+private const val PULL_LINE_SWEEP_MS = 1200
+
+/**
+ * 下拉刷新「顶栏下沿细线」（2026-12-21 用户拍板方案 A，替代 40dp 圆底云朵）。
+ *
+ * - 拖动中（!syncing）：线以中点为中心向两侧展开，宽度 = `distanceFraction × 屏宽`；
+ *   到阈值时铺满；未到阈值松手 → 框架动画把 fraction 收回 0，线自然缩回。
+ * - 同步中（syncing）：全宽淡轨 + 35% 亮段循环滑过；同步结束 `syncing=false` ⇒ fraction
+ *   从 1 动画回 0，线收掉（与 [PullToRefreshBox] 的 `animateToHidden` 同步）。
+ *
+ * 不接收点击、不占布局：调用方把它作为根 Box 的叠加层，按 `barPadding` 对齐到顶栏下沿。
+ */
+@Composable
+private fun PullRefreshHairline(
+    state: PullToRefreshState,
+    syncing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val lineModifier = modifier.fillMaxWidth().height(PULL_LINE_HEIGHT)
+    if (syncing) {
+        val transition = rememberInfiniteTransition(label = "PullRefreshHairline")
+        val sweep by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = PULL_LINE_SWEEP_MS, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "PullRefreshHairlineSweep",
+        )
+        Canvas(lineModifier) {
+            val radius = CornerRadius(size.height / 2f)
+            drawRoundRect(color = lineColor.copy(alpha = 0.16f), size = size, cornerRadius = radius)
+            val segment = size.width * PULL_LINE_SEGMENT
+            val left = -segment + sweep * (size.width + segment)
+            drawRoundRect(
+                color = lineColor,
+                topLeft = Offset(left, 0f),
+                size = Size(segment, size.height),
+                cornerRadius = radius,
+            )
+        }
+    } else {
+        Canvas(lineModifier) {
+            // 在绘制阶段读 state：拖动期间每帧只重绘，不触发重组。
+            val fraction = state.distanceFraction.coerceIn(0f, 1f)
+            if (fraction > 0f) {
+                val width = size.width * fraction
+                drawRoundRect(
+                    color = lineColor,
+                    topLeft = Offset((size.width - width) / 2f, 0f),
+                    size = Size(width, size.height),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
+            }
+        }
+    }
 }
 
 /** 分组（纯逻辑在 [groupItems]；不分组时只有一项、标题为空 → UI 不画分组头）。 */
@@ -1369,8 +1454,39 @@ private fun ItemsMoreMenu(
     // 三组共享一个 interactionSource：M3 分组菜单的"悬停变圆角"是按组算的，
     // 各自 remember 会让鼠标从一组划到另一组时圆角闪一下。触屏无关，平板 / DeX 有关。
     val groupInteraction = remember { MutableInteractionSource() }
-    Box {
-        MenuVaultAnchor(vaultCard = vaultCard, onClick = { expanded = true })
+    // 2026-12-21（液态玻璃延伸 · P0）：液态玻璃开启时，⋮ 菜单不再用独立窗口的
+    // DropdownMenuPopup（拿不到玻璃源）⇒ 投递到壳层渲染的玻璃浮层（GlassMoreMenuOverlay，
+    // 在录源子树之外 → 真模糊）。关闭时仍走原 M3 菜单。
+    val glassHost = LocalGlassOverlayHost.current
+    val glassMenu = LocalLiquidGlassEnabled.current && glassHost != null
+    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
+    Box(
+        modifier = Modifier.onGloballyPositioned { anchorBounds = it.boundsInRoot() },
+    ) {
+        MenuVaultAnchor(vaultCard = vaultCard, onClick = {
+            val host = glassHost
+            if (glassMenu && host != null) {
+                host.show {
+                    GlassMoreMenuOverlay(
+                        anchor = anchorBounds,
+                        host = host,
+                        vaultCard = vaultCard,
+                        onSwitchVault = onSwitchVault,
+                        onOpenTotp = onOpenTotp,
+                        onOpenTrash = onOpenTrash,
+                        onOpenFolders = onOpenFolders,
+                        onRetrySync = onRetrySync,
+                        onOpenConflict = {
+                            host.clear()
+                            conflictDialogOpen = true
+                        },
+                        onLock = onLock,
+                    )
+                }
+            } else {
+                expanded = true
+            }
+        })
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             // #302（2026-11-17）从「三张等权白卡」改成「两段主次」：
             //   段 1 身份带 = 底色 surfaceContainerHigh 的信息带（不是白卡），回答"我在哪"；
@@ -1435,6 +1551,150 @@ private fun ItemsMoreMenu(
         )
     }
 }
+
+/**
+ * ⋮ 更多菜单的**同窗玻璃版**（2026-12-21，液态玻璃延伸 · P0）。
+ *
+ * 由 [GlassOverlayHost] 在壳层根 Box 渲染（录源子树之外）⇒ 面板表面用 [LiquidGlassSheet]
+ * 做**真模糊**（24dp 模糊 + 玻璃装饰）。内容与 M3 菜单版同源：复用 [MenuVaultHeader] /
+ * [MenuNavItems] / [MenuActionBar]，只把 [MenuGroup] 的实色分组换成玻璃分组 [GlassMenuGroup]。
+ *
+ * 定位：右缘对齐 ⋮ 锚点右缘、顶边在锚点下沿 + 6dp（与 DropdownMenu 的跟随方向一致）；
+ * 夹在屏幕宽度之内。点外部遮罩 / 返回键 / 选中任一项后关闭（[host] 的 `clear()`）。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GlassMoreMenuOverlay(
+    anchor: Rect,
+    host: GlassOverlayHost,
+    vaultCard: VaultCardInfo?,
+    onSwitchVault: (() -> Unit)?,
+    onOpenTotp: (() -> Unit)?,
+    onOpenTrash: () -> Unit,
+    onOpenFolders: () -> Unit,
+    onRetrySync: () -> Unit,
+    onOpenConflict: () -> Unit,
+    onLock: () -> Unit,
+) {
+    val close: () -> Unit = { host.clear() }
+    BackHandler(onBack = close)
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 点外部关闭：整屏半透明遮罩（与下拉菜单「点外面收起」同语义）。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = MENU_GLASS_SCRIM_ALPHA))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = close,
+                ),
+        )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val widthPx = with(density) { MENU_PANEL_WIDTH.roundToPx() }
+            val gapPx = with(density) { MENU_GLASS_ANCHOR_GAP.roundToPx() }
+            val maxShift = (constraints.maxWidth - widthPx).coerceAtLeast(0)
+            val x = (anchor.right.roundToInt() - widthPx).coerceIn(0, maxShift)
+            val y = anchor.bottom.roundToInt() + gapPx
+            LiquidGlassSheet(
+                source = host.source,
+                shape = RoundedCornerShape(MENU_GLASS_CORNER),
+                modifier = Modifier
+                    .offset { IntOffset(x, y) }
+                    .width(MENU_PANEL_WIDTH),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    if (vaultCard != null) {
+                        GlassMenuGroup(tinted = true) {
+                            MenuVaultHeader(
+                                card = vaultCard,
+                                onSyncAction = onRetrySync,
+                                onConflictAction = onOpenConflict,
+                            )
+                        }
+                    }
+                    GlassMenuGroup {
+                        MenuNavItems(
+                            onOpenTotp = onOpenTotp,
+                            onOpenTrash = onOpenTrash,
+                            onOpenFolders = onOpenFolders,
+                            close = close,
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = Spacing.md),
+                            thickness = GROUP_BORDER_WIDTH,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        )
+                        MenuActionBar(
+                            onSync = {
+                                close()
+                                onRetrySync()
+                            },
+                            onSwitchVault = onSwitchVault?.let { switch ->
+                                {
+                                    close()
+                                    switch()
+                                }
+                            },
+                            onLock = {
+                                close()
+                                onLock()
+                            },
+                            glass = true,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 玻璃菜单里的分组浮块：半透明白 + 1dp 浅描边（在玻璃面板上再叠一层薄玻璃）。
+ * [tinted] = 身份带（更亮一档），沿用原 [MenuGroup] 的主次口径。
+ */
+@Composable
+private fun GlassMenuGroup(
+    tinted: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val fill = Color.White.copy(
+        alpha = if (tinted) MENU_GLASS_GROUP_TINTED else MENU_GLASS_GROUP_PLAIN,
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(VaultixCorner.Panel)
+            .background(fill)
+            .border(
+                width = GROUP_BORDER_WIDTH,
+                color = Color.White.copy(alpha = MENU_GLASS_GROUP_BORDER),
+                shape = VaultixCorner.Panel,
+            ),
+        content = content,
+    )
+}
+
+/** 玻璃菜单面板的圆角 / 定位间隙 / 遮罩。 */
+private val MENU_GLASS_CORNER = 24.dp
+private val MENU_GLASS_ANCHOR_GAP = 6.dp
+private const val MENU_GLASS_SCRIM_ALPHA = 0.32f
+
+/** 玻璃菜单分组的半透明填充：身份带更亮一档（0.14）；描边白色 14%。 */
+private const val MENU_GLASS_GROUP_TINTED = 0.14f
+private const val MENU_GLASS_GROUP_PLAIN = 0.07f
+private const val MENU_GLASS_GROUP_BORDER = 0.14f
+
+/** 玻璃菜单两侧幽灵按钮（同步 / 锁定）的玻璃底与高光边（2026-12-21 晚：用户反馈「玻璃效果不明显」）。 */
+private const val MENU_GLASS_CELL_FILL_DARK = 0.09f
+private const val MENU_GLASS_CELL_FILL_LIGHT = 0.55f
+private const val MENU_GLASS_CELL_BORDER = 0.18f
 
 /**
  * 菜单锚点：⋮ 按钮 + 状态角标。
@@ -1844,6 +2104,8 @@ private fun MenuActionBar(
     onSync: () -> Unit,
     onSwitchVault: (() -> Unit)?,
     onLock: () -> Unit,
+    /** 玻璃菜单版：两侧幽灵按钮加玻璃底（同步 / 锁定不再只是透明文字）。 */
+    glass: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -1856,6 +2118,7 @@ private fun MenuActionBar(
             icon = Icons.Filled.Sync,
             label = stringResource(R.string.items_sync),
             onClick = onSync,
+            glass = glass,
             modifier = Modifier.weight(1f),
         )
         if (onSwitchVault != null) {
@@ -1871,6 +2134,7 @@ private fun MenuActionBar(
             icon = Icons.Filled.Lock,
             label = stringResource(R.string.items_lock),
             onClick = onLock,
+            glass = glass,
             modifier = Modifier.weight(1f),
         )
     }
@@ -1891,21 +2155,39 @@ private fun MenuActionCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    glass: Boolean = false,
 ) {
-    val container = if (highlighted) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        Color.Transparent
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkSurface(scheme.surface)
+    val container = when {
+        highlighted -> MaterialTheme.colorScheme.primaryContainer
+        // 2026-12-21 晚（用户反馈「切换密码库的同步按钮和锁定按钮玻璃效果不太明显」）：
+        // 玻璃菜单里两侧幽灵按钮给一层半透明白玻璃底 + 1dp 浅高光边，
+        // 与中间的 tonal 主按钮形成「玻璃侧翼 + 实色主键」的层次。
+        glass -> Color.White.copy(
+            alpha = if (dark) MENU_GLASS_CELL_FILL_DARK else MENU_GLASS_CELL_FILL_LIGHT,
+        )
+        else -> Color.Transparent
     }
-    val tint = if (highlighted) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+    val tint = when {
+        highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
+        glass -> scheme.onSurface
+        else -> scheme.onSurfaceVariant
+    }
+    val glassRim = if (glass && !highlighted) {
+        Modifier.border(
+            width = GROUP_BORDER_WIDTH,
+            color = Color.White.copy(alpha = MENU_GLASS_CELL_BORDER),
+            shape = VaultixCorner.Pill,
+        )
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        Modifier
     }
     Column(
         modifier = modifier
             .clip(VaultixCorner.Pill)
             .background(container)
+            .then(glassRim)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .heightIn(min = MENU_ACTION_CELL_HEIGHT)
@@ -2459,16 +2741,9 @@ private val ItemsViewModel.SyncNote.isTransientResult: Boolean
         else -> false
     }
 
-/** 需要 errorContainer 底色的警告态（含 KDBX 结果的 warning 分支）。 */
-private val ItemsViewModel.SyncNote.isWarningLike: Boolean
-    get() = when (this) {
-        is ItemsViewModel.SyncNote.Warning -> true
-        is ItemsViewModel.SyncNote.Notice -> warning
-        else -> false
-    }
-
 /**
- * 同步状态提示条：进行中 = 细进度条；成功/跳过 = 短暂提示后自动消失；警告 = 常驻到下次同步。
+ * 同步状态提示条（无底色轻行）：进行中 / 成功 / 跳过 / 警告全部只占一行，不铺色块；
+ * 成功/跳过 = 短暂提示后自动消失；警告 = 常驻到下次同步。
  *
  * 手动同步的一次性结果走 [ItemsViewModel.SyncNote.Notice]；Bitwarden 编排器走其余态。
  *
@@ -2539,139 +2814,121 @@ private fun SyncNoteBanner(
     // 若这里返回一个只剩 padding 的空容器，就会凭空留出一条空气。
     if (note == null) return
 
-    Surface(
-        color = if (note.isWarningLike) {
-            MaterialTheme.colorScheme.errorContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        // padding 放在 Surface **外面**：让横幅整体落在顶栏之下，而不是色块被顶栏压住。
-        modifier = Modifier.fillMaxWidth().padding(top = topPadding),
+    // 2026-12-21 晚（用户先拍板顶部「无底色轻提示」，再反馈冲突/警告的 errorContainer
+    // 红底大块「很大、很冲突」）：所有同步提示统一成**无底色一行** —— 不再包 Surface，
+    // 没有 surfaceContainerHigh 黑带，也没有 errorContainer 红块；警告只靠 `error` 色
+    // 图标 + 动作按钮传达，正文回到 onSurface（不整行染红）。文案一字未改
+    // （items_sync_in_progress / items_sync_conflict_resolve / action_resolve / action_retry …）。
+    val rowModifier = Modifier.padding(top = topPadding)
+    when (note) {
+        ItemsViewModel.SyncNote.InProgress -> SyncNoteRow(
+            modifier = rowModifier,
+            text = stringResource(R.string.items_sync_in_progress),
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        is ItemsViewModel.SyncNote.Notice -> SyncNoticeRow(note, onRetry, rowModifier)
+        is ItemsViewModel.SyncNote.Warning -> SyncNoteRow(
+            modifier = rowModifier,
+            leadingIcon = Icons.Filled.Warning,
+            iconTint = MaterialTheme.colorScheme.error,
+            text = note.message,
+            textColor = MaterialTheme.colorScheme.onSurface,
+            actionLabel = stringResource(R.string.action_retry),
+            onAction = onRetry,
+        )
+        is ItemsViewModel.SyncNote.Success -> SyncNoteRow(
+            modifier = rowModifier,
+            leadingIcon = Icons.Filled.Check,
+            iconTint = MaterialTheme.colorScheme.primary,
+            text = stringResource(R.string.items_sync_done, note.cipherCount),
+            textColor = MaterialTheme.colorScheme.onSurface,
+        )
+        ItemsViewModel.SyncNote.Skipped -> SyncNoteRow(
+            modifier = rowModifier,
+            leadingIcon = Icons.Filled.Check,
+            iconTint = MaterialTheme.colorScheme.primary,
+            text = stringResource(R.string.items_sync_skipped),
+            textColor = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * 顶部同步提示的统一「轻行」（2026-12-21 晚）：可选图标 + 一行正文 + 可选动作按钮。
+ *
+ * 无底色、无边框、无容器 —— 直接落在页面背景上（与顶部「无底色轻提示」方案一致）。
+ * 进行中（[ItemsViewModel.SyncNote.InProgress]）刻意不带图标：顶栏下沿那条 2dp 细线
+ * （[PullRefreshHairline]）已经负责「在动」的反馈，这里只留一句文字。
+ */
+@Composable
+private fun SyncNoteRow(
+    text: String,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    iconTint: Color = Color.Unspecified,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = UiSize.TightGap),
     ) {
-        when (note) {
-            ItemsViewModel.SyncNote.InProgress -> {
-                // 2026-11-17：240×10dp 的波浪粗条换成满宽 3dp 扫光细条
-                // （[VaultixMorphingProgressBar]，与函数 KDoc「进行中 = 细进度条」对齐）。
-                // 文字保留：真机曾出现「提示有更新 → 条目出现」中间空 36 秒而全程无说明。
-                Column {
-                    VaultixMorphingProgressBar()
-                    Text(
-                        text = stringResource(R.string.items_sync_in_progress),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                            horizontal = Spacing.lg,
-                            vertical = UiSize.TightGap,
-                        ),
-                    )
-                }
-            }
-            is ItemsViewModel.SyncNote.Notice -> SyncNoticeRow(note, onRetry)
-            is ItemsViewModel.SyncNote.Warning -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = UiSize.TightGap),
-                ) {
-                    Icon(
-                        Icons.Filled.Warning,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(Spacing.lg),
-                    )
-                    Text(
-                        text = note.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = Spacing.sm),
-                    )
-                    TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.action_retry))
-                    }
-                }
-            }
-            is ItemsViewModel.SyncNote.Success -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = UiSize.TightGap),
-                ) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Spacing.lg),
-                    )
-                    Text(
-                        text = stringResource(R.string.items_sync_done, note.cipherCount),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = Spacing.sm),
-                    )
-                }
-            }
-            ItemsViewModel.SyncNote.Skipped -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = UiSize.TightGap),
-                ) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Spacing.lg),
-                    )
-                    Text(
-                        text = stringResource(R.string.items_sync_skipped),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = Spacing.sm),
-                    )
-                }
+        if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(Spacing.lg),
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = textColor,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (leadingIcon != null) Spacing.sm else 0.dp),
+        )
+        if (actionLabel != null) {
+            TextButton(
+                onClick = onAction,
+                contentPadding = PaddingValues(horizontal = Spacing.sm),
+            ) {
+                Text(actionLabel)
             }
         }
     }
 }
 
-/** KDBX 手动同步的一次性结果（成功自动消失 / 警告常驻并给「重试」）。 */
+/** KDBX 手动同步的一次性结果（成功自动消失 / 警告常驻并给「重试」或「选择」）。 */
 @Composable
-private fun SyncNoticeRow(note: ItemsViewModel.SyncNote.Notice, onRetry: () -> Unit) {
+private fun SyncNoticeRow(
+    note: ItemsViewModel.SyncNote.Notice,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // ⚠️ fallback 无条件取一次：Elvis 右侧调 @Composable 会让组合树分支不稳定。
     val fallback = stringResource(note.resId)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = UiSize.TightGap),
-    ) {
-        Icon(
-            imageVector = if (note.warning) Icons.Filled.Warning else Icons.Filled.Check,
-            contentDescription = null,
-            tint = if (note.warning) {
-                MaterialTheme.colorScheme.onErrorContainer
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-            modifier = Modifier.size(Spacing.lg),
-        )
-        Text(
-            text = note.detail ?: fallback,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (note.warning) {
-                MaterialTheme.colorScheme.onErrorContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = Spacing.sm),
-        )
-        if (note.warning) {
-            TextButton(onClick = onRetry) {
-                Text(
-                    stringResource(
-                        if (note.conflict) R.string.action_resolve else R.string.action_retry,
-                    ),
-                )
-            }
-        }
-    }
+    SyncNoteRow(
+        modifier = modifier,
+        leadingIcon = if (note.warning) Icons.Filled.Warning else Icons.Filled.Check,
+        iconTint = if (note.warning) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        text = note.detail ?: fallback,
+        textColor = MaterialTheme.colorScheme.onSurface,
+        actionLabel = if (note.warning) {
+            stringResource(if (note.conflict) R.string.action_resolve else R.string.action_retry)
+        } else {
+            null
+        },
+        onAction = onRetry,
+    )
 }
 
 @Composable

@@ -212,9 +212,14 @@ object LiquidGlass {
  *    高光 / 阴影这圈**边缘厚度**补齐；这轮要的是**中心能看到更多下方内容**，
  *    所以只降中心填充、保留全部边缘。0.44 仍高于 #280 之前的 0.38 薄档，
  *    不会退回「一大片雾」。⚠️ `LiquidGlassTest` 的 0.45 下界同步作废为 0.42（留痕）。
+ *
+ * ⚠️ **2026-12-21 标准配方（方案 A）**：模糊半径 24dp → 5dp 后，「填充够不够实」
+ *    这个前提也变了 —— 模糊变小后不再需要那么实。浅色 0.44 → **0.34**、深色
+ *    0.56 → **0.46**（保持「深色更实」的差），浅色 0.34 与 liquid-glass-dock 的
+ *    浅色 tint 34% 同档。
  */
-const val FILL_ALPHA_LIGHT = 0.44f
-const val FILL_ALPHA_DARK = 0.56f
+const val FILL_ALPHA_LIGHT = 0.34f
+const val FILL_ALPHA_DARK = 0.46f
 
 /**
  * 常态**磨砂**档的填充不透明度（#281 新增）。
@@ -226,8 +231,16 @@ const val FILL_ALPHA_DARK = 0.56f
 const val FROSTED_FILL_ALPHA_LIGHT = 0.74f
 const val FROSTED_FILL_ALPHA_DARK = 0.80f
 
-/** 两档模糊半径：磨砂比液态玻璃更"雾"，符合「磨砂」而非「清玻璃」的语义。 */
-val LiquidBlurRadius = 24.dp
+/**
+ * 两档模糊半径：磨砂比液态玻璃更"雾"，符合「磨砂」而非「清玻璃」的语义。
+ *
+ * ⚠️ **2026-12-21 标准配方（方案 A）**：液态玻璃 24 → **5dp**。
+ *    模糊 >20dp 会把下方内容糊成一块灰雾、折射没有可弯折的高频细节 ——
+ *    这正是 24dp 那版「像磨砂板而不像液态玻璃」的根因（liquid-glass-dock：
+ *    「模糊要小」；liquid-miuix：折射位移 ≥ 2× 模糊半径）。
+ *    折射同步抬到 [LiquidGlass.RefractionDepth] = 14dp（2.8×）。
+ */
+val LiquidBlurRadius = 5.dp
 val FrostedBlurRadius = 30.dp
 
     /**
@@ -316,8 +329,8 @@ val FrostedBlurRadius = 30.dp
     // specular rim 定义（iOS 26 HIG / PrismalAGSL / LiquidGlassBar 口径一致）。
     // ⇒ 现在填充 / 高光带 / 镜面 rim / 内描边一律按 [Shape] 的 Outline 画。
 
-    /** 背景饱和度增益。1 = 原样；Haze vibrancy / Prismal saturation 常用 1.3~1.5。 */
-    const val SATURATION = 1.38f
+    /** 背景饱和度增益。1 = 原样；Haze vibrancy / Prismal saturation 常用 1.3~1.5。2026-12-21 标准配方：1.38 → 1.50。 */
+    const val SATURATION = 1.50f
 
     /** 镜面 rim 线宽。#281：1.6 → 2dp，边界才有"玻璃有厚度"而不是"画了条边"。 */
     val SpecularWidth = 2.dp
@@ -354,11 +367,15 @@ val FrostedBlurRadius = 30.dp
     /** 内描边宽度：与镜面 rim 分工 —— 后者给"光"，前者给"与背景的分界"。 */
     val InnerStrokeWidth = 1.dp
 
-    /** 边缘折射位移深度（喂给 AGSL 的 `uDepth`）。 */
-    val RefractionDepth = 5.dp
+    /**
+     * 边缘折射位移深度（喂给 AGSL 的 `uDepth`）。
+     *
+     * 2026-12-21 标准配方：5 → **14dp**（= 2.8× 模糊半径 5dp，满足「折射 ≥ 2× 模糊半径」）。
+     */
+    val RefractionDepth = 14.dp
 
-    /** 边缘 RGB 分色幅度（喂给 AGSL 的 `uPart`）。 */
-    val ChromaticAberration = 1.2.dp
+    /** 边缘 RGB 分色幅度（喂给 AGSL 的 `uPart`）。2026-12-21 标准配方：1.2 → 2.8dp。 */
+    val ChromaticAberration = 2.8.dp
 
     /** 按压时折射深度的增量比例：玻璃被"按厚"，而不改变胶囊尺寸。 */
     const val PRESS_REFRACTION_GAIN = 0.35f
@@ -787,7 +804,7 @@ fun LiquidGlassLayer(
  * ⚠️ **本函数只读 `size`，从不写任何尺寸**；[press] 只改颜色 alpha 与折射深度，
  * 因此按压不会改变底栏的边界与大小（#205 的教训）。
  */
-private fun DrawScope.drawGlass(
+internal fun DrawScope.drawGlass(
     style: LiquidGlassStyle,
     density: Density,
     shape: Shape,

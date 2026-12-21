@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 下拉刷新指示器 · 位置与样式方案对照</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --onprimary:#FFFFFF; --tonal:#E7EBFA; --accent:#2A4291;
+    --screen:#FDFCFB; --card:#FFFFFF; --cardline:rgba(120,135,170,.16);
+    --dockbg:rgba(245,247,252,.72); --dockline:rgba(255,255,255,.65);
+    --soft:rgba(0,0,0,.055); --icobg:#E3E6F2;
+  }
+  body.dark{
+    --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --primary:#9DAFD8; --onprimary:#1A2450; --tonal:#2E3A63; --accent:#D8E0F2;
+    --screen:#111110; --card:#1A1A19; --cardline:rgba(255,255,255,.08);
+    --dockbg:rgba(40,40,39,.78); --dockline:rgba(255,255,255,.10);
+    --soft:rgba(255,255,255,.09); --icobg:#2E3A63;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1040px}
+  .lead b{color:var(--ink)}
+  .ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+    position:sticky;top:0;z-index:30;margin-top:14px}
+  .ctlbar .lbl{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--primary)}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+  @media(max-width:1280px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;
+    display:flex;flex-direction:column;gap:8px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.old{background:#EEF0F5;color:#5C6577}
+  body.dark .tag.old{background:#252B39;color:#A6AFC2}
+  .tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.alt{background:#E8F3ED;color:#1E6B52}
+  body.dark .tag.alt{background:#213A31;color:#A9D9C2}
+  .desc{font-size:12px;color:var(--muted);margin:0;min-height:86px}
+  .spec{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.65}
+
+  /* ── 手机 stage 300x600（按 360x720dp 缩 0.833）── */
+  .phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:1/2;
+    border-radius:22px;overflow:hidden;border:4px solid #2B3140;background:var(--screen);
+    box-shadow:0 10px 24px rgba(20,28,50,.16);flex:none}
+  body.dark .phone{border-color:#0A0D14}
+  .p-status{display:flex;justify-content:space-between;align-items:center;height:26px;
+    padding:6px 16px 0;font-size:8.5px;color:var(--muted);letter-spacing:.02em}
+  .p-bar{display:flex;align-items:center;justify-content:space-between;height:44px;
+    padding:0 8px 0 16px}
+  .p-title{font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:5px}
+  .p-title .chev{font-size:11px;color:var(--muted);font-weight:400;transform:translateY(-1px)}
+  .p-acts{display:flex;align-items:center}
+  .p-act{width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+  .p-act svg{width:15px;height:15px;fill:currentColor}
+  .dots3{display:flex;flex-direction:column;gap:2px;align-items:center}
+  .dots3 i{width:2.6px;height:2.6px;border-radius:50%;background:currentColor;display:block}
+  .p-banner{height:24px;display:flex;align-items:center;padding:0 16px;
+    font-size:7.6px;color:var(--muted);background:var(--soft);white-space:nowrap;overflow:hidden}
+  .p-list{padding:8px 10px 0}
+  .p-group{display:flex;align-items:center;justify-content:space-between;
+    height:20px;padding:0 4px;font-size:9px;color:var(--ink)}
+  .p-group small{font-size:8.5px;color:var(--muted)}
+  .p-item{display:flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--cardline);border-radius:11px;padding:7px 8px;margin-bottom:6px;height:49px}
+  .p-ico{width:27px;height:27px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .p-txt{min-width:0;flex:1}
+  .p-txt b{display:block;font-size:9.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-txt small{display:block;font-size:7.5px;color:var(--muted);line-height:1.4;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-check{width:21px;height:15px;border-radius:8px;background:var(--soft);color:var(--muted);
+    display:flex;align-items:center;justify-content:center;font-size:8px;flex:none}
+
+  .dock{position:absolute;left:10px;right:10px;bottom:12px;height:48px;border-radius:24px;
+    display:flex;align-items:center;justify-content:space-around;padding:0 4px;z-index:5;
+    background:var(--dockbg);border:1px solid var(--dockline);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+    box-shadow:0 6px 16px rgba(18,26,48,.20)}
+  .dtab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-size:7.5px;color:var(--muted);width:44px}
+  .dtab i{display:block;width:13px;height:13px;border:1.5px solid currentColor;border-radius:4px;opacity:.9}
+  .dtab.sel{color:var(--primary)}
+  .dtab.sel i{border-color:var(--primary);background:rgba(59,91,196,.16)}
+  .dadd{width:40px;height:36px;border-radius:12px;background:var(--tonal);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:300;line-height:1}
+
+  /* ── 指示器层 ── */
+  /* 现状：40dp 圆底云朵，压在第一张卡片上（= 用户截图里的位置） */
+  .ind-old{position:absolute;left:50%;top:124px;transform:translateX(-50%);width:34px;height:34px;
+    border-radius:50%;background:var(--icobg);color:var(--accent);z-index:6;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.30)}
+  .ind-old svg{width:19px;height:19px;fill:currentColor}
+
+  /* A · 顶栏下沿细线：拖→中点展开；刷→流光段循环 */
+  .ind-a{position:absolute;left:0;right:0;top:70px;height:2.5px;overflow:hidden;z-index:8}
+  .ind-a .track{position:absolute;inset:0;background:var(--primary);opacity:.18}
+  .ind-a .bar{position:absolute;top:0;bottom:0;width:36%;border-radius:2px;background:var(--primary);
+    animation:aSlide 1.7s ease-in-out infinite alternate}
+  @keyframes aSlide{from{left:5%}to{left:59%}}
+
+  /* B · 顶栏内小圆环（搜索图标左侧） */
+  .ind-b{position:absolute;right:86px;top:41px;width:14px;height:14px;border-radius:50%;z-index:8;
+    border:2px solid rgba(157,175,216,.28);border-top-color:var(--primary);
+    animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* C · 列表顶部迷你云（无底、无影） */
+  .ind-c{position:absolute;left:50%;top:100px;transform:translateX(-50%);width:19px;height:19px;
+    color:var(--muted);opacity:.85;z-index:6}
+  .ind-c svg{width:100%;height:100%;fill:currentColor}
+
+  .hint{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.75}
+  .hint code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  body.dark .hint code{background:#232A3A}
+  .statechip{position:absolute;left:12px;bottom:70px;z-index:9;font-size:7.5px;color:var(--muted);
+    background:var(--soft);border-radius:8px;padding:2px 7px;letter-spacing:.02em}
+</style>
+</head>
+<body class="dark">
+<div class="wrap">
+  <h1>Vaultix · 下拉刷新指示器 · 位置与样式方案对照</h1>
+  <p class="lead">
+    你截图里的问题是：同步时列表顶部中央压着一个 <b>40dp 的圆底云朵色块</b>，正盖在第一张卡片上；
+    而顶部横幅已经在说「正在检查云端与本地的改动」，它却还占着最显眼的视线 ——
+    所以看起来又大又闷。既然<b>文字状态已经有横幅负责</b>，下拉指示器只需要很轻的一层反馈。
+    下面四屏都是<b>「正在检查…」同步中</b>的同一时刻（贴近你截图）。
+  </p>
+
+  <div class="ctlbar">
+    <button class="btn" id="themeBtn">切换浅色主题</button>
+    <span class="lbl">点按钮看浅色 / 深色；配色都取主题色（primary / onSurfaceVariant），两种主题都成立。</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="hint">
+    落地：<b>A / C 只改 <code>ItemsPullToRefresh</code> 的 <code>indicator</code> slot 一处</b>（<code>PullToRefreshBox</code> 原生支持自定义 indicator，
+    现有「松手才刷新、阈值 96dp」一行不动）；<b>B 要把 <code>pullState</code> 提升到 <code>ItemsScreen</code> 再传给顶栏</b>，改动稍大（同函数贴 LongMethod 上限，要留意）。<br>
+    四屏下方的小标签是同步阶段示意：<code>拖</code> 表示下拉中（未松手，不会触发同步），<code>刷</code> 表示松手后同步中。
+  </div>
+</div>
+<script>
+(function(){
+  const CLOUD='<svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>';
+  const SEARCH='<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+  const AGENDA='<svg viewBox="0 0 24 24"><path d="M19 5H5c-1.1 0-2 .9-2 2v2h18V7c0-1.1-.9-2-2-2zM3 11h18v2H3zm0 4h18v2c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2v-2z"/></svg>';
+
+  const ITEMS=[
+    ['H','#3B5BC4','http://www.12315.cn','17607119680'],
+    ['W','#7C3F98','www.12315.cn','17607119680']
+  ];
+  const ITEMS2=[
+    ['E','#9B3B32','exaccount2.eastmoney.c…','17607119680'],
+    ['P','#3F7B45','passport2.eastmoney.com','17607119680']
+  ];
+
+  function item([c,bg,title,sub]){
+    return `<div class="p-item"><div class="p-ico" style="background:${bg}">${c}</div>
+      <div class="p-txt"><b>${title}</b><small>${sub}</small></div>
+      <div class="p-check">✓</div></div>`;
+  }
+
+  function phone(indicator, chip){
+    return `<div class="phone">
+      <div class="p-status"><span>18:29</span><span>5G&nbsp;&nbsp;57</span></div>
+      <div class="p-bar">
+        <div class="p-title">KDBX <span class="chev">⌄</span></div>
+        <div class="p-acts">
+          <span class="p-act">${SEARCH}</span>
+          <span class="p-act">${AGENDA}</span>
+          <span class="p-act"><span class="dots3"><i></i><i></i><i></i></span></span>
+        </div>
+      </div>
+      <div class="p-banner">正在检查云端与本地的改动，可能需要几秒...</div>
+      ${indicator}
+      <div class="p-list">
+        <div class="p-group"><span>⌄&nbsp; 12315.cn</span><small>2</small></div>
+        ${ITEMS.map(item).join('')}
+        <div class="p-group"><span>⌄&nbsp; eastmoney.com</span><small>2</small></div>
+        ${ITEMS2.map(item).join('')}
+      </div>
+      <div class="statechip">${chip}</div>
+      <div class="dock">
+        <div class="dtab sel"><i></i><span>密码</span></div>
+        <div class="dtab"><i></i><span>验证码</span></div>
+        <div class="dadd">＋</div>
+        <div class="dtab"><i></i><span>卡包</span></div>
+        <div class="dtab"><i></i><span>设置</span></div>
+      </div>
+    </div>`;
+  }
+
+  const CARDS=[
+    {k:'old', tag:'现状 · 对照', cls:'old', name:'40dp 圆底云朵',
+     desc:'圆形色块 + 云朵图标，固定压在列表顶端正中。横幅已经说清状态，它却是屏幕上最重的色块 —— 你截图里最闷的就是它。',
+     spec:'40dp 圆形容器 · primaryContainer 底 / onPrimaryContainer 图标 · 内容顶部居中 · 盖住首条卡片 · 拖 / 刷都显示',
+     ind:`<div class="ind-old">${CLOUD}</div>`, chip:'刷 · 同步中（= 截图）'},
+
+    {k:'a', tag:'推荐', cls:'rec', name:'A · 顶栏下沿细线',
+     desc:'把「进度」本身当指示器：拖动时 2dp 细线从中间向两侧展开，松手后变成顶栏下沿一条流光细线，同步结束自动收掉。不占位、不盖卡；文字状态继续由横幅负责。',
+     spec:'高 2dp · primary 色 · 贴顶栏下沿 · 无容器、无阴影、不接收点击 · 拖：width = distanceFraction 从中点展开 · 刷：36% 亮段循环滑过',
+     ind:`<div class="ind-a"><div class="track"></div><div class="bar"></div></div>`, chip:'刷 · 同步中'},
+
+    {k:'b', tag:'备选', cls:'alt', name:'B · 顶栏内小圆环',
+     desc:'把刷新收进顶栏动作区左侧（搜索图标前）：14dp 无底小圆环，拖动时弧长随距离增长，松手后原地转圈。位置永远在顶栏里，不碰列表一行。',
+     spec:'14dp 圆环 · 2dp 描边 · primary 色 · 顶栏动作区左侧 · 无底色无阴影 · 拖：扫角 = f(distanceFraction) · 刷：1s/圈 旋转',
+     ind:`<div class="ind-b"></div>`, chip:'刷 · 同步中'},
+
+    {k:'c', tag:'备选', cls:'alt', name:'C · 迷你无底云朵',
+     desc:'保留原位置和「云」语义，但去掉 40dp 圆底与投影、缩到 22dp、降到次要色。视觉重量约为现在的 1/4 —— 改动最小、最保守。',
+     spec:'22dp 云朵 · onSurfaceVariant 色 · 内容顶部居中 · 无底、无影 · 拖：淡入 + scale 0.8→1 · 刷：轻微呼吸',
+     ind:`<div class="ind-c">${CLOUD}</div>`, chip:'刷 · 同步中'}
+  ];
+
+  document.getElementById('grid').innerHTML = CARDS.map(c=>`
+    <div class="card ${c.k==='a'?'rec':''}">
+      <div class="ttl"><span class="tag ${c.cls}">${c.tag}</span>${c.name}</div>
+      <p class="desc">${c.desc}</p>
+      ${phone(c.ind, c.chip)}
+      <div class="spec">${c.spec}</div>
+    </div>`).join('');
+
+  const btn=document.getElementById('themeBtn');
+  btn.onclick=()=>{
+    document.body.classList.toggle('dark');
+    btn.textContent=document.body.classList.contains('dark')?'切换浅色主题':'切换深色主题';
+  };
+})();
+</script>
+</body>
+</html>

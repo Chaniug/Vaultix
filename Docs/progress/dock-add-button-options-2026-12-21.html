@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 底栏「+」按钮 · 造型方案对照</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --brand:#3B5BC4;
+    --screen:#FDFCFB; --card:#FFFFFF; --cardline:rgba(120,135,170,.14);
+    --dockbg:rgba(252,252,255,.78); --dockline:rgba(255,255,255,.9);
+    --dock-sh:0 8px 18px rgba(30,45,95,.16);
+    --icon:#20232B; --tabmut:#7A8092; --pill:rgba(80,100,220,.10);
+    --soft:rgba(20,30,60,.08);
+  }
+  body.dark{
+    --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --brand:#9DAFD8;
+    --screen:#111110; --card:#1A1A19; --cardline:rgba(255,255,255,.07);
+    --dockbg:rgba(44,45,52,.72); --dockline:rgba(255,255,255,.10);
+    --dock-sh:0 8px 18px rgba(0,0,0,.45);
+    --icon:#E4E3E2; --tabmut:#9AA0AD; --pill:rgba(140,160,230,.16);
+    --soft:rgba(255,255,255,.10);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1100px}
+  .lead b{color:var(--ink)}
+  .ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+    position:sticky;top:0;z-index:30;margin-top:14px}
+  .ctlbar .lbl{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--brand)}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+  @media(max-width:1180px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;
+    display:flex;flex-direction:column;gap:8px}
+  .card.rec{border-color:var(--brand);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.old{background:#EEF0F5;color:#5C6577}
+  body.dark .tag.old{background:#252B39;color:#A6AFC2}
+  .tag.rec{background:#E7EBFA;color:#2A4291}
+  body.dark .tag.rec{background:#2E3A63;color:#D8E0F2}
+  .tag.mild{background:#E8F3ED;color:#1E6B52}
+  body.dark .tag.mild{background:#213A31;color:#A9D9C2}
+  .tag.wild{background:#FCE9D9;color:#8A4B00}
+  body.dark .tag.wild{background:#3E2A14;color:#FFC98A}
+  .desc{font-size:12px;color:var(--muted);margin:0;min-height:76px}
+  .desc b{color:var(--ink)}
+  .spec{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.7}
+
+  /* ── 场景 stage：列表 + 胶囊 dock ── */
+  .stage{position:relative;height:176px;border-radius:14px;overflow:hidden;
+    background:var(--screen);border:1px solid var(--line)}
+  .rows{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--cardline);border-radius:10px;padding:7px 8px}
+  .row i{width:24px;height:24px;border-radius:50%;flex:none;background:var(--soft)}
+  .row span{display:flex;flex-direction:column;gap:4px}
+  .row b{display:block;height:6px;border-radius:3px;background:var(--soft)}
+  .row small{display:block;height:5px;border-radius:3px;background:var(--soft);opacity:.7}
+
+  .dock{position:absolute;left:12px;right:12px;bottom:12px;height:58px;border-radius:29px;
+    display:flex;align-items:center;justify-content:space-around;padding:0 6px;
+    background:var(--dockbg);border:1px solid var(--dockline);
+    -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+    box-shadow:var(--dock-sh);
+    background-image:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 55%)}
+  .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    font-size:9.5px;color:var(--tabmut);width:48px;padding:5px 0;border-radius:15px}
+  .tab.sel{background:var(--pill);color:var(--icon)}
+  .tab svg{width:19px;height:19px;fill:currentColor}
+  .addwrap{width:56px;display:flex;align-items:center;justify-content:center}
+
+  .add{width:52px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}
+  .add svg{width:26px;height:26px;fill:currentColor}
+
+  /* 现状：实心蓝玻璃块 */
+  .add.now{color:var(--icon);
+    background:linear-gradient(180deg,#5A73C9,#445DBE);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 6px rgba(46,72,168,.25)}
+  body.dark .add.now{color:#0f1420;background:linear-gradient(180deg,#4C67BB,#3A53A6)}
+
+  /* A · 蓝色玻璃珠（圆） */
+  .add.a{width:48px;height:48px;border-radius:50%;color:#fff;position:relative;
+    background:
+      radial-gradient(120% 100% at 30% 12%,rgba(255,255,255,.82) 0%,rgba(255,255,255,0) 46%),
+      linear-gradient(160deg,#7C95F2 0%,#4B69DF 45%,#2E47B8 100%);
+    box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),inset 0 -2px 4px rgba(18,28,92,.38),
+      0 4px 12px rgba(40,64,170,.30)}
+  .add.a::after{content:"";position:absolute;left:30%;top:13%;width:30%;height:14%;border-radius:50%;
+    background:rgba(255,255,255,.6);filter:blur(1.5px);transform:rotate(-18deg)}
+  .add.a svg{position:relative;z-index:1;filter:drop-shadow(0 1px 1px rgba(20,30,90,.35))}
+  body.dark .add.a{background:
+      radial-gradient(120% 100% at 30% 12%,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 46%),
+      linear-gradient(160deg,#5A76DE 0%,#2F49AE 55%,#1E3182 100%);
+    box-shadow:inset 0 1.5px 1px rgba(255,255,255,.45),inset 0 -2px 4px rgba(8,14,60,.5),
+      0 4px 12px rgba(10,18,70,.5)}
+
+  /* B · 透壳 + 蓝珠 */
+  .add.b{background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.30));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.6),
+      0 2px 6px rgba(40,60,130,.12)}
+  .add.b .orb{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    color:#fff;background:radial-gradient(120% 100% at 30% 20%,#8AA2FF 0%,#3E5FCC 55%,#2B42A2 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 6px rgba(46,72,168,.35)}
+  .add.b .orb svg{width:18px;height:18px}
+  body.dark .add.b{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.12)}
+  body.dark .add.b .orb{background:radial-gradient(120% 100% at 30% 20%,#6F86E6 0%,#2E49B4 55%,#1B2C7C 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 6px rgba(6,12,50,.5)}
+
+  /* C · 蚀刻玻璃（无底色，蓝墨） */
+  .add.c{color:#3B5BC4;
+    background:linear-gradient(180deg,rgba(255,255,255,.40),rgba(255,255,255,.08));
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.35),
+      inset 0 0 0 1px rgba(255,255,255,.38),0 2px 6px rgba(59,91,196,.10)}
+  .add.c svg{filter:drop-shadow(0 1px 0 rgba(255,255,255,.75))}
+  body.dark .add.c{color:#9CB4FF;
+    background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.02));
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.24),inset 0 0 0 1px rgba(255,255,255,.10),0 2px 6px rgba(0,0,0,.3)}
+  body.dark .add.c svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+
+  /* D · 液态鼓包（dock 中间凸起一颗玻璃泡） */
+  .dock.d{overflow:visible}
+  .dock.d .bump{position:absolute;left:50%;top:-14px;transform:translateX(-50%);
+    width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    color:#3B5BC4;
+    background:radial-gradient(circle at 50% 16%,rgba(255,255,255,.97) 0%,rgba(255,255,255,.5) 44%,
+      rgba(255,255,255,.26) 72%,rgba(206,220,255,.30) 100%);
+    box-shadow:inset 0 2px 2px #fff,inset 0 -5px 8px rgba(70,95,160,.25),0 8px 18px rgba(25,40,90,.22)}
+  .dock.d .bump svg{width:26px;height:26px;fill:currentColor;filter:drop-shadow(0 1px 0 rgba(255,255,255,.7))}
+  body.dark .dock.d .bump{color:#A9C0FF;
+    background:radial-gradient(circle at 50% 16%,rgba(255,255,255,.26) 0%,rgba(255,255,255,.10) 44%,
+      rgba(90,110,170,.18) 72%,rgba(40,58,120,.28) 100%);
+    box-shadow:inset 0 1.5px 1px rgba(255,255,255,.35),inset 0 -5px 8px rgba(0,0,0,.4),0 8px 18px rgba(0,0,0,.5)}
+  .add-slot{width:56px;height:48px;flex:none}
+
+  /* E · 极光玻璃 */
+  .add.e{color:#fff;position:relative;
+    background:
+      radial-gradient(130% 130% at 12% 0%,rgba(97,205,255,.95) 0%,rgba(97,205,255,0) 52%),
+      radial-gradient(130% 130% at 100% 100%,rgba(150,105,255,.95) 0%,rgba(150,105,255,0) 55%),
+      linear-gradient(160deg,#3855D6,#3B3BA8);
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -2px 4px rgba(14,18,70,.35),
+      0 3px 10px rgba(80,70,200,.30)}
+  .add.e svg{filter:drop-shadow(0 1px 1px rgba(20,20,80,.4))}
+  body.dark .add.e{background:
+      radial-gradient(130% 130% at 12% 0%,rgba(97,205,255,.75) 0%,rgba(97,205,255,0) 52%),
+      radial-gradient(130% 130% at 100% 100%,rgba(150,105,255,.8) 0%,rgba(150,105,255,0) 55%),
+      linear-gradient(160deg,#2F49BE,#2C2C8E);
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),inset 0 -2px 4px rgba(4,6,40,.5),0 3px 10px rgba(40,36,140,.45)}
+
+  .foot{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.8}
+  .foot b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>底栏「+」按钮 · 造型方案对照</h1>
+  <p class="lead">
+    上一版把颜色改成了固定品牌蓝，但<b>造型</b>还是一块 52×48 的满色方块 —— 在淡色玻璃胶囊里是唯一「又实又方」的元素，所以仍不搭。
+    下面 6 张卡都在<b>同一块底栏</b>（浅色 / 深色可切）里放不同造型的「+」，颜色统一锁定固定玻璃蓝（不随动态取色），只比造型。
+  </p>
+  <div class="ctlbar">
+    <span class="lbl">主题</span>
+    <button class="btn" onclick="document.body.classList.toggle('dark')">切换 浅色 / 深色</button>
+    <span class="lbl">说明：每张卡 = 底部胶囊 dock + 4 个 tab（密码为选中态）+ 中间的「+」。细节按真机尺寸缩小绘制。</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="foot">
+    <b>怎么选：</b>想要「一眼是主键、又不突兀」→ <b>A 蓝玻璃珠</b>；想要最贴合液态玻璃的「会呼吸」感 → <b>D 液态鼓包</b>；
+    想最安静地融进底栏 → <b>C 蚀刻玻璃</b>；想保留玻璃层次但不想那么张扬 → <b>B 透壳+蓝珠</b>；
+    想和「+」面板里的彩色玻璃卡呼应 → <b>E 极光玻璃</b>。也可以说「A 的圆 + D 的鼓包」这类混搭，我照你选的那张落代码。
+  </p>
+</div>
+
+<script>
+const IC = {
+  lock:'<path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM15 8H9V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2z"/>',
+  shield:'<path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>',
+  card:'<path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/>',
+  gear:'<path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>',
+  plus:'<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>'
+};
+const svg = p => '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
+
+const TABS = [
+  {ic:IC.lock, label:'密码', sel:true},
+  {ic:IC.shield, label:'验证码'},
+  null,
+  {ic:IC.card, label:'卡包'},
+  {ic:IC.gear, label:'设置'}
+];
+
+const S = [
+  {
+    k:'now', name:'现状 · 实心蓝方块', tagClass:'old', tagText:'对照',
+    desc:'52×48、16dp 圆角、满色渐变蓝。颜色已对，但<b>方形硬块</b>压在一圈淡玻璃里，重量最突兀。',
+    spec:'52×48 · r16 · #5A73C9→#445DBE · 图标 onSurface',
+    dock:'', btn:'<div class="add now">'+svg(IC.plus)+'</div>'
+  },
+  {
+    k:'a', name:'A · 蓝色玻璃珠', tagClass:'rec', tagText:'推荐', rec:true,
+    desc:'换成<b>圆形 48dp</b> 的一颗蓝玻璃珠：左上高光、底缘深蓝、白 rim、外侧淡蓝光晕。形状和胶囊 dock、选中 pill 同语言；仍是唯一的蓝色主键。',
+    spec:'48×48 圆 · #7C95F2→#4B69DF→#2E47B8 · 白 rim + 高光点',
+    dock:'', btn:'<div class="add a">'+svg(IC.plus)+'</div>'
+  },
+  {
+    k:'b', name:'B · 透壳 + 蓝珠', tagClass:'mild', tagText:'稳',
+    desc:'外层 52×48 是<b>无色玻璃壳</b>（和 dock 同一层白玻璃），中间嵌一颗 32dp 蓝珠。玻璃感足、主键也不弱，就是元素比现在多一层。',
+    spec:'壳 52×48 r16（半透明白）+ 珠 32 圆 · #8AA2FF→#2B42A2',
+    dock:'', btn:'<div class="add b"><span class="orb">'+svg(IC.plus)+'</span></div>'
+  },
+  {
+    k:'c', name:'C · 蚀刻玻璃（无底色）', tagClass:'wild', tagText:'最轻 / 大胆',
+    desc:'去掉色块：只有一枚<b>品牌蓝的「+」</b>刻在透明玻璃槽里（顶部白高光 + 极浅玻璃衬底）。最融进底栏；代价是「主键」的存在感变弱。',
+    spec:'52×48 r16 · 透明玻璃衬底 + #3B5BC4 墨色加号',
+    dock:'', btn:'<div class="add c">'+svg(IC.plus)+'</div>'
+  },
+  {
+    k:'d', name:'D · 液态鼓包（凸起透镜）', tagClass:'wild', tagText:'最大胆',
+    desc:'让 dock 自己在中间<b>鼓起一颗 64dp 玻璃泡</b>（凸出上沿 14dp），加号放在泡里 —— 最接近 liquid glass 的「液态突起」。最好看，但实现要叠一层凸起并重新量中间位。',
+    spec:'泡 64 圆 · 凸出 dock 上沿 14dp · 蓝墨加号 + 白 rim',
+    dock:'d', btn:'<div class="add-slot"></div><div class="bump">'+svg(IC.plus)+'</div>'
+  },
+  {
+    k:'e', name:'E · 极光玻璃', tagClass:'wild', tagText:'大胆',
+    desc:'青→蓝→紫的<b>极光渐变</b>玻璃块（左上青光、右下紫光、中心蓝）+ 白 rim。和「+」面板的彩色玻璃卡最呼应，颜色最跳。',
+    spec:'52×48 r16 · #61CDFF + #9669FF + #3855D6 叠层 + 白 rim',
+    dock:'', btn:'<div class="add e">'+svg(IC.plus)+'</div>'
+  }
+];
+
+function tabHtml(t){
+  if(!t) return '';
+  return '<div class="tab'+(t.sel?' sel':'')+'">'+svg(t.ic)+'<span>'+t.label+'</span></div>';
+}
+
+const grid = document.getElementById('grid');
+S.forEach(s => {
+  let dockInner = '';
+  TABS.forEach(t => {
+    dockInner += t ? tabHtml(t) : '<div class="addwrap">'+s.btn+'</div>';
+  });
+  const card = document.createElement('div');
+  card.className = 'card' + (s.rec ? ' rec' : '');
+  card.innerHTML =
+    '<div class="ttl">'+s.name+'<span class="tag '+s.tagClass+'">'+s.tagText+'</span></div>'+
+    '<div class="stage">'+
+      '<div class="rows">'+
+        '<div class="row"><i></i><span><b style="width:64px"></b><small style="width:88px"></small></span></div>'+
+        '<div class="row"><i></i><span><b style="width:52px"></b><small style="width:74px"></small></span></div>'+
+      '</div>'+
+      '<div class="dock '+s.dock+'">'+dockInner+'</div>'+
+    '</div>'+
+    '<p class="desc">'+s.desc+'</p>'+
+    '<div class="spec">'+s.spec+'</div>';
+  grid.appendChild(card);
+});
+</script>
+</body>
+</html>

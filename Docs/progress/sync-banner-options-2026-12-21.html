@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 顶部同步提示条 · 样式方案对照</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --onprimary:#FFFFFF; --tonal:#E7EBFA; --accent:#2A4291;
+    --screen:#FDFCFB; --card:#FFFFFF; --cardline:rgba(120,135,170,.16);
+    --dockbg:rgba(245,247,252,.72); --dockline:rgba(255,255,255,.65);
+    --soft:rgba(0,0,0,.055); --icobg:#E3E6F2;
+    --sc-high:#EBEAE9; --sc-var:#E2E1E0; --fade-top:rgba(0,0,0,.07);
+  }
+  body.dark{
+    --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --primary:#9DAFD8; --onprimary:#1A2450; --tonal:#2E3A63; --accent:#D8E0F2;
+    --screen:#111110; --card:#1A1A19; --cardline:rgba(255,255,255,.08);
+    --dockbg:rgba(40,40,39,.78); --dockline:rgba(255,255,255,.10);
+    --soft:rgba(255,255,255,.09); --icobg:#2E3A63;
+    --sc-high:#282827; --sc-var:#45464A; --fade-top:rgba(255,255,255,.085);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1040px}
+  .lead b{color:var(--ink)}
+  .ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+    position:sticky;top:0;z-index:30;margin-top:14px}
+  .ctlbar .lbl{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--primary)}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+  @media(max-width:1280px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;
+    display:flex;flex-direction:column;gap:8px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.old{background:#EEF0F5;color:#5C6577}
+  body.dark .tag.old{background:#252B39;color:#A6AFC2}
+  .tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.alt{background:#E8F3ED;color:#1E6B52}
+  body.dark .tag.alt{background:#213A31;color:#A9D9C2}
+  .desc{font-size:12px;color:var(--muted);margin:0;min-height:104px}
+  .spec{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.65}
+
+  /* ── 手机 stage 300x600（按 360x720dp 缩 0.833）── */
+  .phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:1/2;
+    border-radius:22px;overflow:hidden;border:4px solid #2B3140;background:var(--screen);
+    box-shadow:0 10px 24px rgba(20,28,50,.16);flex:none;
+    display:flex;flex-direction:column}
+  body.dark .phone{border-color:#0A0D14}
+  .p-status{display:flex;justify-content:space-between;align-items:center;height:26px;flex:none;
+    padding:6px 16px 0;font-size:8.5px;color:var(--muted);letter-spacing:.02em}
+  .p-bar{display:flex;align-items:center;justify-content:space-between;height:44px;flex:none;
+    padding:0 8px 0 16px}
+  .p-title{font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:5px}
+  .p-title .chev{font-size:11px;color:var(--muted);font-weight:400;transform:translateY(-1px)}
+  .p-acts{display:flex;align-items:center}
+  .p-act{width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+  .p-act svg{width:15px;height:15px;fill:currentColor}
+  .dots3{display:flex;flex-direction:column;gap:2px;align-items:center}
+  .dots3 i{width:2.6px;height:2.6px;border-radius:50%;background:currentColor;display:block}
+
+  .p-list{flex:1;overflow:hidden;padding:2px 10px 0}
+  .p-group{display:flex;align-items:center;justify-content:space-between;
+    height:20px;padding:0 4px;font-size:9px;color:var(--ink)}
+  .p-group small{font-size:8.5px;color:var(--muted)}
+  .p-item{display:flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--cardline);border-radius:11px;padding:7px 8px;margin-bottom:6px;height:49px}
+  .p-ico{width:27px;height:27px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .p-txt{min-width:0;flex:1}
+  .p-txt b{display:block;font-size:9.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-txt small{display:block;font-size:7.5px;color:var(--muted);line-height:1.4;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-check{width:21px;height:15px;border-radius:8px;background:var(--soft);color:var(--muted);
+    display:flex;align-items:center;justify-content:center;font-size:8px;flex:none}
+
+  .dock{position:absolute;left:10px;right:10px;bottom:12px;height:48px;border-radius:24px;
+    display:flex;align-items:center;justify-content:space-around;padding:0 4px;z-index:5;
+    background:var(--dockbg);border:1px solid var(--dockline);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+    box-shadow:0 6px 16px rgba(18,26,48,.20)}
+  .dtab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-size:7.5px;color:var(--muted);width:44px}
+  .dtab i{display:block;width:13px;height:13px;border:1.5px solid currentColor;border-radius:4px;opacity:.9}
+  .dtab.sel{color:var(--primary)}
+  .dtab.sel i{border-color:var(--primary);background:rgba(59,91,196,.16)}
+  .dadd{width:40px;height:36px;border-radius:12px;background:var(--tonal);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:300;line-height:1}
+
+  /* 顶栏下沿细线（方案 A 已拍板，四屏一致，作为「在动」的反馈） */
+  .hairline{position:absolute;left:0;right:0;top:70px;height:2.5px;overflow:hidden;z-index:8}
+  .hairline .track{position:absolute;inset:0;background:var(--primary);opacity:.18}
+  .hairline .bar{position:absolute;top:0;bottom:0;width:36%;border-radius:2px;background:var(--primary);
+    animation:aSlide 1.7s ease-in-out infinite alternate}
+  @keyframes aSlide{from{left:5%}to{left:59%}}
+
+  /* ── 同步提示条：四种样式 ── */
+  .sync{flex:none;width:100%}
+  .stxt{font-size:8.4px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* 现状：全宽实心色块 + 顶部 3dp 扫光条 */
+  .sync-old{height:32px;background:var(--sc-high)}
+  .sync-old .sw{height:3px;background:var(--sc-var);position:relative;overflow:hidden}
+  .sync-old .sw i{position:absolute;top:0;bottom:0;width:35%;background:var(--primary);
+    animation:sweep 1.2s linear infinite}
+  @keyframes sweep{from{left:-35%}to{left:100%}}
+  .sync-old .stxt{display:block;padding:5px 14px 0}
+
+  /* A · 无底色轻提示：只一行字，落在页面背景上 */
+  .sync-plain{height:26px;display:flex;align-items:center;padding:0 16px;background:transparent}
+
+  /* B · 居中迷你胶囊：文字 + 小圆环 */
+  .sync-pill{height:36px;display:flex;align-items:center;justify-content:center;background:transparent}
+  .sync-pill .pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 12px;
+    border-radius:12px;background:var(--sc-high);border:1px solid var(--cardline);
+    font-size:8.2px;color:var(--ink);white-space:nowrap}
+  .ring{width:9px;height:9px;border-radius:50%;flex:none;
+    border:1.6px solid rgba(157,175,216,.28);border-top-color:var(--primary);
+    animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* C · 渐隐光带：没有硬边的一块淡影 */
+  .sync-fade{height:30px;padding:6px 14px 0;
+    background:linear-gradient(to bottom,var(--fade-top),transparent)}
+
+  .hint{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.75}
+  .hint code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  body.dark .hint code{background:#232A3A}
+  .statechip{position:absolute;left:12px;bottom:70px;z-index:9;font-size:7.5px;color:var(--muted);
+    background:var(--soft);border-radius:8px;padding:2px 7px;letter-spacing:.02em}
+</style>
+</head>
+<body class="dark">
+<div class="wrap">
+  <h1>Vaultix · 顶部同步提示条 · 样式方案对照</h1>
+  <p class="lead">
+    你指的「黑颜色的条条」是 <code>SyncNoteBanner</code> 在非警告态铺的一条<b>全宽实心 <code>surfaceContainerHigh</code></b>
+    —— 深色主题下就是 #282827 的黑带，顶上还有一条 3dp 的扫光条。现在顶栏下沿已经用了<b>下拉刷新细线</b>（方案 A），
+    它本身就在「动」；黑带里那条 3dp 进度条成了<b>第二道进度线</b>，重复且厚。
+    下面三版都保留文字、去掉黑带（四屏均为「正在检查…」进行中，细线是已拍板的刷新线）。
+  </p>
+
+  <div class="ctlbar">
+    <button class="btn" id="themeBtn">切换浅色主题</button>
+    <span class="lbl">点按钮看浅色 / 深色；重点看深色主题下「黑带」是否真的消失。</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="hint">
+    落地只改 <code>SyncNoteBanner</code> 一处：<code>InProgress</code> 去掉 <code>VaultixMorphingProgressBar</code>（由顶栏下沿细线接管「在动」）；
+    成功 / 跳过 / 非警告 Notice 现在也在同一个 <code>surfaceContainerHigh</code> 色块里，建议一并按 A 改成无底色行；<b>警告态（errorContainer 底 + 重试按钮）保持不变</b> —— 警示需要被看见。<br>
+    文字文案一字不动（<code>items_sync_in_progress</code>），只动容器。
+  </div>
+</div>
+<script>
+(function(){
+  const SEARCH='<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+  const AGENDA='<svg viewBox="0 0 24 24"><path d="M19 5H5c-1.1 0-2 .9-2 2v2h18V7c0-1.1-.9-2-2-2zM3 11h18v2H3zm0 4h18v2c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2v-2z"/></svg>';
+  const TXT='正在检查云端与本地的改动，可能需要几秒…';
+
+  const ITEMS=[
+    ['H','#3B5BC4','http://www.12315.cn','17607119680'],
+    ['W','#7C3F98','www.12315.cn','17607119680']
+  ];
+  const ITEMS2=[
+    ['E','#9B3B32','exaccount2.eastmoney.c…','17607119680'],
+    ['P','#3F7B45','passport2.eastmoney.com','17607119680']
+  ];
+
+  function item([c,bg,title,sub]){
+    return `<div class="p-item"><div class="p-ico" style="background:${bg}">${c}</div>
+      <div class="p-txt"><b>${title}</b><small>${sub}</small></div>
+      <div class="p-check">✓</div></div>`;
+  }
+
+  const SYNC={
+    old:`<div class="sync sync-old"><div class="sw"><i></i></div><span class="stxt">${TXT}</span></div>`,
+    plain:`<div class="sync sync-plain"><span class="stxt">${TXT}</span></div>`,
+    pill:`<div class="sync sync-pill"><span class="pill"><i class="ring"></i>${TXT}</span></div>`,
+    fade:`<div class="sync sync-fade"><span class="stxt">${TXT}</span></div>`
+  };
+
+  function phone(syncHtml){
+    return `<div class="phone">
+      <div class="hairline"><div class="track"></div><div class="bar"></div></div>
+      <div class="p-status"><span>18:29</span><span>5G&nbsp;&nbsp;57</span></div>
+      <div class="p-bar">
+        <div class="p-title">KDBX <span class="chev">⌄</span></div>
+        <div class="p-acts">
+          <span class="p-act">${SEARCH}</span>
+          <span class="p-act">${AGENDA}</span>
+          <span class="p-act"><span class="dots3"><i></i><i></i><i></i></span></span>
+        </div>
+      </div>
+      ${syncHtml}
+      <div class="p-list">
+        <div class="p-group"><span>⌄&nbsp; 12315.cn</span><small>2</small></div>
+        ${ITEMS.map(item).join('')}
+        <div class="p-group"><span>⌄&nbsp; eastmoney.com</span><small>2</small></div>
+        ${ITEMS2.map(item).join('')}
+      </div>
+      <div class="statechip">正在检查…（进行中）</div>
+      <div class="dock">
+        <div class="dtab sel"><i></i><span>密码</span></div>
+        <div class="dtab"><i></i><span>验证码</span></div>
+        <div class="dadd">＋</div>
+        <div class="dtab"><i></i><span>卡包</span></div>
+        <div class="dtab"><i></i><span>设置</span></div>
+      </div>
+    </div>`;
+  }
+
+  const CARDS=[
+    {k:'old', tag:'现状 · 对照', cls:'old', name:'全宽实心横条',
+     desc:'surfaceContainerHigh 铺满全宽（深色 #282827）＋顶部 3dp 扫光条。细线加上之后：一条黑带 + 两道进度线，又厚又闷。',
+     spec:'全宽 · surfaceContainerHigh · 顶部 3dp 扫光条 · 高 ~32dp',
+     sync:'old'},
+
+    {k:'a', tag:'推荐', cls:'rec', name:'A · 无底色轻提示',
+     desc:'去掉 Surface 色块、去掉条内 3dp 进度条（顶栏下沿细线已负责「在动」）：只留一行 onSurfaceVariant 小字，直接落在页面背景上。深色下不再有黑带，高度 32→26dp，几乎「只多一行字」。',
+     spec:'无容器 · bodySmall 12sp · onSurfaceVariant · 左右 16dp · 高 ~26dp · 无进度条（细线接管）',
+     sync:'plain'},
+
+    {k:'b', tag:'备选', cls:'alt', name:'B · 居中迷你胶囊',
+     desc:'文字 + 12dp 细圆环，收进一个居中的小胶囊：高度 26dp、宽度随文字收缩、surfaceContainerHigh 底 + 1px 描边。更精致独立，但多了一层「框」。',
+     spec:'居中胶囊 · 高 26dp · 左右 12dp · surfaceContainerHigh 底 + 1px 描边 · 圆环 + 12sp 文字',
+     sync:'pill'},
+
+    {k:'c', tag:'备选', cls:'alt', name:'C · 渐隐光带',
+     desc:'保留一点底色但去掉硬边：从顶栏下沿的 8% 淡色向下渐隐到透明，文字落在渐变上。像顶栏投下的一层薄影，不再是「一条黑条」。',
+     spec:'全宽渐变 30dp：surfaceContainerHigh → transparent · 文字 onSurfaceVariant · 无硬边 · 顶部细线照旧',
+     sync:'fade'}
+  ];
+
+  document.getElementById('grid').innerHTML = CARDS.map(c=>`
+    <div class="card ${c.k==='a'?'rec':''}">
+      <div class="ttl"><span class="tag ${c.cls}">${c.tag}</span>${c.name}</div>
+      <p class="desc">${c.desc}</p>
+      ${phone(SYNC[c.sync])}
+      <div class="spec">${c.spec}</div>
+    </div>`).join('');
+
+  const btn=document.getElementById('themeBtn');
+  btn.onclick=()=>{
+    document.body.classList.toggle('dark');
+    btn.textContent=document.body.classList.contains('dark')?'切换浅色主题':'切换深色主题';
+  };
+})();
+</script>
+</body>
+</html>

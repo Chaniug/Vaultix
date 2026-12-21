@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 「+」面板 · 液态玻璃延伸方案对照</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --tonal:#E7EBFA; --accent:#2A4291;
+    --screen:#111110; --card:#1A1A19;
+  }
+  body.dark{
+    --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --primary:#9DAFD8; --tonal:#2E3A63; --accent:#D8E0F2;
+    --screen:#111110; --card:#1A1A19;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1040px}
+  .lead b{color:var(--ink)}
+  .lead code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:12px}
+  body.dark .lead code{background:#232A3A}
+  .ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+    position:sticky;top:0;z-index:30;margin-top:14px}
+  .ctlbar .lbl{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--primary)}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+  @media(max-width:1280px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;
+    display:flex;flex-direction:column;gap:8px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.old{background:#EEF0F5;color:#5C6577}
+  body.dark .tag.old{background:#252B39;color:#A6AFC2}
+  .tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.alt{background:#E8F3ED;color:#1E6B52}
+  body.dark .tag.alt{background:#213A31;color:#A9D9C2}
+  .desc{font-size:12px;color:var(--muted);margin:0;min-height:118px}
+  .spec{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.65}
+
+  /* ── 手机 stage 300x600 ── */
+  .phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:1/2;
+    border-radius:22px;overflow:hidden;border:4px solid #2B3140;background:#0B0B0A;
+    box-shadow:0 10px 24px rgba(20,28,50,.16);flex:none}
+  .p-status{display:flex;justify-content:space-between;align-items:center;height:26px;
+    padding:6px 16px 0;font-size:8.5px;color:#9A9FA8;letter-spacing:.02em}
+  .p-bar{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 8px 0 16px}
+  .p-title{font-size:19px;font-weight:700;color:#EDEDED;letter-spacing:-.01em}
+  .p-acts{display:flex;align-items:center;gap:0}
+  .p-act{width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:#D5D7DD}
+  .p-act svg{width:15px;height:15px;fill:currentColor}
+  .dots3{display:flex;flex-direction:column;gap:2px;align-items:center}
+  .dots3 i{width:2.6px;height:2.6px;border-radius:50%;background:currentColor;display:block}
+  .p-list{position:absolute;left:0;right:0;top:70px;bottom:0;padding:6px 10px 0;
+    filter:brightness(.62) saturate(.9)}
+  .p-item{display:flex;align-items:center;gap:8px;background:#1A1A19;border:1px solid rgba(255,255,255,.08);
+    border-radius:11px;padding:7px 8px;margin-bottom:6px;height:48px}
+  .p-ico{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .p-txt b{display:block;font-size:9px;color:#E6E6E6;line-height:1.35}
+  .p-txt small{display:block;font-size:7.5px;color:#8E929C;line-height:1.4}
+
+  /* ── 底部动作面板 ── */
+  .sheet{position:absolute;left:0;right:0;top:140px;bottom:0;z-index:6;padding:0 14px;
+    border-radius:22px 22px 0 0;display:flex;flex-direction:column}
+  .handle{width:30px;height:3px;border-radius:2px;background:rgba(255,255,255,.28);
+    margin:8px auto 12px;flex:none}
+  .hero{position:relative;height:62px;border-radius:16px;flex:none;overflow:hidden;
+    display:flex;align-items:center;gap:10px;padding:0 14px}
+  .hero .plus{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;
+    justify-content:center;font-size:20px;font-weight:300;line-height:1}
+  .hero b{font-size:13px;font-weight:600;letter-spacing:.01em;position:relative;z-index:2}
+  .hero .wm{position:absolute;right:22px;top:18px;display:flex;align-items:center;gap:6px;
+    z-index:1;opacity:.55}
+  .hero .wm i{display:block;width:16px;height:16px;border-radius:5px}
+  .hero .wm u{display:block;width:26px;height:4px;border-radius:2px;margin-top:2px}
+  .hero .wm div{display:flex;flex-direction:column;gap:4px}
+  .label{font-size:9.5px;color:#A9ADB8;margin:12px 2px 8px;flex:none}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+  .tile{height:82px;border-radius:14px;padding:9px;display:flex;flex-direction:column;
+    justify-content:space-between;position:relative;overflow:hidden}
+  .tile .g{height:30px;border-radius:8px;padding:6px 7px;display:flex;flex-direction:column;
+    justify-content:center;gap:4px}
+  .tile .g i{display:block;height:3px;border-radius:2px}
+  .tile b{font-size:10px;font-weight:500}
+  .gen{height:46px;border-radius:14px;margin-top:8px;padding:0 10px;flex:none;
+    display:flex;align-items:center;gap:8px}
+  .gen .grow{flex:1;height:14px;border-radius:6px;display:flex;align-items:center;gap:2.5px;padding:0 5px}
+  .gen .grow i{display:block;width:4px;height:8px;border-radius:1.5px}
+  .gen b{font-size:10px;font-weight:500}
+
+  /* 卡片配色：贴近用户截图（动态取色下的粉彩 fixed 卡） */
+  .hero,.tile,.gen{background:#A3ABD6;color:#141B35}
+  .hero .plus{background:rgba(20,27,53,.14)}
+  .hero .wm i,.hero .wm u{background:rgba(20,27,53,.16)}
+  .tile .g{background:rgba(255,255,255,.34)}
+  .t-note{background:#C7C5E2}
+  .t-bank{background:#D9B7DC}
+  .t-id{background:#B6B8E6}
+  .t-ssh{background:#B7C2DC}
+  .gen{background:#DFB6D8}
+  .gen .grow{background:rgba(255,255,255,.34)}
+
+  /* 方案 A：整面液态玻璃（真模糊） */
+  .v-a .sheet{background:rgba(32,34,48,.40);
+    -webkit-backdrop-filter:blur(18px) saturate(1.45);backdrop-filter:blur(18px) saturate(1.45);
+    border-top:1px solid rgba(255,255,255,.30);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 -12px 32px rgba(0,0,0,.35)}
+
+  /* 方案 B：半透磨砂面板（无真模糊，只透一点暗化背景） */
+  .v-b .sheet{background:rgba(26,28,40,.84);
+    border-top:1px solid rgba(255,255,255,.16);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 -12px 32px rgba(0,0,0,.35)}
+
+  /* 方案 C：面板实底不动，只把卡片玻璃化 */
+  .v-c .sheet{background:#111110;box-shadow:0 -12px 32px rgba(0,0,0,.4)}
+  .v-c .hero,.v-c .tile,.v-c .gen{background:rgba(255,255,255,.09);
+    border:1px solid rgba(255,255,255,.30);color:#F2F4FF;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.20)}
+  .v-c .hero .plus{background:rgba(255,255,255,.14)}
+  .v-c .hero .wm i,.v-c .hero .wm u{background:rgba(255,255,255,.22)}
+  .v-c .tile .g,.v-c .gen .grow{background:rgba(255,255,255,.12)}
+  .v-c .tile .g i,.v-c .gen .grow i{background:rgba(255,255,255,.5)}
+
+  .hint{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.75}
+  .hint code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  body.dark .hint code{background:#232A3A}
+</style>
+</head>
+<body class="dark">
+<div class="wrap">
+  <h1>Vaultix · 「+」面板 · 液态玻璃延伸方案对照</h1>
+  <p class="lead">
+    你截图的是点底栏「+」弹出的动作面板（<code>AddActionSheet</code>）：它是一个<b>独立窗口的
+    <code>ModalBottomSheet</code></b>，容器色 = <code>surface</code>（深色 #111110 实心黑），上面浮着五张
+    固定色粉彩卡。液态玻璃目前<b>只挂在底栏</b>一个组件上；要让「里面的内容也有」，有三条路 ——
+    差别在<b>真模糊 vs 只半透</b>，以及改动大小。四屏均为「液态玻璃底栏已开启」的状态。
+  </p>
+
+  <div class="ctlbar">
+    <button class="btn" id="themeBtn">切换浅色主题</button>
+    <span class="lbl">面板示意按深色主题画（你的手机就是深色）；浅色切换只影响页面底色。</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="hint">
+    三选一都只动 <code>AddActionSheet.kt</code> 的内容层；<b>A 还要动 <code>MainShellScreen</code> 的挂载方式</b>
+    （面板从「窗口级浮层」改成「同窗叠层」，把面板内容抽成共用 content；开关关闭时仍走原 <code>ModalBottomSheet</code>）。
+    <br>颜色预期：A/B 的玻璃只做「透」与「描边高光」，不改卡片配色；C 会让粉彩卡变成半透明白卡 —— 与 #285 的
+    「每类一个 fixed 色相」相冲突，选它我会一并改掉那份约定的注记。
+  </div>
+</div>
+<script>
+(function(){
+  const SEARCH='<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+  const AGENDA='<svg viewBox="0 0 24 24"><path d="M19 5H5c-1.1 0-2 .9-2 2v2h18V7c0-1.1-.9-2-2-2zM3 11h18v2H3zm0 4h18v2c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2v-2z"/></svg>';
+
+  const ITEMS=[
+    ['H','#3B5BC4','http://www.12315.cn','17607119680'],
+    ['W','#7C3F98','www.12315.cn','17607119680'],
+    ['E','#9B3B32','exaccount2.eastmoney.c…','17607119680'],
+    ['P','#3F7B45','passport2.eastmoney.com','17607119680']
+  ];
+  function item([c,bg,t,s]){
+    return `<div class="p-item"><div class="p-ico" style="background:${bg}">${c}</div>
+      <div class="p-txt"><b>${t}</b><small>${s}</small></div></div>`;
+  }
+
+  const SHEET=`<div class="sheet">
+    <div class="handle"></div>
+    <div class="hero">
+      <span class="plus">+</span><b>新建登录</b>
+      <span class="wm"><i></i><div><u></u><u></u></div></span>
+    </div>
+    <div class="label">其他类型</div>
+    <div class="grid2">
+      <div class="tile t-note"><div class="g"><i style="width:42%"></i><i style="width:72%"></i><i style="width:58%"></i></div><b>安全笔记</b></div>
+      <div class="tile t-bank"><div class="g"><i style="width:78%;height:5px"></i><i style="width:44%"></i></div><b>银行卡</b></div>
+      <div class="tile t-id"><div class="g"><i style="width:22%"></i><i style="width:52%"></i></div><b>身份信息</b></div>
+      <div class="tile t-ssh"><div class="g"><i style="width:16%"></i><i style="width:60%"></i></div><b>SSH 密钥</b></div>
+    </div>
+    <div class="gen">
+      <span class="grow"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="width:8px"></i></span>
+      <b>生成密码（工具）</b>
+    </div>
+  </div>`;
+
+  function phone(variant){
+    return `<div class="phone ${variant}">
+      <div class="p-status"><span>18:29</span><span>5G&nbsp;&nbsp;57</span></div>
+      <div class="p-bar">
+        <div class="p-title">KDBX</div>
+        <div class="p-acts">
+          <span class="p-act">${SEARCH}</span>
+          <span class="p-act">${AGENDA}</span>
+          <span class="p-act"><span class="dots3"><i></i><i></i><i></i></span></span>
+        </div>
+      </div>
+      <div class="p-list">${ITEMS.map(item).join('')}</div>
+      ${SHEET}
+    </div>`;
+  }
+
+  const CARDS=[
+    {k:'old', tag:'现状 · 对照', cls:'old', name:'实底 ModalBottomSheet',
+     desc:'点「+」弹出的是独立窗口的 ModalBottomSheet，容器色 = surface（深色 #111110 实心黑），五张粉彩固定色卡浮在上面。液态玻璃只挂在底栏，面板完全沾不到。',
+     spec:'ModalBottomSheet · containerColor = surface · 独立窗口（Dialog）· 卡片 = #285 fixed 色',
+     v:'v-old'},
+
+    {k:'a', tag:'推荐', cls:'rec', name:'A · 整面液态玻璃（真模糊）',
+     desc:'面板本身变成一块从底部升起的玻璃板：同窗口叠层、复用底栏的玻璃源（glassSource + LiquidGlassLayer），背后列表被真模糊、上沿有高光描边；粉彩卡片浮在玻璃上。仅「液态玻璃底栏」开启时生效。',
+     spec:'同窗浮层 · 复用 glassSource · 材质随底栏档位（Liquid / Frosted）· 上沿圆角 24dp + 高光描边 · 需自绘 drag / 遮罩 / 返回 / 动画',
+     v:'v-a'},
+
+    {k:'b', tag:'轻量版', cls:'alt', name:'B · 半透磨砂面板（无真模糊）',
+     desc:'结构不动，仍是 ModalBottomSheet；只把容器色改成 ~84% 半透明 + 顶缘 1px 高光。能隐约透出被遮罩压暗的列表，但 ModalBottomSheet 在独立窗口，拿不到主窗口的录源 ⇒ 没有真模糊。',
+     spec:'ModalBottomSheet · containerColor 半透明 + 顶缘高光 · 改动几行 · 观感 = 半透纸，不是玻璃',
+     v:'v-b'},
+
+    {k:'c', tag:'备选', cls:'alt', name:'C · 只把卡片玻璃化',
+     desc:'面板底保持实色；「新建登录」主卡和 4 张类型卡改成玻璃表面（半透 + 白描边 + 内高光）。等于「内容有玻璃感、容器没有」。⚠️ 会推翻 #285 定的粉彩 fixed 卡记忆点。',
+     spec:'卡片 = 半透明填充 + 1px 高光描边 + 内高光 · 主卡不再是实色 primary · 面板容器不变',
+     v:'v-c'}
+  ];
+
+  document.getElementById('grid').innerHTML = CARDS.map(c=>`
+    <div class="card ${c.k==='a'?'rec':''}">
+      <div class="ttl"><span class="tag ${c.cls}">${c.tag}</span>${c.name}</div>
+      <p class="desc">${c.desc}</p>
+      ${phone(c.v)}
+      <div class="spec">${c.spec}</div>
+    </div>`).join('');
+
+  const btn=document.getElementById('themeBtn');
+  btn.onclick=()=>{
+    document.body.classList.toggle('dark');
+    btn.textContent=document.body.classList.contains('dark')?'切换浅色主题':'切换深色主题';
+  };
+})();
+</script>
+</body>
+</html>

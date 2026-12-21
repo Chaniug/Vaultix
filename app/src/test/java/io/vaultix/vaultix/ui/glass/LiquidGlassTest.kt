@@ -345,14 +345,24 @@ class LiquidGlassTest {
      *    填充降到 0.44。#281 的 0.45 下界是当时「防继续变薄」的一次调参，不是架构底线；
      *    真正的底线由**边缘厚度**（SPECULAR_ALPHA / 内阴影 / 模糊半径下界）钉住，本轮一个没动。
      *    ⚠️ 0.42 仍留着：防止有人借「更透」一路退回 0.38 那档「一大片雾」。
+     *
+     * ⚠️ **2026-12-21 标准配方（方案 A）改判**：对照开源配方后，「模糊大 + 填充实」
+     *    这条被整体替换为「模糊小（3–8dp）+ 折射 ≥ 2× 模糊半径」——24dp 模糊被证伪
+     *    （它把内容糊成灰雾、折射没有可弯折的高频细节）。所以：模糊半径 24 → 5dp、
+     *    折射 5 → 14dp（2.8×）、色散 1.2 → 2.8dp、饱和 1.38 → 1.50、
+     *    填充浅 0.44 → 0.34 / 深 0.46。断言改为钉新比例：模糊进 3–8dp、
+     *    折射 ≥ 2× 模糊半径、填充仍 ≥ 0.30（防退回「一大片雾」）。
      */
     @Test
-    fun `模糊与填充不再停在过薄档且磨砂更雾`() {
+    fun `模糊保持小而折射至少两倍于模糊半径且填充不过实`() {
         assertThat(LiquidGlass.FrostedBlurRadius.value)
             .isGreaterThan(LiquidGlass.LiquidBlurRadius.value)
-        assertThat(LiquidGlass.LiquidBlurRadius.value).isAtLeast(20f)
+        assertThat(LiquidGlass.LiquidBlurRadius.value).isAtLeast(3f)
+        assertThat(LiquidGlass.LiquidBlurRadius.value).isAtMost(8f)
         assertThat(LiquidGlass.FrostedBlurRadius.value).isAtMost(40f)
-        assertThat(LiquidGlass.FILL_ALPHA_LIGHT).isAtLeast(0.42f)
+        assertThat(LiquidGlass.RefractionDepth.value)
+            .isAtLeast(LiquidGlass.LiquidBlurRadius.value * 2f)
+        assertThat(LiquidGlass.FILL_ALPHA_LIGHT).isAtLeast(0.30f)
         assertThat(LiquidGlass.FILL_ALPHA_LIGHT).isAtMost(0.65f)
         assertThat(LiquidGlass.SPECULAR_ALPHA).isAtLeast(0.55f)
     }

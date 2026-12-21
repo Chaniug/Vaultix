@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · D′ 玻璃泡放进底栏（不凸出）· 浅色 / 深色</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --screen:#FDFCFB; --card:#FFFFFF; --cardline:rgba(120,135,170,.14);
+    --dockbg:rgba(252,252,255,.80); --dockline:rgba(255,255,255,.92);
+    --dock-sh:0 10px 24px rgba(30,45,95,.18);
+    --icon:#20232B; --tabmut:#7A8092; --pill:rgba(80,100,220,.10);
+    --soft:rgba(20,30,60,.10);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 4px;max-width:1040px}
+  .lead b{color:var(--ink)}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  @media(max-width:900px){.pair{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .card.dark{background:#151A24;border-color:#2A3242}
+  .ttl{font-weight:700;font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .card.dark .ttl{color:#EDF0F7}
+  .chip{font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;background:var(--soft);color:var(--muted)}
+  .card.dark .chip{background:rgba(255,255,255,.10);color:#A6AFC2}
+
+  .stage{position:relative;height:236px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--screen)}
+  .card.dark .stage{background:#111110;border-color:#2A3242}
+  .rows{position:absolute;left:14px;right:14px;top:12px;display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--cardline);border-radius:11px;padding:8px 9px}
+  .row i{width:26px;height:26px;border-radius:50%;flex:none;background:var(--soft)}
+  .row span{display:flex;flex-direction:column;gap:4px}
+  .row b{display:block;height:6px;border-radius:3px;background:var(--soft)}
+  .row small{display:block;height:5px;border-radius:3px;background:var(--soft);opacity:.72}
+  .card.dark .row{background:#1A1A19;border-color:rgba(255,255,255,.07)}
+  .card.dark .row i,.card.dark .row b,.card.dark .row small{background:rgba(255,255,255,.12)}
+
+  .dock{position:absolute;left:14px;right:14px;bottom:14px;height:70px;border-radius:35px;
+    display:flex;align-items:center;justify-content:space-around;padding:0 8px;overflow:visible;
+    background:var(--dockbg);border:1px solid var(--dockline);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+    box-shadow:var(--dock-sh);
+    background-image:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%)}
+  .card.dark .dock{background:rgba(44,45,52,.74);border-color:rgba(255,255,255,.10);box-shadow:0 10px 24px rgba(0,0,0,.5)}
+  .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    font-size:10.5px;color:var(--tabmut);width:60px;padding:6px 0;border-radius:17px}
+  .tab.sel{background:var(--pill);color:var(--icon)}
+  .tab svg{width:22px;height:22px;fill:currentColor}
+  .card.dark .tab{color:#9AA0AD}
+  .card.dark .tab.sel{background:rgba(140,160,230,.16);color:#E4E3E2}
+
+  /* D′：玻璃泡嵌在 dock 内（58px 圆 ≈ 52dp 泡 / 60dp dock），不越界 */
+  .slot{width:70px;height:58px;flex:none;display:flex;align-items:center;justify-content:center}
+  .bubble{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    color:#3B5BC4;position:relative;
+    background:
+      radial-gradient(circle at 50% 12%,rgba(255,255,255,.96) 0%,rgba(255,255,255,.48) 40%,
+        rgba(255,255,255,.14) 70%,rgba(255,255,255,.06) 100%);
+    box-shadow:
+      inset 0 2px 1.5px rgba(255,255,255,.96),
+      inset 0 -5px 8px rgba(70,95,160,.22),
+      inset 0 0 0 1px rgba(255,255,255,.58),
+      0 2px 8px rgba(30,45,95,.14)}
+  .bubble svg{width:26px;height:26px;fill:currentColor;filter:drop-shadow(0 1px 0 rgba(255,255,255,.75))}
+  .bubble::after{content:"";position:absolute;left:29%;top:12%;width:26%;height:11%;border-radius:50%;
+    background:rgba(255,255,255,.55);filter:blur(1.5px);transform:rotate(-16deg)}
+  .card.dark .bubble{color:#A9C0FF;
+    background:
+      radial-gradient(circle at 50% 12%,rgba(255,255,255,.26) 0%,rgba(255,255,255,.09) 40%,
+        rgba(80,98,160,.16) 72%,rgba(22,30,70,.30) 100%);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255,255,255,.36),
+      inset 0 -5px 8px rgba(0,0,0,.45),
+      inset 0 0 0 1px rgba(255,255,255,.12),
+      0 2px 8px rgba(0,0,0,.45)}
+  .card.dark .bubble svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+  .card.dark .bubble::after{background:rgba(255,255,255,.28)}
+
+  .callouts{margin-top:12px;font-size:12px;color:var(--muted);line-height:1.85}
+  .callouts b{color:var(--ink)}
+  .card.dark .callouts{color:#A6AFC2}
+  .card.dark .callouts b{color:#EDF0F7}
+  .k{display:inline-block;min-width:5.6em;color:var(--ink);font-weight:700}
+  .card.dark .k{color:#EDF0F7}
+
+  h2{font-size:17px;margin:30px 0 8px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11px;color:var(--muted);font-weight:600;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td b{color:var(--ink)}
+  .ok{color:#1E7A52;font-weight:700}
+  .warn{color:#9A5A00;font-weight:700}
+  .note{margin-top:12px;font-size:12px;color:var(--muted);background:var(--panel);
+    border:1px solid var(--line);border-left:3px solid #3B5BC4;border-radius:10px;padding:10px 14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>D′ · 玻璃泡放进底栏里（不凸出）· 浅色 / 深色</h1>
+  <p class="lead">把 D 的鼓包<b>收进 dock 内</b>：52dp 的圆玻璃泡，嵌在 60dp 高的胶囊正中（上下各留 4dp），不越界、不盖列表。光效与 D 完全一致：顶缘高光 → 半透明主体 → 底缘内阴影 → 1px 白 rim → 外柔影。</p>
+
+  <div class="pair">
+    <div class="card">
+      <div class="ttl">浅色模式 <span class="chip">白玻璃泡 · 内嵌</span></div>
+      <div class="stage">
+        <div class="rows">
+          <div class="row"><i></i><span><b style="width:74px"></b><small style="width:104px"></small></span></div>
+          <div class="row"><i></i><span><b style="width:58px"></b><small style="width:86px"></small></span></div>
+          <div class="row"><i></i><span><b style="width:66px"></b><small style="width:92px"></small></span></div>
+          <div class="row"><i></i><span><b style="width:50px"></b><small style="width:80px"></small></span></div>
+        </div>
+        <div class="dock">
+          <div class="tab sel"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM15 8H9V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2z"/></svg><span>密码</span></div>
+          <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg><span>验证码</span></div>
+          <div class="slot"><div class="bubble"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></div></div>
+          <div class="tab"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg><span>卡包</span></div>
+          <div class="tab"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span>设置</span></div>
+        </div>
+      </div>
+      <div class="callouts">
+        <span class="k">顶缘</span>近白强高光 + 一枚椭圆反光点（左上），1px 白 rim。<br>
+        <span class="k">主体</span>半透明白 → <b>透出底下 dock 已模糊的玻璃</b>，不是实心白。<br>
+        <span class="k">底缘</span>蓝灰内阴影 rgba(70,95,160,.22)，做出球面厚度。<br>
+        <span class="k">外影</span>只留极轻的 0 2px 8px，因为它在 dock 里，不"浮"在最外面。
+      </div>
+    </div>
+
+    <div class="card dark">
+      <div class="ttl">深色模式 <span class="chip">烟灰蓝暗玻璃泡 · 内嵌</span></div>
+      <div class="stage">
+        <div class="rows">
+          <div class="row"><i></i><span><b style="width:74px"></b><small style="width:104px"></small></span></div>
+          <div class="row"><i></i><span><b style="width:58px"></b><small style="width:86px"></small></span></div>
+          <div class="row"><i></i><span><b style="width:66px"></b><small style="width:92px"></small></span></div>
+          <div class="row"><i></i><span><b style="width:50px"></b><small style="width:80px"></small></span></div>
+        </div>
+        <div class="dock">
+          <div class="tab sel"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM15 8H9V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2z"/></svg><span>密码</span></div>
+          <div class="tab"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg><span>验证码</span></div>
+          <div class="slot"><div class="bubble"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></div></div>
+          <div class="tab"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg><span>卡包</span></div>
+          <div class="tab"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span>设置</span></div>
+        </div>
+      </div>
+      <div class="callouts">
+        <span class="k">顶缘</span>白色高光弧收弱到 <b>26%</b>（夜间不刺），加号用 <b>#A9C0FF</b>。<br>
+        <span class="k">主体</span>烟灰蓝半透（白 9% + 靛蓝），<b>透出 dock 的暗玻璃</b>。<br>
+        <span class="k">底缘</span>黑 45% 内阴影，厚感更沉。<br>
+        <span class="k">外影</span>0 2px 8px 黑 45%，贴住 dock 不浮出。
+      </div>
+    </div>
+  </div>
+
+  <h2>放进底栏里，为什么反而更好</h2>
+  <table>
+    <tr><th style="width:24%">点</th><th>说明</th></tr>
+    <tr>
+      <td><b>真玻璃的"透"有了</b></td>
+      <td>泡完全叠在 dock 的玻璃层上 ⇒ 它的半透明主体透出的就是 dock <b>已经模糊 + 折射过的背景</b>。凸出版的上半截悬在 dock 外，底下是清晰列表，只能拿"乳白实感"近似；内嵌版不用自己再做模糊，观感就是真玻璃。</td>
+    </tr>
+    <tr>
+      <td><b>不用动 dock 的结构</b></td>
+      <td>AddButton 仍留在 <code>DockRow</code> 中间格（只把它从 52×48 方块改画成 52×52 圆泡）—— 不用"提到外层、上浮 17dp、row 留空位"，<b>没有越界裁剪、不盖列表最后一行</b>、三档（液态 / 磨砂 / 实色）原有的共用布局原样保留。</td>
+    </tr>
+    <tr>
+      <td><b>工作量</b></td>
+      <td>只改 <code>VaultixBottomDock.kt</code> 的 <code>AddButton</code> 尺寸 + <code>drawGlassAddTile</code> → 换成泡的绘制（约 1 个函数 + 一套深浅常量）。<b>比凸出版少一半工作量</b>，也更好回退。</td>
+    </tr>
+    <tr>
+      <td><b>代价</b></td>
+      <td>比凸出版"安静"一点 —— 它不再突出 dock 轮廓，只靠一枚亮 rim / 高光点和周围的留白成为视觉中心。如果你要的就是"整条 dock 中间鼓起一颗泡"的<b>轮廓感</b>，那是凸出版独有的（代价见上一页）。</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    <b>两种都在手上：</b>想要轮廓感 → 凸出（D，上一页）；想要更稳、更透、更省事 → <b>内嵌（D′，这页）</b>。选好我一并把浅/深数值按这张图落到 <code>VaultixBottomDock.kt</code>。
+  </div>
+</div>
+</body>
+</html>

@@ -58,6 +58,7 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.flow.Flow
 import io.vaultix.vaultix.ui.common.EmptyState
+import io.vaultix.vaultix.ui.common.DockInsetSnackbarHost
 import io.vaultix.vaultix.ui.common.VaultixSearchTopAppBar
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -75,7 +76,6 @@ import io.vaultix.vaultix.ui.common.SaveTargetVault
 import io.vaultix.vaultix.ui.common.multiVaultFailureMessage
 import io.vaultix.vaultix.ui.common.multiVaultPartialMessage
 import io.vaultix.vaultix.ui.common.multiVaultSavedMessage
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.platform.LocalContext
 import io.vaultix.vaultix.ui.common.TopBarTitle
@@ -160,7 +160,9 @@ fun CardWalletScreen(
     BackHandler(enabled = selectedCardId != null && !searchActive) { selection.clear() }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // 悬浮底栏是叠层（不在 Scaffold.bottomBar）⇒ Snackbar 默认落屏幕底部会被胶囊遮住；
+        // 按 bottomInset 抬到 Dock 之上（同 SelectionActionBar 的 dockInset 做法，2026-12-21）。
+        snackbarHost = { DockInsetSnackbarHost(snackbarHostState, bottomInset) },
         // 沉浸式：顶栏浮在内容之上（状态栏内边距由顶栏自己处理，见 [VaultixExpressiveTopBar]）。
         // ⚠️ 搜索态是例外：那时换成一条**固定高度**的真实 `topBar`，必须让 Scaffold 帮它
         // 预留状态栏高度，否则搜索输入框会被状态栏压住。

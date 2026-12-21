@@ -68,7 +68,7 @@ class VaultixApplication : Application(), ImageLoaderFactory {
     /**
      ★ **防截屏守卫**（2026-10-02 双库健康度审计 · 批次 A）。
      *
-     * ⚠️ 必须在 `onCreate` 里显式 [install]（不同于上面几个"价值全在 init 块"的同伴）：
+     * ⚠️ 必须在 `onCreate` 里显式 [ScreenSecurityGuard.install]（不同于上面几个"价值全在 init 块"的同伴）：
      * 它需要 `Application` 引用来注册 `ActivityLifecycleCallbacks`，而这个引用在
      * 字段注入期拿到会过早且没必要 —— `onCreate` 仍早于**任何** Activity 被创建。
      *

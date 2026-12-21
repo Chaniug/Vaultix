@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 液态玻璃 · 全项目可扩展区域评估（选点清单）</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --tonal:#E7EBFA; --accent:#2A4291;
+    --ok:#1E6B52; --okbg:#E8F3ED; --warn:#7A5410; --warnbg:#F7EEDC; --no:#6A2B25; --nobg:#F8E4E1;
+    --code:#EEF1F8; --th:#F1F3F9;
+  }
+  body.dark{
+    --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --primary:#9DAFD8; --tonal:#2E3A63; --accent:#D8E0F2;
+    --ok:#A9D9C2; --okbg:#213A31; --warn:#E7C58B; --warnbg:#3D3220; --no:#E8B4AC; --nobg:#41241F;
+    --code:#232A3A; --th:#202634;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.62 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 70px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  h2{font-size:17px;margin:30px 0 10px;letter-spacing:-.01em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1080px}
+  .lead b{color:var(--ink)}
+  code{background:var(--code);border-radius:4px;padding:1px 5px;font-size:12px}
+  .ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+    position:sticky;top:0;z-index:30;margin-top:14px}
+  .ctlbar .lbl{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--primary)}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}
+  .panel h3{margin:0 0 8px;font-size:14px}
+  .rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+  @media(max-width:1100px){.rules{grid-template-columns:1fr}}
+  .rule{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .rule b{display:block;margin-bottom:4px;font-size:13px}
+  .rule span{font-size:12px;color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}
+  th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;background:var(--th);
+    padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.name b{display:block;font-size:13px}
+  td.name small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.done{background:var(--okbg);color:var(--ok)}
+  .tag.p0{background:var(--tonal);color:var(--accent)}
+  .tag.p1{background:var(--warnbg);color:var(--warn)}
+  .tag.no{background:var(--nobg);color:var(--no)}
+  .num{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .effort{white-space:nowrap;font-weight:600}
+  .effort.s{color:var(--ok)}
+  .effort.m{color:var(--warn)}
+  .effort.l{color:var(--no)}
+  .small{font-size:11.5px;color:var(--muted)}
+
+  .spec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
+  @media(max-width:1100px){.spec{grid-template-columns:1fr}}
+  .specCard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .specCard h4{margin:0 0 6px;font-size:13.5px}
+  .specCard ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--muted);line-height:1.85}
+  .specCard ul b{color:var(--ink);font-weight:600}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .sw{width:26px;height:26px;border-radius:8px;border:1px solid rgba(255,255,255,.25)}
+
+  .batches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+  @media(max-width:1100px){.batches{grid-template-columns:1fr}}
+  .batch{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .batch h4{margin:0 0 6px;font-size:13.5px}
+  .batch ol{margin:0;padding-left:20px;font-size:12.5px;color:var(--muted);line-height:1.9}
+  .batch ol b{color:var(--ink)}
+  .hint{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.75}
+  .ask{margin-top:14px;background:var(--panel);border:1px dashed var(--primary);border-radius:14px;
+    padding:12px 16px;font-size:12.5px;line-height:1.8}
+  .ask b{color:var(--ink)}
+</style>
+</head>
+<body class="dark">
+<div class="wrap">
+  <h1>Vaultix · 液态玻璃 · 全项目可扩展区域评估（选点清单）</h1>
+  <p class="lead">
+    先选<b>区域</b>，再谈细节。结论前置：全 App 适合液态玻璃的是<b>浮在内容之上的 chrome（浮层 / 浮件）</b>，
+    不是内容卡片本身。落地方式由三条硬约束决定（见下），所以下面每个候选都给出「玻璃路径 + 改动量」，
+    按 <b>P0（建议第一批一起做）/ P1（第二批）/ 不做</b> 分档。所有玻璃都只在设置里
+    「液态玻璃底栏」<b>打开时</b>生效；关闭时回到现状（磨砂底栏 + 实色组件）。
+  </p>
+
+  <div class="ctlbar">
+    <button class="btn" id="themeBtn">切换浅色主题</button>
+    <span class="lbl">点按钮切浅色 / 深色；这是评估清单，不是视觉稿。</span>
+  </div>
+
+  <div class="rules">
+    <div class="rule"><b>① 玻璃 = 同窗口「录源 → 浮层采样」</b>
+      <span>底栏是唯一录源（主窗口内容区），浮层必须在同一窗口且<b>不在录源子树内</b>才能真模糊。</span></div>
+    <div class="rule"><b>② 独立窗口拿不到录源</b>
+      <span><code>ModalBottomSheet</code> / <code>DropdownMenu(Popup)</code> / <code>Dialog</code> 都是独立窗口 ⇒ 想真模糊必须「搬进同窗口浮层」；否则只能静态玻璃外观（无模糊）。</span></div>
+    <div class="rule"><b>③ 一个消费者 = 一批中转层</b>
+      <span>现有 <code>effectLayer</code> 是底栏专用；新增浮层要配自己的中转层（已在方案里预留，不抢底栏那块）。</span></div>
+  </div>
+
+  <h2>一、选点总表</h2>
+  <div class="panel" style="padding:6px 8px 4px">
+    <table>
+      <thead>
+        <tr><th style="width:92px">档位</th><th>区域 / 代码位置</th><th style="width:64px">数量</th>
+          <th>现状组件 · 窗口</th><th>玻璃路径</th><th style="width:72px">改动量</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag done">已做</span></td>
+          <td class="name"><b>底部胶囊导航</b><small>VaultixBottomDock · 玻璃源在这</small></td>
+          <td class="num">1</td>
+          <td>同窗浮层 · 已有 <code>LiquidGlassLayer</code></td>
+          <td>磨砂 / 液态玻璃两档，已上线；其余区域都以它为基线材质。</td>
+          <td class="effort">—</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td class="name"><b>「+」动作面板</b><small>AddActionSheet：新建登录 / 其他类型 / 生成密码</small></td>
+          <td class="num">1</td>
+          <td>ModalBottomSheet（独立窗口）+ 5 张粉彩固定色卡</td>
+          <td>已拍板 <b>方案 A</b>：同窗玻璃浮层（<code>GlassSheet</code> 复用录源 + 专属模糊层），面板内卡片改<b>玻璃卡片</b>（半透明色块 + 顶光 / 斜向光带 / 1px 渐隐描边）。</td>
+          <td class="effort m">中</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td class="name"><b>多选操作条</b><small>SelectionActionBar（密码 / 验证码 / 通行密钥共用）</small></td>
+          <td class="num">3 调用点</td>
+          <td>通栏 <code>surfaceContainer</code> 条（贴屏幕底、Dock 下方）</td>
+          <td>改成与 Dock 同款的<b>悬浮玻璃胶囊条</b>（叠在 Dock 上方）：同窗口、直接复用 <code>LiquidGlassLayer</code>，不用搬窗。</td>
+          <td class="effort m">中</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">P0</span></td>
+          <td class="name"><b>⋮ 更多菜单</b><small>ItemsMoreMenu（你截图的那三块：身份带 / 动作区 / 状态）</small></td>
+          <td class="num">1</td>
+          <td>DropdownMenuPopup（独立窗口）· 三块深色底</td>
+          <td>迁成<b>同窗玻璃浮层</b>（锚定 ⋮ 按钮定位 + 外部点击 / 返回关闭），三块同用玻璃表面、内部分组保持现状；复用 P0-1 的面板基座。</td>
+          <td class="effort l">中偏大</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">P1</span></td>
+          <td class="name"><b>其余 4 个底部面板</b><small>DisplayOptionsSheet / ItemTypeChoiceSheet / ItemOwnerSheets ×2</small></td>
+          <td class="num">4</td>
+          <td>ModalBottomSheet（独立窗口）</td>
+          <td>复用 P0-1 的 <code>GlassSheet</code> 基座，逐个套用（主要是迁移 + 回归）。</td>
+          <td class="effort m">中小</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">P1</span></td>
+          <td class="name"><b>悬浮 FAB</b><small>密码页 / 卡包页 / 通行密钥 / 文件夹 ExtendedFAB</small></td>
+          <td class="num">4</td>
+          <td>FloatingActionButton（在页面内）</td>
+          <td>⚠️ 在<b>录源子树内</b>，原地采源会「一边录一边读」⇒ 要么由宿主挪出录源再玻璃化，要么只做静态玻璃外观（半透 + 高光描边，无模糊）。</td>
+          <td class="effort m">中</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">P1</span></td>
+          <td class="name"><b>顶栏（沉浸式大标题 + 搜索顶栏）</b><small>VaultixExpressiveTopBar ×7 · VaultixSearchTopAppBar ×4</small></td>
+          <td class="num">11 调用点</td>
+          <td>页面内 · <code>surface.copy(alpha)</code> 随滚动渐显</td>
+          <td>同样在录源子树内、且顶栏内边距参与列表 inset 计算 ⇒ 建议先做<b>静态玻璃外观</b>（半透 + 底缘高光），或另开一页专项评估再动结构。</td>
+          <td class="effort m">中</td>
+        </tr>
+        <tr>
+          <td><span class="tag no">不做</span></td>
+          <td class="name"><b>其余下拉菜单</b><small>VaultList / 文件夹 / 验证码 / 密码库管理 / 表单内 ExposedDropdownMenu</small></td>
+          <td class="num">13 处</td>
+          <td>DropdownMenu / ExposedDropdownMenu（独立窗口）</td>
+          <td>短时出现的列表型菜单，逐个搬窗收益低；统一做一个「玻璃菜单宿主」成本偏高 ⇒ 本轮不做。</td>
+          <td class="effort l">—</td>
+        </tr>
+        <tr>
+          <td><span class="tag no">不做</span></td>
+          <td class="name"><b>各类确认 / 表单对话框</b><small>KdbxConflictDialog、密码生成器、新建表单、全屏 Dialog…</small></td>
+          <td class="num">≈45 +</td>
+          <td>AlertDialog / Dialog（独立窗口）</td>
+          <td>以文字阅读与输入为主，玻璃会降低可读性；且数量巨大。保持 M3 默认。</td>
+          <td class="effort l">—</td>
+        </tr>
+        <tr>
+          <td><span class="tag no">不做</span></td>
+          <td class="name"><b>内容表面</b><small>条目卡 / 设置分组卡 / 分组头 / 筛选 chips / 输入框 / 解锁键盘</small></td>
+          <td class="num">—</td>
+          <td>列表与表单内容</td>
+          <td>玻璃是「浮在内容之上的一层」，不是内容底；压在连续滚动文字上只会变糊。</td>
+          <td class="effort l">—</td>
+        </tr>
+        <tr>
+          <td><span class="tag no">不做</span></td>
+          <td class="name"><b>底部文字通知 · 顶部同步提示条</b><small>DockInsetSnackbarHost / SyncNoteBanner</small></td>
+          <td class="num">—</td>
+          <td>刚拍板：无框纯文字 / 无底色轻提示</td>
+          <td>刚定下的方向，保持无底色，不再加回玻璃容器。</td>
+          <td class="effort l">—</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>二、统一玻璃配方（量化 token）</h2>
+  <p class="lead" style="margin-top:0">
+    所有区域共用一套规格，避免「每个地方各调一套」；数值与 <code>LiquidGlass.kt</code> 现有常量对齐，
+    大面板 / 卡片是本次为面板类新增的两档。
+  </p>
+  <div class="spec">
+    <div class="specCard">
+      <h4>S · 小浮件（Dock / 操作条 / FAB / 顶栏）</h4>
+      <ul>
+        <li><b>材质</b>：跟设置开关两档 —— 开 = 液态玻璃，关 = 磨砂</li>
+        <li><b>液态玻璃</b>：模糊 5dp + AGSL 折射 14dp / 色散 2.8dp / 饱和 1.50</li>
+        <li><b>填充 α</b>：0.34（浅）· 0.46（深）；<b>描边 α</b> 0.42（浅）· 0.28（深）</li>
+        <li><b>磨砂</b>：模糊 30dp；填充 0.74（浅）· 0.80（深）</li>
+        <li><b>圆角</b>：药丸 50% 或 16–24dp；高度 ≤ 64dp</li>
+      </ul>
+    </div>
+    <div class="specCard">
+      <h4>M · 大面板（「+」面板 / 底面板 / ⋮ 菜单）</h4>
+      <ul>
+        <li><b>背景</b>：同窗录源真模糊 <b>24dp</b> + 饱和 1.50（不走 AGSL 折射：现有 shader 假定药丸圆角 = 高度/2）</li>
+        <li><b>填充</b>：surface 系半透 —— 0.42（深）· 0.50（浅）</li>
+        <li><b>厚度 / 光</b>：复用 <code>drawGlass</code> 装饰（顶缘高光带 + 内阴影 + 镜面 rim）</li>
+        <li><b>圆角</b>：顶部 28dp（底部直角）；遮罩 α 0.32</li>
+        <li><b>专属中转层</b>：每块面板自己的 <code>GraphicsLayer</code>，不抢 Dock 的 <code>effectLayer</code></li>
+      </ul>
+    </div>
+    <div class="specCard">
+      <h4>C · 玻璃卡片（面板内：安全笔记 / 银行卡 / 身份 / SSH / 生成密码）</h4>
+      <ul>
+        <li><b>色块半透明</b>：类型 fixed 色 tint α <b>0.22（深）· 0.55（浅）</b> —— 保留「每类一个色相」的记忆点</li>
+        <li><b>光效</b>：顶光竖向渐变（白 14%）；斜向扫光带（白 16%，左上→右下）</li>
+        <li><b>描边</b>：1dp 渐隐高光（上白 50% → 下白 8%）</li>
+        <li><b>内部剪影底</b>：白 α 0.10（深）· 0.45（浅）；前景用 onSurface 系</li>
+        <li><b>主卡「新建登录」</b>：保持实色 primary（全屏唯一 Filled 面）</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>三、建议施工顺序（选好区域后按批做）</h2>
+  <div class="batches">
+    <div class="batch">
+      <h4>批次 1 · P0（一批一起做）</h4>
+      <ol>
+        <li><b>「+」面板</b>：同窗玻璃浮层 + 玻璃卡片</li>
+        <li><b>多选操作条</b>：改悬浮玻璃胶囊条</li>
+        <li><b>⋮ 更多菜单</b>：迁同窗玻璃浮层</li>
+      </ol>
+    </div>
+    <div class="batch">
+      <h4>批次 2 · P1（复用基座）</h4>
+      <ol>
+        <li><b>其余 4 个底面板</b>：套用 <code>GlassSheet</code></li>
+        <li><b>FAB ×4</b>：宿主挪出录源 或 静态玻璃外观</li>
+        <li><b>顶栏</b>：先静态玻璃外观；要真模糊需专项</li>
+      </ol>
+    </div>
+    <div class="batch">
+      <h4>不做（避免以后反复提）</h4>
+      <ol>
+        <li>其余 13 处下拉菜单</li>
+        <li>≈45 处 AlertDialog / 表单对话框</li>
+        <li>内容卡片 / 提示条 / 文字通知</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="ask">
+    <b>请拍板：</b>① 按推荐 <b>批次 1（P0 全做）</b> 开始？② 批次 2 里哪些要进第一批 / 哪些延后（底面板、FAB、顶栏）？
+    ③ 玻璃卡片的前景色（深色下用 onSurface 浅字）这个方向可以吗？回一句「按推荐」或点名增删即可。
+  </div>
+
+  <div class="hint">
+    依据：<code>LiquidGlass.kt</code>（两档材质常量）、<code>LiquidGlassSource.kt</code>（录源 / 中转层约束）、
+    扫描 <code>ModalBottomSheet</code> 5 处、<code>DropdownMenu/ExposedDropdownMenu</code> 13 处、<code>AlertDialog</code> ≈45 处、
+    <code>VaultixExpressiveTopBar</code> 7 处 + 搜索顶栏 4 处、<code>SelectionActionBar</code> 3 处、FAB 4 处。
+    另：「+」面板的视觉对比稿在 <code>Docs/progress/add-sheet-glass-options-2026-12-21.html</code>。
+  </div>
+</div>
+<script>
+(function(){
+  const btn=document.getElementById('themeBtn');
+  btn.onclick=()=>{
+    document.body.classList.toggle('dark');
+    btn.textContent=document.body.classList.contains('dark')?'切换浅色主题':'切换深色主题';
+  };
+})();
+</script>
+</body>
+</html>

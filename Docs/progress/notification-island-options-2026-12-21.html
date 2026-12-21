@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 底部通知（提示）· 灵动岛方案对照</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --onprimary:#FFFFFF; --tonal:#E7EBFA; --accent:#2A4291;
+    --screen:#F3F5FB; --card:#FFFFFF; --cardline:rgba(120,135,170,.16);
+    --dockbg:rgba(245,247,252,.72); --dockline:rgba(255,255,255,.65);
+    --snack:#303034; --snacktext:#F1F0F4;
+    --island:#1B1E26; --islandtext:#F3F5FA; --islandline:rgba(255,255,255,.15);
+    --ok:#34C759; --oktext:#0B1B10;
+  }
+  body.dark{
+    --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --primary:#A9BDF5; --onprimary:#1B2B63; --tonal:#2A3350; --accent:#C9D2EC;
+    --screen:#0F1218; --card:#1B202B; --cardline:rgba(255,255,255,.08);
+    --dockbg:rgba(27,32,43,.72); --dockline:rgba(255,255,255,.10);
+    --snack:#E6E1E6; --snacktext:#2C2B30;
+    --island:#2A2F3B; --islandtext:#F2F4F8; --islandline:rgba(255,255,255,.13);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1000px}
+  .lead b{color:var(--ink)}
+  h2{font-size:17px;margin:30px 0 6px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 12px;max-width:1000px}
+  .ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+    position:sticky;top:0;z-index:30}
+  .ctlbar .lbl{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--primary)}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:14px}
+  @media(max-width:1280px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;
+    display:flex;flex-direction:column;gap:8px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.cur{background:#F1E3E3;color:#8A3C3C}
+  .tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.alt{background:#E8F3ED;color:#1E6B52}
+  body.dark .tag.alt{background:#213A31;color:#A9D9C2}
+  body.dark .tag.cur{background:#3B2525;color:#F1B7B7}
+  .desc{font-size:12px;color:var(--muted);margin:0;min-height:52px}
+  .spec{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.65}
+
+  /* ── 手机 stage 300x600（对应 360x720 dp × 0.833） ── */
+  .phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:1/2;
+    border-radius:22px;overflow:hidden;border:4px solid #2B3140;background:var(--screen);
+    box-shadow:0 10px 24px rgba(20,28,50,.16);flex:none}
+  body.dark .phone{border-color:#0A0D14}
+  .p-status{display:flex;justify-content:space-between;padding:9px 16px 0;font-size:8.5px;color:var(--muted)}
+  .p-status .dots{letter-spacing:2px}
+  .p-head{padding:14px 16px 0}
+  .p-head h3{margin:0;font-size:19px;letter-spacing:-.01em}
+  .p-head p{margin:1px 0 0;font-size:8.5px;color:var(--muted)}
+  .p-search{margin:12px 14px 0;height:30px;border-radius:15px;background:var(--tonal);
+    display:flex;align-items:center;padding:0 12px;font-size:9px;color:var(--muted)}
+  .p-list{padding:10px 10px 0}
+  .p-item{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--cardline);
+    border-radius:10px;padding:7px 8px;margin-bottom:6px}
+  .p-ico{width:26px;height:26px;border-radius:8px;color:#fff;font-weight:800;font-size:11px;
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .p-txt{min-width:0}
+  .p-txt b{display:block;font-size:9.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-txt small{display:block;font-size:7.5px;color:var(--muted);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* 底栏（悬浮胶囊） */
+  .dock{position:absolute;left:10px;right:10px;bottom:16px;height:50px;border-radius:25px;
+    display:flex;align-items:center;justify-content:space-around;padding:0 4px;z-index:5;
+    background:var(--dockbg);border:1px solid var(--dockline);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+    box-shadow:0 6px 16px rgba(18,26,48,.20)}
+  .dtab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-size:7.5px;color:var(--muted);width:46px}
+  .dtab i{display:block;width:14px;height:14px;border:1.6px solid currentColor;border-radius:4px;opacity:.9}
+  .dtab.sel{color:var(--primary)}
+  .dtab.sel i{border-color:var(--primary);background:rgba(59,91,196,.16)}
+  .dtab .selpill{display:none}
+  .dadd{width:42px;height:38px;border-radius:12px;background:var(--primary);color:var(--onprimary);
+    display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:300;line-height:1}
+
+  /* 通知（各方案共用基础） */
+  .toast{position:absolute;z-index:8;display:flex;align-items:center;white-space:nowrap;
+    font-weight:500;letter-spacing:.01em}
+  .toast .ic{width:14px;height:14px;border-radius:50%;background:var(--ok);color:var(--oktext);
+    font-size:9px;display:flex;align-items:center;justify-content:center;flex:none;font-weight:800}
+
+  /* 现状：M3 默认 Snackbar（全宽 4dp 圆角 + inverseSurface） */
+  .cur .toast{left:10px;right:10px;bottom:72px;height:40px;border-radius:4px;
+    background:var(--snack);color:var(--snacktext);padding:0 12px;font-size:10.5px;
+    box-shadow:0 3px 10px rgba(15,20,35,.20)}
+
+  /* A 灵动岛：贴底栏上方的居中胶囊，宽随内容 */
+  .a .toast{left:50%;transform:translateX(-50%);bottom:74px;height:34px;padding:0 15px;
+    border-radius:999px;background:var(--island);color:var(--islandtext);
+    border:1px solid var(--islandline);font-size:11px;gap:6px;
+    box-shadow:0 8px 20px rgba(8,12,25,.30)}
+
+  /* B 贴边岛：与底栏上缘重叠 8px，从底栏"长"出来 */
+  .b .toast{left:50%;transform:translateX(-50%);bottom:58px;height:34px;padding:0 15px;
+    border-radius:999px;background:var(--island);color:var(--islandtext);
+    border:1px solid var(--islandline);font-size:11px;gap:6px;
+    box-shadow:0 4px 14px rgba(8,12,25,.30)}
+
+  /* C 附着条：与底栏同宽，紧贴其上 */
+  .c .toast{left:10px;right:10px;bottom:70px;height:28px;padding:0 11px;
+    border-radius:14px;background:var(--island);color:var(--islandtext);
+    border:1px solid var(--islandline);font-size:10px;gap:5px}
+  .c .toast .ic{width:12px;height:12px;font-size:8px}
+
+  .hint{margin-top:14px;font-size:12px;color:var(--muted);line-height:1.7}
+  .hint code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  body.dark .hint code{background:#232A3A}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix · 底部通知（提示）· 灵动岛方案对照</h1>
+  <p class="lead">
+    现状是 M3 默认 <b>Snackbar</b>：一条全宽 4dp 圆角横条 + <code>inverseSurface</code> 底色。
+    ① 它和药丸底栏不是一套形状，像「另起一条工具栏」；② 48dp 高 + 间距让底部看着很厚；
+    ③ <code>inverseSurface</code> 在深色主题下是<b>近白</b>（所以夜间模式里它发白）。
+    → 三版都把它收成「贴在底栏上方的小胶囊」，配色改为「深色岛 + 白字」，两种主题通用。
+  </p>
+
+  <div class="ctlbar">
+    <button class="btn" id="themeBtn">切换深色主题</button>
+    <span class="lbl">同一个方案，点按钮看浅色 / 深色两套效果（重点看通知的颜色是否跟夜间冲突）。</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="hint">
+    注：示意图用 HTML 按 360×720 dp 缩到 300×600 绘制，颜色取项目现有色板（<code>primary #3B5BC4</code> 等）；真机以 Compose 实现为准。<br>
+    「深色岛」= 浅色主题下近黑（#1B1E26）、深色主题下比背景亮一档的深灰（#2A2F3B），文字恒为浅色 → 不再用 inverseSurface，夜间不会发白。
+  </div>
+</div>
+
+<script>
+(function(){
+  const ITEMS = [
+    ['GitHub','github.com','#24292F','G'],
+    ['Google','accounts.google.com','#4285F4','G'],
+    ['支付宝','alipay.com','#1677FF','支'],
+    ['微信','weixin.qq.com','#07C160','微']
+  ];
+  const OPTS = [
+    { k:'cur', tag:'现状 · 对照', cls:'cur', name:'M3 默认 Snackbar',
+      desc:'全宽横条 + 4dp 圆角 + inverseSurface。和药丸底栏形状不搭；深色主题下容器近白。',
+      msg:'已保存并同步到云端', icon:false,
+      spec:'高 48dp · 左右 12dp · 圆角 4dp · 底色 inverseSurface（深色主题 = 白）' },
+    { k:'a', tag:'推荐', cls:'rec', name:'A · 灵动岛胶囊',
+      desc:'一个包裹文字的深色胶囊，居中浮在底栏正上方（距底栏 8dp）。从底栏上缘淡入上浮，消失时收回去；宽度随文案伸缩。',
+      msg:'已保存并同步到云端', icon:true,
+      spec:'高 40dp · 距底栏 8dp · 全圆角 · 宽度随文字（最大 88%）· 深色岛 + 白字' },
+    { k:'b', tag:'备选', cls:'alt', name:'B · 贴边岛',
+      desc:'和 A 同款胶囊，但下移与底栏上缘重叠 8dp —— 像从底栏里长出来的岛，读作底栏的一部分。',
+      msg:'已保存并同步到云端', icon:true,
+      spec:'高 40dp · 与底栏上缘重叠 8dp · 全圆角 · 深色岛 + 白字' },
+    { k:'c', tag:'备选', cls:'alt', name:'C · 底栏同宽附着条',
+      desc:'不悬空：与底栏同宽、紧贴其上（距 4dp）的短条，像底栏多出的一层，不飘在远处。',
+      msg:'已将「GitHub」移到回收站', icon:true,
+      spec:'高 34dp · 与底栏同宽（左右 12dp 边距）· 距底栏 4dp · 深色岛 + 白字' }
+  ];
+
+  const grid = document.getElementById('grid');
+  OPTS.forEach(function(o){
+    const card = document.createElement('div');
+    card.className = 'card' + (o.cls === 'rec' ? ' rec' : '');
+    let items = '';
+    for (const it of ITEMS){
+      items += '<div class="p-item"><span class="p-ico" style="background:' + it[2] + '">' + it[3] + '</span>' +
+               '<span class="p-txt"><b>' + it[0] + '</b><small>' + it[1] + '</small></span></div>';
+    }
+    card.innerHTML =
+      '<div class="phone ' + o.k + '">' +
+        '<div class="p-status"><span>9:41</span><span class="dots">● ● ●</span></div>' +
+        '<div class="p-head"><h3>密码库</h3><p>12 个条目 · 已解锁</p></div>' +
+        '<div class="p-search">搜索密码库</div>' +
+        '<div class="p-list">' + items + '</div>' +
+        '<div class="dock">' +
+          '<span class="dtab sel"><i></i>密码</span>' +
+          '<span class="dtab"><i></i>验证码</span>' +
+          '<span class="dadd">＋</span>' +
+          '<span class="dtab"><i></i>卡包</span>' +
+          '<span class="dtab"><i></i>设置</span>' +
+        '</div>' +
+        '<div class="toast">' + (o.icon ? '<span class="ic">✓</span>' : '') + '<span>' + o.msg + '</span></div>' +
+      '</div>' +
+      '<div class="ttl">' + o.name + '<span class="tag ' + (o.cls === 'rec' ? 'rec' : o.cls === 'cur' ? 'cur' : 'alt') + '">' + o.tag + '</span></div>' +
+      '<p class="desc">' + o.desc + '</p>' +
+      '<div class="spec">' + o.spec + '</div>';
+    grid.appendChild(card);
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', function(){
+    document.body.classList.toggle('dark');
+    this.textContent = document.body.classList.contains('dark') ? '切换浅色主题' : '切换深色主题';
+  });
+})();
+</script>
+</body>
+</html>

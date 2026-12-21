@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 底部通知 · 纯文字悬浮方案对照</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --onprimary:#FFFFFF; --tonal:#E7EBFA; --accent:#2A4291;
+    --screen:#F3F5FB; --card:#FFFFFF; --cardline:rgba(120,135,170,.16);
+    --dockbg:rgba(245,247,252,.72); --dockline:rgba(255,255,255,.65);
+    --island:#1B1E26; --islandtext:#F3F5FA;
+  }
+  body.dark{
+    --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --primary:#A9BDF5; --onprimary:#1B2B63; --tonal:#2A3350; --accent:#C9D2EC;
+    --screen:#0F1218; --card:#1B202B; --cardline:rgba(255,255,255,.08);
+    --dockbg:rgba(27,32,43,.72); --dockline:rgba(255,255,255,.10);
+    --island:#2A2F3B; --islandtext:#F2F4F8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+  .wrap{max-width:1480px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:25px;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 10px;max-width:1000px}
+  .lead b{color:var(--ink)}
+  .ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+    position:sticky;top:0;z-index:30;margin-top:14px}
+  .ctlbar .lbl{font-size:12px;color:var(--muted)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--primary)}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+  @media(max-width:1280px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;
+    display:flex;flex-direction:column;gap:8px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+  .tag.old{background:#EEF0F5;color:#5C6577}
+  body.dark .tag.old{background:#252B39;color:#A6AFC2}
+  .tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.alt{background:#E8F3ED;color:#1E6B52}
+  body.dark .tag.alt{background:#213A31;color:#A9D9C2}
+  .desc{font-size:12px;color:var(--muted);margin:0;min-height:58px}
+  .spec{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.65}
+
+  /* ── 手机 stage 300x600 ── */
+  .phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:1/2;
+    border-radius:22px;overflow:hidden;border:4px solid #2B3140;background:var(--screen);
+    box-shadow:0 10px 24px rgba(20,28,50,.16);flex:none}
+  body.dark .phone{border-color:#0A0D14}
+  .p-status{display:flex;justify-content:space-between;padding:9px 16px 0;font-size:8.5px;color:var(--muted)}
+  .p-status .dots{letter-spacing:2px}
+  .p-head{padding:14px 16px 0}
+  .p-head h3{margin:0;font-size:19px;letter-spacing:-.01em}
+  .p-head p{margin:1px 0 0;font-size:8.5px;color:var(--muted)}
+  .p-search{margin:12px 14px 0;height:30px;border-radius:15px;background:var(--tonal);
+    display:flex;align-items:center;padding:0 12px;font-size:9px;color:var(--muted)}
+  .p-list{padding:10px 10px 0}
+  .p-item{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--cardline);
+    border-radius:10px;padding:7px 8px;margin-bottom:6px}
+  .p-ico{width:26px;height:26px;border-radius:8px;color:#fff;font-weight:800;font-size:11px;
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .p-txt{min-width:0}
+  .p-txt b{display:block;font-size:9.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-txt small{display:block;font-size:7.5px;color:var(--muted);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .dock{position:absolute;left:10px;right:10px;bottom:16px;height:50px;border-radius:25px;
+    display:flex;align-items:center;justify-content:space-around;padding:0 4px;z-index:5;
+    background:var(--dockbg);border:1px solid var(--dockline);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+    box-shadow:0 6px 16px rgba(18,26,48,.20)}
+  .dtab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-size:7.5px;color:var(--muted);width:46px}
+  .dtab i{display:block;width:14px;height:14px;border:1.6px solid currentColor;border-radius:4px;opacity:.9}
+  .dtab.sel{color:var(--primary)}
+  .dtab.sel i{border-color:var(--primary);background:rgba(59,91,196,.16)}
+  .dadd{width:42px;height:38px;border-radius:12px;background:var(--primary);color:var(--onprimary);
+    display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:300;line-height:1}
+
+  /* 通知 base */
+  .toast{position:absolute;z-index:8;white-space:nowrap;font-weight:500;letter-spacing:.01em;
+    pointer-events:none}
+
+  /* 对照：上一轮的胶囊（有框） */
+  .old .toast{left:50%;transform:translateX(-50%);bottom:74px;height:34px;padding:0 15px;
+    display:flex;align-items:center;gap:6px;border-radius:999px;background:var(--island);
+    color:var(--islandtext);font-size:11px;border:1px solid rgba(255,255,255,.15);
+    box-shadow:0 8px 20px rgba(8,12,25,.30)}
+  .old .toast .ic{width:14px;height:14px;border-radius:50%;background:#34C759;color:#0B1B10;
+    font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:800}
+
+  /* 方案 A：白字 + 暗晕（无底、无框、无圆角） */
+  .ta .toast{left:0;right:0;bottom:76px;text-align:center;font-size:12.5px;color:#FFFFFF;
+    text-shadow:0 1px 2px rgba(0,0,0,.78), 0 0 10px rgba(0,0,0,.55), 0 2px 18px rgba(0,0,0,.35)}
+
+  /* 方案 B：跟随主题字色 + 反向光晕 */
+  .tb .toast{left:0;right:0;bottom:76px;text-align:center;font-size:12.5px;color:var(--ink);
+    text-shadow:0 1px 0 rgba(255,255,255,.85), 0 0 12px rgba(246,247,251,.95)}
+  body.dark .tb .toast{color:#F2F4F8;
+    text-shadow:0 1px 3px rgba(0,0,0,.85), 0 0 14px rgba(0,0,0,.65)}
+
+  /* 方案 C：白字 + 向上渐隐的暗晕（仍是光，不是框） */
+  .tc .toast{left:0;right:0;bottom:76px;text-align:center;font-size:12.5px;color:#FFFFFF;
+    text-shadow:0 1px 2px rgba(0,0,0,.8), 0 0 12px rgba(0,0,0,.55)}
+  .tc .toast::before{content:"";position:absolute;left:50%;top:50%;
+    transform:translate(-50%,-50%);width:78%;height:46px;z-index:-1;pointer-events:none;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,.34) 0%, rgba(0,0,0,.16) 48%, rgba(0,0,0,0) 78%)}
+  body.dark .tc .toast::before{background:radial-gradient(ellipse at center, rgba(0,0,0,.5) 0%, rgba(0,0,0,.24) 48%, rgba(0,0,0,0) 78%)}
+
+  .hint{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.75}
+  .hint code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  body.dark .hint code{background:#232A3A}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix · 底部通知 · 纯文字悬浮方案对照</h1>
+  <p class="lead">
+    按你的意思：<b>去掉通知框、边框、底色、圆角</b>，只剩一行文字浮在底栏正上方。
+    要解决的只剩一件事——文字没有底托，压在<b>浅色白卡</b>和<b>深色主题</b>上都读得清。
+    下面三版只在这件事上不同（另放上一轮的胶囊做对照）。
+  </p>
+
+  <div class="ctlbar">
+    <button class="btn" id="themeBtn">切换深色主题</button>
+    <span class="lbl">同一个方案，点按钮看浅色 / 深色；重点看白字在白卡上 / 深色背景上是否清楚。</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="hint">
+    示意为 HTML 按 360×720 dp 缩到 300×600 绘制。「无框」的具体做法：去掉 <code>Snackbar</code> 的容器，只 <code>Text</code> + <code>TextStyle(shadow = Shadow(...))</code>（阴影 = 让文字在任何底色上都读得清的唯一手段，不占位、不是框）。<br>
+    出现 / 消失：淡入淡出 + 4dp 上移，无缩放、无容器形变；同一时间只显示最后一条（与现在一致）。
+  </div>
+</div>
+
+<script>
+(function(){
+  const ITEMS = [
+    ['GitHub','github.com','#24292F','G'],
+    ['Google','accounts.google.com','#4285F4','G'],
+    ['支付宝','alipay.com','#1677FF','支'],
+    ['微信','weixin.qq.com','#07C160','微']
+  ];
+  const OPTS = [
+    { k:'old', tag:'对照 · 上一轮', cls:'old', name:'上一轮：灵动岛胶囊（有框）',
+      desc:'有深色底 + 边框，遮在内容上；你说"不需要通知框"，所以放这里当对照。',
+      msg:'已保存并同步到云端', icon:true,
+      spec:'深色胶囊 · 40dp 高 · 距底栏 8dp' },
+    { k:'ta', tag:'推荐', cls:'rec', name:'A · 纯文字 · 白字暗晕',
+      desc:'一行白字直接浮在底栏上方，无底无框。带三层暗色柔晕——白底卡片上也压得住，深色主题里更自然。',
+      msg:'已保存并同步到云端', icon:false,
+      spec:'纯文字 13sp · 白字 · 暗色 text-shadow 三层 · 距底栏 10dp' },
+    { k:'tb', tag:'备选', cls:'alt', name:'B · 纯文字 · 跟主题变色',
+      desc:'浅色主题用深色字 + 白色柔晕；深色主题用浅字 + 黑晕。和界面字色同源，最"融入"，但在花哨背景上不如白字稳。',
+      msg:'已保存并同步到云端', icon:false,
+      spec:'纯文字 13sp · 字色跟 onSurface · 反向光晕 · 距底栏 10dp' },
+    { k:'tc', tag:'备选', cls:'alt', name:'C · 纯文字 · 白字+光晕托底',
+      desc:'同样无框白字，但文字下面有一团极淡的向上渐隐暗晕（不是矩形底）。既保留纯文字的轻，又给白卡上的可读性加一层保险。',
+      msg:'已将「GitHub」移到回收站', icon:false,
+      spec:'纯文字 13sp · 白字 · 底部径向渐变光晕（无边界） · 距底栏 10dp' }
+  ];
+
+  const grid = document.getElementById('grid');
+  OPTS.forEach(function(o){
+    const card = document.createElement('div');
+    card.className = 'card' + (o.rec ? ' rec' : '');
+    let items = '';
+    for (const it of ITEMS){
+      items += '<div class="p-item"><span class="p-ico" style="background:' + it[2] + '">' + it[3] + '</span>' +
+               '<span class="p-txt"><b>' + it[0] + '</b><small>' + it[1] + '</small></span></div>';
+    }
+    card.innerHTML =
+      '<div class="phone ' + o.k + '">' +
+        '<div class="p-status"><span>9:41</span><span class="dots">● ● ●</span></div>' +
+        '<div class="p-head"><h3>密码库</h3><p>12 个条目 · 已解锁</p></div>' +
+        '<div class="p-search">搜索密码库</div>' +
+        '<div class="p-list">' + items + '</div>' +
+        '<div class="dock">' +
+          '<span class="dtab sel"><i></i>密码</span>' +
+          '<span class="dtab"><i></i>验证码</span>' +
+          '<span class="dadd">＋</span>' +
+          '<span class="dtab"><i></i>卡包</span>' +
+          '<span class="dtab"><i></i>设置</span>' +
+        '</div>' +
+        '<div class="toast">' + (o.icon ? '<span class="ic">✓</span>' : '') + '<span>' + o.msg + '</span></div>' +
+      '</div>' +
+      '<div class="ttl">' + o.name + '<span class="tag ' + (o.rec ? 'rec' : o.cls === 'old' ? 'old' : 'alt') + '">' + o.tag + '</span></div>' +
+      '<p class="desc">' + o.desc + '</p>' +
+      '<div class="spec">' + o.spec + '</div>';
+    grid.appendChild(card);
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', function(){
+    document.body.classList.toggle('dark');
+    this.textContent = document.body.classList.contains('dark') ? '切换浅色主题' : '切换深色主题';
+  });
+})();
+</script>
+</body>
+</html>

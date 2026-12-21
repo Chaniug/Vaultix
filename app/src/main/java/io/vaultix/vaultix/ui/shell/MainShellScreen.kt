@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +42,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.ui.cardwallet.CardWalletScreen
+import io.vaultix.vaultix.ui.glass.GlassOverlayHost
+import io.vaultix.vaultix.ui.glass.GlassOverlayHostRender
+import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
+import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.glass.rememberLiquidGlassSource
 import io.vaultix.vaultix.ui.glass.liquidGlassSource
@@ -161,6 +166,9 @@ fun MainShellScreen(
     // 下面那个内容 Box 把自己的内容录进 [glassSource]，底栏再采样它。
     // 详细约束见 ui/glass/LiquidGlassSource.kt 的 KDoc。
     val glassSource = rememberLiquidGlassSource()
+    // 壳层级玻璃浮层宿主（2026-12-21）：页面里的浮层（⋮ 更多菜单等）投递到这里渲染 ——
+    // 这里在录源子树之外，才能采样 glassSource 做真模糊（见 GlassOverlayHost）。
+    val glassOverlayHost = remember { GlassOverlayHost(glassSource) }
     //
     // ⚠️ 源**只在真的会挂模糊时**才登记：录一帧源 = 一次整屏离屏拷贝，
     //   而 API < 31 根本没有 RenderEffect（底栏走实色分支，见 VaultixBottomDock）。
@@ -173,23 +181,12 @@ fun MainShellScreen(
     val glassSourceActive = isLiquidGlassBlurSupported()
 
     // 默认动作执行器：保住「在验证码页按 + 就是新建验证码」这条既有高频路径。
-    // 面板的 Filled 主按钮调它，其余类型走 runTypedAdd。
+    // 面板的 Filled 主按钮调它，其余类型走 runTypedAdd。（挤成单行：主函数贴着 LongMethod≤150）
     val runDefaultAdd: (VaultixNavItem) -> Unit = { tab ->
         when (tab.addTarget) {
-            VaultixAddTarget.Login -> {
-                currentTab = VaultixNavItem.Passwords
-                passwordsAddRequest++
-            }
-
-            VaultixAddTarget.Totp -> {
-                currentTab = VaultixNavItem.Authenticator
-                totpAddRequest++
-            }
-
-            VaultixAddTarget.Card -> {
-                currentTab = VaultixNavItem.CardWallet
-                cardAddRequest++
-            }
+            VaultixAddTarget.Login -> { currentTab = VaultixNavItem.Passwords; passwordsAddRequest++ }
+            VaultixAddTarget.Totp -> { currentTab = VaultixNavItem.Authenticator; totpAddRequest++ }
+            VaultixAddTarget.Card -> { currentTab = VaultixNavItem.CardWallet; cardAddRequest++ }
         }
     }
 
@@ -205,145 +202,171 @@ fun MainShellScreen(
     // 「+」的新语义：先打开动作面板，不再直接分发。
     val openAddSheet: (VaultixNavItem) -> Unit = { _ -> showAddSheet = true }
 
-    AdaptiveMainScaffold(
-        isCompactWidth = isCompactWidth,
-        tabs = tabs,
-        current = currentTab,
-        onSelect = { currentTab = it },
-        onAdd = openAddSheet,
-        bottomBar = {
-            VaultixBottomDock(
+    // 2026-12-21 晚：把壳层包进 Box —— 液态玻璃「+」面板是**同窗叠加层**，必须（1）在录源子树之外、
+    // （2）晚于底栏绘制，才能复用玻璃源做真模糊（见 GlassAddActionSheet / LiquidGlassSheet）。
+    // CompositionLocal 把「液态玻璃开关」下发给页面内的浮件（多选操作条 / 菜单 / FAB）。
+    CompositionLocalProvider(
+        LocalLiquidGlassEnabled provides liquidGlassDock,
+        LocalGlassOverlayHost provides glassOverlayHost,
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AdaptiveMainScaffold(
+                isCompactWidth = isCompactWidth,
                 tabs = tabs,
-                selected = currentTab,
+                current = currentTab,
                 onSelect = { currentTab = it },
                 onAdd = openAddSheet,
-                liquidGlass = liquidGlassDock,
-                glassSource = glassSource,
-            )
-        },
-    ) { padding ->
-        // propagateMinConstraints：把整块可用区域「压」给 Tab 内容，否则各页的
-        // Scaffold 会按内容尺寸收缩（Box 默认给子项的是松约束）。
-        //
-        // ★ 这个 Box 同时是液态玻璃的**背景源**：它录下整块 Tab 内容（含滚动中的列表），
-        //   底栏再采样并模糊它。放在这里（而不是各页各自登记）是因为：
-        //   ① 四个 Tab 共用同一处，不必改 4 个页面；② 页面切换过渡动画也在录制范围内
-        //   ⇒ 切 Tab 时底栏的糊影会跟着内容一起动，不会出现"背景已经换了、底栏还是旧的"。
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .liquidGlassSource(source = glassSource, enabled = glassSourceActive),
-            propagateMinConstraints = true,
-        ) {
-            // ⚠️ 「跳过首次过渡」旗标 —— 详见下面 `transitionSpec` 里的说明。
-            // MainShell 每次**重新进入组合**（例如从详情页 / 设置子页返回）都会重建这个
-            // AnimatedContent，而 `currentTab` 是 `rememberSaveable` 恢复的、会在首帧之后
-            // 再"变化"一次 ⇒ 触发一次**本不该出现**的 Tab 过渡（与 NavHost 的返回转场叠加成双影）。
-            var skipFirstTransition by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) { skipFirstTransition = false }
-
-            // ★ 阶段 3 观感：Tab 切换过渡 + **Tab 状态保留**
-            //
-            // - `AnimatedContent` + [tabSwitchEnter]/[tabSwitchExit]：对齐 Bastion
-            //   `AuthenticatorPasskeyAnimatedContent`（淡入 + 轻微上移 / 纯淡出）。
-            //   `contentKey` 用 Tab 名，保证「A→B→A」不会因为 targetState 相等而跳过动画。
-            // - `SaveableStateHolder`：每个 Tab 的 `rememberSaveable` 状态（滚动位置、
-            //   搜索框内容、展开态）在离开组合时存入 holder，切回来原样恢复 ——
-            //   否则「翻到卡包看个卡号，再切回密码页就回到列表顶部」。
-            //   对齐 Bastion 的 `cardWalletSaveableStateHolder` 用法。
-            // - ⚠️ `SizeTransform(clip = false) { _, _ -> null }` —— **尺寸补间被关成"瞬时"**。
-            //   这是 2026-09-13 第 N 轮靠**录屏逐帧**才钉死的根因：
-            //   返回（pop）时 MainShell 会**重新进入组合**，它的 Tab `AnimatedContent` 会把自己的
-            //   容器尺寸补间一遍 ⇒ 外层容器随之变矮 ⇒ **满屏的旧页面（详情页）被裁成"小一号"、
-            //   还往上偏**，用户看到的就是"返回时详情页缩小 1~2 帧"，且**每次返回都有**。
-            //   传 `sizeAnimationSpec = { _, _ -> null }` = 尺寸变化**不做动画**（直接取目标值），
-            //   同时保留 `clip = false`（不裁剪内容）。
-            //   ⚠️ 别改成 `AnimatedContent(sizeTransform = null)` —— 本版本 Compose 里那个写法
-            //   匹配不到重载（只会匹到 `Transition<S>.AnimatedContent` 扩展，报 receiver 不匹配）。
-            AnimatedContent(
-                targetState = currentTab,
-                modifier = Modifier.fillMaxSize(),
-                transitionSpec = {
-                    // ⚠️ 2026-09-13 第五轮（**录屏逐帧**得到的证据）：返回时 MainShell 会
-                    // **重新进入组合**，这套 Tab 过渡就被**重放了一遍** —— 表现是
-                    // 「详情页横向滑走的同时，列表带着纵向偏移淡入」，两页叠影，
-                    // 用户读到的就是"返回时页面缩小 1~2 帧"，而且**每次返回都有**。
-                    // Tab 过渡的语义只属于"切换 Tab"；重新进入组合时**不该播**
-                    // （此时 NavHost 自己的转场正在放，两者叠加才是双影）。
-                    // 用「跳过首次」把重放挡掉：切 Tab 的动画完全不受影响。
-                    if (skipFirstTransition) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        (tabSwitchEnter() togetherWith tabSwitchExit())
-                            .using(SizeTransform(clip = false) { _, _ -> tween(durationMillis = 0) })
-                    }
+                bottomBar = {
+                    VaultixBottomDock(
+                        tabs = tabs,
+                        selected = currentTab,
+                        onSelect = { currentTab = it },
+                        onAdd = openAddSheet,
+                        liquidGlass = liquidGlassDock,
+                        glassSource = glassSource,
+                    )
                 },
-                contentKey = { it.name },
-                label = "vaultix_tab_switch",
-            ) { tab ->
-                tabStateHolder.SaveableStateProvider(tab.name) {
-                    when (tab) {
-                        VaultixNavItem.Passwords -> ItemsScreen(
-                            embedded = true,
-                            addRequest = passwordsAddRequest,
-                            onAddConsumed = { passwordsAddRequest = 0 },
-                            // 动作面板选中的类型；默认 Login。表单侧已有 fallbackFormType 按库兜底。
-                            initialNewItemType = pendingNewType,
-                            onBack = {},
-                            onLocked = onLocked,
-                            onOpenTrash = onOpenTrash,
-                            onOpenFolders = onOpenFolders,
-                            onOpenItem = onOpenItem,
-                            // 不传 onOpenTotp：底部导航已有「验证码」页签，
-                            // 再在 ⋮ 里放一个重复入口只会让菜单多一项（用户 2026-09-14 要求）。
-                            bottomInset = bottomInset,
-                            onSwitchVault = onSwitchVault,
-                            // 兜底：活跃库若是锁定的，空态给一条自救路径。
-                            // 不能只显示「还没有保存的密码」——那是假话（2026-09-15）。
-                            // 用无参的 `onUnlockActiveVault` 而不是 `onSwitchVault`：
-                            // 后者单库时为 null（该项按纪律隐藏），会让这个按钮变成死键。
-                            onUnlockVault = onUnlockActiveVault,
-                        )
+            ) { padding ->
+                // propagateMinConstraints：把整块可用区域「压」给 Tab 内容，否则各页的
+                // Scaffold 会按内容尺寸收缩（Box 默认给子项的是松约束）。
+                //
+                // ★ 这个 Box 同时是液态玻璃的**背景源**：它录下整块 Tab 内容（含滚动中的列表），
+                //   底栏再采样并模糊它。放在这里（而不是各页各自登记）是因为：
+                //   ① 四个 Tab 共用同一处，不必改 4 个页面；② 页面切换过渡动画也在录制范围内
+                //   ⇒ 切 Tab 时底栏的糊影会跟着内容一起动，不会出现"背景已经换了、底栏还是旧的"。
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .liquidGlassSource(source = glassSource, enabled = glassSourceActive),
+                    propagateMinConstraints = true,
+                ) {
+                    // ⚠️ 「跳过首次过渡」旗标 —— 详见下面 `transitionSpec` 里的说明。
+                    // MainShell 每次**重新进入组合**（例如从详情页 / 设置子页返回）都会重建这个
+                    // AnimatedContent，而 `currentTab` 是 `rememberSaveable` 恢复的、会在首帧之后
+                    // 再"变化"一次 ⇒ 触发一次**本不该出现**的 Tab 过渡（与 NavHost 的返回转场叠加成双影）。
+                    var skipFirstTransition by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) { skipFirstTransition = false }
 
-                        VaultixNavItem.Authenticator -> TotpCodesScreen(
-                            embedded = true,
-                            addRequest = totpAddRequest,
-                            onAddConsumed = { totpAddRequest = 0 },
-                            onBack = {},
-                            onOpenPasskeys = onOpenPasskeys,
-                            bottomInset = bottomInset,
-                        )
+                    // ★ 阶段 3 观感：Tab 切换过渡 + **Tab 状态保留**
+                    //
+                    // - `AnimatedContent` + [tabSwitchEnter]/[tabSwitchExit]：对齐 Bastion
+                    //   `AuthenticatorPasskeyAnimatedContent`（淡入 + 轻微上移 / 纯淡出）。
+                    //   `contentKey` 用 Tab 名，保证「A→B→A」不会因为 targetState 相等而跳过动画。
+                    // - `SaveableStateHolder`：每个 Tab 的 `rememberSaveable` 状态（滚动位置、
+                    //   搜索框内容、展开态）在离开组合时存入 holder，切回来原样恢复 ——
+                    //   否则「翻到卡包看个卡号，再切回密码页就回到列表顶部」。
+                    //   对齐 Bastion 的 `cardWalletSaveableStateHolder` 用法。
+                    // - ⚠️ `SizeTransform(clip = false) { _, _ -> null }` —— **尺寸补间被关成"瞬时"**。
+                    //   这是 2026-09-13 第 N 轮靠**录屏逐帧**才钉死的根因：
+                    //   返回（pop）时 MainShell 会**重新进入组合**，它的 Tab `AnimatedContent` 会把自己的
+                    //   容器尺寸补间一遍 ⇒ 外层容器随之变矮 ⇒ **满屏的旧页面（详情页）被裁成"小一号"、
+                    //   还往上偏**，用户看到的就是"返回时详情页缩小 1~2 帧"，且**每次返回都有**。
+                    //   传 `sizeAnimationSpec = { _, _ -> null }` = 尺寸变化**不做动画**（直接取目标值），
+                    //   同时保留 `clip = false`（不裁剪内容）。
+                    //   ⚠️ 别改成 `AnimatedContent(sizeTransform = null)` —— 本版本 Compose 里那个写法
+                    //   匹配不到重载（只会匹到 `Transition<S>.AnimatedContent` 扩展，报 receiver 不匹配）。
+                    AnimatedContent(
+                        targetState = currentTab,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            // ⚠️ 2026-09-13 第五轮（**录屏逐帧**得到的证据）：返回时 MainShell 会
+                            // **重新进入组合**，这套 Tab 过渡就被**重放了一遍** —— 表现是
+                            // 「详情页横向滑走的同时，列表带着纵向偏移淡入」，两页叠影，
+                            // 用户读到的就是"返回时页面缩小 1~2 帧"，而且**每次返回都有**。
+                            // Tab 过渡的语义只属于"切换 Tab"；重新进入组合时**不该播**
+                            // （此时 NavHost 自己的转场正在放，两者叠加才是双影）。
+                            // 用「跳过首次」把重放挡掉：切 Tab 的动画完全不受影响。
+                            if (skipFirstTransition) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (tabSwitchEnter() togetherWith tabSwitchExit())
+                                    .using(SizeTransform(clip = false) { _, _ -> tween(durationMillis = 0) })
+                            }
+                        },
+                        contentKey = { it.name },
+                        label = "vaultix_tab_switch",
+                    ) { tab ->
+                        tabStateHolder.SaveableStateProvider(tab.name) {
+                            when (tab) {
+                                VaultixNavItem.Passwords -> ItemsScreen(
+                                    embedded = true,
+                                    addRequest = passwordsAddRequest,
+                                    onAddConsumed = { passwordsAddRequest = 0 },
+                                    // 动作面板选中的类型；默认 Login。表单侧已有 fallbackFormType 按库兜底。
+                                    initialNewItemType = pendingNewType,
+                                    onBack = {},
+                                    onLocked = onLocked,
+                                    onOpenTrash = onOpenTrash,
+                                    onOpenFolders = onOpenFolders,
+                                    onOpenItem = onOpenItem,
+                                    // 不传 onOpenTotp：底部导航已有「验证码」页签，
+                                    // 再在 ⋮ 里放一个重复入口只会让菜单多一项（用户 2026-09-14 要求）。
+                                    bottomInset = bottomInset,
+                                    onSwitchVault = onSwitchVault,
+                                    // 兜底：活跃库若是锁定的，空态给一条自救路径。
+                                    // 不能只显示「还没有保存的密码」——那是假话（2026-09-15）。
+                                    // 用无参的 `onUnlockActiveVault` 而不是 `onSwitchVault`：
+                                    // 后者单库时为 null（该项按纪律隐藏），会让这个按钮变成死键。
+                                    onUnlockVault = onUnlockActiveVault,
+                                )
 
-                        VaultixNavItem.CardWallet -> CardWalletScreen(
-                            embedded = true,
-                            addRequest = cardAddRequest,
-                            onAddConsumed = { cardAddRequest = 0 },
-                            onOpenItem = onOpenItem,
-                            bottomInset = bottomInset,
-                        )
+                                VaultixNavItem.Authenticator -> TotpCodesScreen(
+                                    embedded = true,
+                                    addRequest = totpAddRequest,
+                                    onAddConsumed = { totpAddRequest = 0 },
+                                    onBack = {},
+                                    onOpenPasskeys = onOpenPasskeys,
+                                    bottomInset = bottomInset,
+                                )
 
-                        VaultixNavItem.Settings -> SettingsScreen(
-                            embedded = true,
-                            onBack = {},
-                            onOpenAutofillSettings = onOpenAutofillSettings,
-                            onOpenImportExport = onOpenImportExport,
-                            bottomInset = bottomInset,
-                            onOpenVaultManagement = onOpenVaultManagement,
-                            onOpenUnlockMethod = onOpenUnlockMethod,
-                            onOpenPermissions = onOpenPermissions,
-                            onOpenAbout = onOpenAbout,
-                        )
+                                VaultixNavItem.CardWallet -> CardWalletScreen(
+                                    embedded = true,
+                                    addRequest = cardAddRequest,
+                                    onAddConsumed = { cardAddRequest = 0 },
+                                    onOpenItem = onOpenItem,
+                                    bottomInset = bottomInset,
+                                )
+
+                                VaultixNavItem.Settings -> SettingsScreen(
+                                    embedded = true,
+                                    onBack = {},
+                                    onOpenAutofillSettings = onOpenAutofillSettings,
+                                    onOpenImportExport = onOpenImportExport,
+                                    bottomInset = bottomInset,
+                                    onOpenVaultManagement = onOpenVaultManagement,
+                                    onOpenUnlockMethod = onOpenUnlockMethod,
+                                    onOpenPermissions = onOpenPermissions,
+                                    onOpenAbout = onOpenAbout,
+                                )
+                            }
+                        }
                     }
                 }
             }
+
+        // 液态玻璃开启时，「+」面板走同窗玻璃浮层（真模糊 + 玻璃卡片）；
+        // 关闭时仍在下方走原来的 ModalBottomSheet（原样）。
+        if (liquidGlassDock) {
+            GlassAddActionSheet(
+                visible = showAddSheet,
+                currentTab = currentTab,
+                source = glassSource,
+                onDefaultAction = { runDefaultAdd(currentTab) },
+                onPickType = { type -> runTypedAdd(type) },
+                onGeneratePassword = { showGenerator = true },
+                onDismiss = { showAddSheet = false },
+            )
+        }
+        // 壳层级玻璃浮层（⋮ 更多菜单等页面内浮层投递到这里渲染；见 GlassOverlayHost）。
+        GlassOverlayHostRender(host = glassOverlayHost)
         }
     }
 
     // 动作面板与独立生成器放在 Scaffold **之外**、与 Tab 内容同级：
     // 二者都是窗口级浮层，不参与 AnimatedContent 的 Tab 转场（8.4 #87 纪律）。
     // ⚠️ 生成器必须由宿主渲染：面板收起后自己就退出组合，状态留不住（见 AddActionSheet 文件头）。
-    if (showAddSheet) {
+    if (showAddSheet && !liquidGlassDock) {
         AddActionSheet(
             currentTab = currentTab,
             onDefaultAction = { runDefaultAdd(currentTab) },
