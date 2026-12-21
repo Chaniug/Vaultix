@@ -8,7 +8,7 @@
 - **两处根因分别修**：① `RootNavViewModel` 不再把 `AutoViewGate` 批量打的自动标记当成"用户点名"带进解锁路由 —— 手动查看锁仍钉住那一库，自动门禁只收回界面、目标库交给默认库；② `ActiveVaultStore` 用**进程内** `sessionSelectedId` 区分"本次会话选择"与上次进程残留的 `active_vault_id`，默认库优先于存档值（没设默认库时存档仍兜底）。
 - `UnlockViewModel.resolveTargetVaultId` 无路由参数时也按默认库解析（默认库必须真是待解锁目标），抽 `isUnlockTargetOf()` 过 detekt 复杂度门禁。
 - 验证：6 条单测新增/改写；app 全量单测、data/core 单测、detekt、`compileFullReleaseKotlin` 与全部 `check_*.py` 门禁全绿。
-- **CI**：`Android CI (Debug)` run `50728100479`（查询时 queued，结论待回填）。
+- **✅ CI（API conclusion 实证）**：`Android CI (Debug)` run `50728100479` **completed/success**（`8c97543f`）；`AI docs consistency` run `50728364985` **completed/success**（`aa29cdf3`）。
 - 真源：[`SESSION-2026-12-21.md`](./SESSION-2026-12-21.md)。
 - ⏳ 未提交：Baseline Profile 的 working tree 改动仍等用户确认后单独收尾。
 
