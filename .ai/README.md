@@ -2,6 +2,16 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
+## 🔄 最新状态（2026-12-21 · **冷启动默认库失效修复** · main `8c97543f`）
+
+- 用户真机：设 Bitwarden 为默认库，清后台重开却总停在 `valk.kdbx` 解锁页（截图文案「离开设备后已自动锁定」= **自动**查看锁）。
+- **两处根因分别修**：① `RootNavViewModel` 不再把 `AutoViewGate` 批量打的自动标记当成"用户点名"带进解锁路由 —— 手动查看锁仍钉住那一库，自动门禁只收回界面、目标库交给默认库；② `ActiveVaultStore` 用**进程内** `sessionSelectedId` 区分"本次会话选择"与上次进程残留的 `active_vault_id`，默认库优先于存档值（没设默认库时存档仍兜底）。
+- `UnlockViewModel.resolveTargetVaultId` 无路由参数时也按默认库解析（默认库必须真是待解锁目标），抽 `isUnlockTargetOf()` 过 detekt 复杂度门禁。
+- 验证：6 条单测新增/改写；app 全量单测、data/core 单测、detekt、`compileFullReleaseKotlin` 与全部 `check_*.py` 门禁全绿。
+- **CI**：`Android CI (Debug)` run `50728100479`（查询时 queued，结论待回填）。
+- 真源：[`SESSION-2026-12-21.md`](./SESSION-2026-12-21.md)。
+- ⏳ 未提交：Baseline Profile 的 working tree 改动仍等用户确认后单独收尾。
+
 ## 🔄 最新状态（2026-12-20 · **流畅度诊断 + autofill 卡顿修复 + 签名核对 ✅ 三项全部完成**）
 
 - **诊断（已完成）**：真机 gfxinfo + 静态审查 HONOR BKQ-AN00 ⇒ **中等卡顿、瓶颈在 UI/主线程**
