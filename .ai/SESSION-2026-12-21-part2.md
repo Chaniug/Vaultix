@@ -99,3 +99,16 @@
 - 液态玻璃 P1 未做：4 个底面板、FAB ×4、顶栏 ×11。
 - AS 2026.2.3 Profiler transport 与 Android 17（API 37）不兼容（`RST_STREAM INTERNAL_ERROR`），
   与无线/USB 无关；性能数据走 adb 命令行。
+
+## §6 收尾：依赖 PR / 分支清理 / 清理与发布 v0.14.1
+
+- **GitHub PR**：5 个 Dependabot PR 全部处理 —— CI 全绿的 #38（androidx 组）/ #41（biometric 1.4.0）已 squash 合并；
+  CI 红的 #37（compose）/ #39（kotlin 2.5.0）/ #40（other 12 项）已关闭并附原因。远程分支只剩 `main` / `rele`。
+- **清理**：临时目录本会话产物（截图 / hprof 转储 / 提取的 m3 源码等，约 139MB）已删；
+  `gradle/gradle-daemon-jvm.properties`（AS 生成）已删；本地 `settings.gradle.kts` 的 foojay 插件改动已还原；
+  当天草稿 `.workbuddy/memory/2026-12-21.md` 已并入本篇后删除。更早的本地草稿按 8.9 红线未盲删。
+- **README**：`.ai/README.md` 591 → 142 行；顶部 469 行状态块（12-02 ~ 12-21 上午）整块迁到
+  `archive/README-状态块-2026-12-02至21.md`（链接统一加一层，check_md_links 339 文件全绿）。
+- **v0.14.1 发布**：`main`（`eaeab0a2`）快进推到 `rele` → `Android Stable Release` 第一次因 Maven Central
+  `429 Too Many Requests` 失败（非代码），重跑成功；tag `v0.14.1`，APK 7.0MB + `checksums-sha256.txt`，
+  release notes 用人工版 `Docs/release-notes/v0.14.1.md`。
