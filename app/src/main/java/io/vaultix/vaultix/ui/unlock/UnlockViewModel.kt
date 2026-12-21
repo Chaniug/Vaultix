@@ -602,25 +602,45 @@ class UnlockViewModel @Inject constructor(
     /**
      * 从**一次**库列表发射里解析出「本次要解锁哪个库」。
      *
-     * 规则（顺序有意义）：**先看查看层锁** —— 查看锁的库在会话层面是「已解锁」
-     * （密钥仍在内存），`!it.unlocked` 在它身上为 false；若先按「第一个未解锁」选，
-     * 用户按了主页锁按钮却会被要求解锁**另一个**库（ISSUES #60 第 1c 步）。
+     * 规则（顺序有意义）：
+     * 1. **路由带参**（从库列表点某个库 / 手动查看锁）→ 只认这个库；
+     * 2. **手动查看锁**（用户点了主页锁按钮点名的那一库）→ 只认它（ISSUES #60）；
+     * 3. **默认库** → 冷启动 / 自动门禁后先开用户设的那一库（2026-12-21 用户反馈：
+     *    设了 Bitwarden 为默认库，清后台后却总停在 `valk.kdbx` 的解锁页）；
+     * 4. 其余情况才退回「查看层锁 / 第一个未解锁的库」。
+     *
+     * ⚠️ 自动查看锁（`AutoViewGate` 给每个「从不」库批量打的标记）**不参与第 2 步**：
+     * 它是一组库，集合迭代先后会随机挑库，不能顶替用户的默认库。
      *
      * ⚠️ 本函数只把 [vaultId] 当**「路由带参」**用（来自 `savedStateHandle`，构造期即定，
      * 且必须仍在该次发射的列表里）。**绝不依赖它被异步补写后的值** ——
      * 那正是 #88 竞态的根源：两个协程并发收集同一条流，读 `var` 的时机不确定。
      */
-    private fun resolveTargetVaultId(vaults: List<VaultSummary>): String {
+    private suspend fun resolveTargetVaultId(vaults: List<VaultSummary>): String {
         val routed = vaultId
         if (routed.isNotBlank()) {
             // 路由带参进入（从库列表点某个锁定的库 / 查看层锁）：**只认这个库**。
             // 它已不在列表里 ⇒ 视为「没有可解锁的目标」（保持既有语义：不另选一个库顶上）。
             return if (vaults.any { it.id == routed }) routed else ""
         }
-        // 无参数进入（根导航直达）：自动选中目标库 —— 先查看层锁，再第一个未锁定的库。
+        val manualViewLocked = vaults.firstOrNull { vault ->
+            sessionRepository.isViewLocked(vault.id) &&
+                !sessionRepository.isAutoViewLocked(vault.id)
+        }
+        if (manualViewLocked != null) return manualViewLocked.id
+        // 默认库必须真的是待解锁目标（锁着或带查看锁）：已解锁且无标记时别弹密码框。
+        val defaultId = runCatching { preferences.defaultVaultId.first() }.getOrNull()
+        if (defaultId != null && isUnlockTargetOf(defaultId, vaults)) return defaultId
+        // 无参数进入（根导航直达）：退回查看层锁，再第一个未锁定的库。
         val viewLocked = vaults.firstOrNull { sessionRepository.isViewLocked(it.id) }
         val firstLocked = vaults.firstOrNull { !it.unlocked }
         return (viewLocked ?: firstLocked)?.id.orEmpty()
+    }
+
+    /** 该库是否值得弹出解锁页：锁着（真锁）或带了查看锁。 */
+    private fun isUnlockTargetOf(vaultId: String, vaults: List<VaultSummary>): Boolean {
+        val target = vaults.firstOrNull { it.id == vaultId } ?: return false
+        return !target.unlocked || sessionRepository.isViewLocked(target.id)
     }
 
     /** 用户点了「生物识别 / 设备 PIN 解锁」：准备解密 Cipher 并交给 UI 弹认证。 */

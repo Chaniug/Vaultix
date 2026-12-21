@@ -107,6 +107,46 @@ class RootNavViewModelTest {
     }
 
     @Test
+    fun manualViewLockStillPinsItsVaultEvenWhenDefaultDiffers() = runTest {
+        // 用户主动按了 KDBX 的锁按钮：即便默认库是 Bitwarden，也要回到他点名的那一库。
+        val kdbx = vaultSummary(id = "content://kdbx", unlocked = true)
+        val bitwarden = vaultSummary(id = "bitwarden-1", unlocked = true)
+        val viewModel = rootNavViewModel(
+            vaults = listOf(kdbx, bitwarden),
+            unlockedIds = setOf(kdbx.id, bitwarden.id),
+            viewLockedIds = setOf(kdbx.id, bitwarden.id),
+            autoViewLockedIds = setOf(bitwarden.id),
+            defaultVaultId = bitwarden.id,
+        )
+
+        viewModel.rootNavState.test {
+            assertThat(awaitItem()).isEqualTo(RootNavState.VaultLocked(kdbx.id))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun autoViewLockDoesNotOverrideDefaultVault() = runTest {
+        // 用户真机报障（2026-12-21）：设了 Bitwarden 为默认库，清后台后却总是停在
+        // valk.kdbx 的解锁页。AutoViewGate 给每个「从不」库批量打标记，取 firstOrNull
+        // 会按 Set 迭代顺序挑到 KDBX ⇒ 自动门禁只能收回界面，不能指定目标库。
+        val kdbx = vaultSummary(id = "content://kdbx", unlocked = true)
+        val bitwarden = vaultSummary(id = "bitwarden-1", unlocked = true)
+        val viewModel = rootNavViewModel(
+            vaults = listOf(kdbx, bitwarden),
+            unlockedIds = setOf(kdbx.id, bitwarden.id),
+            viewLockedIds = setOf(kdbx.id, bitwarden.id),
+            autoViewLockedIds = setOf(kdbx.id, bitwarden.id),
+            defaultVaultId = bitwarden.id,
+        )
+
+        viewModel.rootNavState.test {
+            assertThat(awaitItem()).isEqualTo(RootNavState.VaultLocked(bitwarden.id))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun viewLockTakesPrecedenceOverUnlockedGraph() = runTest {
         // 查看锁必须排在「已解锁」判定**之前**：两者的会话状态相同（都有密钥），
         // 顺序错了用户按锁按钮就会「什么都没发生」。
@@ -203,6 +243,7 @@ class RootNavViewModelTest {
         vaults: List<VaultSummary>,
         unlockedIds: Set<String>,
         viewLockedIds: Set<String> = emptySet(),
+        autoViewLockedIds: Set<String> = emptySet(),
         defaultVaultId: String? = null,
         onboardingSeen: Boolean = false,
         onboarding: OnboardingPreferences = mockk(relaxed = true),
@@ -212,6 +253,7 @@ class RootNavViewModelTest {
         every { repository.observeUnlockedVaultIds() } returns flowOf(unlockedIds)
         val sessions = mockk<VaultSessionRepository>()
         every { sessions.observeViewLockedVaultIds() } returns flowOf(viewLockedIds)
+        every { sessions.isAutoViewLocked(any()) } answers { firstArg<String>() in autoViewLockedIds }
         val preferences = mockk<VaultixPreferences>(relaxed = true)
         every { preferences.defaultVaultId } returns flowOf(defaultVaultId)
         every { onboarding.onboardingSeen } returns flowOf(onboardingSeen)

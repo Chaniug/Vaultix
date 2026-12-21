@@ -126,6 +126,26 @@ class UnlockViewModelTest {
     }
 
     @Test
+    fun defaultVaultWinsOverAutomaticallyViewLockedVaults() = runTest {
+        // 用户真机（2026-12-21）：Bitwarden 是默认库，但熄屏/清后台后自动门禁给两库都
+        // 打了标记，旧实现取「第一个查看锁」= valk.kdbx ⇒ 每次都停在 KDBX 解锁页。
+        // 无路由参数时目标库必须按默认库解析；自动门禁只是把界面收回，不指定是谁。
+        val kdbx = vaultSummary(id = "content://kdbx", unlocked = true)
+        val bitwarden = vaultSummary(id = "bitwarden-1", unlocked = true)
+        val viewModel = unlockViewModel(
+            defaultVaultId = bitwarden.id,
+            viewLockedIds = setOf(kdbx.id, bitwarden.id),
+            autoViewLockedIds = setOf(kdbx.id, bitwarden.id),
+        ) { flowOf(listOf(kdbx, bitwarden)) }
+
+        advanceUntilIdle()
+
+        assertThat(viewModel.vaultId).isEqualTo(bitwarden.id)
+        assertThat(viewModel.state.value.vault?.id).isEqualTo(bitwarden.id)
+        assertThat(viewModel.state.value.viewLockAuto).isTrue()
+    }
+
+    @Test
     fun fingerprintEntryStaysHiddenWhenNoLockIsEnrolled() = runTest {
         // 反向门禁：一把门锁都没装（快速解锁从未启用）时，入口**必须**不出现 ——
         // 修竞态不能让"本来就不该有"变成"总有"。
@@ -337,6 +357,9 @@ class UnlockViewModelTest {
          * `Dispatchers.Main`（`@After resetMain()` 已卸下）就会偶发炸。
          */
         startObservers: Boolean = true,
+        defaultVaultId: String? = null,
+        viewLockedIds: Set<String> = emptySet(),
+        autoViewLockedIds: Set<String> = emptySet(),
         vaultFlow: () -> Flow<List<VaultSummary>>,
     ): UnlockViewModel {
         val repository = mockk<VaultRepository>()
@@ -356,12 +379,12 @@ class UnlockViewModelTest {
             javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
 
         val sessions = mockk<VaultSessionRepository>()
-        every { sessions.observeViewLockedVaultIds() } returns flowOf(emptySet())
-        every { sessions.isViewLocked(any()) } returns false
+        every { sessions.observeViewLockedVaultIds() } returns flowOf(viewLockedIds)
+        every { sessions.isViewLocked(any()) } answers { firstArg<String>() in viewLockedIds }
         // ★ #245：`viewLockAuto` 与 `viewLocked` 在**同一次**状态更新里写入，
         //   所以即使本文件测的是真锁分支，这条也必须给桩（否则 MockK 抛
         //   "no answer found" —— 它不是"多写了"，而是这条路径必经）。
-        every { sessions.isAutoViewLocked(any()) } returns false
+        every { sessions.isAutoViewLocked(any()) } answers { firstArg<String>() in autoViewLockedIds }
 
         // 失效善后：本文件测的是「指纹入口显不显示」，一次都没走到门锁失败分支，
         // 故给 relaxed mock —— 真要测 rearm/降级分叉请用 `LocalUnlockFanoutTest`。
@@ -373,6 +396,8 @@ class UnlockViewModelTest {
         // 范围偏好：候选库筛选取快照（2026-09-29 提速修复）。
         val prefs = mockk<VaultixPreferences>(relaxed = true)
         every { prefs.quickUnlockScope() } returns flowOf(scope)
+        // 目标库解析在无路由参数时要问默认库（2026-12-21 冷启动默认库修复）。
+        every { prefs.defaultVaultId } returns flowOf(defaultVaultId)
 
         // ★ #220：接缝必须**作为构造参数**传进去。
         //

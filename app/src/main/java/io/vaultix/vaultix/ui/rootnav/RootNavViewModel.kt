@@ -110,6 +110,13 @@ class RootNavViewModel @Inject constructor(
      * 挑「第一个锁定的库」= `ORDER BY createdAt` 最早的那个（老用户就是 Bitwarden）
      * ⇒ 用户设的默认库指向 KDBX 时**设置不生效**，冷启动仍落 Bitwarden。
      *
+     * ⚠️ 2026-12-21（用户真机）：**自动**查看锁（`AutoViewGate` 给每个「从不」库打的标记）
+     * 不能沿用上面「viewLocked 库自带 id」的规则 —— 那是一组库而非用户点名的那一个，
+     * 取 `firstOrNull()` 会随 Set 迭代顺序挑到 `valk.kdbx`，把默认库（Bitwarden）顶掉，
+     * 用户看到的就是「设了默认库，清后台后却总是解锁 KDBX」。
+     * ⇒ **手动**查看锁仍钉住用户点的那一库；**自动**查看锁只负责把界面收回解锁页，
+     * 目标库交给默认库决定（传 null 时解锁页自己解析）。
+     *
      * 默认库为空时**行为与以前完全一致**（退回「createdAt 最早」）—— 老用户零变化。
      *
      * 与 Bitwarden 的差异：Bitwarden 多一层 `isLoggedIn`（账号是否已登录）与
@@ -122,10 +129,24 @@ class RootNavViewModel @Inject constructor(
         sessionRepository.observeViewLockedVaultIds(),
         preferences.defaultVaultId,
     ) { vaults, unlockedIds, viewLockedIds, defaultVaultId ->
-        val viewLocked = viewLockedIds.firstOrNull { id -> vaults.any { it.id == id } }
+        // 已被删除的库可能残留标记：先按当前库列表过滤，避免把用户钉在空库上。
+        val validViewLocked = viewLockedIds.filterTo(mutableSetOf()) { id ->
+            vaults.any { it.id == id }
+        }
+        // 手动查看锁 = 用户按了主页锁按钮点名的那一库，必须继续钉住（ISSUES #60）。
+        // 自动查看锁 = 熄屏 / 冷启动恢复时给「从不」库批量打的标记，不代表用户选了谁。
+        val manualViewLocked = validViewLocked.firstOrNull { id ->
+            !sessionRepository.isAutoViewLocked(id)
+        }
+        // 默认库是「冷启动先开谁」的唯一权威。它必须真的是一个待解锁目标
+        // （锁着，或带了查看锁）才交给解锁页；已解锁且无标记的默认库不该被拿去弹密码框。
+        val defaultUnlockTarget = defaultVaultId?.takeIf { id ->
+            vaults.any { vault -> vault.id == id && (!vault.unlocked || id in validViewLocked) }
+        }
         when {
-            // 查看层锁：界面收回解锁页，但密钥仍在 → 解锁页只做一次认证。
-            viewLocked != null -> RootNavState.VaultLocked(viewLocked)
+            manualViewLocked != null -> RootNavState.VaultLocked(manualViewLocked)
+            // 自动门禁：只是收回界面，不指定库；解锁页按默认库解析目标。
+            validViewLocked.isNotEmpty() -> RootNavState.VaultLocked(defaultUnlockTarget)
             // 双源交叉校验：`VaultSummary.unlocked` 与 `unlockedIds` 任一为真即视为已解锁。
             // 二者同源（都来自会话表），差异只可能是极短的时间窗；取"或"可避免
             // 把内存中确有密钥的会话误判成锁定（从而误弹解锁页）。

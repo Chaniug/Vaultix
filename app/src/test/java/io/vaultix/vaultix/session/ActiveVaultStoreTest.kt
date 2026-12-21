@@ -58,9 +58,32 @@ class ActiveVaultStoreTest {
 
     @Test
     fun resolvePrefersSessionSelectionOverSavedDefault() = runTest {
-        // 用户本次会话显式切到了 vault-b：会话内就听用户的，
+        // 用户**本进程**显式切到了 vault-b：会话内就听用户的，
         // 默认库（vault-a）留到下次冷启动再生效 —— 这正是两键拆分的意义。
-        val store = store(selected = "vault-b", saved = "vault-a", unlocked = setOf("vault-a", "vault-b"))
+        val store = store(selected = null, saved = "vault-a", unlocked = setOf("vault-a", "vault-b"))
+        store.select("vault-b")
+
+        assertThat(store.resolve()).isEqualTo("vault-b")
+    }
+
+    @Test
+    fun coldStartPrefersDefaultOverPersistedActiveVault() = runTest {
+        // 用户真机（2026-12-21）：上次会话留在 active_vault_id 的是 KDBX，
+        // 但用户后来在设置页把默认库改成了 Bitwarden。清后台重开必须进默认库，
+        // 不能让跨进程复活的存档值顶掉它。
+        val store = store(
+            selected = "content://kdbx",
+            saved = "bitwarden-1",
+            unlocked = setOf("content://kdbx", "bitwarden-1"),
+        )
+
+        assertThat(store.resolve()).isEqualTo("bitwarden-1")
+    }
+
+    @Test
+    fun persistedActiveVaultStillFallbacksWhenNoDefaultIsSet() = runTest {
+        // 没有默认库时，存档值仍是唯一线索 —— 老用户的行为保持不变。
+        val store = store(selected = "vault-b", saved = null, unlocked = setOf("vault-a", "vault-b"))
 
         assertThat(store.resolve()).isEqualTo("vault-b")
     }

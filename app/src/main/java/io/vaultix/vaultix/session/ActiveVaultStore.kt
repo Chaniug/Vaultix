@@ -42,10 +42,17 @@ import javax.inject.Singleton
  * 「Bitwarden 能力 + KDBX 能力，登录时二选一」——多库同时活跃会导致
  * 自动填充候选重复、保存回写目标不确定（用户原话「条目就不会错乱和保存重复」）。
  *
- * 取值优先级：
- * 1. 持久化的活跃库 id **且该库当前仍解锁** → 沿用（对齐 Bastion `KEY_ACTIVE_VAULT_ID`）；
- * 2. 否则退化为「当前唯一已解锁的库」（单活跃库语义下的自然结论）；
- * 3. 全部锁定 → `null`（此时 UI 不该停留在主界面，由 `RootNavState` 收回到解锁页）。
+ * 取值优先级（2026-12-21 修正：**"本次会话"按进程算，不是跨冷启动的存档**）：
+ * 1. 本进程内用户显式切过的库且仍解锁 → 沿用；
+ * 2. 用户设的默认库且仍解锁 → 冷启动先开它；
+ * 3. 上次进程留下的 `active_vault_id` 且仍解锁 → 仅在没设默认库时兜底沿用
+ *    （对齐 Bastion `KEY_ACTIVE_VAULT_ID` 的存档语义）；
+ * 4. 否则退化为「当前唯一已解锁的库」（按 id 字典序取最小，结论稳定）；
+ * 5. 全部锁定 → `null`（此时 UI 不该停留在主界面，由 `RootNavState` 收回到解锁页）。
+ *
+ * ⚠️ 第 2 步必须压过第 3 步：用户真机反馈「设了 Bitwarden 为默认库，清后台后总是进 KDBX」
+ *    的根因之一就是上次会话的 `active_vault_id` 跨进程复活，把默认库顶掉。
+ *    持久化键仍保留（autofill / 老用户兜底），但**不能**盖过用户明确设过的默认库。
  *
  * ⚠️ 本类是**真源**：主界面各 Tab、以及后续 autofill / Credential Provider 的
  * 候选来源与保存回写目标，都应从这里取，而不是各自遍历「所有已解锁库」。
@@ -70,6 +77,15 @@ class ActiveVaultStore @Inject constructor(
 
     private val _activeVaultId = MutableStateFlow<String?>(null)
 
+    /**
+     * 本进程内用户显式选过的库（[select] 写入，仅内存）。
+     *
+     * ⚠️ 只记在内存里：进程被清掉后它随进程消失，持久化的 `active_vault_id` 就不能
+     * 再冒充"本次会话选择"去盖掉默认库 —— 正是这条区分补上了冷启动默认库失效的洞。
+     * 同时它也避免了「刚 select、偏好异步写盘还没完成」那一帧被 combine 覆盖回默认库。
+     */
+    private var sessionSelectedId: String? = null
+
     /** 当前活跃库 id；全锁 / 尚未解锁时为 `null`。 */
     val activeVaultId: StateFlow<String?> = _activeVaultId.asStateFlow()
 
@@ -79,7 +95,9 @@ class ActiveVaultStore @Inject constructor(
                 preferences.activeVaultId,
                 preferences.defaultVaultId,
                 vaultRepository.observeUnlockedVaultIds(),
-            ) { selected, saved, unlocked -> pick(selected, saved, unlocked) }
+            ) { selected, saved, unlocked ->
+                pick(sessionSelectedId ?: selected, saved, unlocked, sessionSelectedId != null)
+            }
                 .distinctUntilChanged()
                 .collect { _activeVaultId.value = it }
         }
@@ -97,9 +115,10 @@ class ActiveVaultStore @Inject constructor(
      */
     suspend fun resolve(): String? {
         val resolved = pick(
-            selected = preferences.activeVaultId.first(),
+            selected = sessionSelectedId ?: preferences.activeVaultId.first(),
             saved = preferences.defaultVaultId.first(),
             unlocked = vaultRepository.observeUnlockedVaultIds().first(),
+            fromSession = sessionSelectedId != null,
         )
         _activeVaultId.value = resolved
         return resolved
@@ -109,16 +128,24 @@ class ActiveVaultStore @Inject constructor(
      * 取值规则单一实现（`init` 的流与 [resolve] 共用，避免两处口径漂移）。
      *
      * 优先级：
-     * 1. **本次会话选过且仍解锁** → 用它（用户刚点的，最高优先级）；
+     * 1. **本进程显式选过且仍解锁** → 用它（用户刚点的，最高优先级）；
      * 2. **默认库且仍解锁** → 用它（冷启动先开用户明确设过的那个）；
-     * 3. 否则退化为「当前唯一已解锁的库」（按 id 字典序取最小，保证结论稳定可复现）。
+     * 3. **上次进程留下的活跃库且仍解锁** → 没设默认库时才沿用；
+     * 4. 否则退化为「当前唯一已解锁的库」（按 id 字典序取最小，保证结论稳定可复现）。
      *
-     * ⚠️ 第 1 步为什么不直接覆盖成默认库：`active` 与 `default` 相同时结论不变；
-     * 不同时说明用户本次显式切过库 —— 会话内就该听用户的。
+     * ⚠️ 第 1 步的 `selected` 由调用方优先传本进程内存里的 [sessionSelectedId]：
+     *    持久化值不等于"本次会话选择"，进程被清掉后不能盖过默认库
+     *    （2026-12-21 报障：清后台后总进 KDBX 的根因）。
      */
-    private fun pick(selected: String?, saved: String?, unlocked: Set<String>): String? = when {
-        selected != null && selected in unlocked -> selected
+    private fun pick(
+        selected: String?,
+        saved: String?,
+        unlocked: Set<String>,
+        fromSession: Boolean,
+    ): String? = when {
+        fromSession && selected != null && selected in unlocked -> selected
         saved != null && saved in unlocked -> saved
+        selected != null && selected in unlocked -> selected
         unlocked.isEmpty() -> null
         // Set 无序：按字典序取最小 id 保证「唯一已解锁库」结论稳定可复现
         else -> unlocked.minOrNull()
@@ -133,6 +160,7 @@ class ActiveVaultStore @Inject constructor(
      */
     fun select(vaultId: String) {
         if (vaultId.isBlank()) return
+        sessionSelectedId = vaultId
         _activeVaultId.value = vaultId
         scope.launch { preferences.setActiveVaultId(vaultId) }
     }
