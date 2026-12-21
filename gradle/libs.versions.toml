@@ -55,12 +55,12 @@ composeBom = "2026.06.01"
 # ExposedDropdownMenu 引用失效），属业务代码改造而非版本切换，需单独立项。
 material3 = "1.5.0-alpha16"
 
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 lifecycle = "2.11.0"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
 # FragmentActivity：androidx.biometric 的 BiometricPrompt 宿主要求
-fragment = "1.9.1"
+fragment = "1.9.2"
 # ⚠️ Hilt 与 Kotlin 强绑定：Hilt 内置的 kotlin-metadata-jvm 决定了能解析的 metadata 版本。
 #    官方对应：Kotlin 2.4.10 → Hilt 2.60.1（KSP 2.3.10）；Kotlin 2.3.21 → Hilt 2.59.2。
 #    实测：Kotlin 2.4.10 + Hilt 2.59 会报
