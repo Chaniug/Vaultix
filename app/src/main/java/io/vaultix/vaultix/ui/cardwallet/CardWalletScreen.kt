@@ -57,6 +57,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.flow.Flow
+import io.vaultix.vaultix.ui.glass.GlassFab
+import io.vaultix.vaultix.ui.glass.GlassIconButton
 import io.vaultix.vaultix.ui.common.EmptyState
 import io.vaultix.vaultix.ui.common.DockInsetSnackbarHost
 import io.vaultix.vaultix.ui.common.VaultixSearchTopAppBar
@@ -195,11 +197,13 @@ fun CardWalletScreen(
                     creationSupported = cardCreationSupported,
                 )
             ) {
-                FloatingActionButton(onClick = {
-                    creating = VaultItem(id = "", title = "", type = VaultItemType.Card)
-                }) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.nav_add))
-                }
+                GlassFab(
+                    icon = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.nav_add),
+                    onClick = {
+                        creating = VaultItem(id = "", title = "", type = VaultItemType.Card)
+                    },
+                )
             }
         },
     ) { padding ->
@@ -274,13 +278,12 @@ fun CardWalletScreen(
                     collapseFraction = collapse,
                     modifier = Modifier.align(Alignment.TopCenter),
                     actions = {
-                        // 搜索按钮保持裸图标（透明）：2026-12-04 真机反馈淡底不好看，已回滚主次方案。
-                        IconButton(onClick = { searchActive = true }) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = stringResource(R.string.card_wallet_search_hint),
-                            )
-                        }
+                        // 2026-12-22：顶栏按钮液态玻璃化（开启时走玻璃珠，关闭时回退裸图标）。
+                        GlassIconButton(
+                            icon = Icons.Filled.Search,
+                            contentDescription = stringResource(R.string.card_wallet_search_hint),
+                            onClick = { searchActive = true },
+                        )
                         CardWalletViewToggle(collapsed = collapsed, onToggle = { collapsed = !collapsed })
                     },
                 )
@@ -401,17 +404,16 @@ private fun CollapsedCardStackHost(
     )
 }
 
-/** 视图切换按钮：收拢时显示「展开」图标，展开时显示「收拢」图标。 */
+/** 视图切换按钮：收拢时显示「展开」图标，展开时显示「收拢」图标（2026-12-22 起可走玻璃珠）。 */
 @Composable
 private fun CardWalletViewToggle(collapsed: Boolean, onToggle: () -> Unit) {
-    IconButton(onClick = onToggle) {
-        Icon(
-            imageVector = if (collapsed) Icons.Filled.ViewAgenda else Icons.Filled.Dashboard,
-            contentDescription = stringResource(
-                if (collapsed) R.string.card_wallet_expand else R.string.card_wallet_collapse,
-            ),
-        )
-    }
+    GlassIconButton(
+        icon = if (collapsed) Icons.Filled.ViewAgenda else Icons.Filled.Dashboard,
+        contentDescription = stringResource(
+            if (collapsed) R.string.card_wallet_expand else R.string.card_wallet_collapse,
+        ),
+        onClick = onToggle,
+    )
 }
 
 /** 收拢态最多画几层卡（顶层完整 + 下面几层露边）。 */

@@ -1,7 +1,13 @@
 package io.vaultix.vaultix.ui.common
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.saveable.Saver
+import io.vaultix.model.BarcodeEntry
+import io.vaultix.model.VaultBarcodeMeta
+import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
+import io.vaultix.model.VaultWifiMeta
+import io.vaultix.model.WifiEntry
 import io.vaultix.vaultix.R
 
 /**
@@ -64,3 +70,47 @@ fun FormTypeChoice.toSelection(): TypeSelection = when (this) {
 fun buildChoices(selectableTypes: List<VaultItemType>): List<FormTypeChoice> =
     selectableTypes.map { FormTypeChoice.Real(it) } +
         listOf(FormTypeChoice.Wifi, FormTypeChoice.Barcode)
+
+// ---- rememberSaveable 序列化（2026-12-22 方案 C：加号面板类型透传） --------------------
+
+/**
+ * 稳定字符串键：`real:<type.name>` / `wifi` / `barcode`。用枚举 name 而非序号，
+ * 将来加类型也不会把旧存档读串位。抽成纯函数便于 JVM 单测往返。
+ */
+internal fun FormTypeChoice.storageKey(): String = when (this) {
+    is FormTypeChoice.Real -> "real:${type.name}"
+    FormTypeChoice.Wifi -> "wifi"
+    FormTypeChoice.Barcode -> "barcode"
+}
+
+/** 反序列化；未知键兜底成 Login，绝不返回 null 让导航层拿到空类型。 */
+internal fun formTypeChoiceFrom(key: String?): FormTypeChoice = when (key) {
+    "wifi" -> FormTypeChoice.Wifi
+    "barcode" -> FormTypeChoice.Barcode
+    else -> key?.removePrefix("real:")?.let { raw ->
+        runCatching { VaultItemType.valueOf(raw) }.getOrNull()
+    }?.let { FormTypeChoice.Real(it) } ?: FormTypeChoice.Real(VaultItemType.Login)
+}
+
+/** 供 MainShellScreen 的 `pendingNewType` 跨配置变更保存。 */
+val FormTypeChoiceSaver = Saver<FormTypeChoice, String>(
+    save = { it.storageKey() },
+    restore = { formTypeChoiceFrom(it) },
+)
+
+/**
+ * 加号面板选中筹码 → 新建表单的空白条目（方案 C）。
+ *
+ * WiFi / 条码是「虚拟筹码」：底层仍是 Login / SecureNote，靠 marker 让
+ * `ItemFormDialog` 的 `WifiEntry.isWifi(initial)` / `BarcodeEntry.isBarcode(initial)`
+ * 自动进入对应模式（与详情 / 表单口径一致，不新增字段类型码）。
+ */
+fun blankItemFor(choice: FormTypeChoice): VaultItem = when (choice) {
+    is FormTypeChoice.Real -> VaultItem(id = "", title = "", type = choice.type)
+    FormTypeChoice.Wifi -> VaultItem(id = "", title = "", type = VaultItemType.Login).let { item ->
+        item.copy(customFields = WifiEntry.withMeta(item.customFields, VaultWifiMeta()))
+    }
+    FormTypeChoice.Barcode -> VaultItem(id = "", title = "", type = VaultItemType.SecureNote).let { item ->
+        item.copy(customFields = BarcodeEntry.withMeta(item.customFields, VaultBarcodeMeta()))
+    }
+}

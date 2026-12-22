@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.GlassFab
+import io.vaultix.vaultix.ui.glass.GlassIconButton
 import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.common.EmptyState
 import io.vaultix.vaultix.ui.common.EntryCard
@@ -160,9 +162,11 @@ fun PasskeysScreen(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { saving = true }) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.passkeys_add_title))
-            }
+            GlassFab(
+                icon = Icons.Filled.Add,
+                contentDescription = stringResource(R.string.passkeys_add_title),
+                onClick = { saving = true },
+            )
         },
         // 多选态才出现，平时不占一寸屏幕。
         bottomBar = {
@@ -475,20 +479,19 @@ private fun BoxScope.PasskeysOverlayTopBar(
         collapseFraction = collapseFraction,
         modifier = Modifier.align(Alignment.TopCenter),
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
-                )
-            }
+            // 2026-12-22：顶栏按钮液态玻璃化（开启时走玻璃珠，关闭时回退裸图标）。
+            GlassIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.action_back),
+                onClick = onBack,
+            )
         },
         actions = {
-            IconButton(onClick = onSearch) {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.passkeys_search_hint),
-                )
-            }
+            GlassIconButton(
+                icon = Icons.Filled.Search,
+                contentDescription = stringResource(R.string.passkeys_search_hint),
+                onClick = onSearch,
+            )
         },
     )
 }

@@ -71,8 +71,11 @@ class AddActionSheetStyleTest {
             ).forEach { role ->
                 if (cards.contains(role)) add("卡片绘制里还残留 $role（#285 已废弃）")
             }
-            if (!tile.contains("color = palette.container")) add("类型卡卡底没画纯 fixed 色")
-            if (!tile.contains("contentColor = palette.onContainer")) add("类型卡没配 onXxxFixed 前景")
+            // 方案 C（2026-12-22）：类型卡改用 ItemTypeColors 语义色（palette.container /
+            // palette.content）画紧凑图标卡；fixed 角色仍由 glyphPalette 供主卡 / 剪影用。
+            // 断言跟着设计走：卡底仍是 palette.container，前景改为 palette.content。
+            if (!tile.contains("color = palette.container")) add("类型卡卡底没画纯语义色")
+            if (!tile.contains("contentColor = palette.content")) add("类型卡没配 onXxxFixed 前景")
             if (!generator.contains("color = scheme.tertiaryFixed")) add("生成器卡底没走 tertiaryFixed")
             if (!generator.contains("contentColor = scheme.onTertiaryFixed")) {
                 add("生成器没配 onTertiaryFixed 前景")

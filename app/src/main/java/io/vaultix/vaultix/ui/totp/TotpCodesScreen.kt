@@ -102,6 +102,8 @@ import io.vaultix.common.TotpConfig
 import io.vaultix.common.TotpGenerator
 import io.vaultix.model.VaultItem
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.GlassFab
+import io.vaultix.vaultix.ui.glass.GlassIconButton
 import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.common.CloudSyncIcon
 import io.vaultix.vaultix.ui.common.DockInsetSnackbarHost
@@ -235,9 +237,11 @@ fun TotpCodesScreen(
         },
         floatingActionButton = {
             if (!embedded) {
-                FloatingActionButton(onClick = { editing = TotpEntry.empty() }) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.totp_add_title))
-                }
+                GlassFab(
+                    icon = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.totp_add_title),
+                    onClick = { editing = TotpEntry.empty() },
+                )
             }
         },
         // 多选态才出现：平时不占一寸屏幕（对齐 Bastion 底部批量操作条的出现时机）。
@@ -570,28 +574,25 @@ private fun BoxScope.TotpOverlayTopBar(
             null
         } else {
             {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
-                }
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                    onClick = onBack,
+                )
             }
         },
         actions = {
-            // 搜索按钮保持裸图标（透明）：2026-12-04 真机反馈淡底不好看，已回滚主次方案。
-            IconButton(onClick = onSearch) {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.totp_search_hint),
-                )
-            }
-            IconButton(onClick = onImport) {
-                Icon(
-                    Icons.Filled.FileDownload,
-                    contentDescription = stringResource(R.string.totp_import_button),
-                )
-            }
+            // 2026-12-22：顶栏按钮液态玻璃化（开启时走玻璃珠，关闭时回退裸图标）。
+            GlassIconButton(
+                icon = Icons.Filled.Search,
+                contentDescription = stringResource(R.string.totp_search_hint),
+                onClick = onSearch,
+            )
+            GlassIconButton(
+                icon = Icons.Filled.FileDownload,
+                contentDescription = stringResource(R.string.totp_import_button),
+                onClick = onImport,
+            )
         },
     )
 }

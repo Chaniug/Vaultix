@@ -1474,7 +1474,7 @@ private fun LoginFields(
 private fun LabeledFields(
     labels: List<Int>,
     values: SnapshotStateList<String>,
-    range: IntRange = labels.indices,
+    range: Iterable<Int> = labels.indices,
 ) {
     // 12dp 是阶梯里的「字段 ↔ 字段」第 2 档，与「小节↔小节 16」「卡片↔卡片 24」
     // 拉开后才成立。身份字段现在还有 4 个小节标题承担语义分组，但**字段之间
@@ -1536,25 +1536,67 @@ private fun CardFields(values: SnapshotStateList<String>) {
 }
 
 /**
- * 身份字段语义分组：18 个字段按现有顺序切成 4 组，只加小标题。
+ * 身份字段（2026-12-22 方案 B：高频优先 + 更多）。
  *
- * 字段清单 [IDENTITY_LABELS]、顺序、索引、写路径**一概不动** —— 分组标题只是
- * 让读者知道"现在在填哪一类"，不引入 #284 那种"存了读不回来"的新字段。
- * 组间 16dp 用的是「小节↔小节」那一档；组内仍是 12dp，没有新间距值。
+ * 默认只铺 6 个高频字段（称谓 / 名 / 姓 / 公司 / 邮箱 / 电话）—— 绝大多数人选
+ * "身份信息"只填这几项；其余 12 项（中间名 / 地址 7 项 / 证件 4 项 / 用户名）
+ * 收进 [IdentityMoreFields] 折叠区，标题实时显示"已填 N 项"，藏起来不等于丢。
+ * 展开态 `rememberSaveable`：转屏 / 切后台回来不会又缩回去。
+ *
+ * ⚠️ 字段清单 [IDENTITY_LABELS]、顺序、索引、写路径**一概不动** —— 本函数只决定
+ *   "哪些先画、哪些折叠"，不新增 / 删除 / 重排任何字段（#284 的教训）。
+ *   高频集合用 **res id** 定义而非硬编码下标：将来调顺序时靠 `indexOf` 自动跟随。
+ * ⚠️ 折叠区保留原来的 4 组分组小标题，高频区不分组（6 项一眼可扫，再切组反而碎）。
  */
 @Composable
 private fun IdentityFields(values: SnapshotStateList<String>) {
     SectionLabel(text = stringResource(R.string.section_identity), icon = Icons.Filled.Badge)
     Spacer(Modifier.height(Spacing.sm))
-    IDENTITY_GROUPS.forEachIndexed { index, (labelRes, range) ->
-        if (index > 0) Spacer(Modifier.height(Spacing.lg))
+    LabeledFields(IDENTITY_LABELS, values, identityIndicesOf(IDENTITY_PRIMARY_LABELS))
+    Spacer(Modifier.height(Spacing.md))
+    IdentityMoreFields(values)
+}
+
+/**
+ * 折叠区：标题实时显示"已填 N 项"，点开按原 4 组分标题铺开 12 个低频字段。
+ *
+ * ⚠️ 分组仍用 [IDENTITY_GROUPS]，只是每组把高频索引滤掉 —— 分组边界、字段顺序
+ *    与写路径完全沿用旧口径，折叠不影响任何存盘值。
+ */
+@Composable
+private fun IdentityMoreFields(values: SnapshotStateList<String>) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val moreIndices = identityIndicesExcept(IDENTITY_PRIMARY_LABELS)
+    val filled = countFilledIdentity(values, moreIndices)
+    TextButton(onClick = { expanded = !expanded }) {
         Text(
-            text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = stringResource(
+                if (expanded) R.string.identity_more_fields_collapse
+                else R.string.identity_more_fields_filled,
+                filled,
+            ),
         )
+        Icon(
+            imageVector = Icons.Filled.ExpandMore,
+            contentDescription = null,
+        )
+    }
+    if (expanded) {
         Spacer(Modifier.height(Spacing.sm))
-        LabeledFields(IDENTITY_LABELS, values, range)
+        var firstGroup = true
+        IDENTITY_GROUPS.forEach { (labelRes, range) ->
+            val groupIndices = range.filter { it in moreIndices }
+            if (groupIndices.isEmpty()) return@forEach
+            if (!firstGroup) Spacer(Modifier.height(Spacing.lg))
+            firstGroup = false
+            Text(
+                text = stringResource(labelRes),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            LabeledFields(IDENTITY_LABELS, values, groupIndices)
+        }
     }
 }
 
@@ -2156,6 +2198,32 @@ private val IDENTITY_LABELS = listOf(
     R.string.identity_passport,
     R.string.identity_license,
 )
+
+/**
+ * 高频优先（方案 B）：默认铺这 6 项，其余进折叠区。
+ * 用 **res id** 而非硬编码下标定义 —— 字段顺序若调整，[identityIndicesOf] 靠
+ * `indexOf` 自动跟随，不会指错字段。其余 12 项 = 全集减去这 6 项。
+ */
+internal val IDENTITY_PRIMARY_LABELS = listOf(
+    R.string.identity_title,
+    R.string.identity_first_name,
+    R.string.identity_last_name,
+    R.string.identity_company,
+    R.string.identity_email,
+    R.string.identity_phone,
+)
+
+/** 取这些标签在 [IDENTITY_LABELS] 中的索引（保持传入顺序）。 */
+internal fun identityIndicesOf(labels: List<Int>): List<Int> =
+    labels.map(IDENTITY_LABELS::indexOf).filter { it >= 0 }
+
+/** 取"不在这些标签里"的其余字段索引（顺序跟随 [IDENTITY_LABELS]）。 */
+internal fun identityIndicesExcept(labels: List<Int>): List<Int> =
+    IDENTITY_LABELS.indices.filter { IDENTITY_LABELS[it] !in labels }
+
+/** 折叠区已填项数：只数非空值，用于「已填 N 项」实时提示。 */
+internal fun countFilledIdentity(values: List<String>, indices: Iterable<Int>): Int =
+    indices.count { index -> values.getOrNull(index)?.isNotBlank() == true }
 
 /**
  * 身份字段的语义分组边界，用**字段本身**定位而不是硬编码下标：

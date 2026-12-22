@@ -43,7 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import io.vaultix.model.VaultItemType
+import io.vaultix.vaultix.ui.common.FormTypeChoice
 import io.vaultix.vaultix.ui.glass.LiquidGlassSheet
 import io.vaultix.vaultix.ui.glass.LiquidGlassSource
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -79,7 +79,7 @@ fun GlassAddActionSheet(
     currentTab: VaultixNavItem,
     source: LiquidGlassSource?,
     onDefaultAction: () -> Unit,
-    onPickType: (VaultItemType) -> Unit,
+    onPickType: (FormTypeChoice) -> Unit,
     onGeneratePassword: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -120,7 +120,7 @@ private fun GlassAddActionSheetPanel(
     currentTab: VaultixNavItem,
     source: LiquidGlassSource?,
     onDefaultAction: () -> Unit,
-    onPickType: (VaultItemType) -> Unit,
+    onPickType: (FormTypeChoice) -> Unit,
     onGeneratePassword: () -> Unit,
     onDismiss: () -> Unit,
 ) {

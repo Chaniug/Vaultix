@@ -1,0 +1,199 @@
+/*
+ * Vaultix — app:ui:glass
+ * Copyright (C) 2026 Vaultix contributors
+ *
+ * Vaultix is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3
+ * of the License, or (at your option) any later version.
+ */
+package io.vaultix.vaultix.ui.glass
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+/**
+ * 顶栏 / 页面内小图标按钮的**液态玻璃档**（2026-12-22，用户："搜索按钮和旁白的小按钮
+ * 都要做出液态玻璃效果"）。
+ *
+ * ## 为什么 `source = null`
+ *
+ * 顶栏按钮位于宿主录制的源子树**之内**（见 `MainShellScreen` 的 `liquidGlassSource`）。
+ * 若按钮自己采样 `glassSource`，等于让源采样它自己 —— 要么递归、要么读到上一帧而错位。
+ * 底栏的 `AddButton` 玻璃珠也走 `source = null`（见 `VaultixBottomDock`）：
+ * 这类小按钮面积小、背后就是纯色顶栏，装饰性玻璃（半透明填充 + 上沿高光 + 镜面 rim +
+ * 阴影，`drawGlass` 七层）足以读出"玻璃"，不需要真模糊下方内容。
+ *
+ * ## 档位自决
+ *
+ * 直接读 [LocalLiquidGlassEnabled]，调用方无需传 `glass` 参数 —— 四个目标界面
+ * （密码 / 验证码 / 卡包 / 通行密钥）都在 `MainShellScreen` 的 Provider 作用域内。
+ * 关闭时回退普通 [IconButton]，观感与历史一致。
+ *
+ * ## 尺寸不变量
+ *
+ * 外部固定 [BUTTON_SIZE] = 48dp（顶栏动作区按 3×48dp 预留宽度，见 `ExpressiveTopBar`），
+ * 玻璃只画在内部，**不参与测量** —— 开关切换不会让顶栏按钮组宽度跳变。
+ */
+@Composable
+fun GlassIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    /** 触控盒尺寸：顶栏 48dp；FAB 传 56dp（见各页 floatingActionButton）。 */
+    buttonSize: androidx.compose.ui.unit.Dp = BUTTON_SIZE,
+    iconSize: androidx.compose.ui.unit.Dp = ICON_SIZE,
+) {
+    val glass = LocalLiquidGlassEnabled.current
+    val content: @Composable () -> Unit = {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            // 玻璃档用专属墨色，非玻璃档继承 IconButton 的 LocalContentColor。
+            tint = if (glass && enabled) glassButtonInk() else Color.Unspecified,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+    GlassButtonShell(
+        contentDescription = contentDescription,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        glass = glass,
+        buttonSize = buttonSize,
+        content = content,
+    )
+}
+
+/**
+ * 带自定义内容的版本（如 ⋮ 按钮的同步角标 [BadgedBox]）。玻璃档时内容画在玻璃珠上，
+ * 非玻璃档仍是普通 [IconButton]。调用方在 [content] 里自己处理 `tint`（玻璃档可用
+ * [glassButtonInk] 取图标色；非玻璃档留 `Color.Unspecified` 继承主题前景）。
+ */
+@Composable
+fun GlassIconButton(
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    buttonSize: androidx.compose.ui.unit.Dp = BUTTON_SIZE,
+    content: @Composable () -> Unit,
+) {
+    GlassButtonShell(
+        contentDescription = contentDescription,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        glass = LocalLiquidGlassEnabled.current,
+        buttonSize = buttonSize,
+        content = content,
+    )
+}
+
+/** 两档共用的触控盒 + 玻璃装饰；尺寸固定、不随档位变化。 */
+@Composable
+private fun GlassButtonShell(
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    glass: Boolean,
+    buttonSize: androidx.compose.ui.unit.Dp,
+    content: @Composable () -> Unit,
+) {
+    if (!glass) {
+        IconButton(onClick = onClick, enabled = enabled, modifier = modifier, content = content)
+        return
+    }
+    Box(
+        modifier = modifier
+            .size(buttonSize)
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                enabled = enabled,
+                onClick = onClick,
+            )
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        LiquidGlassLayer(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            enabled = true,
+            source = null,
+            style = glassButtonStyle(),
+            material = DockMaterial.Liquid,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            // 内容必须撑满整个触控盒：LiquidGlassLayer 层 B 按内容量高，
+            // 只放一个小图标会让 shape 变成扁椭圆（与 AddButton 同一约束）。
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+        }
+    }
+}
+
+/**
+ * 页面悬浮操作按钮（FAB）的玻璃档（2026-12-22）。玻璃开启时是 56dp 玻璃珠 +
+ * 墨色图标；关闭时回退标准 [FloatingActionButton]（主色面，层级不丢）。
+ */
+@Composable
+fun GlassFab(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!LocalLiquidGlassEnabled.current) {
+        FloatingActionButton(onClick = onClick, modifier = modifier) {
+            Icon(imageVector = icon, contentDescription = contentDescription)
+        }
+        return
+    }
+    GlassIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        modifier = modifier,
+        buttonSize = FAB_SIZE,
+        iconSize = FAB_ICON_SIZE,
+    )
+}
+
+/** 玻璃珠上的图标前景色（深色浅蓝 / 浅色深蓝，与底栏 AddButton 玻璃珠同色）。 */
+@Composable
+fun glassButtonInk(): Color =
+    if (isDarkSurface(MaterialTheme.colorScheme.surface)) GlassBubbleInkDark else GlassBubbleInkLight
+
+/** 玻璃珠的填充 / 描边 / 高光配色。 */
+@Composable
+private fun glassButtonStyle() = liquidGlassStyle(
+    darkTheme = isDarkSurface(MaterialTheme.colorScheme.surface),
+    surface = MaterialTheme.colorScheme.surfaceContainerHigh,
+    onSurface = MaterialTheme.colorScheme.onSurface,
+    blurAvailable = true,
+    material = DockMaterial.Liquid,
+)
+
+/** 顶栏动作按钮的触控目标（与 ExpressiveTopBar 的 3×48dp 预留一致）。 */
+private val BUTTON_SIZE = 48.dp
+private val ICON_SIZE = 24.dp
+private val FAB_SIZE = 56.dp
+private val FAB_ICON_SIZE = 26.dp

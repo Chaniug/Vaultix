@@ -73,4 +73,42 @@ class FormTypeChoiceTest {
         assertEquals(FormTypeChoice.Wifi, choices[5])
         assertEquals(FormTypeChoice.Barcode, choices[6])
     }
+
+    // ---- 方案 C（2026-12-22 加号面板类型透传） ----
+
+    @Test
+    fun `storageKey往返真实类型与虚拟筹码`() {
+        val all = buildChoices(VaultItemType.entries.toList())
+        all.forEach { choice ->
+            assertEquals(choice, formTypeChoiceFrom(choice.storageKey()))
+        }
+    }
+
+    @Test
+    fun `未知或空存档键兜底成真实Login`() {
+        assertEquals(FormTypeChoice.Real(VaultItemType.Login), formTypeChoiceFrom(null))
+        assertEquals(FormTypeChoice.Real(VaultItemType.Login), formTypeChoiceFrom(""))
+        assertEquals(FormTypeChoice.Real(VaultItemType.Login), formTypeChoiceFrom("garbage"))
+    }
+
+    @Test
+    fun `blankItemFor真实类型不带marker`() {
+        val item = blankItemFor(FormTypeChoice.Real(VaultItemType.Card))
+        assertEquals(VaultItemType.Card, item.type)
+        assertTrue(item.customFields.isEmpty())
+    }
+
+    @Test
+    fun `blankItemForWiFi预置Login加marker`() {
+        val item = blankItemFor(FormTypeChoice.Wifi)
+        assertEquals(VaultItemType.Login, item.type)
+        assertTrue(io.vaultix.model.WifiEntry.isWifi(item))
+    }
+
+    @Test
+    fun `blankItemFor条码预置SecureNote加marker`() {
+        val item = blankItemFor(FormTypeChoice.Barcode)
+        assertEquals(VaultItemType.SecureNote, item.type)
+        assertTrue(io.vaultix.model.BarcodeEntry.isBarcode(item))
+    }
 }

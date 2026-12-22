@@ -1429,6 +1429,10 @@
     <string name="section_identity_address">地址</string>
     <string name="section_identity_contact">联系方式</string>
     <string name="section_identity_documents">证件与账号</string>
+    <!-- 身份表单高频优先（2026-12-22 方案 B）：默认只铺 6 个高频字段，
+         其余 12 项收进折叠区。括号内实时显示已填项数，避免用户以为藏起来的字段丢了。 -->
+    <string name="identity_more_fields_filled">更多身份字段（已填 %1$d 项）</string>
+    <string name="identity_more_fields_collapse">收起身份字段</string>
     <string name="identity_title">称谓</string>
     <string name="identity_first_name">名</string>
     <string name="identity_middle_name">中间名</string>
@@ -1960,6 +1964,7 @@
     <string name="dock_add_default_totp">新建验证码</string>
     <string name="dock_add_default_card">新建银行卡</string>
     <string name="dock_add_other_types">其他类型</string>
+    <string name="dock_add_tools">工具</string>
     <string name="dock_add_generate_password">生成密码（工具）</string>
     <string name="dock_add_wifi">WiFi 网络</string>
 </resources>

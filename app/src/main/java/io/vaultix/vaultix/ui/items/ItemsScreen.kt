@@ -138,6 +138,8 @@ import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultOrganization
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.GlassIconButton
+import io.vaultix.vaultix.ui.glass.glassButtonInk
 import io.vaultix.vaultix.ui.glass.GlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LiquidGlassSheet
 import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
@@ -167,6 +169,8 @@ import io.vaultix.vaultix.ui.common.EntryCardIconSpacing
 import io.vaultix.vaultix.ui.common.EntryCardTextSpacing
 import io.vaultix.vaultix.ui.common.EntryCardTitleLineHeight
 import io.vaultix.vaultix.ui.common.ItemFormDialog
+import io.vaultix.vaultix.ui.common.FormTypeChoice
+import io.vaultix.vaultix.ui.common.blankItemFor
 import io.vaultix.vaultix.ui.common.PressAndSwipeToDelete
 import io.vaultix.vaultix.ui.common.SelectionActionBar
 import io.vaultix.vaultix.ui.common.KdbxConflictChoice
@@ -609,11 +613,11 @@ fun ItemsScreen(
     addRequest: Int = 0,
     onAddConsumed: () -> Unit = {},
     /**
-     * 动作面板选中的新建类型（架构方案 A）。默认 Login，其他调用点不用改。
-     * 只影响 `CreateItemDialog` 的 blankItem.type；`ItemFormDialog` 的
-     * `fallbackFormType` 会按库类型兜底（KDBX 只收 Login / SecureNote）。
+     * 动作面板选中的新建项（方案 C，2026-12-22）：真实类型 + WiFi / 条码虚拟筹码。
+     * 只影响 `CreateItemDialog` 的 blankItem；`ItemFormDialog` 从 marker 判定 WiFi/条码模式，
+     * `fallbackFormType` 再按库类型兜底（KDBX 只收 Login / SecureNote）。默认真实 Login。
      */
-    initialNewItemType: VaultItemType = VaultItemType.Login,
+    initialNewItemType: FormTypeChoice = FormTypeChoice.Real(VaultItemType.Login),
     /** 底部叠层悬浮栏占用的高度（宿主给；非内嵌时为 0）——列表要留出它，否则末条被压住。 */
     bottomInset: Dp = 0.dp,
     viewModel: ItemsViewModel = hiltViewModel(),
@@ -831,7 +835,7 @@ private fun NewItemDialogHost(
     visible: Boolean,
     folders: List<VaultFolder>,
     vaultKind: VaultKind?,
-    initialType: VaultItemType,
+    initialType: FormTypeChoice,
     saving: Boolean,
     onDismiss: () -> Unit,
     onSave: (VaultItem, Set<String>) -> Unit,
@@ -1371,24 +1375,19 @@ private fun BoxScope.ItemsTopBar(
         titleExpanded = titleExpanded,
         titleClickHint = stringResource(R.string.items_quick_filter_hint),
         actions = {
-            // 搜索按钮保持裸图标（透明）：2026-12-04 真机反馈淡底不好看，已回滚主次方案。
-            // 与 09-21「深色胶囊」同一结论 —— 顶栏动作按钮就该直接浮着。
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.items_search),
-                )
-            }
+            // 搜索按钮（2026-12-22 方案：液态玻璃开启时走玻璃珠，关闭时回退裸图标）。
+            GlassIconButton(
+                icon = Icons.Filled.Search,
+                contentDescription = stringResource(R.string.items_search),
+                onClick = onToggleSearch,
+            )
             // 「显示选项」= **看的方式**（分组 / 密度 / 图标），不是对数据的动作。
-            // 2026-09-14 用户要求把它从 ⋮ 里挪到胶囊上：⋮ 菜单留给「对库做的动作」
-            // （回收站 / 同步 / 锁定），而显示方式是随时会调的视图状态，多一次展开
-            // 实在没必要。代价是胶囊从 2 个图标变 3 个 —— 用户明确要的取舍。
-            IconButton(onClick = onDisplayOptions) {
-                Icon(
-                    Icons.Filled.ViewAgenda,
-                    contentDescription = stringResource(R.string.items_display_options),
-                )
-            }
+            // 2026-09-14 用户要求把它从 ⋮ 里挪到胶囊上：⋮ 菜单留给「对库做的动作」。
+            GlassIconButton(
+                icon = Icons.Filled.ViewAgenda,
+                contentDescription = stringResource(R.string.items_display_options),
+                onClick = onDisplayOptions,
+            )
             ItemsMoreMenu(
                 vaultCard = vaultCard,
                 onSwitchVault = onSwitchVault,
@@ -1708,21 +1707,28 @@ private const val MENU_GLASS_CELL_BORDER = 0.18f
  */
 @Composable
 private fun MenuVaultAnchor(vaultCard: VaultCardInfo?, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        BadgedBox(
-            badge = {
-                val dot = vaultCard?.syncDot
-                if (dot != null && dot != SyncStatusDot.SUCCESS) {
-                    Badge(containerColor = syncStatusDotColor(dot))
-                }
-            },
-        ) {
-            Icon(
-                Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.items_more_actions),
-            )
-        }
-    }
+    // 2026-12-22：⋮ 也走液态玻璃珠；BadgedBox 同步角标保留在玻璃珠上层。
+    val glass = LocalLiquidGlassEnabled.current
+    GlassIconButton(
+        contentDescription = stringResource(R.string.items_more_actions),
+        onClick = onClick,
+        content = {
+            BadgedBox(
+                badge = {
+                    val dot = vaultCard?.syncDot
+                    if (dot != null && dot != SyncStatusDot.SUCCESS) {
+                        Badge(containerColor = syncStatusDotColor(dot))
+                    }
+                },
+            ) {
+                Icon(
+                    Icons.Filled.MoreVert,
+                    contentDescription = null,
+                    tint = if (glass) glassButtonInk() else Color.Unspecified,
+                )
+            }
+        },
+    )
 }
 
 /**
@@ -2692,7 +2698,7 @@ private fun ItemsList(
 private fun CreateItemDialog(
     folders: List<VaultFolder>,
     vaultKind: VaultKind?,
-    initialType: VaultItemType,
+    initialType: FormTypeChoice,
     saving: Boolean,
     saveTargets: List<SaveTargetVault>,
     currentVaultId: String?,
@@ -2700,12 +2706,10 @@ private fun CreateItemDialog(
     onSave: (VaultItem, Set<String>) -> Unit,
     onCreateFolder: (name: String, onCreated: (String) -> Unit) -> Unit,
 ) {
-    // 把动作面板选中的类型交给表单：`ItemFormDialog` 从 initial.type 读初始筹码，
-    // 且 fallbackFormType 会把它兜到该库支持的第一种，KDBX 不会存出「字段全空」的残骸。
-    // 2026-12-09：WiFi / 条码入口已收敛到表单类型筹码行，blankItem 不再预置任何 marker。
-    val blankItem = remember(initialType) {
-        VaultItem(id = "", title = "", type = initialType)
-    }
+    // 方案 C（2026-12-22）：动作面板选中的筹码交给表单。WiFi / 条码是虚拟筹码，
+    // blankItemFor 给 blankItem 预置对应 marker，ItemFormDialog 从 marker 进入对应模式；
+    // fallbackFormType 仍把它兜到该库支持的类型，KDBX 不会存出「字段全空」的残骸。
+    val blankItem = remember(initialType) { blankItemFor(initialType) }
     ItemFormDialog(
         title = stringResource(R.string.items_new_item),
         initial = blankItem,

@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.ui.cardwallet.CardWalletScreen
+import io.vaultix.vaultix.ui.common.FormTypeChoice
+import io.vaultix.vaultix.ui.common.FormTypeChoiceSaver
 import io.vaultix.vaultix.ui.glass.GlassOverlayHost
 import io.vaultix.vaultix.ui.glass.GlassOverlayHostRender
 import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
@@ -148,7 +150,11 @@ fun MainShellScreen(
     //    这正是「不扩 Tab」方案的核心收益：导航状态契约一行没动。
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var showGenerator by rememberSaveable { mutableStateOf(false) }
-    var pendingNewType by rememberSaveable { mutableStateOf(VaultItemType.Login) }
+    // 方案 C（2026-12-22）：加号面板选中的类型扩成 FormTypeChoice —— WiFi / 条码
+    // 不再是表单里二次切换的隐藏选项，而是和 5 种真实类型并列的直达入口。用 Saver 保存。
+    var pendingNewType by rememberSaveable(stateSaver = FormTypeChoiceSaver) {
+        mutableStateOf<FormTypeChoice>(FormTypeChoice.Real(VaultItemType.Login))
+    }
     // 2026-12-09 WiFi：新建 WiFi 条目的意图（复用 Login + marker，见 WifiEntry）。
     // Tab 离开组合时保存其 rememberSaveable 状态（滚动位置 / 搜索词…），切回来原样恢复。
     val tabStateHolder = rememberSaveableStateHolder()
@@ -193,8 +199,8 @@ fun MainShellScreen(
     // 用户从面板选了具体类型：切到密码 Tab，把类型透传给新建表单。
     // `ItemFormDialog` 的 `fallbackFormType` 会按库类型兜底（KDBX 只收 Login/SecureNote），
     // 所以这里不需要、也不该再维护一份库类型过滤。
-    fun runTypedAdd(type: VaultItemType) {
-        pendingNewType = type
+    fun runTypedAdd(choice: FormTypeChoice) {
+        pendingNewType = choice
         currentTab = VaultixNavItem.Passwords
         passwordsAddRequest++
     }

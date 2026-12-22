@@ -120,13 +120,19 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.common.FormTypeChoice
 import io.vaultix.vaultix.ui.common.PasswordGeneratorDialog
+import io.vaultix.vaultix.ui.common.choiceIcon
 import io.vaultix.vaultix.ui.common.itemTypeLabelRes
+import io.vaultix.vaultix.ui.common.labelRes
+import io.vaultix.vaultix.ui.common.paletteFor
 import io.vaultix.vaultix.ui.glass.nightGlassTint
 import io.vaultix.vaultix.ui.glass.rememberGlassDarkTone
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -229,7 +235,7 @@ private fun glyphPalette(type: VaultItemType): GlyphPalette {
 fun AddActionSheet(
     currentTab: VaultixNavItem,
     onDefaultAction: () -> Unit,
-    onPickType: (VaultItemType) -> Unit,
+    onPickType: (FormTypeChoice) -> Unit,
     onGeneratePassword: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -278,7 +284,7 @@ internal fun AddActionSheetBody(
     currentTab: VaultixNavItem,
     glassCards: Boolean,
     onDefaultAction: () -> Unit,
-    onPickType: (VaultItemType) -> Unit,
+    onPickType: (FormTypeChoice) -> Unit,
     onGeneratePassword: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -304,28 +310,34 @@ internal fun AddActionSheetBody(
             glass = glassCards,
         )
 
-        Text(
-            text = stringResource(R.string.dock_add_other_types),
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.4.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.md),
-        )
-        AddTypeGrid(
-            types = standaloneTypes(currentTab),
+        // 方案 C（2026-12-22 分层重组）：主卡 = 当前 Tab 默认动作；这里是「其他类型」
+        // 紧凑图标行（4 真实类型 + WiFi + 条码，3 列）；工具区独立放生成器。
+        // 三者语义分层：动作 / 类型 / 工具，不再把"工具"伪装成一张类型卡。
+        SectionCaption(text = stringResource(R.string.dock_add_other_types))
+        AddTypeRow(
+            choices = standaloneChoices(currentTab),
             glass = glassCards,
             onPick = onPickType,
         )
 
-        // 2026-12-09：WiFi / 条码入口已收敛到表单类型筹码行，新建面板不再放独立卡
-        // ——它们本质是 Login / SecureNote + marker，不是与类型平级的第六、七类。
-
-        // 22:20：去掉分隔线，生成器自己成为一张通栏长条卡。
-        Spacer(Modifier.height(Spacing.sm))
+        Spacer(Modifier.height(Spacing.md))
+        SectionCaption(text = stringResource(R.string.dock_add_tools))
         AddGeneratorTile(glass = glassCards, onClick = onGeneratePassword)
     }
+}
+
+/** 面板分区小标题（动作 / 类型 / 工具三层）。 */
+@Composable
+private fun SectionCaption(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.md),
+    )
 }
 
 /**
@@ -347,6 +359,15 @@ private fun standaloneTypes(currentTab: VaultixNavItem): List<VaultItemType> {
     }
     return VaultItemType.entries.filter { it != excluded }
 }
+
+/**
+ * 方案 C：图标行的可选项 = 4 个真实类型（按 Tab 排除 1）+ WiFi + 条码 两个虚拟筹码，
+ * 共 6 枚、3 列 2 行。WiFi / 条码与真实类型并列成"直达入口"，点击后由 [blankItemFor]
+ * 预置 marker。KDBX 库的过滤仍交给表单的 fallbackFormType，这里不重复维护。
+ */
+internal fun standaloneChoices(currentTab: VaultixNavItem): List<FormTypeChoice> =
+    standaloneTypes(currentTab).map { FormTypeChoice.Real(it) } +
+        listOf(FormTypeChoice.Wifi, FormTypeChoice.Barcode)
 
 /**
  * 主卡：当前 Tab 的默认新建动作，全屏唯一的主色面。
@@ -502,11 +523,15 @@ private const val HERO_GLYPH_SCALE = 1.45f
 private const val HERO_GLYPH_ALPHA = 0.13f
 private const val HERO_GLYPH_LINE_ALPHA = 0.55f
 
-/** 2 列网格；末行只有一格时用 Spacer 补位，保持两列对齐。 */
+/**
+ * 方案 C 类型图标行：3 列紧凑卡（6 枚：4 真实类型 + WiFi + 条码），末行不足补位。
+ * 3 列 × 2 行比原来 2 列 × 3 行矮一整行，与表单类型表**视觉拉开**（图标+单行文字，
+ * 不是表单那种带规则说明的选中筹码），消除"两处类型表重复"的观感。
+ */
 @Composable
-private fun AddTypeGrid(
-    types: List<VaultItemType>,
-    onPick: (VaultItemType) -> Unit,
+private fun AddTypeRow(
+    choices: List<FormTypeChoice>,
+    onPick: (FormTypeChoice) -> Unit,
     glass: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -514,90 +539,94 @@ private fun AddTypeGrid(
         modifier = modifier.padding(horizontal = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        types.chunked(2).forEach { rowTypes ->
+        choices.chunked(TYPE_ROW_COLUMNS).forEach { rowChoices ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                rowTypes.forEach { type ->
+                rowChoices.forEach { choice ->
                     AddTypeTile(
-                        type = type,
-                        onPick = { onPick(type) },
+                        choice = choice,
+                        onPick = { onPick(choice) },
                         glass = glass,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (rowTypes.size == 1) Spacer(Modifier.weight(1f))
+                repeat(TYPE_ROW_COLUMNS - rowChoices.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
+private const val TYPE_ROW_COLUMNS = 3
+
 /**
- * 单个类型卡：彩色字段剪影 + 类型名。
+ * 单个类型紧凑卡（方案 C）：图标在上、单行文字在下。
  *
- * ⚠️ #285：卡底画**纯** [GlyphPalette.container]（fixed 角色，浅深同值），
- *    `contentColor` 配 [GlyphPalette.onContainer]。不再 `isDarkSurface` 判档、
- *    不再叠 `TILE_ALPHA_*` —— 那套正是「奇怪颜色」的来源（见文件头第十轮）。
- * ⚠️ 保留 #283 的「容器底配 on-container 前景」结论，只是角色从 `xxxContainer` 换成
- *    `xxxFixed`：拿 `onSurface` 顶替容器底依旧是错的。
+ * ⚠️ **彩色液态玻璃不丢**（用户明确要求）：玻璃模式下仍走 [GlassCard] 的半透明色块 +
+ *   顶光 / 斜光带 / 高光描边，每类一个专属色相（WiFi / 条码也各有色）。
+ *   非玻璃模式用 [paletteFor] 的 M3 语义色（与表单类型筹码同一套配色）。
+ * ⚠️ 图标复用 [choiceIcon]（与详情页 / 归属条 / 表单一致），不再画字段剪影 ——
+ *   这是与表单类型表"拉开视觉"的关键：这里是小图标，那里是大剪影卡。
  */
 @Composable
 private fun AddTypeTile(
-    type: VaultItemType,
+    choice: FormTypeChoice,
     onPick: () -> Unit,
     glass: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val palette = glyphPalette(type)
+    val label = stringResource(choice.labelRes())
+    val icon = @Composable {
+        Icon(
+            imageVector = choiceIcon(choice),
+            contentDescription = null,
+            modifier = Modifier.size(TYPE_TILE_ICON),
+        )
+    }
     if (glass) {
-        val glassTint = glassTintFor(type)
-        // 2026-12-21 晚：液态玻璃面板内 → 玻璃卡片（彩色透明玻璃：每类一个漂亮色相）。
-        // 第五轮：字号 / 剪影 / 布局一起提一档 —— 标签 15sp SemiBold、剪影区 42dp、
-        // 玻璃卡最小高 96dp（原 104 底部留白过多）。
         GlassCard(
-            tint = glassTint,
+            tint = glassTintFor(choice),
             onClick = onPick,
             modifier = modifier.heightIn(min = GLASS_TILE_MIN_HEIGHT),
+            contentPadding = Spacing.sm,
         ) {
-            ItemFieldGlyph(
-                type = type,
-                palette = glassGlyphPalette(glassTint),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(GLASS_TILE_GLYPH_HEIGHT),
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            Text(
-                text = stringResource(itemTypeLabelRes(type)),
-                style = glassTileLabelStyle(),
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                icon()
+                Spacer(Modifier.height(Spacing.xs))
+                Text(text = label, style = glassTileLabelStyle(), textAlign = TextAlign.Center,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
         return
     }
+    val palette = paletteFor(choice)
     Surface(
         onClick = onPick,
-        modifier = modifier.heightIn(min = 104.dp),
+        modifier = modifier.heightIn(min = TYPE_TILE_MIN_HEIGHT),
         shape = VaultixCorner.Panel,
         color = palette.container,
-        contentColor = palette.onContainer,
+        contentColor = palette.content,
     ) {
-        Column(modifier = Modifier.padding(Spacing.md)) {
-            ItemFieldGlyph(
-                type = type,
-                palette = palette,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(38.dp),
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            Text(
-                text = stringResource(itemTypeLabelRes(type)),
-                style = MaterialTheme.typography.labelLarge,
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            icon()
+            Spacer(Modifier.height(Spacing.xs))
+            Text(text = label, style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+private val TYPE_TILE_MIN_HEIGHT = 76.dp
+private val TYPE_TILE_ICON = 28.dp
 
 /**
  * 玻璃卡片的剪影配色（2026-12-21；第五轮改为**跟着卡片色相走**）：
@@ -683,6 +712,8 @@ private val GLASS_TINT_CARD = Color(0xFFF0A3C8) // 银行卡 · 玫瑰粉
 private val GLASS_TINT_IDENTITY = Color(0xFFA9A2F5) // 身份信息 · 鸢尾紫
 private val GLASS_TINT_SSH = Color(0xFF8FC2F2) // SSH 密钥 · 天蓝
 private val GLASS_TINT_GENERATOR = Color(0xFFF0BE7E) // 生成密码 · 杏橙
+private val GLASS_TINT_WIFI = Color(0xFF7EC8E3) // WiFi · 天青
+private val GLASS_TINT_BARCODE = Color(0xFFC9A7E8) // 条码 · 丁香紫
 
 /** 每类条目在玻璃卡片上的专属色（见 [GLASS_TINT_NOTE] 的说明）。 */
 private fun glassTintFor(type: VaultItemType): Color = when (type) {
@@ -691,6 +722,13 @@ private fun glassTintFor(type: VaultItemType): Color = when (type) {
     VaultItemType.Identity -> GLASS_TINT_IDENTITY
     VaultItemType.SshKey -> GLASS_TINT_SSH
     VaultItemType.Login -> GLASS_TINT_SSH
+}
+
+/** 方案 C：显示项 → 玻璃色相；WiFi / 条码两个虚拟筹码各有独立色相，不与真实类型撞色。 */
+internal fun glassTintFor(choice: FormTypeChoice): Color = when (choice) {
+    is FormTypeChoice.Real -> glassTintFor(choice.type)
+    FormTypeChoice.Wifi -> GLASS_TINT_WIFI
+    FormTypeChoice.Barcode -> GLASS_TINT_BARCODE
 }
 
 /**
