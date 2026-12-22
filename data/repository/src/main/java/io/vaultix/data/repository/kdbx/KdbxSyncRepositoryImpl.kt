@@ -36,6 +36,7 @@ import io.vaultix.domain.KdbxSyncReport
 import io.vaultix.domain.KdbxSyncRepository
 import io.vaultix.database.dao.VaultDao
 import io.vaultix.data.repository.KdbxSessionFlow
+import io.vaultix.data.repository.VaultSessionManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -54,6 +55,13 @@ class KdbxSyncRepositoryImpl @Inject constructor(
      * 更糟的是他可能就此再保存一次，把旧内容推回远端。
      */
     private val kdbxSessions: KdbxSessionFlow,
+    /**
+     * Bitwarden 会话管理（A4，2026-12-23）：KDBX 拉取成功后要和 [kdbxSessions] 一起
+     * `bump()` —— `observeUnlockedVaultIds` / `observeVaults` 是
+     * `combine(sessions.unlockedIds, kdbxSessions.revisionFlow)`，只 bump 一边时
+     * combine 的缓存里那份旧 `unlockedIds` 仍可能被配对发出，用户看到「同步成功却闪回已锁」。
+     */
+    private val sessions: VaultSessionManager,
 ) : KdbxSyncRepository {
 
     override suspend fun sync(vaultId: String, localChangedSinceLastSync: Boolean): KdbxSyncReport =
@@ -99,7 +107,12 @@ class KdbxSyncRepositoryImpl @Inject constructor(
     private suspend fun pullFromRemote(vaultId: String, discardLocalChanges: Boolean): KdbxSyncReport =
         withContext(Dispatchers.IO) {
             val result = coordinator.resolveUsingRemote(vaultId, discardLocalChanges)
-            if (result is KdbxSyncResult.Downloaded) kdbxSessions.bump()
+            if (result is KdbxSyncResult.Downloaded) {
+                kdbxSessions.bump()
+                // A4（2026-12-23）：同步/reload 后不能让 combine 的旧 unlockedIds 配对发出
+                // —— 那样界面会短暂/持续显示「已锁」（用户以为同步把库锁了）。
+                sessions.bump()
+            }
             result.toReport()
         }
 

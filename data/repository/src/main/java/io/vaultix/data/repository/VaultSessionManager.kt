@@ -35,8 +35,47 @@ class VaultSessionManager @Inject constructor(
     private val sessions = mutableMapOf<String, SymmetricCryptoKey>()
     private val unlockedIdsState = MutableStateFlow<Set<String>>(emptySet())
 
-    /** 已解锁库 id 集合（StateFlow 快照），供 UI 锁定徽标使用。 */
-    val unlockedIds: Flow<Set<String>> = unlockedIdsState.asStateFlow()
+    /**
+     * 集合内容不变时给 [unlockedIds] 一个"重新发射"的触发源（见 [bump]）。
+     *
+     * ⚠️ 不能拿 `unlockedIdsState` 本身做：`StateFlow` 对 `equals` 为真的值直接丢弃，
+     *    把同一个集合作成 `HashSet` 再赋回去也一样（Kotlin `Set` 的 `equals` 按内容）。
+     *    ⇒ 用一个单调递增的计数器当"戳"，集合没变但戳变了，下游 `combine` 照样重算。
+     */
+    private val unlockedRevision = MutableStateFlow(0)
+
+    /**
+     * 已解锁库 id 集合（StateFlow 快照），供 UI 锁定徽标使用。
+     *
+     * ⚠️ 对外仍是一个 `Flow<Set<String>>`：`combine` 的语义不变，只是内部在
+     *    [bump] 时换一个**新实例**（见该方法的说明）。
+     */
+    val unlockedIds: Flow<Set<String>> =
+        kotlinx.coroutines.flow.combine(unlockedIdsState, unlockedRevision) { ids, _ -> ids }
+
+    /**
+     * 让 [unlockedIds] **重新发一次当前值**（集合内容不变）。
+     *
+     * ## 为什么需要（2026-12-23，A4：KDBX 同步/reload 后悬挂一个"已锁"判断）
+     *
+     * `VaultRepositoryImpl.observeUnlockedVaultIds` / `observeVaults` 用的是
+     * `combine(sessions.unlockedIds, kdbxSessions.revisionFlow) { unlocked, _ -> unlocked + Kdbx.unlockedIds() }`：
+     * **只有 `sessions.unlockedIds` 自己变了或者 `kdbxSessions.revisionFlow` 变了**，下游才会重算。
+     *
+     * KDBX 拉取（`resolveUsingRemote` / reload）只碰 `Kdbx` 的会话集合，**不碰
+     * `sessions` 里那把密钥** —— 于是 `KdbxSyncRepositoryImpl` 原来只调了 `kdbxSessions.bump()`。
+     * 如果某个订阅方此刻只收 `kdbxSessions.revisionFlow` 之前那一帧，
+     * `unlockedIds` 一侧的旧快照（不含该 KDBX 库）就会被 `combine` 缓存下来，
+     * 直到下一次无关的 Bitwarden 会话变化才刷新 —— 用户看到的是**同步成功却闪回「已锁」**。
+     *
+     * ⇒ 会话集合变化（哪怕是 KDBX 一侧）必须顺手把本侧流也"触发一次"。
+     *
+     * ⚠️ 绝不能用 `mockk` 的 relaxed 替身顶替本类：那会让这个属性恒为不动，
+     *    A4 的回归用例会直接失败（见 `KdbxReloadSessionTest`）。
+     */
+    fun bump() {
+        unlockedRevision.value = unlockedRevision.value + 1
+    }
 
     /** 注册会话密钥。调用方保证密钥已就绪（unlock 成功解包后）。 */
     suspend fun unlock(vaultId: String, key: SymmetricCryptoKey) {
