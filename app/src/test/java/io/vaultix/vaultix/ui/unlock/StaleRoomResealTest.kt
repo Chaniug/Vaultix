@@ -7,6 +7,8 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.vaultix.datastore.VaultixPreferences
+import io.vaultix.domain.FingerprintUnlockFailureReason
+import io.vaultix.vaultix.ui.error.UnlockUiError
 import io.vaultix.domain.FingerprintUnlockResult
 import io.vaultix.domain.RoomResealOutcome
 import io.vaultix.domain.RoomResealRepository
@@ -107,8 +109,10 @@ class StaleRoomResealTest {
         firstOutcome: RoomUnlockOutcome,
         reseal: RoomResealRepository,
         password: String? = null,
+        failureReason: FingerprintUnlockFailureReason = FingerprintUnlockFailureReason.Unavailable,
     ): UnlockViewModel {
         val repository = mockk<VaultRepository>(relaxed = true)
+        coEvery { repository.fingerprintUnlockFailureReason() } returns failureReason
         // ⚠️ 必须给出 vault 行：`vaultId` 来自 `observeVaults` + `ARG_VAULT_ID`，
         // 给空列表的话 VM 会停在「没有可解锁的库」，`completeLocalUnlock` 里的
         // `vaultId` 是空串，重包断言就永远匹配不上（本测试第一版的翻车点）。
@@ -266,4 +270,58 @@ class StaleRoomResealTest {
             ?.name
             ?: "unknown_$id"
 
+
+    // ===== A3（2026-12-23）：指纹门锁 KEK 永久失效时要说清原因与出路 =====
+
+    private fun TestScope.viewModelLocalUnlock(reason: FingerprintUnlockFailureReason): UnlockViewModel {
+        val repository = mockk<VaultRepository>(relaxed = true)
+        every { repository.observeVaults() } returns flowOf(listOf(vault))
+        every { repository.quickUnlockEntryAvailable() } returns flowOf(true)
+        every { repository.fingerprintQuickUnlockAvailable(any()) } returns flowOf(true)
+        every { repository.pinLockAvailable() } returns flowOf(false)
+        coEvery { repository.prepareFingerprintUnlock() } returns null
+        coEvery { repository.fingerprintUnlockFailureReason() } returns reason
+        val sessions = mockk<VaultSessionRepository>(relaxed = true)
+        every { sessions.observeViewLockedVaultIds() } returns flowOf(emptySet())
+        every { sessions.isViewLocked(any()) } returns false
+        val prefs = mockk<VaultixPreferences>(relaxed = true)
+        every { prefs.quickUnlockScope() } returns flowOf(emptySet())
+        val seams = UnlockViewModelSeams().apply {
+            scope = this@viewModelLocalUnlock
+            io = StandardTestDispatcher(testScheduler)
+            ioContextOverride = StandardTestDispatcher(testScheduler)
+        }
+        return UnlockViewModel(
+            SavedStateHandle(mapOf(UnlockViewModel.ARG_VAULT_ID to vaultId)),
+            repository,
+            sessions,
+            mockk<UnlockRecoveryRepository>(relaxed = true),
+            mockk<RoomResealRepository>(relaxed = true),
+            prefs,
+            textContext(),
+            seams,
+        ).also { it.startObservers() }
+    }
+
+    @Test
+    fun `KEK永久失效_解锁页提示重新启用而不是笼统不可用`() = runTest {
+        val vm = viewModelLocalUnlock(FingerprintUnlockFailureReason.Invalidated)
+        advanceUntilIdle()
+        vm.startLocalUnlock()
+        advanceUntilIdle()
+
+        val error = vm.state.value.error as UnlockUiError.Unknown
+        assertThat(error.detail).isEqualTo("local_unlock_biometric_invalidated")
+    }
+
+    @Test
+    fun `准备失败且原因未知_沿用原来的笼统提示`() = runTest {
+        val vm = viewModelLocalUnlock(FingerprintUnlockFailureReason.Unavailable)
+        advanceUntilIdle()
+        vm.startLocalUnlock()
+        advanceUntilIdle()
+
+        val error = vm.state.value.error as UnlockUiError.Unknown
+        assertThat(error.detail).isEqualTo("quick_unlock_local_failed")
+    }
 }

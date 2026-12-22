@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.vaultix.datastore.VaultixPreferences
+import io.vaultix.domain.FingerprintUnlockFailureReason
 import io.vaultix.domain.PIN_MIN_LENGTH
 import io.vaultix.domain.PinUnlockOutcome
 import io.vaultix.domain.RoomResealOutcome
@@ -647,6 +648,20 @@ class UnlockViewModel @Inject constructor(
     fun startLocalUnlock() = startBiometricUnlock(viewLock = false)
 
     /**
+     * 准备指纹门锁失败给用户的那句话（2026-12-23 A3）。
+     *
+     * 永久失效（[FingerprintUnlockFailureReason.Invalidated]）点明原因与出路（重新启用）；
+     * 其余沿用原来的笼统提示。放在这里而不是 UI 层：ViewModel 的 `context` 是唯一能
+     * 把领域原因翻译成资源的层（UI 只拿到成品文案，不用再判一次原因）。
+     */
+    private fun localUnlockUnavailableMessage(reason: FingerprintUnlockFailureReason): String =
+        if (reason == FingerprintUnlockFailureReason.Invalidated) {
+            context.getString(R.string.local_unlock_biometric_invalidated)
+        } else {
+            context.getString(R.string.quick_unlock_local_failed)
+        }
+
+    /**
      * 查看层锁的认证入口：**同一套生物识别，语义只是"证明是本人"**。
      *
      * 与 [startLocalUnlock] 的唯一区别是成功分支不同（见 [completeLocalUnlock]）：
@@ -692,14 +707,18 @@ class UnlockViewModel @Inject constructor(
                 // 密钥包不可用（KEK 被指纹变更失效 / 从未启用）。
                 // ⚠️ 查看锁分支要**摘掉查看锁**再落回主密码表单：否则页面会停在
                 // 「只有生物识别按钮、但按钮必然失败」的死角（用户点不出任何出路）。
+                // ★ 2026-12-23 A3：先问一次具体原因 —— 永久失效要给「重新启用」的出路，
+                //   不能只说笼统的「本地解锁不可用」。
+                val reason = withContext(ioContext) {
+                    runCatching { vaultRepository.fingerprintUnlockFailureReason() }
+                        .getOrDefault(FingerprintUnlockFailureReason.Unavailable)
+                }
                 _state.update {
                     it.copy(
                         submitting = false,
                         viewUnlockStarted = false,
                         viewLocked = if (viewLock) false else it.viewLocked,
-                        error = UnlockUiError.Unknown(
-                            context.getString(R.string.quick_unlock_local_failed),
-                        ),
+                        error = UnlockUiError.Unknown(localUnlockUnavailableMessage(reason)),
                     )
                 }
             } else {

@@ -851,6 +851,10 @@
     <string name="kdbx_quick_unlock_wrong_password">主密码不正确，请重新输入</string>
     <string name="kdbx_master_password_label">主密码</string>
     <string name="quick_unlock_local_failed">本地解锁不可用（密钥可能已失效），请用主密码登录</string>
+    <!-- ★ 2026-12-23 A3（借鉴 Keepass2Android v1.17-pre0 #3387「Clear message when biometric key invalidated」）：
+         指纹门锁 KEK 被永久失效（用户增删指纹 / 改了锁屏凭据）时，只说「不可用」会让用户
+         反复点指纹；这里点明**原因**与**出路**（先输主密码，再到设置里重新启用指纹解锁）。 -->
+    <string name="local_unlock_biometric_invalidated">系统指纹或锁屏凭据已变更，原来的指纹解锁已失效。请先用主密码解锁，再到「设置 → 解锁方式」重新启用指纹解锁</string>
 
     <!-- ===== 2026-10-21 §3.4：本地快速解锁 / PIN 失败的整句文案 =====
          ⚠️ 这一批原先在**两处**各存一份中文字面量（`LocalUnlockFanout` 的 private const

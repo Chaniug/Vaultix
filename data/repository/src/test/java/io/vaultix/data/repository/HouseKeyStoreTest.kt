@@ -12,6 +12,7 @@ import io.vaultix.datastore.AutoUnlockKeyStore
 import io.vaultix.datastore.LocalUnlockKekStatus
 import io.vaultix.datastore.LocalUnlockKeyStore
 import io.vaultix.datastore.SecureCredentialStore
+import io.vaultix.domain.FingerprintUnlockFailureReason
 import io.vaultix.domain.FingerprintUnlockResult
 import io.vaultix.domain.PIN_MAX_ATTEMPTS
 import java.security.ProviderException
@@ -429,6 +430,51 @@ class HouseKeyStoreTest {
         // KEK 从未启用（或已被删除）也一样：那是常态，不是失效。
         every { localUnlockKeyStore.kekStatus } returns LocalUnlockKekStatus.MISSING
         assertFalse(house.isFingerprintLockInvalidated())
+    }
+
+    // ===== A3（2026-12-23）：指纹门锁「准备失败」的原因要分清 =====
+
+    @Test
+    fun `指纹锁失效原因_KEK永久失效报Invalidated`() = runTest {
+        house.enrollFingerprintLock(cipher)
+        every { localUnlockKeyStore.newDecryptCipher(any()) } returns null
+        every { localUnlockKeyStore.kekStatus } returns LocalUnlockKekStatus.INVALIDATED
+
+        assertEquals(
+            FingerprintUnlockFailureReason.Invalidated,
+            fingerprintUnlockFailureReason(credentials, localUnlockKeyStore),
+        )
+    }
+
+    @Test
+    fun `指纹锁失效原因_Keystore瞬时读不到只报Unavailable不报永久失效`() = runTest {
+        house.enrollFingerprintLock(cipher)
+        every { localUnlockKeyStore.newDecryptCipher(any()) } returns null
+        every { localUnlockKeyStore.kekStatus } returns LocalUnlockKekStatus.UNKNOWN
+
+        assertEquals(
+            FingerprintUnlockFailureReason.Unavailable,
+            fingerprintUnlockFailureReason(credentials, localUnlockKeyStore),
+        )
+    }
+
+    @Test
+    fun `指纹锁失效原因_信封不在报Missing`() = runTest {
+        assertEquals(
+            FingerprintUnlockFailureReason.Missing,
+            fingerprintUnlockFailureReason(credentials, localUnlockKeyStore),
+        )
+    }
+
+    @Test
+    fun `指纹锁失效原因_cipher可备好报None`() = runTest {
+        house.enrollFingerprintLock(cipher)
+        every { localUnlockKeyStore.newDecryptCipher(any()) } returns mockk()
+
+        assertEquals(
+            FingerprintUnlockFailureReason.None,
+            fingerprintUnlockFailureReason(credentials, localUnlockKeyStore),
+        )
     }
 
     @Test

@@ -18,6 +18,7 @@ import io.vaultix.datastore.AutoUnlockKeyStore
 import io.vaultix.datastore.LocalUnlockKekStatus
 import io.vaultix.datastore.LocalUnlockKeyStore
 import io.vaultix.datastore.SecureCredentialStore
+import io.vaultix.domain.FingerprintUnlockFailureReason
 import io.vaultix.domain.FingerprintUnlockResult
 import io.vaultix.domain.PIN_MAX_ATTEMPTS
 import io.vaultix.domain.PIN_MIN_LENGTH
@@ -180,6 +181,9 @@ sealed interface LockEnrollResult {
  * | `house_room::<vaultId>` | 房钥匙纯软件封装的库凭据（`VG1.…`，AAD 绑 vaultId） |
  * | `house_user_locked::<vaultId>` | **每库「用户主动锁」标记**（值 `"1"`；多库锁模型定稿 D1，2026-09-29） |
  */
+/** 指纹门锁信封（KEK 包裹的房钥匙）。A3 失效原因判定与 HouseKeyStore 共用。 */
+internal const val FINGERPRINT_ENVELOPE_KEY = "house_lock_fingerprint"
+
 @Singleton
 class HouseKeyStore @Inject constructor(
     private val credentials: SecureCredentialStore,
@@ -745,8 +749,6 @@ class HouseKeyStore @Inject constructor(
         /** 房钥匙长度（AES-256）。 */
         const val HOUSE_KEY_BYTES = 32
 
-        /** 指纹门锁信封（KEK 包裹的房钥匙）。 */
-        const val FINGERPRINT_ENVELOPE_KEY = "house_lock_fingerprint"
 
         /** PIN 门锁信封（Argon2id 包裹的房钥匙）。 */
         const val PIN_ENVELOPE_KEY = "house_lock_pin"

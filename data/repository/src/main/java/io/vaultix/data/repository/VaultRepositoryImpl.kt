@@ -24,6 +24,7 @@ import io.vaultix.database.entity.VaultEntity
 import io.vaultix.datastore.LocalUnlockKeyStore
 import io.vaultix.datastore.SecureCredentialStore
 import io.vaultix.datastore.VaultixPreferences
+import io.vaultix.domain.FingerprintUnlockFailureReason
 import io.vaultix.domain.FingerprintUnlockResult
 import io.vaultix.domain.KdbxAddOutcome
 import io.vaultix.domain.LocalUnlockEnrollOutcome
@@ -734,6 +735,9 @@ class VaultRepositoryImpl @Inject constructor(
     /** 解指纹门锁第一步：备认证 cipher。null = 门锁未启用 / KEK 失效 → 回主密码。 */
     override suspend fun prepareFingerprintUnlock(): Cipher? =
         houseKeyStore.prepareFingerprintUnlock()
+
+    override suspend fun fingerprintUnlockFailureReason(): FingerprintUnlockFailureReason =
+        fingerprintUnlockFailureReason(credentials, localUnlockKeyStore)
 
     /**
      * 解指纹门锁第二步（认证已过）：房钥匙进内存。

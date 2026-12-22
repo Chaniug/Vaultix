@@ -229,6 +229,13 @@ interface VaultRepository {
     suspend fun prepareFingerprintUnlock(): javax.crypto.Cipher?
 
     /**
+     * 指纹门锁「准备失败」的具体原因（2026-12-23 A3）。默认 [FingerprintUnlockFailureReason.None]
+     * 以兼容拿不到原因的假实现 / 旧调用方；生产实现在 `HouseKeyStore` 里同现场判定。
+     */
+    suspend fun fingerprintUnlockFailureReason(): FingerprintUnlockFailureReason =
+        FingerprintUnlockFailureReason.None
+
+    /**
      * 解指纹门锁第二步（认证已过）：解出房钥匙进内存。
      *
      * 这是解锁路径上**唯一**的 Keystore 操作（定稿硬约束 #2）；此后各库走
@@ -772,4 +779,20 @@ interface LocalUnlockPreparedEnrollment : AutoCloseable {
 
     /** 用于结果展示的库名。 */
     val displayName: String
+}
+
+
+/** 指纹门锁准备失败的原因（[VaultRepository.fingerprintUnlockFailureReason]）。 */
+enum class FingerprintUnlockFailureReason {
+    /** 没失败（Cipher 可备好）。 */
+    None,
+
+    /** KEK 被永久失效（指纹 / 锁屏凭据变更）→ 只能重新启用指纹解锁。 */
+    Invalidated,
+
+    /** 门锁信封不在（从未启用 / 已被降级清掉）。 */
+    Missing,
+
+    /** 其它（瞬时异常 / 未就绪），重试即可。 */
+    Unavailable,
 }

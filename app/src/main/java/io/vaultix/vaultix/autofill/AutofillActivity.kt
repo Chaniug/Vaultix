@@ -53,6 +53,7 @@ import io.vaultix.common.TotpGenerator
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.AutoUnlockRepository
 import io.vaultix.domain.RoomUnlockOutcome
+import io.vaultix.domain.FingerprintUnlockFailureReason
 import io.vaultix.domain.VaultRepository
 import io.vaultix.domain.VaultSessionRepository
 import io.vaultix.vaultix.MainActivity
@@ -176,6 +177,13 @@ class AutofillActivity : FragmentActivity() {
     private val showPrompt = mutableStateOf(true)
 
     /**
+     * 回退卡片的**覆盖副标题**（2026-12-23 A3）：指纹门锁 KEK 永久失效时，
+     * 在 IO 线程判定后由 Main 写入一句「失效 + 去设置重新启用」，卡片随之显示原因；
+     * null = 用 Intent 带来的原副标题。
+     */
+    private val subtitleOverride = mutableStateOf<String?>(null)
+
+    /**
      * 已把用户送去主界面解锁，正等他回来。
      *
      * 只有它为 true 时 [onResume] 才会尝试回灌 —— 否则本 Activity 首次启动时的
@@ -229,7 +237,7 @@ class AutofillActivity : FragmentActivity() {
                 if (showPrompt.value) {
                     AutofillPromptScreen(
                         title = title,
-                        subtitle = subtitle,
+                        subtitle = subtitleOverride.value ?: subtitle,
                         onOpenVault = { openVaultAndFinish() },
                         onDismiss = { finish() },
                     )
@@ -474,6 +482,14 @@ class AutofillActivity : FragmentActivity() {
                 is BiometricUnlockOutcome.Fallback ->
                     withContext(Dispatchers.Main) { showPrompt.value = true }
 
+                BiometricUnlockOutcome.FallbackInvalidated ->
+                    withContext(Dispatchers.Main) {
+                        // 卡片 subtitle 已被失效原因替换（见 prepareBiometricUnlock）：
+                        // 用户点「打开 Vaultix 解锁」用主密码进去，再到设置里重新启用指纹解锁。
+                        subtitleOverride.value = getString(R.string.local_unlock_biometric_invalidated)
+                        showPrompt.value = true
+                    }
+
                 // 竞态：别的入口已解锁（含「查看层锁」——密钥仍可读，填充本不需要再认证）
                 // → 直接回灌，不必让用户再验证一次。
                 // ⚠️ CP 流程**没有暂存可回灌**（暂存只由 onFillRequest 写入）：直接收工，
@@ -604,7 +620,17 @@ class AutofillActivity : FragmentActivity() {
         val first = unlockable.firstOrNull() ?: return BiometricUnlockOutcome.Fallback
         // 门锁是全局的（房子化）：cipher 不再按库取，一次认证解门锁、逐库开房间。
         val cipher = runCatching { vaultRepository.prepareFingerprintUnlock() }.getOrNull()
-            ?: return BiometricUnlockOutcome.Fallback
+        if (cipher == null) {
+            // ★ 2026-12-23 A3：指纹门锁 KEK 永久失效（用户增删了指纹 / 改了锁屏凭据）时，
+            //   卡片上直接说清「失效 + 去设置里重新启用」，而不是只亮一句通用的「解锁 Vaultix」，
+            //   让用户知道不是填充坏了、也不用反复点通知。
+            val reason = runCatching { vaultRepository.fingerprintUnlockFailureReason() }
+                .getOrDefault(FingerprintUnlockFailureReason.Unavailable)
+            if (reason == FingerprintUnlockFailureReason.Invalidated) {
+                return BiometricUnlockOutcome.FallbackInvalidated
+            }
+            return BiometricUnlockOutcome.Fallback
+        }
         return BiometricUnlockOutcome.Prompt(
             PendingBiometricUnlock(
                 first = first,
@@ -1078,6 +1104,9 @@ private sealed interface BiometricUnlockOutcome {
 
     /** 无处可认证（未启用快速解锁 / KEK 不可用）→ 亮卡片走主密码。 */
     data object Fallback : BiometricUnlockOutcome
+
+    /** 指纹门锁 KEK 永久失效（A3）：卡片要带上失效原因与出路，而不是通用「解锁 Vaultix」。 */
+    data object FallbackInvalidated : BiometricUnlockOutcome
 }
 
 /** 认证 / 引导卡片（透明遮罩 + 居中卡片，点遮罩即收起）。 */
