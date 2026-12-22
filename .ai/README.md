@@ -10,7 +10,9 @@
   2. **剪影图标没做出来**：Material Filled 的 Notes / CreditCard / Language 本身仍是线条风格 →
      类型卡图标改 `GlassTileGlyph`（Canvas 自绘 7 个实心剪影：钥匙 / 文档 / 银行卡 / 人像 / 终端 `>_` /
      WiFi / 二维码；实心块 + EvenOdd 挖空，24 单位网格）。
-- 本地 detekt + **912 单测** + 静态门禁全绿。真源：[SESSION-2026-12-22-part5.md](./SESSION-2026-12-22-part5.md)
+- 本地 detekt + **912 单测** + 静态门禁全绿。
+- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50990428468` success（两 job 均 success）/ `AI docs consistency` run `50990475096` success。
+- 真源：[SESSION-2026-12-22-part5.md](./SESSION-2026-12-22-part5.md)
 
 ## 📦 上一轮（2026-12-22 · **加号面板玻璃卡排版收紧 + 实心剪影图标；玻璃按钮更细更透** · main `471490fa`）
 
