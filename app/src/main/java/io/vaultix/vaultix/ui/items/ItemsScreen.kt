@@ -2504,6 +2504,8 @@ private fun quickFilterLabelRes(filter: ItemsQuickFilter): Int = when (filter) {
     ItemsQuickFilter.Passkey -> R.string.items_filter_passkey
     ItemsQuickFilter.Ssh -> R.string.items_filter_ssh
     ItemsQuickFilter.Note -> R.string.items_filter_note
+    ItemsQuickFilter.Wifi -> R.string.items_filter_wifi
+    ItemsQuickFilter.Barcode -> R.string.items_filter_barcode
     ItemsQuickFilter.Favorite -> R.string.items_filter_favorite
 }
 

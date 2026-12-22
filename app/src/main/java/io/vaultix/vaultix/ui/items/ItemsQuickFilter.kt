@@ -14,14 +14,17 @@
  *   - 点击大标题 → 展开/收起一排筛选 chip（收起后为列表腾出一行空间）；
  *   - 每个 chip 是一个**独立的谓词**（验证码 / 通行密钥 / SSH / 笔记 …），
  *     与「分组方式」正交：分组决定怎么排，筛选决定显示哪些。
- * 维度按 Vaultix（Bitwarden canonical）模型裁剪 —— Bastion 的 wifi / 条码 / 附件 /
- * 本地专属等维度在 Vaultix 没有对应数据（搬过来只会是永远空的选择）。
+ * 维度按 Vaultix 模型裁剪：Bitwarden canonical 的 5 种类型 + 通行密钥 / 收藏，
+ * 加上 Vaultix 以 `customFields` marker 实现的 WiFi（[WifiEntry]）与条码（[BarcodeEntry]）。
+ * Bastion 的附件 / 本地专属等维度在 Vaultix 没有对应数据，故不搬。
  * ---------------------------------------------------------------------------
  */
 package io.vaultix.vaultix.ui.items
 
+import io.vaultix.model.BarcodeEntry
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
+import io.vaultix.model.WifiEntry
 
 /**
  * 快捷筛选维度。
@@ -46,6 +49,12 @@ enum class ItemsQuickFilter(val storageKey: String) {
     /** 安全笔记。 */
     Note("note"),
 
+    /** WiFi 网络（Login + [WifiEntry.MARKER]）。 */
+    Wifi("wifi"),
+
+    /** 条码 / 二维码（SecureNote + [BarcodeEntry.MARKER]）。 */
+    Barcode("barcode"),
+
     /** 收藏。 */
     Favorite("favorite"),
     ;
@@ -64,6 +73,9 @@ enum class ItemsQuickFilter(val storageKey: String) {
  * - [ItemsQuickFilter.Passkey] 用 `fido2Credentials` 非空 —— 与 `PasskeysScreen` 一致；
  *   注意它**只对登录条目有意义**（通行密钥永远挂在登录条目上），但服务端数据可能不干净，
  *   因此这里不额外限定类型，只按「有没有凭证」判。
+ * - [ItemsQuickFilter.Wifi] / [ItemsQuickFilter.Barcode] 用 marker 字段判定 ——
+ *   与 `ItemFormDialog` / `ItemDetailScreen` 一致（见 [WifiEntry.isWifi]、[BarcodeEntry.isBarcode]）；
+ *   WiFi 条目本身是 Login、条码条目本身是 SecureNote，不能按 `type` 筛。
  */
 fun List<VaultItem>.applyQuickFilter(filter: ItemsQuickFilter): List<VaultItem> = when (filter) {
     ItemsQuickFilter.All -> this
@@ -71,6 +83,8 @@ fun List<VaultItem>.applyQuickFilter(filter: ItemsQuickFilter): List<VaultItem> 
     ItemsQuickFilter.Passkey -> filter { it.fido2Credentials.isNotEmpty() }
     ItemsQuickFilter.Ssh -> filter { it.type == VaultItemType.SshKey }
     ItemsQuickFilter.Note -> filter { it.type == VaultItemType.SecureNote }
+    ItemsQuickFilter.Wifi -> filter { WifiEntry.isWifi(it) }
+    ItemsQuickFilter.Barcode -> filter { BarcodeEntry.isBarcode(it) }
     ItemsQuickFilter.Favorite -> filter { it.favorite }
 }
 

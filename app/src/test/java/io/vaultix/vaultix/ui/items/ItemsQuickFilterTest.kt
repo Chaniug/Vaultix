@@ -1,9 +1,14 @@
 package io.vaultix.vaultix.ui.items
 
 import com.google.common.truth.Truth.assertThat
+import io.vaultix.model.BarcodeEntry
+import io.vaultix.model.VaultBarcodeMeta
+import io.vaultix.model.VaultCustomField
 import io.vaultix.model.VaultFido2Credential
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
+import io.vaultix.model.VaultWifiMeta
+import io.vaultix.model.WifiEntry
 import org.junit.Test
 
 /**
@@ -54,6 +59,48 @@ class ItemsQuickFilterTest {
     fun typeFiltersMatchTheirOwnType() {
         assertThat(all.applyQuickFilter(ItemsQuickFilter.Ssh).map { it.id }).containsExactly("4")
         assertThat(all.applyQuickFilter(ItemsQuickFilter.Note).map { it.id }).containsExactly("5")
+    }
+
+    @Test
+    fun wifiFilterMatchesMarkerEvenWhenMetaIsDamaged() {
+        // WiFi 是 Login + marker，不能按 type 筛；marker 存在即判定（与详情页口径一致）
+        val wifi = login.copy(
+            id = "7",
+            title = "家里 WiFi",
+            customFields = WifiEntry.withMeta(emptyList(), VaultWifiMeta(auth = "WPA")),
+        )
+        val damaged = login.copy(
+            id = "8",
+            title = "标记损坏的 WiFi",
+            customFields = listOf(VaultCustomField(name = WifiEntry.MARKER, value = "not-json")),
+        )
+        val barcode = note.copy(
+            id = "9",
+            title = "会员码",
+            customFields = BarcodeEntry.withMeta(emptyList(), VaultBarcodeMeta()),
+        )
+        val items = all + wifi + damaged + barcode
+
+        assertThat(items.applyQuickFilter(ItemsQuickFilter.Wifi).map { it.id })
+            .containsExactly("7", "8")
+    }
+
+    @Test
+    fun barcodeFilterMatchesMarkerOnly() {
+        val wifi = login.copy(
+            id = "7",
+            title = "家里 WiFi",
+            customFields = WifiEntry.withMeta(emptyList(), VaultWifiMeta()),
+        )
+        val barcode = note.copy(
+            id = "9",
+            title = "会员码",
+            customFields = BarcodeEntry.withMeta(emptyList(), VaultBarcodeMeta()),
+        )
+        val items = all + wifi + barcode
+
+        assertThat(items.applyQuickFilter(ItemsQuickFilter.Barcode).map { it.id })
+            .containsExactly("9")
     }
 
     @Test
