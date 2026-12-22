@@ -2,18 +2,30 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-22 · **快捷筛选补齐 WiFi / 条码** · main `f4a24766`）
+## 🔄 最新状态（2026-12-22 · **加号面板分层重组 + 身份表单高频优先 + 按钮液态玻璃化** · main 待回填）
+
+- 用户拍板三项 UI 改造并全数落地：
+  1. **「+」面板方案 C 分层重组**：主卡直达不变；其他类型改 3 列紧凑图标行（4 真实 + WiFi + 条码 = 6 枚，
+     玻璃档保留彩色玻璃 + 每类专属色相）；生成器独立「工具」区。`onPickType` 扩成 `FormTypeChoice` 贯穿 4 层，
+     `blankItemFor` 预置 WiFi/条码 marker。
+  2. **身份表单方案 B**：18 字段默认只铺 6 个高频项，其余 12 项收进「更多身份字段（已填 N 项）」折叠区；
+     字段索引/顺序/写路径不动。
+  3. **按钮液态玻璃化**：新建 `GlassIconButton` / `GlassFab`（`source=null` 装饰性玻璃、档位读
+     `LocalLiquidGlassEnabled`、关闭回退裸按钮）；密码页搜索/显示选项/⋮ 与验证码/卡包/通行密钥三页顶栏 + FAB 全接线。
+- 本地 detekt + 907 单测 + 静态门禁全绿。基线 GitHub `main` `4c36671a`（v0.14.1）；只推 `main`，未推 `rele`。
+- CI：待提交后回填（GitHub API `conclusion` 实证）。
+- 真源：[SESSION-2026-12-22-part2.md](./SESSION-2026-12-22-part2.md)
+
+## 📦 上一轮（2026-12-22 · **快捷筛选补齐 WiFi / 条码** · main `f4a24766`）
 
 - 用户反馈「密码界面筛选小横条里面，没有 wifi 类型的筛选条目」：`ItemsQuickFilter` 的旧注释
   仍假设 Vaultix 没有 WiFi / 条码数据，而 `WifiEntry` / `BarcodeEntry`（`customFields` marker）已在
   表单、详情页、类型配色全面接线 —— 筛选维度漏接。新增 `Wifi("wifi")` / `Barcode("barcode")`、
   谓词复用 `WifiEntry.isWifi` / `BarcodeEntry.isBarcode`（不能按 `type` 筛）、chip 文案与 2 条单测。
-- 基线：按用户要求丢弃本地未提交的老旧改动（versionCode 通道编码 / Baseline Profile），
-  以 GitHub `main` `f1036e81`（v0.14.1）为准；只推 `main`，未推 `rele`。
 - ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50933094547` success / `AI docs consistency` run `50933480431` success。
 - 真源：[SESSION-2026-12-22.md](./SESSION-2026-12-22.md)
 
-## 📦 上一轮（2026-12-21 晚 · **液态玻璃扩展 + 底栏玻璃珠 + 通知/刷新/提示条改版** · ✅ 已发 v0.14.1 · main `eaeab0a2`）
+## 📦 再上一轮（2026-12-21 晚 · **液态玻璃扩展 + 底栏玻璃珠 + 通知/刷新/提示条改版** · ✅ 已发 v0.14.1 · main `eaeab0a2`）
 
 - **液态玻璃**（方案 A 配方：模糊 5dp / 折射 14dp / 色散 2.8dp / 饱和 1.50）+ 全项目扩展：
   「+」面板（同窗玻璃浮层 + 玻璃卡片）、多选操作条、⋮ 菜单、底栏加号（**D′ 内嵌 52dp 玻璃珠**，复用
