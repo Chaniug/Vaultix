@@ -2,7 +2,18 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-22 · **顶栏玻璃按钮 36dp 盘面 + drawCircle 抗锯齿描边；类型卡左对齐横排 + 图标盘 + 副标题** · main `7138a08c`）
+## 🔄 最新状态（2026-12-22 · **顶栏玻璃按钮去双线高光改顶部柔光；类型卡回居中堆叠修文案截断** · main `4a6cf6c2`）
+
+- 用户 17:37 真机截图报两个问题，已修：
+  1. **顶栏 3 个按钮外观瑕疵**：part6 在 0.8dp 描边内侧再画 0.8dp `drawArc` 白弧（错位叠成双线：
+     上半圈粗亮、下半圈细暗）；删掉弧，改盘内**顶部竖向柔光渐变**（浅 30% / 深 20%，72% 高度淡出）
+     + 最上层 0.8dp `drawCircle` 均匀描边；规则测试改查 `Brush.verticalGradient(` 且禁 `drawArc(`。
+  2. **彩色玻璃文案截断**：part6 左对齐横排 + 副标题在 3 列窄卡里只给文字留 ~36dp → 全成
+     「安全…」「隐私文…」；回到**居中堆叠**（32dp 淡白图标盘 + 22dp 实心剪影 + 13sp 单行短标签，
+     卡高 84dp），删 `tileSubLabelRes` / `glassTileSubLabelStyle` / 7 条 `dock_add_sub_*`。
+- 本地 detekt + **913 单测** + 静态门禁全绿。真源：[SESSION-2026-12-22-part7.md](./SESSION-2026-12-22-part7.md)
+
+## 📦 上一轮（2026-12-22 · **顶栏玻璃按钮 36dp 盘面 + drawCircle 抗锯齿描边；类型卡左对齐横排 + 图标盘 + 副标题** · main `7138a08c`）
 
 - 用户 17:07 真机反馈「彩色玻璃上的图标和文案还有其他的方案吗」+「顶部 3 个按钮的液态玻璃显得大了」，
   对照 Apple HIG（26+）/liquidglassdesign/Bitwarden 重做：
@@ -12,7 +23,10 @@
   2. **类型卡新方案（A）**：上下居中堆叠 → **左对齐横排**：32dp 白色 45% 图标盘 + 22dp 实心剪影 +
      13sp 标题 + 11sp onSurfaceVariant 副标题（新增 7 条 `dock_add_sub_*` 文案）；卡高 88dp。
 - 规则测试同步（drawCircle/drawArc、禁 border/shadow、36dp 盘与 22/24dp 图标）。本地 detekt +
-  **912 单测** + 静态门禁全绿。真源：[SESSION-2026-12-22-part6.md](./SESSION-2026-12-22-part6.md)
+  **912 单测** + 静态门禁全绿。
+- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `51020059296` success（两 job 均 success）/
+  `AI docs consistency` run `51020144879` success。
+- 真源：[SESSION-2026-12-22-part6.md](./SESSION-2026-12-22-part6.md)
 
 ## 📦 上一轮（2026-12-22 · **修顶栏按钮八边形阴影 + 类型卡图标改自绘实心剪影** · main `b976b9e1`）
 
