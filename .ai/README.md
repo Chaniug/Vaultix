@@ -2,7 +2,19 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-22 · **修顶栏按钮八边形阴影 + 类型卡图标改自绘实心剪影** · main `b976b9e1`）
+## 🔄 最新状态（2026-12-22 · **顶栏玻璃按钮 36dp 盘面 + drawCircle 抗锯齿描边；类型卡左对齐横排 + 图标盘 + 副标题** · main `7138a08c`）
+
+- 用户 17:07 真机反馈「彩色玻璃上的图标和文案还有其他的方案吗」+「顶部 3 个按钮的液态玻璃显得大了」，
+  对照 Apple HIG（26+）/liquidglassdesign/Bitwarden 重做：
+  1. **顶栏玻璃按钮**：玻璃盘 48 → **36dp**（触控盒仍 48dp，四周透明空气）；图标 24 → 22dp；
+     不再走 `LiquidGlassLayer`，改 `drawBehind` 直绘「0.24/0.26 淡填充 + 0.8dp `drawCircle` 描边 +
+     顶部 120° 白色 rim 弧」；**删掉 `Modifier.border`（八边形根因）**；FAB 保持 56dp。
+  2. **类型卡新方案（A）**：上下居中堆叠 → **左对齐横排**：32dp 白色 45% 图标盘 + 22dp 实心剪影 +
+     13sp 标题 + 11sp onSurfaceVariant 副标题（新增 7 条 `dock_add_sub_*` 文案）；卡高 88dp。
+- 规则测试同步（drawCircle/drawArc、禁 border/shadow、36dp 盘与 22/24dp 图标）。本地 detekt +
+  **912 单测** + 静态门禁全绿。真源：[SESSION-2026-12-22-part6.md](./SESSION-2026-12-22-part6.md)
+
+## 📦 上一轮（2026-12-22 · **修顶栏按钮八边形阴影 + 类型卡图标改自绘实心剪影** · main `b976b9e1`）
 
 - 用户 14:21 真机截图报两个问题，已修：
   1. **顶栏 3 个按钮变八边形**：part4 加的 `Modifier.shadow` 在 Android 上对圆形 Outline 用多边形近似
