@@ -589,19 +589,21 @@ private fun AddTypeTile(
 ) {
     val label = stringResource(tileLabelRes(choice))
     if (glass) {
-        // 2026-12-22 第六轮（用户「彩色玻璃上的图标和文案之类的样式还有其他的方案吗」）：
-        // 从「上下居中堆叠」改成**左对齐横排**（图标盘在左，标题 + 类别小字在右）——
-        // 卡片宽 ≈ 100dp 时，左侧 32dp 图标盘 + 右侧两行更接近 iOS 26 控制中心卡片 / 液态
-        // 小组件的密度，图标与文字同基线而不是像贴纸一样居中堆叠。
+        // 2026-12-22 第七轮（用户 17:37 截图「彩色玻璃的文案不对，显示有问题」）：
+        // 第六轮的「左对齐横排 + 两行副标题」在 3 列窄卡（宽 ≈ 100dp）里，图标盘 + 间距
+        // 吃掉 48dp，留给文字只剩 ~36dp，标题和副标题全被截成「安全…」「隐私文…」。
+        // 回到**居中堆叠**：32dp 淡白圆图标盘 + 实心剪影在上，13sp Medium 单行短标签在下；
+        // 宽度只剩 84dp，「安全笔记 / 身份信息 / SSH 密钥 / WiFi 网络」都能整行放下。
         GlassCard(
             tint = glassTintFor(choice),
             onClick = onPick,
-            modifier = modifier.heightIn(min = GLASS_TILE_MIN_HEIGHT_ROW),
+            modifier = modifier.heightIn(min = GLASS_TILE_MIN_HEIGHT),
             contentPadding = Spacing.sm,
         ) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 // 图标盘：淡白圆底（落进粉彩里才立得起来）+ 实心剪影。
                 Box(
@@ -613,24 +615,14 @@ private fun AddTypeTile(
                 ) {
                     GlassTileGlyph(choice = choice, modifier = Modifier.size(GLASS_TILE_ICON))
                 }
-                Spacer(Modifier.width(Spacing.sm))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = glassTileLabelStyle(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = stringResource(tileSubLabelRes(choice)),
-                        style = glassTileSubLabelStyle(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = label,
+                    style = glassTileLabelStyle(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         return
@@ -879,34 +871,13 @@ internal fun tileLabelRes(choice: FormTypeChoice): Int = when (choice) {
     else -> choice.labelRes()
 }
 
-/**
- * 类型卡的**第二行小字**（2026-12-22 第六轮「左对齐横排」方案的副标题）：
- * 每个类型给一句 2~4 字的用途提示，让「登录 / 安全笔记 / 银行卡 / 身份信息 / SSH 密钥 /
- * WiFi 网络 / 二维码」在一屏里不只是 7 个名词，而是「这是什么、用来干嘛」。
- * 文案短、不写"新建/创建"（点击本身就是新建）。
- */
-internal fun tileSubLabelRes(choice: FormTypeChoice): Int = when (choice) {
-    is FormTypeChoice.Real -> when (choice.type) {
-        VaultItemType.Login -> R.string.dock_add_sub_login
-        VaultItemType.SecureNote -> R.string.dock_add_sub_note
-        VaultItemType.Card -> R.string.dock_add_sub_card
-        VaultItemType.Identity -> R.string.dock_add_sub_identity
-        VaultItemType.SshKey -> R.string.dock_add_sub_ssh
-    }
-    FormTypeChoice.Wifi -> R.string.dock_add_sub_wifi
-    FormTypeChoice.Barcode -> R.string.dock_add_sub_barcode
-}
-
 private val TYPE_TILE_MIN_HEIGHT = 76.dp
 private val TYPE_TILE_ICON = 28.dp
 
-/** 第六轮左对齐横排：32dp 图标盘（白 45% 圆底）+ 22dp 剪影 + 卡高 88dp（两行字）。 */
+/** 第七轮居中堆叠：32dp 淡白图标盘 + 22dp 实心剪影 + 13sp 标题（卡高沿用 84dp）。 */
 private val GLASS_TILE_ICON_PLATE = 32.dp
 private val GLASS_TILE_ICON = 22.dp
 private val GLASS_TILE_ICON_PLATE_BG = Color.White.copy(alpha = 0.45f)
-
-/** 第六轮左对齐横排：卡高 84 → 88dp（图标盘 32 + 上下 12×2 = 56，两行字 18+16=34）。 */
-private val GLASS_TILE_MIN_HEIGHT_ROW = 88.dp
 
 /**
  * 玻璃档生成器剪影的墨色：跟随主题前景（`onSurface`），不再用卡片色相染色 ——
@@ -930,15 +901,6 @@ private fun glassTileLabelStyle(): TextStyle =
         fontWeight = FontWeight.Medium,
         fontSize = GLASS_TILE_LABEL_SIZE,
         letterSpacing = GLASS_TILE_LABEL_SPACING,
-    )
-
-/** 玻璃卡片第二行小字：11sp、onSurfaceVariant 的灰，只做说明不做主角。 */
-@Composable
-private fun glassTileSubLabelStyle(): TextStyle =
-    MaterialTheme.typography.labelSmall.copy(
-        fontSize = GLASS_TILE_SUB_LABEL_SIZE,
-        letterSpacing = GLASS_TILE_LABEL_SPACING,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
 /**
@@ -1109,12 +1071,11 @@ private val GLASS_TILE_STROKE = 1.dp
 
 /**
  * 玻璃卡片版式（第四轮 2026-12-22：用户「文案大小和排版需要优化」→ 整体收小一档、收紧间距）：
- * 类型卡 84dp（≈ 3 列正方形）、标签 13sp Medium 单行；主卡标题 17sp；生成器 72dp / 14sp；
- * 分区标题 12sp（比标签小一档，靠颜色再拉一层）。
+ * 类型卡 84dp（≈ 3 列正方形）、居中堆叠 + 13sp Medium 单行短标签；主卡标题 17sp；
+ * 生成器 72dp / 14sp；分区标题 12sp（比标签小一档，靠颜色再拉一层）。
  */
 private val GLASS_TILE_MIN_HEIGHT = 84.dp
 private val GLASS_TILE_LABEL_SIZE = 13.sp
-private val GLASS_TILE_SUB_LABEL_SIZE = 11.sp
 private val GLASS_TILE_LABEL_SPACING = 0.sp
 private val GLASS_SECTION_CAPTION_SIZE = 12.sp
 private val GLASS_HERO_TITLE_SIZE = 17.sp

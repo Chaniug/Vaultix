@@ -98,4 +98,23 @@ class AddActionSheetGlassToneTest {
             .that(src.contains("Icons.Filled.CreditCard") || src.contains("Icons.Filled.Language"))
             .isFalse()
     }
+
+    @Test
+    fun `玻璃类型卡不再用两行副标题避免窄卡截断`() {
+        // 2026-12-22 第七轮（用户 17:37 截图「彩色玻璃的文案不对，显示有问题」）：
+        // 第六轮左对齐横排 + 副标题在 3 列窄卡（≈100dp）里只给文字留 ~36dp，
+        // 全被截成「安全…」「隐私文…」。回到居中堆叠 + 单行短标签，不得回退到副标题。
+        val mainRoot = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
+        val src = File(mainRoot, "java/io/vaultix/vaultix/ui/shell/AddActionSheet.kt").readText()
+        assertWithMessage("不得残留副标题映射 tileSubLabelRes")
+            .that(src.contains("tileSubLabelRes"))
+            .isFalse()
+        assertWithMessage("玻璃类型卡应居中堆叠（Alignment.CenterHorizontally）")
+            .that(src.contains("Alignment.CenterHorizontally"))
+            .isTrue()
+        val strings = File(mainRoot, "res/values/strings.xml").readText()
+        assertWithMessage("副标题字符串应按需清理（dock_add_sub_ 已废弃）")
+            .that(strings.contains("dock_add_sub_"))
+            .isFalse()
+    }
 }

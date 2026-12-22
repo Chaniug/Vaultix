@@ -37,7 +37,10 @@ class GlassIconButtonRulesTest {
         val s = stripComments(src("glass/GlassIconButton.kt"))
         assertTrue("玻璃盘必须 drawBehind 直绘", s.contains(".drawBehind"))
         assertTrue("轮廓线必须 drawCircle（抗锯齿圆，border 会变八边形）", s.contains("drawCircle("))
-        assertTrue("必须画 rim 高光弧", s.contains("drawArc("))
+        // 第七轮（用户 17:37 截图「顶部 3 个按钮的外观还有瑕疵」）：第六轮在描边内侧再画
+        // 一条 drawArc 白弧，和描边错位叠成双线/粗亮半圈；改用顶部柔光渐变（GlassCard 同款）。
+        assertTrue("必须画顶部柔光渐变", s.contains("Brush.verticalGradient("))
+        assertTrue("不得再画第二条描边弧（drawArc 会与描边错位成双线）", !s.contains("drawArc("))
         assertTrue(
             "⚠️ 不要再 Modifier.border：它在真机上呈八边形（用户两次截图）",
             !s.contains(".border("),
@@ -103,10 +106,17 @@ class GlassIconButtonRulesTest {
             "不要用 Modifier.border：真机上它的圆形描边同样是八边形（第六轮改 drawCircle）",
             !s.contains(".border("),
         )
-        // 高光弧必须收在顶部（120°），不能是一条整圈白线（会变成廉价塑料圈）。
-        val rimSweep = Regex("""GLASS_BUTTON_RIM_SWEEP\s*=\s*([0-9.]+)f""")
+        // 顶部柔光必须淡出到透明（不能整块白雾铺满圆盘，会变成廉价塑料扣子）；
+        // rim alpha 也不应超过 0.35（浅色 / 深色都要克制）。
+        val extent = Regex("""GLASS_BUTTON_SHEEN_EXTENT\s*=\s*([0-9.]+)f""")
             .find(s)?.groupValues?.get(1)?.toFloat()
-        assertTrue("rim 高光只画上半圈（120°）", rimSweep != null && rimSweep <= 180f)
+        assertTrue("顶部柔光应在盘面内淡出（extent ∈ (0,1]）", extent != null && extent > 0f && extent <= 1f)
+        val rimLight = Regex("""GLASS_BUTTON_RIM_LIGHT\s*=\s*([0-9.]+)f""")
+            .find(s)?.groupValues?.get(1)?.toFloat()
+        val rimDark = Regex("""GLASS_BUTTON_RIM_DARK\s*=\s*([0-9.]+)f""")
+            .find(s)?.groupValues?.get(1)?.toFloat()
+        assertTrue("顶部柔光浅色应 ≤ 0.35", rimLight != null && rimLight <= 0.35f)
+        assertTrue("顶部柔光深色应 ≤ 0.35", rimDark != null && rimDark <= 0.35f)
     }
 
     @Test

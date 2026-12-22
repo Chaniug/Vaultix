@@ -1968,11 +1968,4 @@
     <string name="dock_add_generate_password">生成密码</string>
     <string name="dock_add_wifi">WiFi 网络</string>
     <string name="dock_add_barcode">二维码</string>
-    <string name="dock_add_sub_login">网站与密码</string>
-    <string name="dock_add_sub_note">隐私文字</string>
-    <string name="dock_add_sub_card">卡号与磁条</string>
-    <string name="dock_add_sub_identity">个人资料</string>
-    <string name="dock_add_sub_ssh">私钥连接</string>
-    <string name="dock_add_sub_wifi">家庭与企业</string>
-    <string name="dock_add_sub_barcode">扫码与出示</string>
 </resources>

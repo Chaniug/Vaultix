@@ -22,11 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -167,7 +165,7 @@ private fun GlassButtonShell(
  *    「顶部的 3 个按钮不对」「一看就是八边形」）。轮廓改用 `drawBehind` 里 `drawCircle`
  *    （Skia 抗锯齿圆，保证平滑）。
  * ⚠️ 也不要 `Modifier.shadow`：Android elevation 阴影对圆形 Outline 同样多边形近似（八边形）。
- * ⇒ 2026-12-22 第六轮统一收进这里：玻璃盘**直接 drawBehind**（淡填充 + 描边 + rim），
+ * ⇒ 2026-12-22 第六轮统一收进这里：玻璃盘**直接 drawBehind**（淡填充 + 顶部柔光 + 均匀描边），
  *    不再经过 `LiquidGlassLayer`（它即使 `source = null` 也会按 DockMaterial.Liquid 画库的
  *    sheen/内阴影/rim 四层，小圆盘里全叠满反而显脏、也让「透」被吃掉）。
  */
@@ -185,27 +183,24 @@ private fun GlassButtonDisc(
             .drawBehind {
                 // 1) 淡填充（浅 0.24 / 深 0.26）：几乎透出底色，只留一层薄雾。
                 drawCircle(color = fill)
-                // 2) 0.8dp 细轮廓线：抗锯齿圆，比 border 的平滑度可靠。
                 val strokePx = GLASS_BUTTON_EDGE_WIDTH.toPx()
+                // 2) 顶部柔光：白色竖向渐变，自盘顶淡到 72% 高度处透明（2026-12-22 第七轮，
+                //    用户 17:37 截图「顶部 3 个按钮的外观还有瑕疵」：上一轮在描边内侧再画一条
+                //    0.8dp 白弧，弧与描边错位半像素 → 圆环上半截粗亮、下半截细暗，像双线/破圈）。
+                //    改用像玻璃卡同款「顶部柔光」：只有一层均匀描边 + 盘内上亮下暗的渐变。
+                drawCircle(
+                    brush = Brush.verticalGradient(
+                        0f to rim,
+                        1f to Color.Transparent,
+                        startY = 0f,
+                        endY = size.height * GLASS_BUTTON_SHEEN_EXTENT,
+                    ),
+                )
+                // 3) 0.8dp 均匀描边放在最上层：缺了它、整圆在暗底上就只剩一团雾。
                 drawCircle(
                     color = edge,
                     radius = (size.minDimension - strokePx) / 2f,
                     style = Stroke(width = strokePx),
-                )
-                // 3) 上沿高光（rim）：极细一道白弧压在内圈顶部，让圆读作"玻璃"而非"半透明圆"。
-                val rimInset = strokePx * GLASS_BUTTON_RIM_INSET_MULT
-                val rimSize = Size(
-                    width = size.width - strokePx * GLASS_BUTTON_RIM_SIZE_MULT,
-                    height = size.height - strokePx * GLASS_BUTTON_RIM_SIZE_MULT,
-                )
-                drawArc(
-                    color = rim,
-                    startAngle = GLASS_BUTTON_RIM_START,
-                    sweepAngle = GLASS_BUTTON_RIM_SWEEP,
-                    useCenter = false,
-                    topLeft = Offset(rimInset, rimInset),
-                    size = rimSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
                 )
             },
         contentAlignment = Alignment.Center,
@@ -284,7 +279,7 @@ private fun glassButtonEdge(): Color {
     }
 }
 
-/** 玻璃珠上沿 rim 高光（白 / 深色也白）：60% 浅色 / 48% 深色，压在盘面内圈顶部的细白弧。 */
+/** 玻璃盘顶部柔光（白 / 深色也白）：浅 30% / 深 20%，从盘顶向下淡出的竖向渐变。 */
 @Composable
 private fun glassButtonRim(): Color {
     val dark = isDarkSurface(MaterialTheme.colorScheme.surface)
@@ -308,16 +303,11 @@ private val FAB_SIZE = 56.dp
 private val FAB_ICON_SIZE = 24.dp
 private const val GLASS_BUTTON_FILL_LIGHT = 0.24f
 private const val GLASS_BUTTON_FILL_DARK = 0.26f
-private const val GLASS_BUTTON_RIM_LIGHT = 0.60f
-private const val GLASS_BUTTON_RIM_DARK = 0.48f
+private const val GLASS_BUTTON_RIM_LIGHT = 0.30f
+private const val GLASS_BUTTON_RIM_DARK = 0.20f
 private val GLASS_BUTTON_EDGE_WIDTH = 0.8.dp
 private const val GLASS_BUTTON_EDGE_LIGHT = 0.10f
 private const val GLASS_BUTTON_EDGE_DARK = 0.16f
 
-/** rim 高光弧的角度：210° 起扫 120°（覆盖左上 → 正上 → 右上，下半圈不画）。 */
-private const val GLASS_BUTTON_RIM_START = 210f
-private const val GLASS_BUTTON_RIM_SWEEP = 120f
-
-/** rim 弧的几何：内缩 1.5×线宽、直径收 3×线宽（都是 strokePx 的倍数，不是魔法数字）。 */
-private const val GLASS_BUTTON_RIM_INSET_MULT = 1.5f
-private const val GLASS_BUTTON_RIM_SIZE_MULT = 3f
+/** 顶部柔光竖向渐变的范围：从盘顶到 72% 高度处淡到透明（`size.height × 该系数`）。 */
+private const val GLASS_BUTTON_SHEEN_EXTENT = 0.72f
