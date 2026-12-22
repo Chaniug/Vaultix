@@ -339,6 +339,9 @@ private fun DetailBodyContent(
     serverOrigin: String?,
     showPassword: Boolean,
     onTogglePassword: () -> Unit,
+    /** 备注此刻是否可见（A5）；null 显式传下去 —— 由外层按偏好 + 临时显示算出。 */
+    notesVisible: Boolean,
+    onToggleNotesVisible: () -> Unit,
     scrollState: ScrollState,
     actions: DetailActions,
 ) {
@@ -388,6 +391,8 @@ private fun DetailBodyContent(
                 serverOrigin = serverOrigin,
                 showPassword = showPassword,
                 onTogglePassword = onTogglePassword,
+                notesVisible = notesVisible,
+                onToggleNotesVisible = onToggleNotesVisible,
                 scrollState = scrollState,
                 actions = actions,
             )
@@ -432,6 +437,8 @@ private fun DetailSections(
     serverOrigin: String?,
     showPassword: Boolean,
     onTogglePassword: () -> Unit,
+    notesVisible: Boolean,
+    onToggleNotesVisible: () -> Unit,
     scrollState: ScrollState,
     actions: DetailActions,
 ) {
@@ -516,7 +523,11 @@ private fun DetailSections(
         }
         if (item.notes.isNotBlank()) {
             Spacer(Modifier.height(Spacing.md))
-            NotesSection(notes = item.notes)
+            NotesSection(
+                notes = item.notes,
+                visible = notesVisible,
+                onToggleVisible = onToggleNotesVisible,
+            )
         }
         // 历史与附件放在备注之后、时间之前：都是"这条目还带了什么"的延伸信息，
         // 但比创建/修改时间更值得被看到（时间放最后的理由见下方 2026-09-30 注释）。
@@ -657,6 +668,11 @@ fun ItemDetailScreen(
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var editOpen by rememberSaveable { mutableStateOf(false) }
     var deleteConfirmOpen by rememberSaveable { mutableStateOf(false) }
+    // A5（2026-12-23）：备注的"本次临时显示"。`null` = 跟随偏好（遮罩偏好开则遮住），
+    // 用户点过眼睛后变成显式的 true/false —— 只影响这一次打开，离开详情页即复位。
+    var notesRevealed by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val notesVisible = notesRevealed ?: !state.maskNotes
+    val toggleNotesVisible = { notesRevealed = !notesVisible }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -733,6 +749,8 @@ fun ItemDetailScreen(
                 serverOrigin = state.serverOrigin,
                 showPassword = showPassword,
                 onTogglePassword = { showPassword = !showPassword },
+                notesVisible = notesVisible,
+                onToggleNotesVisible = toggleNotesVisible,
                 scrollState = scrollState,
                 actions = actions,
             )
@@ -1207,12 +1225,39 @@ private val TIMESTAMP_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.getDefault())
 
 @Composable
-private fun NotesSection(notes: String) {
+private fun NotesSection(
+    notes: String,
+    /**
+     * 备注此刻是否可见（A5，2026-12-23）。
+     *
+     * 默认取「偏好开的遮罩」；点右侧眼睛 = 本次临时显示（不写偏好）。
+     * 遮罩用与密码同款的圆点串（[passwordMask]）—— 长度不随正文变化，
+     * 避免"圆点越多 = 备注越长"这种侧信道（与密码遮罩同一条纪律）。
+     */
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+) {
     Column {
-        SectionTitle(text = stringResource(R.string.section_notes), icon = Icons.AutoMirrored.Filled.Notes)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            SectionTitle(text = stringResource(R.string.section_notes), icon = Icons.AutoMirrored.Filled.Notes)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    imageVector = if (visible) {
+                        Icons.Filled.VisibilityOff
+                    } else {
+                        Icons.Filled.Visibility
+                    },
+                    contentDescription = stringResource(R.string.detail_notes_toggle),
+                )
+            }
+        }
         DetailCard {
             Text(
-                text = notes,
+                text = if (visible) notes else passwordMask(),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(Spacing.lg),
             )

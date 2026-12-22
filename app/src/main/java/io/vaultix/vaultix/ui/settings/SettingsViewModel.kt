@@ -267,6 +267,19 @@ class SettingsViewModel @Inject constructor(
             initialValue = VaultixPreferencesDefaults.TRASH_AUTO_DELETE_DAYS,
         )
 
+    /**
+     * 详情页**备注**默认是否遮罩（A5，2026-12-23）。
+     *
+     * ⚠️ 与同类开关一致用 `Boolean?`、初值 `null`（偏好未读出时不替用户猜状态，
+     *    见本类上方「布尔型设置项」契约与 `SettingsSwitch` 的 KDoc）。
+     */
+    val maskNotes: StateFlow<Boolean?> = preferences.maskNotes
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
     /** 自动填充保存提示（登录成功后询问保存 / 更新凭据，默认开）。 */
     val autofillSavePrompt: StateFlow<Boolean?> = preferences.autofillSavePrompt
         .stateIn(
@@ -410,6 +423,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setItemsShowIcon(enabled: Boolean) {
         viewModelScope.launch { preferences.setItemsShowIcon(enabled) }
+    }
+
+    /** 详情页备注默认是否遮罩（见 [maskNotes]；入参不取反）。 */
+    fun setMaskNotes(enabled: Boolean) {
+        viewModelScope.launch { preferences.setMaskNotes(enabled) }
     }
 
     /**

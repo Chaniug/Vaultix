@@ -484,6 +484,12 @@
     <string name="accent_palette_dynamic_note">动态取色开启时由壁纸决定颜色，主题色设置暂时不生效</string>
     <string name="setting_oled_pure_black">纯黑背景</string>
     <string name="setting_oled_pure_black_desc">深色模式使用纯黑背景（省电 / 减少烙印）</string>
+    <!-- A5（2026-12-23）：详情页「备注」默认遮罩（Keepass2Android #3383 借鉴）。
+         备注常被用来放恢复码 / 安全问题，不该一打开详情就铺在屏幕上。 -->
+    <string name="setting_mask_notes">备注默认遮罩</string>
+    <string name="setting_mask_notes_desc">条目详情里的「备注」默认用圆点遮住，点一下即可临时查看</string>
+    <string name="setting_mask_notes_off">已关闭：备注在详情页直接显示</string>
+    <string name="detail_notes_toggle">显示或隐藏备注</string>
     <string name="setting_liquid_glass">液态玻璃</string>
     <string name="setting_liquid_glass_desc">已开启：底栏、面板与菜单统一使用液态玻璃材质</string>
     <string name="setting_liquid_glass_off">已关闭：底栏回落为磨砂，面板与菜单恢复实色样式</string>

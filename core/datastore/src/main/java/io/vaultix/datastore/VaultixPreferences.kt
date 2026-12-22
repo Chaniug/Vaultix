@@ -195,6 +195,14 @@ class VaultixPreferences @Inject constructor(
         val ITEMS_FILTER_JUMP_TO_TOP = booleanPreferencesKey("items_filter_jump_to_top")
 
         /**
+         * 条目详情页的**备注**默认遮罩（2026-12-23，A5：Keepass2Android #3383 借鉴）。
+         *
+         * 备注常被用来放恢复码 / 安全问题 / 额外密钥，默认不直接铺在详情页上；
+         * 点一下备注卡上的眼睛即可临时查看（只影响这一次展示，不改偏好）。
+         */
+        val MASK_NOTES = booleanPreferencesKey("mask_notes")
+
+        /**
          * 检查更新时，是否把「前往下载」的地址换成**国内加速镜像**（2026-09-28 用户要求）。
          *
          * 默认 `false`（= 用 GitHub 原始地址）：镜像服务由第三方提供，可用性不保证；
@@ -435,6 +443,16 @@ class VaultixPreferences @Inject constructor(
      */
     val itemsFilterJumpToTop: Flow<Boolean> =
         safeData.map { it[ITEMS_FILTER_JUMP_TO_TOP] ?: false }
+
+    /**
+     * 详情页备注默认是否遮罩（A5，2026-12-23；默认 `true` = 遮罩）。
+     *
+     * ⚠️ 默认取 `true`：这是**隐私取向**的开关（与「防截屏」同类），
+     *    用户主动来关才该明文铺开 —— 与 Keepass2Android / KeePassDX 的
+     *    "notes masked by default" 取向一致。
+     */
+    val maskNotes: Flow<Boolean> =
+        safeData.map { it[MASK_NOTES] ?: true }
 
     /**
      * 验证码页是否隐藏数字（**跨重启保持**；默认 `false` = 展开）。
@@ -757,6 +775,11 @@ class VaultixPreferences @Inject constructor(
     /** 展开快捷筛选面板时是否把列表拉回顶端（见 [itemsFilterJumpToTop]）。 */
     suspend fun setItemsFilterJumpToTop(enabled: Boolean) {
         dataStore.edit { it[ITEMS_FILTER_JUMP_TO_TOP] = enabled }
+    }
+
+    /** 详情页备注默认是否遮罩（见 [maskNotes]）。 */
+    suspend fun setMaskNotes(enabled: Boolean) {
+        dataStore.edit { it[MASK_NOTES] = enabled }
     }
 
     /**

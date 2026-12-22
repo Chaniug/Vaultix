@@ -729,6 +729,11 @@ private fun VaultUnlockSection(
             },
         )
         SettingsDivider()
+        // A5（2026-12-23，Keepass2Android #3383 借鉴）：「备注」默认遮罩。
+        // 与防截屏同组、紧挨着：两者都是"别人瞄一眼屏幕时，细节别露出来"的隐私开关。
+        // 三态写法与防截屏一致：null（偏好未读出）不猜状态，仍显示常态说明。
+        NoteMaskRow(viewModel = viewModel)
+        SettingsDivider()
         SettingsRow(
             icon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
             title = stringResource(R.string.setting_clipboard_clear),
@@ -770,6 +775,28 @@ private fun VaultUnlockSection(
  * 那个带 `readyCount`（数字随库表波动），首页行不需要那么细，复用反而把两处
  * 文案耦合在一起。
  */
+@Composable
+private fun NoteMaskRow(viewModel: SettingsViewModel) {
+    val maskNotes by viewModel.maskNotes.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+        title = stringResource(R.string.setting_mask_notes),
+        subtitle = stringResource(
+            if (maskNotes == false) {
+                R.string.setting_mask_notes_off
+            } else {
+                R.string.setting_mask_notes_desc
+            },
+        ),
+        trailing = {
+            SettingsSwitch(
+                value = maskNotes,
+                onCheckedChange = viewModel::setMaskNotes,
+            )
+        },
+    )
+}
+
 @Composable
 private fun unlockMethodSubtitle(
     state: QuickUnlockController.UiState,

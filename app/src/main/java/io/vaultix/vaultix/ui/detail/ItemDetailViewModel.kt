@@ -150,6 +150,14 @@ class ItemDetailViewModel @Inject constructor(
         val downloadingAttachment: Boolean = false,
         /** 正在上传 / 删除附件（与下载分开，避免"上传中却把下载按钮也灰掉"）。 */
         val changingAttachment: Boolean = false,
+        /**
+         * 备注是否默认遮罩（A5，2026-12-23）。
+         *
+         * ⚠️ 初值 `true`：偏好还没读出来时**先遮住**（防闪明文）。
+         *    与 SettingsViewModel 的 `Boolean?` 三态不同 —— 这里驱动的是
+         *    "正文遮住还是铺开"，猜错方向的代价是泄露，所以选保守侧。
+         */
+        val maskNotes: Boolean = true,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -188,6 +196,14 @@ class ItemDetailViewModel @Inject constructor(
         }
         viewModelScope.launch {
             prefs.clipboardClearMs.collect { ms -> clipboardClearMs = ms }
+        }
+        // A5（2026-12-23）：备注默认遮罩（Keepass2Android #3383 借鉴）。
+        // 偏好默认 true；这里也取 true 作初值 —— 遮罩是「先挡住」的方向，
+        // 与防截屏同一取向：没读出来之前宁可挡住，不要先闪一下明文。
+        viewModelScope.launch {
+            prefs.maskNotes.collect { masked ->
+                _state.update { it.copy(maskNotes = masked) }
+            }
         }
     }
 
