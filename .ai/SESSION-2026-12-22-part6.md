@@ -54,7 +54,10 @@
   **912 tests / 0 failures / 0 errors**。
 - 静态门禁：`check_ui_hardcoded_text` OK、`check_production_safety` 通过、`check_orphan_state` 0 问题、
   `check_orphan_strings` 无新增孤立（7 条新副标题均已引用）。
-- 提交 `7138a08c`（已推 `origin main`）。
+- 提交 `7138a08c` 代码、`464eb2a9` 文档回填（均已推 `origin main`）。
+- CI（GitHub API `conclusion` 实证）：`Android CI (Debug)` run `51020059296` **success**
+  （Lint/test diagnostics/debug build + Sandbox unit tests 两 job 均 success）、
+  `AI docs consistency` run `51020144879` **success**。
 - 离线 PIL 渲染对比 48dp / 36dp 盘面（`/tmp/button_preview.png`，非入库）：36dp 盘在 48dp 触控盒里四周
   留白、比例接近参考图。
 
