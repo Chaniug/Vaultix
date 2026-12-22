@@ -10,6 +10,7 @@
   谓词复用 `WifiEntry.isWifi` / `BarcodeEntry.isBarcode`（不能按 `type` 筛）、chip 文案与 2 条单测。
 - 基线：按用户要求丢弃本地未提交的老旧改动（versionCode 通道编码 / Baseline Profile），
   以 GitHub `main` `f1036e81`（v0.14.1）为准；只推 `main`，未推 `rele`。
+- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50933094547` success / `AI docs consistency` run `50933480431` success。
 - 真源：[SESSION-2026-12-22.md](./SESSION-2026-12-22.md)
 
 ## 📦 上一轮（2026-12-21 晚 · **液态玻璃扩展 + 底栏玻璃珠 + 通知/刷新/提示条改版** · ✅ 已发 v0.14.1 · main `eaeab0a2`）
