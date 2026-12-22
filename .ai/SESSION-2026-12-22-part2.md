@@ -60,7 +60,12 @@
 - 静态门禁全绿：`check_ui_hardcoded_text.py` / `check_production_safety.py` / `check_md_links.py` /
   `check_issues_index.py` / `check_orphan_state.py`。`check_orphan_strings.py --gate` 的 2 条零引用
   字符串为 `4c36671a` 自带、未入基线且未接入 CI，与本次无关（本次新增字符串均已被代码引用）。
-- CI：待提交后回填（GitHub API `conclusion` 实证）。
+- 提交：`5f02d042` 代码、`fa272332` 文档回填、`f5afe45f` 补齐密码页顶栏返回按钮玻璃化（与验证码/通行密钥一致）。
+- CI（GitHub API `conclusion` 实证）：
+  - 代码 / 文档 `fa272332` → `Android CI (Debug)` run `50977860760` **success**（两个 job 均 success）、
+    `AI docs consistency` run `50977860811` **success**；
+  - 最终 `f5afe45f`（返回按钮补齐）→ `Android CI (Debug)` run `50978492947` **success**
+    （Lint/test/debug build + Sandbox unit tests 两 job 均 success）。
 
 ## §3 备注
 

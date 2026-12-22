@@ -2,7 +2,7 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-22 · **加号面板分层重组 + 身份表单高频优先 + 按钮液态玻璃化** · main 待回填）
+## 🔄 最新状态（2026-12-22 · **加号面板分层重组 + 身份表单高频优先 + 按钮液态玻璃化** · main `f5afe45f`）
 
 - 用户拍板三项 UI 改造并全数落地：
   1. **「+」面板方案 C 分层重组**：主卡直达不变；其他类型改 3 列紧凑图标行（4 真实 + WiFi + 条码 = 6 枚，
@@ -13,7 +13,7 @@
   3. **按钮液态玻璃化**：新建 `GlassIconButton` / `GlassFab`（`source=null` 装饰性玻璃、档位读
      `LocalLiquidGlassEnabled`、关闭回退裸按钮）；密码页搜索/显示选项/⋮ 与验证码/卡包/通行密钥三页顶栏 + FAB 全接线。
 - 本地 detekt + 907 单测 + 静态门禁全绿。基线 GitHub `main` `4c36671a`（v0.14.1）；只推 `main`，未推 `rele`。
-- CI：待提交后回填（GitHub API `conclusion` 实证）。
+- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50978492947` success（两 job 均 success）/ `AI docs consistency` run `50977860811` success。
 - 真源：[SESSION-2026-12-22-part2.md](./SESSION-2026-12-22-part2.md)
 
 ## 📦 上一轮（2026-12-22 · **快捷筛选补齐 WiFi / 条码** · main `f4a24766`）
