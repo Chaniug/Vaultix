@@ -2,96 +2,23 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-22 · **顶栏玻璃按钮去双线高光改顶部柔光；类型卡回居中堆叠修文案截断** · main `4a6cf6c2`）
+## 🔄 最新状态（2026-12-22 · **已发布 v0.14.2** · main / tag `v0.14.2` = `85cacac9`）
 
-- 用户 17:37 真机截图报两个问题，已修：
-  1. **顶栏 3 个按钮外观瑕疵**：part6 在 0.8dp 描边内侧再画 0.8dp `drawArc` 白弧（错位叠成双线：
-     上半圈粗亮、下半圈细暗）；删掉弧，改盘内**顶部竖向柔光渐变**（浅 30% / 深 20%，72% 高度淡出）
-     + 最上层 0.8dp `drawCircle` 均匀描边；规则测试改查 `Brush.verticalGradient(` 且禁 `drawArc(`。
-  2. **彩色玻璃文案截断**：part6 左对齐横排 + 副标题在 3 列窄卡里只给文字留 ~36dp → 全成
-     「安全…」「隐私文…」；回到**居中堆叠**（32dp 淡白图标盘 + 22dp 实心剪影 + 13sp 单行短标签，
-     卡高 84dp），删 `tileSubLabelRes` / `glassTileSubLabelStyle` / 7 条 `dock_add_sub_*`。
-- 本地 detekt + **913 单测** + 静态门禁全绿。
-- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `51024939004` success（两 job 均 success）/
-  `AI docs consistency` run `51025027637` success。
-- 真源：[SESSION-2026-12-22-part7.md](./SESSION-2026-12-22-part7.md)
+- 用户「发一个 release 吧。这次修复了很多问题了」→ 按 `rele` 流程发布 **v0.14.2**：
+  `VERSION` 0.14.1 → 0.14.2 + 手写 `Docs/release-notes/v0.14.2.md`（`85cacac9`），推 `main` 并快进推到
+  `rele`（`eaeab0a2..85cacac9`）。
+- **发布结论（GitHub API 实证）**：`Android Stable Release` run `51040171965` **success**；
+  Release `v0.14.2` Latest（非 draft / 非 prerelease），附件 `Vaultix-v0.14.2.apk`（7.0MB）+
+  `checksums-sha256.txt`；签名指纹 `7e6c8c07…c1fd8`（与 v0.14.1 一致，可覆盖安装）；tag / rele / main 同指 `85cacac9`。
+- 本版可见变化：「+」面板三层分区 + 低饱和粉彩玻璃卡 + 自绘实心剪影图标 + 居中堆叠短标签（短标签「二维码」）；
+  密码 / 验证码 / 卡包 / 通行密钥四页顶栏按钮 36dp 玻璃盘（48dp 触控）+ FAB 56dp（中性灰、细描边 + 顶部柔光）；
+  身份信息表单高频优先折叠；快捷筛选补 WiFi / 二维码；修八边形按钮、双线高光、文案截断。
+- 验证：本地 detekt + 全模块 **2145 单测** + 静态门禁全绿。真源：[SESSION-2026-12-22-part8.md](./SESSION-2026-12-22-part8.md)
+- 12-22 白天 UI 打磨各轮：part2（面板分层/玻璃按钮初版）→ part3（粉彩+中性灰）→ part4（排版收紧+剪影）→
+  part5（八边形修复+自绘剪影）→ part6（36dp 玻璃盘+横排）→ part7（顶部柔光+回居中堆叠）→ part8（发版 v0.14.2）。
+- 已发布 v0.14.1 的旧状态块 → 见下方归档
 
-## 📦 上一轮（2026-12-22 · **顶栏玻璃按钮 36dp 盘面 + drawCircle 抗锯齿描边；类型卡左对齐横排 + 图标盘 + 副标题** · main `7138a08c`）
-
-- 用户 17:07 真机反馈「彩色玻璃上的图标和文案还有其他的方案吗」+「顶部 3 个按钮的液态玻璃显得大了」，
-  对照 Apple HIG（26+）/liquidglassdesign/Bitwarden 重做：
-  1. **顶栏玻璃按钮**：玻璃盘 48 → **36dp**（触控盒仍 48dp，四周透明空气）；图标 24 → 22dp；
-     不再走 `LiquidGlassLayer`，改 `drawBehind` 直绘「0.24/0.26 淡填充 + 0.8dp `drawCircle` 描边 +
-     顶部 120° 白色 rim 弧」；**删掉 `Modifier.border`（八边形根因）**；FAB 保持 56dp。
-  2. **类型卡新方案（A）**：上下居中堆叠 → **左对齐横排**：32dp 白色 45% 图标盘 + 22dp 实心剪影 +
-     13sp 标题 + 11sp onSurfaceVariant 副标题（新增 7 条 `dock_add_sub_*` 文案）；卡高 88dp。
-- 规则测试同步（drawCircle/drawArc、禁 border/shadow、36dp 盘与 22/24dp 图标）。本地 detekt +
-  **912 单测** + 静态门禁全绿。
-- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `51020059296` success（两 job 均 success）/
-  `AI docs consistency` run `51020144879` success。
-- 真源：[SESSION-2026-12-22-part6.md](./SESSION-2026-12-22-part6.md)
-
-## 📦 上一轮（2026-12-22 · **修顶栏按钮八边形阴影 + 类型卡图标改自绘实心剪影** · main `b976b9e1`）
-
-- 用户 14:21 真机截图报两个问题，已修：
-  1. **顶栏 3 个按钮变八边形**：part4 加的 `Modifier.shadow` 在 Android 上对圆形 Outline 用多边形近似
-     → 删掉 shadow（保留 0.24/0.26 淡填充 + 0.8dp 细轮廓线），规则测试禁止 `.shadow(` 回归。
-  2. **剪影图标没做出来**：Material Filled 的 Notes / CreditCard / Language 本身仍是线条风格 →
-     类型卡图标改 `GlassTileGlyph`（Canvas 自绘 7 个实心剪影：钥匙 / 文档 / 银行卡 / 人像 / 终端 `>_` /
-     WiFi / 二维码；实心块 + EvenOdd 挖空，24 单位网格）。
-- 本地 detekt + **912 单测** + 静态门禁全绿。
-- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50990428468` success（两 job 均 success）/ `AI docs consistency` run `50990475096` success。
-- 真源：[SESSION-2026-12-22-part5.md](./SESSION-2026-12-22-part5.md)
-
-## 📦 上一轮（2026-12-22 · **加号面板玻璃卡排版收紧 + 实心剪影图标；玻璃按钮更细更透** · main `471490fa`）
-
-- 用户看完 part3 真机截图又给四点反馈，本轮全数落地：
-  1. **「+」面板玻璃卡排版**：类型卡标签 15 → **13sp Medium 单行**、「条码/二维码」面板短标签改
-     **「二维码」**（不再折出孤字行）、卡高 96 → 84dp、图标 28 → 26dp；主卡「+」48 → 44dp / 标题 17sp /
-     主卡 76dp；分区标题 15 → 12sp；生成器 72dp / 14sp。
-  2. **图标改实心剪影**：`glassTileIcon` 全部换 Filled（Key / Notes / CreditCard / Person / Language / Wifi / QrCode2）。
-  3. **顶栏玻璃按钮更细更透**（参考 Bitwarden 顶栏）：填充 0.58/0.46 → **0.24/0.26**，sheen/shade 各收一半，
-     加 **0.8dp 细轮廓线**（onSurface 10% / 白 16%）与 **2dp / 1dp 淡投影**。
-- 新增 3 条单测（短标签映射、Filled 剪影、按钮更透更细）。本地 detekt + **912 单测** + 静态门禁全绿。
-- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50987993121` success（两 job 均 success）/ `AI docs consistency` run `50988054687` success。
-- 真源：[SESSION-2026-12-22-part4.md](./SESSION-2026-12-22-part4.md)
-
-## 📦 上一轮（2026-12-22 · **加号面板玻璃卡改粉彩 + 玻璃按钮改中性灰玻璃珠** · main `cfde06a9`）
-
-- 用户对 part2 的彩色玻璃卡给了负面反馈（「配色/文案/图标/材质没有高级感，按钮颜色也不好看」），附手机相册液态玻璃圆钮参考图。按参考图重做：
-  1. **「+」面板玻璃卡**：7 类色相统一为**高明度低饱和粉彩**（淡紫蓝/薄荷/樱粉/淡紫/淡蓝/淡青/淡丁香/淡琥珀），
-     `drawGlassCard` 改为「粉彩底 + 顶部柔光 + 极淡底影 + 1dp 细内高光」，圆角 16 → **24dp**；
-     类型图标换 Outlined 线性图标、标签 15sp Medium 无字距、主卡「+」改白色圆形钮、生成器文案去「（工具）」。
-  2. **玻璃按钮**：`GlassIconButton` / `GlassFab` 墨色由品牌蓝改**中性深灰**（`GlassButtonInkLight/Dark`），
-     玻璃珠填充加实（日 0.58 / 夜 0.46）；底栏 `AddButton` 的 `GlassBubbleInk*` 不动。
-- 新增 `AddActionSheetGlassToneTest`（粉彩 HSV 阈值 + 中性墨色）。本地 detekt + **909 单测** + 静态门禁全绿。
-- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50983513899` success（两 job 均 success）/ `AI docs consistency` run `50983588968` success。
-- 真源：[SESSION-2026-12-22-part3.md](./SESSION-2026-12-22-part3.md)
-
-## 📦 上一轮（2026-12-22 · **加号面板分层重组 + 身份表单高频优先 + 按钮液态玻璃化** · main `f5afe45f`）
-
-- 用户拍板三项 UI 改造并全数落地：
-  1. **「+」面板方案 C 分层重组**：主卡直达不变；其他类型改 3 列紧凑图标行（4 真实 + WiFi + 条码 = 6 枚，
-     玻璃档保留彩色玻璃 + 每类专属色相）；生成器独立「工具」区。`onPickType` 扩成 `FormTypeChoice` 贯穿 4 层，
-     `blankItemFor` 预置 WiFi/条码 marker。
-  2. **身份表单方案 B**：18 字段默认只铺 6 个高频项，其余 12 项收进「更多身份字段（已填 N 项）」折叠区；
-     字段索引/顺序/写路径不动。
-  3. **按钮液态玻璃化**：新建 `GlassIconButton` / `GlassFab`（`source=null` 装饰性玻璃、档位读
-     `LocalLiquidGlassEnabled`、关闭回退裸按钮）；密码页搜索/显示选项/⋮ 与验证码/卡包/通行密钥三页顶栏 + FAB 全接线。
-- 本地 detekt + 907 单测 + 静态门禁全绿。基线 GitHub `main` `4c36671a`（v0.14.1）；只推 `main`，未推 `rele`。
-- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50978492947` success（两 job 均 success）/ `AI docs consistency` run `50977860811` success。
-- 真源：[SESSION-2026-12-22-part2.md](./SESSION-2026-12-22-part2.md)
-
-## 📦 上一轮（2026-12-22 · **快捷筛选补齐 WiFi / 条码** · main `f4a24766`）
-
-- 用户反馈「密码界面筛选小横条里面，没有 wifi 类型的筛选条目」：`ItemsQuickFilter` 的旧注释
-  仍假设 Vaultix 没有 WiFi / 条码数据，而 `WifiEntry` / `BarcodeEntry`（`customFields` marker）已在
-  表单、详情页、类型配色全面接线 —— 筛选维度漏接。新增 `Wifi("wifi")` / `Barcode("barcode")`、
-  谓词复用 `WifiEntry.isWifi` / `BarcodeEntry.isBarcode`（不能按 `type` 筛）、chip 文案与 2 条单测。
-- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50933094547` success / `AI docs consistency` run `50933480431` success。
-- 真源：[SESSION-2026-12-22.md](./SESSION-2026-12-22.md)
-
-## 📦 再上一轮（2026-12-21 晚 · **液态玻璃扩展 + 底栏玻璃珠 + 通知/刷新/提示条改版** · ✅ 已发 v0.14.1 · main `eaeab0a2`）
+## 📦 上一版（2026-12-21 · v0.14.1）
 
 - **液态玻璃**（方案 A 配方：模糊 5dp / 折射 14dp / 色散 2.8dp / 饱和 1.50）+ 全项目扩展：
   「+」面板（同窗玻璃浮层 + 玻璃卡片）、多选操作条、⋮ 菜单、底栏加号（**D′ 内嵌 52dp 玻璃珠**，复用
