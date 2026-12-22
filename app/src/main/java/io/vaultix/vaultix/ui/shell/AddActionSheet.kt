@@ -91,10 +91,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -116,7 +124,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -320,23 +328,24 @@ internal fun AddActionSheetBody(
             onPick = onPickType,
         )
 
-        Spacer(Modifier.height(Spacing.md))
         SectionCaption(text = stringResource(R.string.dock_add_tools))
         AddGeneratorTile(glass = glassCards, onClick = onGeneratePassword)
     }
 }
 
-/** 面板分区小标题（动作 / 类型 / 工具三层）。 */
+/** 面板分区小标题（动作 / 类型 / 工具三层）：15sp Medium 的安静灰字，不带字距。 */
 @Composable
 private fun SectionCaption(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge.copy(
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
-        ),
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.md),
+        modifier = Modifier.padding(
+            start = Spacing.xl,
+            end = Spacing.xl,
+            top = Spacing.md,
+            bottom = Spacing.sm,
+        ),
     )
 }
 
@@ -389,13 +398,11 @@ private fun AddHeroCard(
     if (glass) {
         val dark = rememberGlassDarkTone()
         val content = scheme.onSurface
-        // 深色主题拿 primary（浅蓝紫）；浅色主题 primary 太深，改拿 primaryContainer。
-        val heroTint = if (dark) scheme.primary else scheme.primaryContainer
         GlassCard(
-            tint = heroTint,
+            tint = GLASS_TINT_HERO,
             onClick = onClick,
             strong = true,
-            contentPadding = Spacing.md,
+            contentPadding = Spacing.lg,
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.xl)
@@ -410,16 +417,17 @@ private fun AddHeroCard(
                         .align(Alignment.CenterEnd)
                         .size(HERO_GLASS_GLYPH_BOX)
                         .graphicsLayer {
-                            alpha = HERO_GLYPH_ALPHA
+                            alpha = HERO_GLASS_GLYPH_ALPHA
                             scaleX = HERO_GLYPH_SCALE
                             scaleY = HERO_GLYPH_SCALE
                         },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 参考图：白色圆形「+」玻璃钮 + 深色标题，不再用圆角方块。
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(VaultixCorner.Panel)
+                            .size(HERO_GLASS_PLUS_SIZE)
+                            .clip(CircleShape)
                             .background(
                                 Color.White.copy(
                                     alpha = if (dark) HERO_GLASS_ICON_DARK else HERO_GLASS_ICON_LIGHT,
@@ -431,7 +439,7 @@ private fun AddHeroCard(
                             imageVector = Icons.Filled.Add,
                             contentDescription = null,
                             tint = content,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(HERO_GLASS_PLUS_ICON),
                         )
                     }
                     Spacer(Modifier.width(Spacing.md))
@@ -577,29 +585,31 @@ private fun AddTypeTile(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(choice.labelRes())
-    val icon = @Composable {
-        Icon(
-            imageVector = choiceIcon(choice),
-            contentDescription = null,
-            modifier = Modifier.size(TYPE_TILE_ICON),
-        )
-    }
     if (glass) {
         GlassCard(
             tint = glassTintFor(choice),
             onClick = onPick,
             modifier = modifier.heightIn(min = GLASS_TILE_MIN_HEIGHT),
-            contentPadding = Spacing.sm,
+            contentPadding = Spacing.md,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                icon()
-                Spacer(Modifier.height(Spacing.xs))
-                Text(text = label, style = glassTileLabelStyle(), textAlign = TextAlign.Center,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Icon(
+                    imageVector = glassTileIcon(choice),
+                    contentDescription = null,
+                    modifier = Modifier.size(TYPE_TILE_ICON),
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                Text(
+                    text = label,
+                    style = glassTileLabelStyle(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         return
@@ -617,7 +627,11 @@ private fun AddTypeTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            icon()
+            Icon(
+                imageVector = choiceIcon(choice),
+                contentDescription = null,
+                modifier = Modifier.size(TYPE_TILE_ICON),
+            )
             Spacer(Modifier.height(Spacing.xs))
             Text(text = label, style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -625,48 +639,49 @@ private fun AddTypeTile(
     }
 }
 
+/** 玻璃档类型图标：线条风格（Outlined），比 Filled 更轻、更接近参考图的观感。 */
+private fun glassTileIcon(choice: FormTypeChoice): ImageVector = when (choice) {
+    is FormTypeChoice.Real -> when (choice.type) {
+        VaultItemType.Login -> Icons.Outlined.Key
+        VaultItemType.SecureNote -> Icons.AutoMirrored.Outlined.Notes
+        VaultItemType.Card -> Icons.Outlined.CreditCard
+        VaultItemType.Identity -> Icons.Outlined.Person
+        VaultItemType.SshKey -> Icons.Outlined.Language
+    }
+    FormTypeChoice.Wifi -> Icons.Outlined.Wifi
+    FormTypeChoice.Barcode -> Icons.Outlined.QrCode2
+}
+
 private val TYPE_TILE_MIN_HEIGHT = 76.dp
 private val TYPE_TILE_ICON = 28.dp
 
 /**
- * 玻璃卡片的剪影配色（2026-12-21；第五轮改为**跟着卡片色相走**）：
- * 内层剪影小卡 = 半透明白（wash）；重点形状 / 线条用「tint 提亮（深色）」或
- * 「tint 压暗（浅色）」—— 剪影与卡片同色系，比纯白 / 纯灰更有整体感。
+ * 玻璃档生成器剪影的墨色：跟随主题前景（`onSurface`），不再用卡片色相染色 ——
+ * 淡粉彩底 + 深色线条才干净。
  */
 @Composable
-private fun glassGlyphPalette(tint: Color): GlyphPalette {
-    val dark = rememberGlassDarkTone()
-    val accent = if (dark) {
-        lerp(tint, Color.White, GLASS_GLYPH_ACCENT_WHITEN_DARK)
-    } else {
-        lerp(tint, Color.Black, GLASS_GLYPH_ACCENT_DARKEN_LIGHT)
-    }
-    val line = if (dark) {
-        lerp(tint, Color.White, GLASS_GLYPH_LINE_WHITEN_DARK)
-    } else {
-        lerp(tint, Color.Black, GLASS_GLYPH_LINE_DARKEN_LIGHT)
-    }
+private fun glassGlyphPalette(): GlyphPalette {
+    val ink = MaterialTheme.colorScheme.onSurface
     return GlyphPalette(
-        container = tint,
-        wash = Color.White.copy(alpha = if (dark) GLASS_TILE_WASH_DARK else GLASS_TILE_WASH_LIGHT),
-        onContainer = accent,
-        onContainerVariant = line,
+        container = Color.Transparent,
+        wash = Color.Transparent,
+        onContainer = ink,
+        onContainerVariant = ink.copy(alpha = GLASS_GLYPH_LINE_ALPHA),
     )
 }
 
-/** 玻璃卡片标签字样（第五轮）：15sp SemiBold + 0.15 字距，比原 `labelLarge` 更有存在感。 */
+/** 玻璃卡片标签字样：15sp Medium、无字距，安静但有分量（参考图口径）。 */
 @Composable
 private fun glassTileLabelStyle(): TextStyle =
     MaterialTheme.typography.labelLarge.copy(
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = GLASS_TILE_LABEL_SIZE,
         letterSpacing = GLASS_TILE_LABEL_SPACING,
     )
 
 /**
- * 玻璃卡片（2026-12-21，「+」面板内的类型卡 / 生成器卡）：
- * **半透明色块**（保留类型色相）+ 顶光 + 斜向光带 + 1dp 渐隐高光描边，见 [drawGlassCard]。
- * 圆角沿用 [VaultixCorner.Panel]（16dp）与现有卡片一致。
+ * 玻璃卡片（2026-12-22 第三轮重做，「+」面板内的类型卡 / 生成器卡）：
+ * 低饱和粉彩底 + 顶部柔光 + 1dp 细内高光，24dp 大圆角（见 [drawGlassCard]）。
  */
 @Composable
 private fun GlassCard(
@@ -679,7 +694,7 @@ private fun GlassCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = rememberGlassDarkTone()
-    val shape = VaultixCorner.Panel
+    val shape = GlassCardShape
     Surface(
         onClick = onClick,
         modifier = modifier,
@@ -699,29 +714,30 @@ private fun GlassCard(
 }
 
 /**
- * 玻璃卡片的专属色相（2026-12-21 晚第三轮：用户反馈「颜色还只有那么几种、不够漂亮」）。
+ * 玻璃卡片的粉彩配色（2026-12-22 第三轮：用户「配色、材质没有高级感」→ 改参考图的低饱和粉彩）。
  *
- * ⚠️ **与主题色板解耦的固定配色**：M3 的 fixed 角色只有 3 个色相（蓝 / 青 / 绿）且被刻意
- *    压到 S 7%~16%，做半透明玻璃时天然洗成一片灰紫。这里像彩色玻璃 / 手帐贴纸一样给每类
- *    一个**明亮、干净、彼此拉得开**的色相（深浅主题同值：深色下是透光糖果色，浅色下是淡彩）。
- *    只有「+」面板的玻璃卡片用它 —— 原始粉彩卡（玻璃关闭时）仍是 #285 的 fixed 色，不受影响。
- *    如需再换色，只改这 6 个常量即可。
+ * 之前是 7 个高饱和色（薄荷青 / 玫瑰粉 / 鸢尾紫 / 天蓝 / 杏橙 / 天青 / 丁香紫），叠在白底 +
+ * 强竖渐变 + 粗描边上后发灰发浊。现在统一换成**高明度、低饱和**的粉彩：浅色主题下直接是
+ * 柔和的粉彩色面（几乎无描边、只有顶部柔光）；深色主题经 [nightGlassTint] 压暗成深色彩玻璃。
+ * 只有「+」面板的玻璃卡片用它 —— 非玻璃档仍是 #285 的 fixed 色，不受影响。
  */
-private val GLASS_TINT_NOTE = Color(0xFF7FD4C1) // 安全笔记 · 薄荷青
-private val GLASS_TINT_CARD = Color(0xFFF0A3C8) // 银行卡 · 玫瑰粉
-private val GLASS_TINT_IDENTITY = Color(0xFFA9A2F5) // 身份信息 · 鸢尾紫
-private val GLASS_TINT_SSH = Color(0xFF8FC2F2) // SSH 密钥 · 天蓝
-private val GLASS_TINT_GENERATOR = Color(0xFFF0BE7E) // 生成密码 · 杏橙
-private val GLASS_TINT_WIFI = Color(0xFF7EC8E3) // WiFi · 天青
-private val GLASS_TINT_BARCODE = Color(0xFFC9A7E8) // 条码 · 丁香紫
+private val GLASS_TINT_HERO = Color(0xFFD9DBFA) // 新建登录 · 淡紫蓝
+private val GLASS_TINT_LOGIN = Color(0xFFD9DBFA) // 登录 · 淡紫蓝
+private val GLASS_TINT_NOTE = Color(0xFFD2ECDE) // 安全笔记 · 薄荷
+private val GLASS_TINT_CARD = Color(0xFFF6D8E2) // 银行卡 · 樱粉
+private val GLASS_TINT_IDENTITY = Color(0xFFE0DBF8) // 身份信息 · 淡紫
+private val GLASS_TINT_SSH = Color(0xFFD4E2F9) // SSH 密钥 · 淡蓝
+private val GLASS_TINT_WIFI = Color(0xFFD2EAF0) // WiFi 网络 · 淡青
+private val GLASS_TINT_BARCODE = Color(0xFFE7DBF6) // 条码/二维码 · 淡丁香
+private val GLASS_TINT_GENERATOR = Color(0xFFF6E3C1) // 生成密码 · 淡琥珀
 
-/** 每类条目在玻璃卡片上的专属色（见 [GLASS_TINT_NOTE] 的说明）。 */
+/** 每类条目在玻璃卡片上的专属色（见 [GLASS_TINT_HERO] 的说明）。 */
 private fun glassTintFor(type: VaultItemType): Color = when (type) {
     VaultItemType.SecureNote -> GLASS_TINT_NOTE
     VaultItemType.Card -> GLASS_TINT_CARD
     VaultItemType.Identity -> GLASS_TINT_IDENTITY
     VaultItemType.SshKey -> GLASS_TINT_SSH
-    VaultItemType.Login -> GLASS_TINT_SSH
+    VaultItemType.Login -> GLASS_TINT_LOGIN
 }
 
 /** 方案 C：显示项 → 玻璃色相；WiFi / 条码两个虚拟筹码各有独立色相，不与真实类型撞色。 */
@@ -732,24 +748,18 @@ internal fun glassTintFor(choice: FormTypeChoice): Color = when (choice) {
 }
 
 /**
- * 平滑渐变玻璃卡面。
+ * 玻璃卡面（2026-12-22 第三轮重做）：**干净的低饱和粉彩玻璃**。
  *
- * 2026-12-21 晚第五轮：改为**连续竖向渐变**（中心不再是 "纯透明露黑" 的径向渐晕）：
- * ① 奶白底色（tint 掺少量白，中心是柔和的带色薄雾）→ ② 上浓 → 中淡 → 下中等的三段竖渐变
- * （顶/底边带颜色、中间浅，没有斑块感）→ ③ 顶部柔光 → ④ 1.25dp 高光边。
+ * 参考手机上的液态玻璃面板：粉彩近乎均匀铺底，只在顶部有一层柔和白光、边缘一圈极细的
+ * 高光收边；不再用「三段强竖渐变 + 1.25dp 渐隐描边」的叠层（那会让卡片发脏、像塑料糖纸）。
  *
- * 2026-12-21 晚第六轮（**夜间人因**：用户反馈「夜间光照偏亮，新建登录条灰色过亮」）：
- * - 暗环境里人瞳孔放大，大面积高亮色块会眩光；亮度感又随面积放大（面积-亮度效应）⇒
- *   深色主题不是"浅色配方换个 alpha"，而是整套换 [GLASS_TILE_NIGHT_TONE] /
- *   [GLASS_HERO_NIGHT_TONE]：叠层 alpha 降一档，让卡片读作「暗底 + 细高光」而非发光板；
- * - 深色下 tint 先经 [nightGlassTint] 压暗 + 提饱和（色相不变）：五类仍是五色，但沉下来了；
- *   低饱和的品牌蓝 primary 也顺带从「灰蓝板」变成「有颜色的深蓝玻璃」；
- * - 1.25dp 描边高光保留（面积小，是人眼判断玻璃的线索，不必跟着压没）。
- *
- * `strong = true`（「新建登录」主卡）在日/夜两套里各自再提一档，保住主键重量。
+ * ① 粉彩底：浅色 alpha 0.90（几乎实色的柔和粉彩），深色 0.58（压暗后的深色彩玻璃）；
+ * ② 顶部柔光：白 → 透明，覆盖上半部；
+ * ③ 底部极淡压暗：给卡片一点厚度；
+ * ④ 1dp 细内高光：白 → 透明 → 淡白。
+ * `strong = true`（主卡）底更实、光更亮，保住主键重量。
  */
 private fun DrawScope.drawGlassCard(tint: Color, dark: Boolean, strong: Boolean = false) {
-    // 深色：tint 先过夜间变换（色相不变、压亮提饱和）；浅色：原色直用。
     val tone = if (dark) nightGlassTint(tint) else tint
     val ink = when {
         strong && dark -> GLASS_HERO_NIGHT_TONE
@@ -757,23 +767,20 @@ private fun DrawScope.drawGlassCard(tint: Color, dark: Boolean, strong: Boolean 
         dark -> GLASS_TILE_NIGHT_TONE
         else -> GLASS_TILE_DAY_TONE
     }
-    drawRect(
-        color = lerp(tone, Color.White, ink.baseWhiten).copy(alpha = ink.baseAlpha),
-    )
-    drawRect(
-        brush = Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to tone.copy(alpha = ink.edgeTop),
-                GLASS_TILE_EDGE_MID_STOP to tone.copy(alpha = ink.edgeMid),
-                1f to tone.copy(alpha = ink.edgeBottom),
-            ),
-        ),
-    )
+    drawRect(color = tone.copy(alpha = ink.baseAlpha))
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(Color.White.copy(alpha = ink.sheen), Color.Transparent),
             startY = 0f,
             endY = size.height * GLASS_TILE_TOP_SHEEN_END,
+        ),
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            colorStops = arrayOf(
+                GLASS_TILE_BOTTOM_SHADE_START to Color.Transparent,
+                1f to Color.Black.copy(alpha = ink.bottomShade),
+            ),
         ),
     )
     val strokeWidth = GLASS_TILE_STROKE.toPx()
@@ -782,13 +789,13 @@ private fun DrawScope.drawGlassCard(tint: Color, dark: Boolean, strong: Boolean 
         brush = Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = ink.rimTop),
-                Color.White.copy(alpha = ink.rimMid),
-                tone.copy(alpha = ink.rimBottom),
+                Color.Transparent,
+                Color.White.copy(alpha = ink.rimBottom),
             ),
         ),
         topLeft = Offset(inset, inset),
         size = Size(size.width - strokeWidth, size.height - strokeWidth),
-        cornerRadius = CornerRadius(GLASS_TILE_CORNER.toPx() - inset),
+        cornerRadius = CornerRadius(GLASS_CARD_CORNER.toPx() - inset),
         style = Stroke(width = strokeWidth),
     )
 }
@@ -796,76 +803,62 @@ private fun DrawScope.drawGlassCard(tint: Color, dark: Boolean, strong: Boolean 
 /** 一套玻璃卡片的叠层配方（日 / 夜 × 普通 / 主卡 共 4 套，见 [drawGlassCard]）。 */
 private class GlassCardTone(
     val baseAlpha: Float,
-    val baseWhiten: Float,
-    val edgeTop: Float,
-    val edgeMid: Float,
-    val edgeBottom: Float,
     val sheen: Float,
+    val bottomShade: Float,
     val rimTop: Float,
-    val rimMid: Float,
     val rimBottom: Float,
 )
 
-/** 日间 · 类型卡（第五轮原值，未动）。 */
+/** 日间 · 类型卡：柔和的粉彩底 + 顶部柔光。 */
 private val GLASS_TILE_DAY_TONE = GlassCardTone(
-    baseAlpha = 0.28f, baseWhiten = 0.15f,
-    edgeTop = 0.70f, edgeMid = 0.16f, edgeBottom = 0.54f,
-    sheen = 0.14f, rimTop = 0.50f, rimMid = 0.14f, rimBottom = 0.42f,
+    baseAlpha = 0.90f, sheen = 0.30f, bottomShade = 0.04f, rimTop = 0.55f, rimBottom = 0.10f,
 )
 
-/** 日间 · 主卡（第五轮原值，未动）。 */
+/** 日间 · 主卡：比类型卡再实一点、亮一点。 */
 private val GLASS_HERO_DAY_TONE = GlassCardTone(
-    baseAlpha = 0.30f, baseWhiten = 0.15f,
-    edgeTop = 0.88f, edgeMid = 0.22f, edgeBottom = 0.64f,
-    sheen = 0.14f, rimTop = 0.50f, rimMid = 0.14f, rimBottom = 0.42f,
+    baseAlpha = 0.94f, sheen = 0.34f, bottomShade = 0.04f, rimTop = 0.62f, rimBottom = 0.12f,
 )
 
-/** 夜间 · 类型卡（第六轮：叠层整体降一档，底光/顶光更克制）。 */
+/** 夜间 · 类型卡：深色彩玻璃（nightGlassTint 压暗），光更克制。 */
 private val GLASS_TILE_NIGHT_TONE = GlassCardTone(
-    baseAlpha = 0.18f, baseWhiten = 0.05f,
-    edgeTop = 0.52f, edgeMid = 0.08f, edgeBottom = 0.36f,
-    sheen = 0.06f, rimTop = 0.30f, rimMid = 0.08f, rimBottom = 0.26f,
+    baseAlpha = 0.58f, sheen = 0.10f, bottomShade = 0.12f, rimTop = 0.24f, rimBottom = 0.05f,
 )
 
-/** 夜间 · 主卡（第六轮：比类型卡重半档，但不再是「浅灰蓝亮板」）。 */
+/** 夜间 · 主卡：比类型卡重半档。 */
 private val GLASS_HERO_NIGHT_TONE = GlassCardTone(
-    baseAlpha = 0.22f, baseWhiten = 0.05f,
-    edgeTop = 0.64f, edgeMid = 0.12f, edgeBottom = 0.46f,
-    sheen = 0.08f, rimTop = 0.34f, rimMid = 0.10f, rimBottom = 0.28f,
+    baseAlpha = 0.66f, sheen = 0.12f, bottomShade = 0.12f, rimTop = 0.28f, rimBottom = 0.06f,
 )
 
-/** 玻璃卡片参数（第五/六轮共用：中停点、描边、圆角等与深浅无关的刻度）。 */
-private const val GLASS_TILE_EDGE_MID_STOP = 0.50f
+/** 玻璃卡片参数（第三轮：24dp 大圆角、1dp 细高光、顶部柔光覆盖上半部）。 */
 private const val GLASS_TILE_TOP_SHEEN_END = 0.55f
-private const val HERO_GLASS_ICON_DARK = 0.14f
-private const val HERO_GLASS_ICON_LIGHT = 0.50f
+private const val GLASS_TILE_BOTTOM_SHADE_START = 0.55f
+private const val HERO_GLASS_ICON_DARK = 0.16f
+private const val HERO_GLASS_ICON_LIGHT = 0.72f
 
-/** 玻璃版主卡收紧后的高度：2026-12-21 用户「新建登录条是不是有点大」→ 72 → 64dp（图标 40 + 12×2）。 */
-private val HERO_GLASS_MIN_HEIGHT = 64.dp
+/** 玻璃版主卡高度：48dp 圆形「+」+ 上下 16dp 内边距 = 80dp（参考图的主卡比例）。 */
+private val HERO_GLASS_MIN_HEIGHT = 80.dp
+private val HERO_GLASS_PLUS_SIZE = 48.dp
+private val HERO_GLASS_PLUS_ICON = 24.dp
 
 /** 玻璃版主卡的水印画布 = 高度（同 [HERO_GLYPH_BOX] 的约束：≤ 主卡最小高度，不然撑高）。 */
 private val HERO_GLASS_GLYPH_BOX = HERO_GLASS_MIN_HEIGHT
-private const val GLASS_TILE_WASH_DARK = 0.10f
-private const val GLASS_TILE_WASH_LIGHT = 0.45f
-private val GLASS_TILE_STROKE = 1.25.dp
+private const val HERO_GLASS_GLYPH_ALPHA = 0.10f
+private val GLASS_TILE_STROKE = 1.dp
 
-/** 玻璃卡片版式（第五轮：字号 / 剪影 / 高度一起提一档）。 */
+/** 玻璃卡片版式（第三轮：3 列紧凑卡 ≈ 正方形，15sp Medium 标签）。 */
 private val GLASS_TILE_MIN_HEIGHT = 96.dp
-private val GLASS_TILE_GLYPH_HEIGHT = 42.dp
 private val GLASS_TILE_LABEL_SIZE = 15.sp
-private val GLASS_TILE_LABEL_SPACING = 0.15.sp
-private val GLASS_HERO_TITLE_SIZE = 17.sp
+private val GLASS_TILE_LABEL_SPACING = 0.sp
+private val GLASS_HERO_TITLE_SIZE = 18.sp
 private val GLASS_GENERATOR_MIN_HEIGHT = 74.dp
 private val GLASS_GENERATOR_GLYPH_HEIGHT = 22.dp
 
-/** 玻璃剪影配色：深色下 tint 提亮、浅色下 tint 压暗（剪影与卡片同色相）。 */
-private const val GLASS_GLYPH_ACCENT_WHITEN_DARK = 0.80f
-private const val GLASS_GLYPH_LINE_WHITEN_DARK = 0.45f
-private const val GLASS_GLYPH_ACCENT_DARKEN_LIGHT = 0.15f
-private const val GLASS_GLYPH_LINE_DARKEN_LIGHT = 0.35f
+/** 玻璃生成器剪影的线条透明度（跟 onSurface 墨色配合）。 */
+private const val GLASS_GLYPH_LINE_ALPHA = 0.55f
 
-/** = [VaultixCorner.Panel] 的 16dp 圆角；描边圆角要在 draw 阶段用 px，单独留一份。 */
-private val GLASS_TILE_CORNER = 16.dp
+/** 玻璃卡片专用圆角：24dp（参考图的大圆角卡片；非玻璃档仍是 [VaultixCorner.Panel] 16dp）。 */
+private val GLASS_CARD_CORNER = 24.dp
+private val GlassCardShape = RoundedCornerShape(GLASS_CARD_CORNER)
 
 /**
  * 生成器：与类型卡**同构**的通栏卡（剪影在上、文字在下），
@@ -884,7 +877,7 @@ private fun AddGeneratorTile(glass: Boolean, onClick: () -> Unit, modifier: Modi
     if (glass) {
         // 第五轮：剪影与文字跟卡片同色系（tint 提亮 / 压暗），字号 15sp SemiBold、
         // 剪影区 22dp、玻璃版高度 74dp（= 22 + 8 + 20 + 24）。
-        val glyph = glassGlyphPalette(GLASS_TINT_GENERATOR)
+        val glyph = glassGlyphPalette()
         GlassCard(
             tint = GLASS_TINT_GENERATOR,
             onClick = onClick,

@@ -18,8 +18,8 @@ import androidx.compose.ui.graphics.toArgb
  * - 饱和度补到 ≥ [NIGHT_GLASS_SATURATION_MIN]：降亮度后不发灰；
  * - 亮度压到 ≤ [NIGHT_GLASS_VALUE_MAX]：大面积色块在暗环境里不眩光（面积-亮度效应）。
  *
- * 例：深色 primary `#9DAFD8`（V 0.85 / S 0.27，直接叠上去是一块浅灰蓝板）→ 深蓝
- * （V ≈ 0.53 / S ≈ 0.48），读作「玻璃里的深蓝」而不是「灰色发光条」。
+ * 例：粉彩淡紫蓝 `#D9DBFA`（V 0.98 / S 0.13，直接叠上去是一块亮板）→ 深蓝紫
+ * （V ≈ 0.46 / S ≈ 0.34），读作「玻璃里的蓝紫」而不是「亮色塑料片」。
  *
  * 消费：`AddActionSheet` 的玻璃卡片（`drawGlassCard`）的 5 个固定色相 + 主卡。
  */
@@ -44,8 +44,17 @@ internal fun nightGlassTint(base: Color): Color {
 internal val GlassBubbleInkLight = Color(0xFF3B5BC4)
 internal val GlassBubbleInkDark = Color(0xFFA9C0FF)
 
-/** 夜间 tint 变换的三个刻度（见 [nightGlassTint]）。 */
-private const val NIGHT_GLASS_SATURATION_GAIN = 1.35f
-private const val NIGHT_GLASS_SATURATION_MIN = 0.48f
-private const val NIGHT_GLASS_VALUE_GAIN = 0.62f
-private const val NIGHT_GLASS_VALUE_MAX = 0.56f
+/**
+ * 顶栏 / 页面玻璃图标按钮（`GlassIconButton` / `GlassFab`）的墨色（2026-12-22 第三轮）：
+ * 参考手机相册的液态玻璃圆钮 —— **中性深灰**图标（浅色 `#222226` / 深色 `#ECECEF`），
+ * 不再用品牌蓝：蓝图标压在半透明灰玻璃珠上发跳、显廉价。
+ * 固定值，不跟动态取色走（理由同 [GlassBubbleInkLight]）。
+ */
+internal val GlassButtonInkLight = Color(0xFF222226)
+internal val GlassButtonInkDark = Color(0xFFECECEF)
+
+/** 夜间 tint 变换的三个刻度（见 [nightGlassTint]）：粉彩色 S 低 V 高，压暗后仍保一点彩度。 */
+private const val NIGHT_GLASS_SATURATION_GAIN = 1.6f
+private const val NIGHT_GLASS_SATURATION_MIN = 0.34f
+private const val NIGHT_GLASS_VALUE_GAIN = 0.50f
+private const val NIGHT_GLASS_VALUE_MAX = 0.46f

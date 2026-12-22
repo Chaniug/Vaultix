@@ -177,23 +177,32 @@ fun GlassFab(
     )
 }
 
-/** 玻璃珠上的图标前景色（深色浅蓝 / 浅色深蓝，与底栏 AddButton 玻璃珠同色）。 */
+/** 玻璃珠上的图标前景色（中性深灰 / 浅灰，参考手机相册的液态玻璃圆钮；不吃动态取色）。 */
 @Composable
 fun glassButtonInk(): Color =
-    if (isDarkSurface(MaterialTheme.colorScheme.surface)) GlassBubbleInkDark else GlassBubbleInkLight
+    if (isDarkSurface(MaterialTheme.colorScheme.surface)) GlassButtonInkDark else GlassButtonInkLight
 
-/** 玻璃珠的填充 / 描边 / 高光配色。 */
+/** 玻璃珠的填充 / 描边 / 高光配色：中性玻璃（浅色更实一点，才读得出是颗玻璃珠）。 */
 @Composable
-private fun glassButtonStyle() = liquidGlassStyle(
-    darkTheme = isDarkSurface(MaterialTheme.colorScheme.surface),
-    surface = MaterialTheme.colorScheme.surfaceContainerHigh,
-    onSurface = MaterialTheme.colorScheme.onSurface,
-    blurAvailable = true,
-    material = DockMaterial.Liquid,
-)
+private fun glassButtonStyle(): LiquidGlassStyle {
+    val dark = isDarkSurface(MaterialTheme.colorScheme.surface)
+    val scheme = MaterialTheme.colorScheme
+    val base = liquidGlassStyle(
+        darkTheme = dark,
+        surface = scheme.surfaceContainerHigh,
+        onSurface = scheme.onSurface,
+        blurAvailable = true,
+        material = DockMaterial.Liquid,
+    )
+    return base.copy(
+        fill = base.fill.copy(alpha = if (dark) GLASS_BUTTON_FILL_DARK else GLASS_BUTTON_FILL_LIGHT),
+    )
+}
 
 /** 顶栏动作按钮的触控目标（与 ExpressiveTopBar 的 3×48dp 预留一致）。 */
 private val BUTTON_SIZE = 48.dp
 private val ICON_SIZE = 24.dp
 private val FAB_SIZE = 56.dp
 private val FAB_ICON_SIZE = 26.dp
+private const val GLASS_BUTTON_FILL_LIGHT = 0.58f
+private const val GLASS_BUTTON_FILL_DARK = 0.46f

@@ -1,0 +1,64 @@
+/*
+ * Vaultix — app（单测）
+ * Copyright (C) 2026 Vaultix contributors
+ *
+ * Vaultix is free software: you can redistribute it and/or modify it under the terms of
+ * the GNU General Public License as published by the Free Software Foundation, either version 3
+ * of the License, or (at your option) any later version.
+ */
+package io.vaultix.vaultix.ui.shell
+
+import androidx.compose.ui.graphics.Color
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import io.vaultix.model.VaultItemType
+import io.vaultix.vaultix.ui.common.FormTypeChoice
+import io.vaultix.vaultix.ui.glass.GlassButtonInkDark
+import io.vaultix.vaultix.ui.glass.GlassButtonInkLight
+import kotlin.math.max
+import kotlin.math.min
+import org.junit.Test
+
+/**
+ * 「+」面板玻璃卡片粉彩 + 玻璃按钮中性墨色的单测（2026-12-22 第三轮）。
+ *
+ * 用户反馈「彩色玻璃配色 / 材质没有高级感，按钮颜色也不好看」→ 换低饱和粉彩 + 中性深灰图标。
+ * 用 HSV 阈值钉住：粉彩 = 高明度（V ≥ 0.88）+ 低饱和（S ≤ 0.22）；按钮墨色 = 近中性（通道差 ≤ 0.06）。
+ */
+class AddActionSheetGlassToneTest {
+
+    private fun saturation(c: Color): Float {
+        val hi = max(c.red, max(c.green, c.blue))
+        val lo = min(c.red, min(c.green, c.blue))
+        return if (hi <= 0f) 0f else (hi - lo) / hi
+    }
+
+    private fun value(c: Color): Float = max(c.red, max(c.green, c.blue))
+
+    @Test
+    fun `玻璃类型卡全部是高明度低饱和粉彩`() {
+        val choices = listOf(
+            FormTypeChoice.Real(VaultItemType.Login),
+            FormTypeChoice.Real(VaultItemType.SecureNote),
+            FormTypeChoice.Real(VaultItemType.Card),
+            FormTypeChoice.Real(VaultItemType.Identity),
+            FormTypeChoice.Real(VaultItemType.SshKey),
+            FormTypeChoice.Wifi,
+            FormTypeChoice.Barcode,
+        )
+        for (choice in choices) {
+            val tint = glassTintFor(choice)
+            assertWithMessage("$choice 的明度应 ≥ 0.88").that(value(tint)).isAtLeast(0.88f)
+            assertWithMessage("$choice 的饱和度应 ≤ 0.22").that(saturation(tint)).isAtMost(0.22f)
+        }
+    }
+
+    @Test
+    fun `玻璃按钮墨色为中性灰`() {
+        for (ink in listOf(GlassButtonInkLight, GlassButtonInkDark)) {
+            val spread =
+                max(ink.red, max(ink.green, ink.blue)) - min(ink.red, min(ink.green, ink.blue))
+            assertThat(spread).isAtMost(0.06f)
+        }
+    }
+}
