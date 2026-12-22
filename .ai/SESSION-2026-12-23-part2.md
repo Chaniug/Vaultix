@@ -5,8 +5,62 @@
 > → A4 合并后误锁回归用例 → A5 备注遮罩偏好。
 
 ## 进度
-- [ ] A1
-- [ ] A2
-- [ ] A3
-- [ ] A4
-- [ ] A5
+- [x] A1 JSON 导出「Bitwarden 兼容模式」（`4cc70cfd`，与 A2 同提交）
+- [x] A2 导出可选明文 JSON（`4cc70cfd`）
+- [x] A3 指纹 KEK 永久失效给原因与重新启用出路（`d79fd989`）
+- [x] A4 KDBX 拉取/reload 后成对 bump 两个会话源（`10e3b8b6`）
+- [x] A5 备注默认遮罩偏好 + 详情页临时查看（`8c05c7a2`）
+
+## 各条落地要点
+
+### A1 + A2 · `feat(export): 导出加 Bitwarden 兼容模式与明文 JSON 选项`（`4cc70cfd`）
+- `ExportFormat { ENCRYPTED, BITWARDEN_COMPATIBLE, PLAIN_JSON }`，属性 `needsPassword / isPlain / isBitwardenCompatible`；
+  密钥与文件后缀区分 `-bitwarden-compat` / `-plain`。
+- `VaultExportRepository.export(vaultId, exportPassword, format)` → `VaultExportRepositoryImpl` → `BitwardenExportFacade`
+  （`export / exportBitwardenCompatible / exportPlain`）。
+- 导出页形态分段选择、明文导出免密码 + 风险警告 + 二次确认；文案入 `strings.xml`；补单测。
+- 验证：detekt、相关单测、`check_ui_hardcoded_text` / `check_production_safety` / `check_md_links` 全绿。
+
+### A3 · `feat(unlock): 指纹门锁 KEK 永久失效时给出原因与重新启用出路`（`d79fd989`）
+- `FingerprintUnlockFailureReason { None, Invalidated, Missing, Unavailable }`；
+  `VaultRepository.fingerprintUnlockFailureReason()`；顶层 `fingerprintUnlockFailureReason(credentials, localUnlockKeyStore)`
+  （`data/repository/FingerprintUnlockFailure.kt`，`FINGERPRINT_ENVELOPE_KEY` 提升为顶层 `internal const val`，
+  兼解 `HouseKeyStore` 41 函数 `TooManyFunctions`）。
+- 只有 `INVALIDATED` 报永久失效，`UNKNOWN` 归 `Unavailable`；解锁页与 Autofill 走专门文案 + 重新录入出路。
+- 新增 4+2 条单测；`StaleRoomResealTest` 资源 id 断言随符号名调整。
+- 验证：detekt、`HouseKeyStoreTest`、`StaleRoomResealTest`、UI 门禁全绿。
+
+### A4 · `fix(kdbx): 拉取/reload 成功后成对 bump 两个会话源…`（`10e3b8b6`）
+- **根因**：`KdbxSyncRepositoryImpl.pullFromRemote` 成功只 `kdbxSessions.bump()`，`VaultRepositoryImpl.observeUnlockedVaultIds()`
+  的 `combine(sessions.unlockedIds, kdbxSessions.revisionFlow)` 可能把缓存旧 `unlockedIds` 快照与新 revision 配对发出
+  ⇒ 「同步成功却闪回已锁」。
+- **修法**：`VaultSessionManager` 增 `unlockedRevision: MutableStateFlow<Int>` 计数器；`unlockedIds` 改为
+  `combine(unlockedIdsState, unlockedRevision) { ids, _ -> ids }`；`bump()` 递增计数器（⚠️ 不能只 `toSet()` ——
+  StateFlow 用 `equals` 去重，内容相等的 Set 不发值）。`KdbxSyncRepositoryImpl` 注入 `sessions: VaultSessionManager`，
+  `Downloaded` 后 `kdbxSessions.bump(); sessions.bump()`。
+- 回归用例 `KdbxReloadSessionTest`（2 例）：真实 `VaultSessionManager` + `KdbxSessionFlow` + `mockk<KdbxCloudSyncCoordinator>`；
+  ① 远端覆盖成功后 `unlockedIds` 必须重发当前值；② `combine` 并集仍包含该 KDBX 库（因进程级 `KdbxSessionStore`
+  被其它测试污染，断言 `VAULT_ID in awaitItem()` 而非精确集合；`@After Kdbx.lock(VAULT_ID)`）。
+- 验证：`:data:repository:detekt` + `:data:repository:testDebugUnitTest` 全量 373 例 BUILD SUCCESSFUL。
+
+### A5 · `feat(detail): 「备注」默认遮罩偏好与详情页临时查看`（`8c05c7a2`）
+- 偏好：`VaultixPreferences.MASK_NOTES = booleanPreferencesKey("mask_notes")`、`maskNotes: Flow<Boolean>`（默认 **true** = 遮罩）、
+  `suspend fun setMaskNotes(enabled)`。
+- 设置页：`SettingsViewModel.maskNotes: StateFlow<Boolean?>`（初值 null，三态契约）+ `setMaskNotes`；
+  `SettingsScreen.VaultUnlockSection` 防截屏行后新增 `NoteMaskRow`（`SettingsSwitch(value = maskNotes)`）。
+- 详情页：`ItemDetailViewModel.UiState.maskNotes: Boolean = true`（初值保守防闪明文），init 收集 `prefs.maskNotes`；
+  `ItemDetailScreen` 增 `notesRevealed: Boolean?`（`rememberSaveable`，null = 跟随偏好，离开复位 = 本次临时查看，不写偏好），
+  `notesVisible = notesRevealed ?: !state.maskNotes`；`NotesSection` 标题行右加眼睛图标，遮罩用 `passwordMask()`（8 个 `•`，
+  不随备注长度变化）。
+- strings 4 条：`setting_mask_notes` / `setting_mask_notes_desc` / `setting_mask_notes_off` / `detail_notes_toggle`。
+- 单测：`VaultixPreferencesMaskNotesTest`（4 例，真 DataStore：默认 true / 写后按硬编码键 `mask_notes` 读回 false / 关开回 true /
+  直接写键可读）；`ItemDetailNotesMaskTest`（6 例：首帧遮罩、偏好 false 展开、true 保持、变更实时、源码钉 临时查看不调
+  `setMaskNotes` / `rememberSaveable<Boolean?>(null)` / `passwordMask()`、设置页 `onCheckedChange = viewModel::setMaskNotes`）。
+- 验证：`:core:datastore:detekt` + `:core:datastore:testDebugUnitTest` + `:app:detekt` + `:app:testFullDebugUnitTest` 全量（958 例）
+  BUILD SUCCESSFUL；静态门禁 `check_ui_hardcoded_text` / `check_production_safety` / `check_md_links` / `check_orphan_state` /
+  `check_orphan_strings --gate`（基线 116，无新增孤儿）/ `check_issues_index` 全绿。
+
+## 收尾
+- 只推 `main`（`10e3b8b6..8c05c7a2`），**未推 rele、未发版**（`VERSION` 仍 0.14.2）。
+- 遗留（历史，非本轮新开）：明文 HTTP WebDAV vs targetSdk 37 待真机确认；`check_orphan_strings` 基线漂移 2 条
+  （`items_menu_group_navigate`、`unlock_fingerprint_hint`，非 CI 阻塞）；附注 push 时 GitHub 提示依赖 1 high 漏洞告警（dependabot #57）。

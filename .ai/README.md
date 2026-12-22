@@ -2,7 +2,18 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-22 · **已发布 v0.14.2** · main / tag `v0.14.2` = `85cacac9`）
+## 🔄 最新状态（2026-12-23 · **A1–A5 竞品借鉴已落地，推 main，未发版** · main `8c05c7a2`）
+
+- 用户「同意，按 A1 到 A5 顺序下个会话」→ 按 `EVAL-五项目近期更新借鉴-2026-12-23.md` §2 A 级全部落地（**只推 main、不推 rele、未发版**）：
+  - **A1+A2** `4cc70cfd`：导出加 `BITWARDEN_COMPATIBLE` / `PLAIN_JSON` 两种格式 + 分段选择 + 明文风险警告与二次确认。
+  - **A3** `d79fd989`：`FingerprintUnlockFailureReason`（Invalidated/Missing/Unavailable）+ 解锁页 / Autofill 专门文案与重新启用出路。
+  - **A4** `10e3b8b6`：`VaultSessionManager` 增 `unlockedRevision` 计数（StateFlow 去重陷阱）修 KDBX 拉取后 combine 旧快照误报已锁；`KdbxReloadSessionTest` 2 例；`:data:repository` 全量 373 通过。
+  - **A5** `8c05c7a2`：偏好 `mask_notes`（默认 true 遮罩）+ 设置页 `NoteMaskRow` + 详情页 `NotesSection` 眼睛按钮临时查看（`passwordMask()` 遮罩、`rememberSaveable` 不复用偏好写口）；新增单测 4+6 例。
+- 验证：detekt 相关模块 + `:core:datastore:testDebugUnitTest` + `:app:testFullDebugUnitTest` 958 例 + 静态门禁全绿。真源：[SESSION-2026-12-23-part2.md](./SESSION-2026-12-23-part2.md)
+- 注：push 时 GitHub 提示 1 个 high 依赖告警（dependabot #57），未处理。
+- 前序状态（v0.14.2 发布）→ 见下方归档
+
+## 📦 上一状态（2026-12-22 · **已发布 v0.14.2** · tag `v0.14.2` = `85cacac9`）
 
 - 用户「发一个 release 吧。这次修复了很多问题了」→ 按 `rele` 流程发布 **v0.14.2**：
   `VERSION` 0.14.1 → 0.14.2 + 手写 `Docs/release-notes/v0.14.2.md`（`85cacac9`），推 `main` 并快进推到
