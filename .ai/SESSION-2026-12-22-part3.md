@@ -36,7 +36,10 @@
   **909 tests / 0 failures / 0 errors**（原 907 + 新增 2）。
 - 静态门禁：`check_ui_hardcoded_text` OK、`check_production_safety` 通过、`check_md_links` 343 文件有效、
   `check_orphan_state` 0 问题。
-- 提交 `cfde06a9`（已推 `origin main`）。
+- 提交 `cfde06a9` 代码、`512de67e` 文档回填（均已推 `origin main`）。
+- CI（GitHub API `conclusion` 实证）：`Android CI (Debug)` run `50983513899` **success**
+  （Sandbox unit tests + Lint/test diagnostics/debug build 两 job 均 success）、
+  `AI docs consistency` run `50983588968` **success**。
 
 ## §4 备注
 

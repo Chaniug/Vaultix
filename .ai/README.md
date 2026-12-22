@@ -11,6 +11,7 @@
   2. **玻璃按钮**：`GlassIconButton` / `GlassFab` 墨色由品牌蓝改**中性深灰**（`GlassButtonInkLight/Dark`），
      玻璃珠填充加实（日 0.58 / 夜 0.46）；底栏 `AddButton` 的 `GlassBubbleInk*` 不动。
 - 新增 `AddActionSheetGlassToneTest`（粉彩 HSV 阈值 + 中性墨色）。本地 detekt + **909 单测** + 静态门禁全绿。
+- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50983513899` success（两 job 均 success）/ `AI docs consistency` run `50983588968` success。
 - 真源：[SESSION-2026-12-22-part3.md](./SESSION-2026-12-22-part3.md)
 
 ## 📦 上一轮（2026-12-22 · **加号面板分层重组 + 身份表单高频优先 + 按钮液态玻璃化** · main `f5afe45f`）
