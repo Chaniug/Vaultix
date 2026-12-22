@@ -82,7 +82,10 @@ class GlassIconButtonRulesTest {
             .find(s)?.groupValues?.get(1)?.toFloat()
         assertTrue("轮廓线应 ≤ 1dp（更细）", edge != null && edge <= 1.0f)
         assertTrue("按钮需画细轮廓线", s.contains("border("))
-        assertTrue("按钮需有淡投影", s.contains("shadow("))
+        assertTrue(
+            "不要用 Modifier.shadow：Android 对圆形 Outline 的 elevation 阴影是八边形近似，顶栏按钮会变八边形",
+            !s.contains(".shadow("),
+        )
     }
 
     @Test

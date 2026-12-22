@@ -22,13 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -130,8 +128,9 @@ private fun GlassButtonShell(
         modifier = modifier
             .size(buttonSize)
             // 2026-12-22 第四轮（用户：「和界面格格不入、应该更细更透」）：参考 Bitwarden 顶栏按钮 ——
-            // 极淡的投影 + 一圈 0.8dp 的细轮廓线（填充已压到 0.24/0.26，见 glassButtonStyle）。
-            .shadow(elevation = glassButtonShadow(), shape = CircleShape)
+            // 一圈 0.8dp 的细轮廓线（填充已压到 0.24/0.26，见 glassButtonStyle）。
+            // ⚠️ 第五轮：**不要** `Modifier.shadow` —— Android 的 elevation 阴影对圆形 Outline
+            //    走多边形近似，真机上 3 个按钮外圈变成八边形（用户 14:21 截图「很明显的 bug」）。
             .border(width = GLASS_BUTTON_EDGE_WIDTH, color = glassButtonEdge(), shape = CircleShape)
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -194,9 +193,9 @@ fun glassButtonInk(): Color =
  * 玻璃珠的填充 / 高光 / 阴影配方（2026-12-22 第四轮：用户「更细、更透」）。
  *
  * 参考 Bitwarden 顶栏按钮：几乎透出底色的淡玻璃 + 极细轮廓线（见 [GlassButtonShell] 的
- * border）+ 很淡的投影。第三轮的 0.58 填充 + 满档 sheen / 内阴影叠在白底上是一颗**实心
- * 灰珠**，比顶栏重得多、显得突兀 —— 这里把填充降到 0.24/0.26，高光 / 暗部各收一半，
- * 阴影收到 2dp / 1dp；玻璃的"存在"改由那圈细线立住。
+ * border）。第三轮的 0.58 填充 + 满档 sheen / 内阴影叠在白底上是一颗**实心
+ * 灰珠**，比顶栏重得多、显得突兀 —— 这里把填充降到 0.24/0.26，高光 / 暗部各收一半；
+ * 玻璃的"存在"改由那圈细线立住。
  */
 @Composable
 private fun glassButtonStyle(): LiquidGlassStyle {
@@ -213,7 +212,6 @@ private fun glassButtonStyle(): LiquidGlassStyle {
         fill = base.fill.copy(alpha = if (dark) GLASS_BUTTON_FILL_DARK else GLASS_BUTTON_FILL_LIGHT),
         sheenScale = base.sheenScale * if (dark) GLASS_BUTTON_SHEEN_DARK else GLASS_BUTTON_SHEEN_LIGHT,
         shadeScale = base.shadeScale * if (dark) GLASS_BUTTON_SHADE_DARK else GLASS_BUTTON_SHADE_LIGHT,
-        shadowElevation = glassButtonShadow(),
     )
 }
 
@@ -228,15 +226,6 @@ private fun glassButtonEdge(): Color {
     }
 }
 
-/** 玻璃珠的投影：浅色 2dp / 深色 1dp（参考图的极淡投影，只托起一点，不压顶栏）。 */
-@Composable
-private fun glassButtonShadow(): Dp =
-    if (isDarkSurface(MaterialTheme.colorScheme.surface)) {
-        GLASS_BUTTON_SHADOW_DARK
-    } else {
-        GLASS_BUTTON_SHADOW_LIGHT
-    }
-
 /** 顶栏动作按钮的触控目标（与 ExpressiveTopBar 的 3×48dp 预留一致）。 */
 private val BUTTON_SIZE = 48.dp
 private val ICON_SIZE = 24.dp
@@ -248,8 +237,6 @@ private const val GLASS_BUTTON_SHEEN_LIGHT = 0.45f
 private const val GLASS_BUTTON_SHEEN_DARK = 0.70f
 private const val GLASS_BUTTON_SHADE_LIGHT = 0.50f
 private const val GLASS_BUTTON_SHADE_DARK = 0.60f
-private val GLASS_BUTTON_SHADOW_LIGHT = 2.dp
-private val GLASS_BUTTON_SHADOW_DARK = 1.dp
 private val GLASS_BUTTON_EDGE_WIDTH = 0.8.dp
 private const val GLASS_BUTTON_EDGE_LIGHT = 0.10f
 private const val GLASS_BUTTON_EDGE_DARK = 0.16f

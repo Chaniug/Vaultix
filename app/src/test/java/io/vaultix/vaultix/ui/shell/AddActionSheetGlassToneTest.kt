@@ -83,11 +83,19 @@ class AddActionSheetGlassToneTest {
     }
 
     @Test
-    fun `面板类型图标为实心剪影而非线条`() {
+    fun `面板类型图标为Canvas自绘实心剪影`() {
+        // Material 的 Filled 图标里 Notes / CreditCard / Language 仍是线条风格（用户「没做出来效果」），
+        // 所以玻璃卡图标改为 Canvas 自绘实心剪影；回归到 Icon 线条图标会再次「没有剪影效果」。
         val mainRoot = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
         val src = File(mainRoot, "java/io/vaultix/vaultix/ui/shell/AddActionSheet.kt").readText()
-        assertWithMessage("类型图标应全部走 Filled 剪影，不得残留 Outlined 线条图标")
+        assertWithMessage("类型图标应走 GlassTileGlyph（Canvas 自绘实心剪影）")
+            .that(src.contains("GlassTileGlyph("))
+            .isTrue()
+        assertWithMessage("不得残留 Outlined 线条图标")
             .that(src.contains("Icons.Outlined") || src.contains("automirrored.outlined"))
+            .isFalse()
+        assertWithMessage("不得再用 Material Filled 图标顶替剪影")
+            .that(src.contains("Icons.Filled.CreditCard") || src.contains("Icons.Filled.Language"))
             .isFalse()
     }
 }

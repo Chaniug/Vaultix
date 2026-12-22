@@ -76,6 +76,7 @@
  */
 package io.vaultix.vaultix.ui.shell
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,14 +96,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -118,13 +112,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -601,11 +600,7 @@ private fun AddTypeTile(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(
-                    imageVector = glassTileIcon(choice),
-                    contentDescription = null,
-                    modifier = Modifier.size(GLASS_TILE_ICON),
-                )
+                GlassTileGlyph(choice = choice, modifier = Modifier.size(GLASS_TILE_ICON))
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = label,
@@ -643,17 +638,213 @@ private fun AddTypeTile(
     }
 }
 
-/** 玻璃档类型图标：**实心剪影**（Filled），与主卡「+」/ 水印 / 生成器剪影同一套「实心墨色」语言。 */
-private fun glassTileIcon(choice: FormTypeChoice): ImageVector = when (choice) {
-    is FormTypeChoice.Real -> when (choice.type) {
-        VaultItemType.Login -> Icons.Filled.Key
-        VaultItemType.SecureNote -> Icons.AutoMirrored.Filled.Notes
-        VaultItemType.Card -> Icons.Filled.CreditCard
-        VaultItemType.Identity -> Icons.Filled.Person
-        VaultItemType.SshKey -> Icons.Filled.Language
+/**
+ * 玻璃类型卡的**实心剪影图标**（2026-12-22 第五轮）。
+ *
+ * 用户反馈「图标换成剪影的那种，好像也没做出来效果」—— Material 的 Filled 图标里
+ * `Notes`（三条横线）/ `CreditCard`（轮廓卡）/ `Language`（线条地球）本身仍是线条风格，
+ * 只有 `Person` / `Wifi` 等个别是真剪影。这里改为 **Canvas 自绘 7 个实心剪影**
+ * （实心块 + EvenOdd 挖空细节），与主卡水印 / 生成器剪影同一套「实心墨色」语言。
+ * 统一 24 单位网格（与 Material 图标同口径），几何量一律按网格单位 × `u` 写。
+ */
+@Composable
+private fun GlassTileGlyph(choice: FormTypeChoice, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Canvas(modifier = modifier) {
+        val u = size.minDimension / GLYPH_GRID
+        when (choice) {
+            is FormTypeChoice.Real -> when (choice.type) {
+                VaultItemType.Login -> drawKeyGlyph(ink = ink, u = u)
+                VaultItemType.SecureNote -> drawNoteGlyph(ink = ink, u = u)
+                VaultItemType.Card -> drawCardGlyph(ink = ink, u = u)
+                VaultItemType.Identity -> drawIdentityGlyph(ink = ink, u = u)
+                VaultItemType.SshKey -> drawTerminalGlyph(ink = ink, u = u)
+            }
+            FormTypeChoice.Wifi -> drawWifiGlyph(ink = ink, u = u)
+            FormTypeChoice.Barcode -> drawQrGlyph(ink = ink, u = u)
+        }
     }
-    FormTypeChoice.Wifi -> Icons.Filled.Wifi
-    FormTypeChoice.Barcode -> Icons.Filled.QrCode2
+}
+
+/** 剪影图标的统一网格：24 单位（与 Material 图标同口径）。 */
+private const val GLYPH_GRID = 24f
+
+/** 登录：钥匙剪影（实心圆环 + 斜杆 + 两枚齿）。 */
+private fun DrawScope.drawKeyGlyph(ink: Color, u: Float) {
+    val ring = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addOval(Rect(center = Offset(x = 7.6f * u, y = 7.6f * u), radius = 5.4f * u))
+        addOval(Rect(center = Offset(x = 7.6f * u, y = 7.6f * u), radius = 2.2f * u))
+    }
+    drawPath(path = ring, color = ink)
+    drawLine(
+        color = ink,
+        start = Offset(x = 11.4f * u, y = 11.4f * u),
+        end = Offset(x = 19.8f * u, y = 19.8f * u),
+        strokeWidth = 2.8f * u,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = ink,
+        start = Offset(x = 16.6f * u, y = 16.6f * u),
+        end = Offset(x = 19.6f * u, y = 13.6f * u),
+        strokeWidth = 2.2f * u,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = ink,
+        start = Offset(x = 13.6f * u, y = 19.6f * u),
+        end = Offset(x = 16.6f * u, y = 16.6f * u),
+        strokeWidth = 2.2f * u,
+        cap = StrokeCap.Round,
+    )
+}
+
+/** 安全笔记：实心文档 + 三条挖空横线（EvenOdd 挖空）。 */
+private fun DrawScope.drawNoteGlyph(ink: Color, u: Float) {
+    val doc = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRoundRect(
+            RoundRect(
+                rect = Rect(left = 4.6f * u, top = 2.4f * u, right = 19.4f * u, bottom = 21.6f * u),
+                cornerRadius = CornerRadius(x = 2.8f * u, y = 2.8f * u),
+            ),
+        )
+        addRoundRect(noteLine(left = 8.2f, top = 7.4f, right = 15.8f, bottom = 9.2f, u = u))
+        addRoundRect(noteLine(left = 8.2f, top = 11.4f, right = 15.8f, bottom = 13.2f, u = u))
+        addRoundRect(noteLine(left = 8.2f, top = 15.4f, right = 12.8f, bottom = 17.2f, u = u))
+    }
+    drawPath(path = doc, color = ink)
+}
+
+/** 安全笔记剪影里的一条挖空横线（圆角小条）。 */
+private fun noteLine(left: Float, top: Float, right: Float, bottom: Float, u: Float): RoundRect =
+    RoundRect(
+        rect = Rect(left = left * u, top = top * u, right = right * u, bottom = bottom * u),
+        cornerRadius = CornerRadius(x = 0.9f * u, y = 0.9f * u),
+    )
+
+/** 银行卡：实心卡片 + 一条挖空磁条。 */
+private fun DrawScope.drawCardGlyph(ink: Color, u: Float) {
+    val card = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRoundRect(
+            RoundRect(
+                rect = Rect(left = 2.6f * u, top = 5.4f * u, right = 21.4f * u, bottom = 18.6f * u),
+                cornerRadius = CornerRadius(x = 3.0f * u, y = 3.0f * u),
+            ),
+        )
+        addRect(Rect(left = 3.4f * u, top = 9.2f * u, right = 20.6f * u, bottom = 11.4f * u))
+    }
+    drawPath(path = card, color = ink)
+}
+
+/** 身份信息：实心头像 + 肩（半圆，`clipRect` 裁掉下半）。 */
+private fun DrawScope.drawIdentityGlyph(ink: Color, u: Float) {
+    drawCircle(color = ink, radius = 4.0f * u, center = Offset(x = 12f * u, y = 7.8f * u))
+    clipRect(bottom = 21.4f * u) {
+        drawCircle(color = ink, radius = 7.8f * u, center = Offset(x = 12f * u, y = 22.4f * u))
+    }
+}
+
+/** SSH 密钥：实心终端提示符 `>_`（两段粗斜线 + 一条下划线）。 */
+private fun DrawScope.drawTerminalGlyph(ink: Color, u: Float) {
+    drawLine(
+        color = ink,
+        start = Offset(x = 4.6f * u, y = 6.2f * u),
+        end = Offset(x = 10.6f * u, y = 12f * u),
+        strokeWidth = 3.0f * u,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = ink,
+        start = Offset(x = 10.6f * u, y = 12f * u),
+        end = Offset(x = 4.6f * u, y = 17.8f * u),
+        strokeWidth = 3.0f * u,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = ink,
+        start = Offset(x = 13.0f * u, y = 18.2f * u),
+        end = Offset(x = 19.6f * u, y = 18.2f * u),
+        strokeWidth = 3.0f * u,
+        cap = StrokeCap.Round,
+    )
+}
+
+/** WiFi 网络：实心圆点 + 三段实心弧（弧线与圆点同墨色）。 */
+private fun DrawScope.drawWifiGlyph(ink: Color, u: Float) {
+    val center = Offset(x = 12f * u, y = 19.2f * u)
+    drawCircle(color = ink, radius = 1.9f * u, center = center)
+    drawWifiArc(ink = ink, center = center, radius = 5.4f * u, strokeWidth = 2.4f * u)
+    drawWifiArc(ink = ink, center = center, radius = 9.2f * u, strokeWidth = 2.4f * u)
+    drawWifiArc(ink = ink, center = center, radius = 13f * u, strokeWidth = 2.4f * u)
+}
+
+/** WiFi 的一段实心弧（225° 起扫 90°，经过正上方）。 */
+private fun DrawScope.drawWifiArc(ink: Color, center: Offset, radius: Float, strokeWidth: Float) {
+    drawArc(
+        color = ink,
+        startAngle = 225f,
+        sweepAngle = 90f,
+        useCenter = false,
+        topLeft = Offset(x = center.x - radius, y = center.y - radius),
+        size = Size(width = radius * 2f, height = radius * 2f),
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+    )
+}
+
+/** 二维码：三个定位角（实心方 + 挖空 + 实心点）+ 右下 3×3 点阵。 */
+private fun DrawScope.drawQrGlyph(ink: Color, u: Float) {
+    drawQrFinder(ink = ink, u = u, x = 3.2f, y = 3.2f)
+    drawQrFinder(ink = ink, u = u, x = 14.4f, y = 3.2f)
+    drawQrFinder(ink = ink, u = u, x = 3.2f, y = 14.4f)
+    repeat(times = 3) { row ->
+        repeat(times = 3) { col ->
+            drawQrDot(ink = ink, u = u, x = 14.6f + col * 2.8f, y = 14.6f + row * 2.8f)
+        }
+    }
+}
+
+/** 二维码的一个定位角（6.4 单位见方，内挖空 3.4，中心实心点）。 */
+private fun DrawScope.drawQrFinder(ink: Color, u: Float, x: Float, y: Float) {
+    val finder = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRoundRect(
+            RoundRect(
+                rect = Rect(left = x * u, top = y * u, right = (x + 6.4f) * u, bottom = (y + 6.4f) * u),
+                cornerRadius = CornerRadius(x = 1.2f * u, y = 1.2f * u),
+            ),
+        )
+        addRoundRect(
+            RoundRect(
+                rect = Rect(
+                    left = (x + 1.5f) * u,
+                    top = (y + 1.5f) * u,
+                    right = (x + 4.9f) * u,
+                    bottom = (y + 4.9f) * u,
+                ),
+                cornerRadius = CornerRadius(x = 0.6f * u, y = 0.6f * u),
+            ),
+        )
+    }
+    drawPath(path = finder, color = ink)
+    drawRoundRect(
+        color = ink,
+        topLeft = Offset(x = (x + 2.4f) * u, y = (y + 2.4f) * u),
+        size = Size(width = 1.6f * u, height = 1.6f * u),
+        cornerRadius = CornerRadius(x = 0.4f * u, y = 0.4f * u),
+    )
+}
+
+/** 二维码点阵的一颗点。 */
+private fun DrawScope.drawQrDot(ink: Color, u: Float, x: Float, y: Float) {
+    drawRoundRect(
+        color = ink,
+        topLeft = Offset(x = x * u, y = y * u),
+        size = Size(width = 2.0f * u, height = 2.0f * u),
+        cornerRadius = CornerRadius(x = 0.4f * u, y = 0.4f * u),
+    )
 }
 
 /**
