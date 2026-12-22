@@ -30,6 +30,20 @@ interface VaultExportRepository {
     suspend fun exportEncryptedJson(vaultId: String, exportPassword: String): String
 
     /**
+     * 按 [format] 导出当前库（2026-12-23 A1 + A2）：
+     * - [ExportFormat.ENCRYPTED]：与 [exportEncryptedJson] 等价；
+     * - [ExportFormat.BITWARDEN_COMPATIBLE]：加密信封 + 官方明文口径载荷（兼容模式）；
+     * - [ExportFormat.PLAIN_JSON]：明文 JSON（**不加密**，`exportPassword` 忽略）。
+     *
+     * ⚠️ 明文导出没有任何密码学保护，调用方（UI）必须先取得用户明确确认。
+     *
+     * @param exportPassword 加密 / 兼容模式必需；明文导出传空串即可（忽略）。
+     * @throws VaultNotUnlockedException 未解锁。
+     * @throws IllegalArgumentException 需要密码的形态却给了空密码。
+     */
+    suspend fun export(vaultId: String, exportPassword: String, format: ExportFormat): String
+
+    /**
      * 解析 **Bitwarden 加密导出文件**（不落库，仅返回解密后的内容供预览）。
      *
      * @param fileContent 文件全文（UTF-8 解码后的字符串）。

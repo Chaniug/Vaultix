@@ -18,6 +18,7 @@ import io.vaultix.crypto.SymmetricCryptoKey
 import io.vaultix.data.bitwarden.export.BitwardenExportFacade
 import io.vaultix.database.dao.VaultDao
 import io.vaultix.database.entity.VaultEntity
+import io.vaultix.domain.ExportFormat
 import io.vaultix.domain.FolderRepository
 import io.vaultix.domain.ImportPlan
 import io.vaultix.domain.ImportedVault
@@ -65,6 +66,7 @@ class VaultExportRepositoryImplTest {
         val itemRepository: ItemRepository = mockk()
         val folderRepository: FolderRepository = mockk()
         val vaultDao: VaultDao = mockk()
+        val facade: BitwardenExportFacade = mockk(relaxed = true)
         val sessions = VaultSessionManager(KdbxSessionFlow())
         val repo: VaultExportRepositoryImpl
 
@@ -80,7 +82,7 @@ class VaultExportRepositoryImplTest {
                 itemRepository = itemRepository,
                 folderRepository = folderRepository,
                 sessions = sessions,
-                facade = mockk<BitwardenExportFacade>(relaxed = true),
+                facade = facade,
                 vaultDao = vaultDao,
                 cryptoDispatcher = Dispatchers.Unconfined,
             )
@@ -223,6 +225,47 @@ class VaultExportRepositoryImplTest {
         }.exceptionOrNull()
 
         assertThat(error).isInstanceOf(VaultNotUnlockedException::class.java)
+        coVerify(exactly = 0) { fixture.itemRepository.observeItems(any()) }
+    }
+
+    @Test
+    fun `明文导出走 exportPlain 不要求密码`() = runTest {
+        val fixture = Fixture(existing = listOf(item("GitHub")))
+        fixture.sessions.unlock(vaultId, SymmetricCryptoKey.random())
+        coEvery { fixture.facade.exportPlain(any(), any()) } returns "{}"
+
+        val out = fixture.repo.export(vaultId, exportPassword = "", format = ExportFormat.PLAIN_JSON)
+
+        assertThat(out).isEqualTo("{}")
+        coVerify(exactly = 1) { fixture.facade.exportPlain(any(), any()) }
+    }
+
+    @Test
+    fun `兼容模式导出走 exportBitwardenCompatible`() = runTest {
+        val fixture = Fixture(existing = listOf(item("GitHub")))
+        fixture.sessions.unlock(vaultId, SymmetricCryptoKey.random())
+        coEvery {
+            fixture.facade.exportBitwardenCompatible(folders = any(), items = any(), exportPassword = any())
+        } returns "{}"
+
+        fixture.repo.export(vaultId, exportPassword = "pw-123456", format = ExportFormat.BITWARDEN_COMPATIBLE)
+
+        coVerify(exactly = 1) {
+            fixture.facade.exportBitwardenCompatible(folders = any(), items = any(), exportPassword = "pw-123456")
+        }
+        coVerify(exactly = 0) { fixture.facade.exportPlain(any(), any()) }
+    }
+
+    @Test
+    fun `需要密码的形态给空密码 直接拒绝`() = runTest {
+        val fixture = Fixture(existing = listOf(item("GitHub")))
+        fixture.sessions.unlock(vaultId, SymmetricCryptoKey.random())
+
+        val error = runCatching {
+            fixture.repo.export(vaultId, exportPassword = "", format = ExportFormat.ENCRYPTED)
+        }.exceptionOrNull()
+
+        assertThat(error).isInstanceOf(IllegalArgumentException::class.java)
         coVerify(exactly = 0) { fixture.itemRepository.observeItems(any()) }
     }
 

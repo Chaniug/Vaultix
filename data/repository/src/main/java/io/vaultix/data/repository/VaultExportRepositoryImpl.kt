@@ -22,6 +22,7 @@ import io.vaultix.data.bitwarden.export.BitwardenExportFacade
 import io.vaultix.data.bitwarden.export.BitwardenImportException
 import io.vaultix.data.kdbx.Kdbx
 import io.vaultix.database.dao.VaultDao
+import io.vaultix.domain.ExportFormat
 import io.vaultix.domain.FolderRepository
 import io.vaultix.domain.ImportDuplicatePolicy
 import io.vaultix.domain.ImportPlan
@@ -64,15 +65,30 @@ class VaultExportRepositoryImpl @Inject constructor(
     @CryptoDispatcher private val cryptoDispatcher: CoroutineDispatcher,
 ) : VaultExportRepository {
 
-    override suspend fun exportEncryptedJson(vaultId: String, exportPassword: String): String {
+    override suspend fun exportEncryptedJson(vaultId: String, exportPassword: String): String =
+        export(vaultId, exportPassword, ExportFormat.ENCRYPTED)
+
+    override suspend fun export(vaultId: String, exportPassword: String, format: ExportFormat): String {
         if (!isUnlocked(vaultId)) throw VaultNotUnlockedException(vaultId)
+        if (format.needsPassword && exportPassword.isEmpty()) {
+            throw IllegalArgumentException("Export password must not be empty for $format")
+        }
         // 先取当前快照，再进 cryptoDispatcher：folders 是冷流、解密要占用读侧调度器，
         // 若放在 withContext(cryptoDispatcher) 内会「占着 1 槽又等读解密」，
         // 第 2 槽被其他长任务占住时互相等待（见 SESSION-2026-12-20-part2 §6.4）。
         val items = itemRepository.observeItems(vaultId).first()
         val folders = folderRepository.observeFolders(vaultId).first()
         return withContext(cryptoDispatcher) {
-            facade.export(folders = folders, items = items, exportPassword = exportPassword)
+            when (format) {
+                ExportFormat.ENCRYPTED ->
+                    facade.export(folders = folders, items = items, exportPassword = exportPassword)
+                ExportFormat.BITWARDEN_COMPATIBLE -> facade.exportBitwardenCompatible(
+                    folders = folders,
+                    items = items,
+                    exportPassword = exportPassword,
+                )
+                ExportFormat.PLAIN_JSON -> facade.exportPlain(folders = folders, items = items)
+            }
         }
     }
 

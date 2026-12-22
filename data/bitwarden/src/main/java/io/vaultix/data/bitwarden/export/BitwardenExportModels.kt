@@ -42,6 +42,9 @@ data class BitwardenPlainExport(
     @SerialName("encrypted") val encrypted: Boolean = false,
     @SerialName("folders") val folders: List<BitwardenExportFolder> = emptyList(),
     @SerialName("items") val items: List<BitwardenExportCipher> = emptyList(),
+    // ⚠️ 兼容模式（2026-12-23 A1）：官方加密载荷里有 `passwordProtected: true`；不带该字段时
+    //    encodeDefaults 仍会输出 `encrypted:false`。兼容模式另由 `BitwardenPlainCompatExport` 序列化，
+    //    此处保留原模型不变（加密载荷直接用）。
 )
 
 /**

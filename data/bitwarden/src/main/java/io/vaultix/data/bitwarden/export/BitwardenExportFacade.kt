@@ -18,6 +18,7 @@ package io.vaultix.data.bitwarden.export
 
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,16 +50,64 @@ class BitwardenExportFacade @Inject constructor(
         folders: List<VaultFolder>,
         items: List<VaultItem>,
         exportPassword: String,
+    ): String = exportVariant(
+        folders = folders,
+        items = items,
+        exportPassword = exportPassword,
+        variant = ExportVariant.ENCRYPTED,
+    )
+
+    /**
+     * 兼容模式加密导出（2026-12-23 A1）：与 [export] 同信封，载荷按官方明文口径整理。
+     */
+    fun exportBitwardenCompatible(
+        folders: List<VaultFolder>,
+        items: List<VaultItem>,
+        exportPassword: String,
+    ): String = exportVariant(
+        folders = folders,
+        items = items,
+        exportPassword = exportPassword,
+        variant = ExportVariant.COMPATIBLE,
+    )
+
+    /**
+     * 明文 JSON 导出（2026-12-23 A2）：**不加密**，官方 `JsonExport` 结构
+     * （`encrypted=false` + folders + items）。调用方负责二次确认与落盘风险提示。
+     */
+    fun exportPlain(
+        folders: List<VaultFolder>,
+        items: List<VaultItem>,
+    ): String = json.encodeToString(
+        BitwardenPlainExport.serializer(),
+        plainOf(folders, items),
+    )
+
+    /** 导出变体（加密 / 兼容），供统一分派。 */
+    private enum class ExportVariant { ENCRYPTED, COMPATIBLE }
+
+    private fun exportVariant(
+        folders: List<VaultFolder>,
+        items: List<VaultItem>,
+        exportPassword: String,
+        variant: ExportVariant,
     ): String {
-        val plain = BitwardenPlainExport(
-            folders = folders.map { BitwardenExportFolder(id = it.id, name = it.name) },
-            items = items.map { it.toExportCipher() },
-        )
+        val plain = plainOf(folders, items)
         // 沿用账号 KDF 的默认口径：password-protected 导出的 KDF 只是给导入方的提示，
         // 官方测试与默认账号均为 PBKDF2-SHA256 600,000；导入方**总是**读文件内字段
         // （见 BitwardenEncryptedImporter.toKdf），故此处固定官方默认即完全互操作。
-        return exporter.export(plain, exportPassword, DEFAULT_EXPORT_KDF)
+        return when (variant) {
+            ExportVariant.ENCRYPTED -> exporter.export(plain, exportPassword, DEFAULT_EXPORT_KDF)
+            ExportVariant.COMPATIBLE ->
+                exporter.exportBitwardenCompatible(plain, exportPassword, DEFAULT_EXPORT_KDF)
+        }
     }
+
+    private fun plainOf(folders: List<VaultFolder>, items: List<VaultItem>): BitwardenPlainExport =
+        BitwardenPlainExport(
+            folders = folders.map { BitwardenExportFolder(id = it.id, name = it.name) },
+            items = items.map { it.toExportCipher() },
+        )
 
     /**
      * 加密导出 JSON → 领域条目 / 文件夹（**不落库**，供预览与后续导入）。
@@ -82,6 +131,12 @@ class BitwardenExportFacade @Inject constructor(
     }
 
     private companion object {
+        val json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+            prettyPrint = true
+        }
+
         /** 官方默认导出 KDF：PBKDF2-HMAC-SHA256 / 600,000 次（账号默认口径）。 */
         val DEFAULT_EXPORT_KDF = ExportKdf(
             typeCode = BitwardenExportKdfType.PBKDF2_SHA256,

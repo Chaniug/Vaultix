@@ -69,7 +69,39 @@ class BitwardenEncryptedExporter @Inject constructor(
      * @param kdf 沿用账号 KDF 参数（官方行为：导出跟随账号设置）。
      * @return 可直接落盘的加密导出 JSON（UTF-8）。
      */
-    fun export(plain: BitwardenPlainExport, exportPassword: String, kdf: ExportKdf): String {
+    fun export(plain: BitwardenPlainExport, exportPassword: String, kdf: ExportKdf): String =
+        exportEncryptedEnvelope(
+            plainJson = json.encodeToString(BitwardenPlainExport.serializer(), plain),
+            exportPassword = exportPassword,
+            kdf = kdf,
+        )
+
+    /**
+     * 兼容模式（2026-12-23 A1）：加密信封 + **官方明文口径载荷**。
+     *
+     * 载荷字段集与官方 `json.rs::JsonExport` 一致：只有 `encrypted`（恒 `false`）、
+     * `folders`、`items`；**不带** `passwordProtected` 等加密信封字段。
+     * 其余（盐 / KDF / `encKeyValidation_DO_NOT_EDIT` / `data`）与默认导出完全一致。
+     */
+    fun exportBitwardenCompatible(
+        plain: BitwardenPlainExport,
+        exportPassword: String,
+        kdf: ExportKdf,
+    ): String = exportEncryptedEnvelope(
+        plainJson = json.encodeToString(
+            BitwardenPlainExport.serializer(),
+            plain.copy(encrypted = false),
+        ),
+        exportPassword = exportPassword,
+        kdf = kdf,
+    )
+
+    /** 生成的加密信封共用入口（默认导出 / 兼容模式导出走同一套密码学流程）。 */
+    private fun exportEncryptedEnvelope(
+        plainJson: String,
+        exportPassword: String,
+        kdf: ExportKdf,
+    ): String {
         require(exportPassword.isNotEmpty()) { "Export password must not be empty" }
 
         // 1. 16 字节随机盐 → Base64 字符串（官方 generate_random_bytes + B64）
@@ -91,8 +123,7 @@ class BitwardenEncryptedExporter @Inject constructor(
             val validationPlaintext = UUID.randomUUID().toString()
             val encKeyValidation = crypto.encryptString(validationPlaintext, exportKey)
 
-            // 4. data = 加密明文 JSON
-            val plainJson = json.encodeToString(BitwardenPlainExport.serializer(), plain)
+            // 4. data = 加密明文 JSON（default 与 compat 的载荷都由调用方序列化好传入）
             val data = crypto.encryptString(plainJson, exportKey)
 
             val envelope = BitwardenEncryptedExport(

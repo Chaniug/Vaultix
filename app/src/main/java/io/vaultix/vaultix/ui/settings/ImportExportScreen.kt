@@ -50,6 +50,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -71,6 +74,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.vaultix.domain.ExportFormat
 import io.vaultix.domain.ImportPlan
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
@@ -176,6 +180,7 @@ fun ImportExportScreen(
                 onPasswordChange = viewModel::onExportPasswordChange,
                 onConfirmChange = viewModel::onExportPasswordConfirmChange,
                 onToggleVisible = viewModel::onExportPasswordVisibleChange,
+                onFormatChange = viewModel::onExportFormatChange,
                 onExportClick = { showExportConfirm = true },
             )
 
@@ -202,16 +207,36 @@ fun ImportExportScreen(
     }
 
     if (showExportConfirm) {
+        // 明文导出走独立的**强警告**确认框（2026-12-23 A2）：文案点明「不含任何加密」，
+        // 确认按钮写「仍要导出」而不是「导出」——故意让用户多读一眼。
+        val plain = state.exportFormat.isPlain
         AlertDialog(
             onDismissRequest = { showExportConfirm = false },
             icon = { Icon(Icons.Filled.Upload, contentDescription = null) },
-            title = { Text(stringResource(R.string.export_confirm_title)) },
-            text = { Text(stringResource(R.string.export_confirm_body)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (plain) R.string.export_plain_confirm_title
+                        else R.string.export_confirm_title,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (plain) R.string.export_plain_confirm_body
+                        else R.string.export_confirm_body,
+                    ),
+                )
+            },
             // ★ 2026-11-10：动作按钮统一走共用组件（#284 订正：规格单点真源；
             //   旧「intrinsic 缩进撑宽 / 逐字竖排」归因已被反编译证伪）。
             confirmButton = {
                 DialogOutlinedActionButton(
-                    text = stringResource(R.string.export_button),
+                    text = stringResource(
+                        if (plain) R.string.export_plain_confirm_action
+                        else R.string.export_button,
+                    ),
                     onClick = {
                         showExportConfirm = false
                         viewModel.export()
@@ -326,6 +351,7 @@ private fun ExportSection(
     onPasswordChange: (String) -> Unit,
     onConfirmChange: (String) -> Unit,
     onToggleVisible: (Boolean) -> Unit,
+    onFormatChange: (ExportFormat) -> Unit,
     onExportClick: () -> Unit,
 ) {
     SettingsGroupTitle(stringResource(R.string.export_title))
@@ -335,6 +361,95 @@ private fun ExportSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
     )
+    ExportFormatPicker(
+        selected = state.exportFormat,
+        onSelect = onFormatChange,
+        enabled = !state.exporting,
+    )
+    when (state.exportFormat) {
+        ExportFormat.BITWARDEN_COMPATIBLE ->
+            ExportFormatHint(stringResource(R.string.export_compat_hint))
+        ExportFormat.PLAIN_JSON ->
+            ExportFormatHint(
+                stringResource(R.string.export_format_plain_hint),
+                emphasize = true,
+            )
+        ExportFormat.ENCRYPTED -> Unit
+    }
+    if (state.exportFormat.needsPassword) {
+        ExportPasswordFields(
+            state = state,
+            onPasswordChange = onPasswordChange,
+            onConfirmChange = onConfirmChange,
+            onToggleVisible = onToggleVisible,
+        )
+    }
+    ActionButton(
+        text = stringResource(R.string.export_button),
+        icon = Icons.Filled.Upload,
+        enabled = state.canExport,
+        busy = state.exporting,
+        busyText = stringResource(R.string.export_in_progress),
+        onClick = onExportClick,
+    )
+}
+
+/**
+ * 导出形态三选一（`SingleChoiceSegmentedButtonRow`，与加库页模式切换同款 stable 组件）。
+ *
+ * 「加密」在首位 = 默认；形态切换不改变密码输入内容（切到明文时 ViewModel 会清空
+ * 两份密码，切回需重输——见 `ImportExportViewModel.onExportFormatChange`）。
+ */
+@Composable
+private fun ExportFormatPicker(
+    selected: ExportFormat,
+    onSelect: (ExportFormat) -> Unit,
+    enabled: Boolean,
+) {
+    val formats = ExportFormat.entries
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+    ) {
+        formats.forEachIndexed { index, format ->
+            SegmentedButton(
+                selected = selected == format,
+                onClick = { onSelect(format) },
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = formats.size),
+                label = { Text(stringResource(format.labelRes())) },
+            )
+        }
+    }
+}
+
+/** 导出形态的本地化短标签。 */
+private fun ExportFormat.labelRes(): Int = when (this) {
+    ExportFormat.ENCRYPTED -> R.string.export_format_encrypted
+    ExportFormat.BITWARDEN_COMPATIBLE -> R.string.export_format_compat
+    ExportFormat.PLAIN_JSON -> R.string.export_format_plain
+}
+
+/** 形态说明一行；明文提示用 error 色强调（它是安全警告，不是普通说明）。 */
+@Composable
+private fun ExportFormatHint(text: String, emphasize: Boolean = false) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (emphasize) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+    )
+}
+
+/** 需要文件密码的两种形态共用的密码两联输入（明文形态整组隐藏）。 */
+@Composable
+private fun ExportPasswordFields(
+    state: ImportExportViewModel.UiState,
+    onPasswordChange: (String) -> Unit,
+    onConfirmChange: (String) -> Unit,
+    onToggleVisible: (Boolean) -> Unit,
+) {
     PasswordField(
         value = state.exportPassword,
         onValueChange = onPasswordChange,
@@ -362,14 +477,6 @@ private fun ExportSection(
     ) {
         FieldHint(stringResource(R.string.export_password_mismatch))
     }
-    ActionButton(
-        text = stringResource(R.string.export_button),
-        icon = Icons.Filled.Upload,
-        enabled = state.canExport,
-        busy = state.exporting,
-        busyText = stringResource(R.string.export_in_progress),
-        onClick = onExportClick,
-    )
 }
 
 /** 导入分区：选文件 → 密码 → 解密预览 → 确认导入。 */

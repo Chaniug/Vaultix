@@ -1708,6 +1708,18 @@
     <string name="export_in_progress">正在导出…</string>
     <string name="export_success">导出成功</string>
     <string name="export_failed">导出失败：%1$s</string>
+    <!-- 导出形态（2026-12-23 A1/A2）：加密 / 兼容模式 / 明文 -->
+    <string name="export_format_encrypted">加密（推荐）</string>
+    <string name="export_format_compat">Bitwarden 兼容模式</string>
+    <string name="export_format_plain">明文 JSON</string>
+    <string name="export_format_plain_hint">明文导出不加密：任何拿到文件的人都能读到全部凭据</string>
+    <string name="export_compat_hint">仍是密码保护的加密文件，内容按 Bitwarden 官方明文结构整理，方便其他客户端导入</string>
+    <string name="export_plain_confirm_title">确认导出明文文件？</string>
+    <string name="export_plain_confirm_body">明文 JSON 不含任何加密：任何拿到文件的人都能直接读到你的全部账号、密码和备注。
+
+· 请只保存在你自己的设备上，用完及时删除；
+· 导出不影响服务器上的数据。</string>
+    <string name="export_plain_confirm_action">仍要导出</string>
 
     <!-- 导入 -->
     <string name="import_title">导入密码库</string>

@@ -29,6 +29,7 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.vaultix.domain.ExportFormat
 import io.vaultix.domain.ImportPlan
 import io.vaultix.domain.ImportResult
 import io.vaultix.domain.ImportedVault
@@ -68,6 +69,8 @@ class ImportExportViewModel @Inject constructor(
         val exportPasswordConfirm: String = "",
         val exportPasswordVisible: Boolean = false,
         val exporting: Boolean = false,
+        /** 导出形态（2026-12-23 A1/A2）：默认加密；可选兼容模式 / 明文 JSON。 */
+        val exportFormat: ExportFormat = ExportFormat.ENCRYPTED,
         // ---- 导入 ----
         val importUri: String? = null,
         val importFileName: String = "",
@@ -83,11 +86,16 @@ class ImportExportViewModel @Inject constructor(
         val error: ErrorKind? = null,
         val errorDetail: String? = null,
     ) {
-        /** 导出按钮可用：两次密码一致、非空且不短于下限、非忙碌。 */
+        /**
+         * 导出按钮可用：非忙碌，且（明文形态不需要密码）或（两次密码一致、非空且不短于下限）。
+         */
         val canExport: Boolean
-            get() = !exporting &&
+            get() = !exporting && if (exportFormat.needsPassword) {
                 exportPassword.length >= MIN_PASSWORD_LENGTH &&
-                exportPassword == exportPasswordConfirm
+                    exportPassword == exportPasswordConfirm
+            } else {
+                true
+            }
 
         /** 导入按钮可用：选了文件 + 填了密码 + 非忙碌。 */
         val canDecrypt: Boolean
@@ -148,6 +156,22 @@ class ImportExportViewModel @Inject constructor(
         _state.update { it.copy(exportPasswordVisible = visible) }
 
     /**
+     * 切换导出形态（2026-12-23 A1/A2）。
+     *
+     * 切到明文时清掉两份已输入的文件密码：明文不需要密码，留着只会在切回加密时
+     * 变成"看起来已输入但其实是上一形态的遗留"。切回加密 / 兼容则要求重新输入。
+     */
+    fun onExportFormatChange(format: ExportFormat) =
+        _state.update {
+            if (format.isPlain) {
+                it.copy(exportFormat = format, exportPassword = "", exportPasswordConfirm = "",
+                    error = null, errorDetail = null)
+            } else {
+                it.copy(exportFormat = format, error = null, errorDetail = null)
+            }
+        }
+
+    /**
      * 执行导出：读全库明文 → 加密 → 交给 UI 走 SAF 保存。
      *
      * 密码**用完即弃**：产出的 Event 里只带文件内容，UiState 里的两个密码字段
@@ -161,11 +185,12 @@ class ImportExportViewModel @Inject constructor(
             _state.update { it.copy(error = ErrorKind.VAULT_LOCKED) }
             return
         }
+        val format = current.exportFormat
 
         _state.update { it.copy(exporting = true, error = null, errorDetail = null) }
         viewModelScope.launch {
             val result = runCatching {
-                exportRepository.exportEncryptedJson(vaultId, current.exportPassword)
+                exportRepository.export(vaultId, current.exportPassword, format)
             }
             result.fold(
                 onSuccess = { content ->
@@ -176,7 +201,12 @@ class ImportExportViewModel @Inject constructor(
                             exportPasswordConfirm = "",
                         )
                     }
-                    _events.send(Event.SaveExportFile(fileName = suggestFileName(), content = content))
+                    _events.send(
+                        Event.SaveExportFile(
+                            fileName = suggestFileName(format),
+                            content = content,
+                        ),
+                    )
                 },
                 onFailure = { error ->
                     _state.update {
@@ -351,9 +381,20 @@ class ImportExportViewModel @Inject constructor(
         it.copy(importPreview = null, importPlan = null, error = null, errorDetail = null)
     }
 
-    /** 建议文件名（不含扩展名，扩展名由 SAF 的 MIME 推导）。 */
-    private fun suggestFileName(): String =
-        "vaultix-export-${System.currentTimeMillis()}"
+    /**
+     * 建议文件名（不含扩展名，扩展名由 SAF 的 MIME 推导）。
+     *
+     * 兼容模式后缀 `-bitwarden-compat`、明文 `-plain`——用户保存到同一目录后
+     * 能一眼分清哪个是强加密、哪个没有保护。
+     */
+    private fun suggestFileName(format: ExportFormat): String {
+        val suffix = when (format) {
+            ExportFormat.ENCRYPTED -> ""
+            ExportFormat.BITWARDEN_COMPATIBLE -> "-bitwarden-compat"
+            ExportFormat.PLAIN_JSON -> "-plain"
+        }
+        return "vaultix-export-${System.currentTimeMillis()}$suffix"
+    }
 
     /** SAF 的显示名（选不到时退回 URI 末段）。 */
     private fun displayNameOf(context: Context, uri: Uri): String? = runCatching {
