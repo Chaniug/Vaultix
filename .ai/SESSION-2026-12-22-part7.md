@@ -50,7 +50,10 @@ alpha 叠加（白 48% + 白 16%），渐变段不均匀，像缺了一块。
   **913 tests / 0 failures / 0 errors**（+1：`玻璃类型卡不再用两行副标题避免窄卡截断`）。
 - 静态门禁：`check_ui_hardcoded_text` OK、`check_production_safety` 通过、`check_md_links` 通过、
   `check_orphan_state` 0 问题；`check_orphan_strings` 无 `dock_add_sub` 残留。
-- 提交 `4a6cf6c2` 代码（已推 `origin main`）。
+- 提交 `4a6cf6c2` 代码、`b1f91d25` 文档回填（均已推 `origin main`）。
+- CI（GitHub API `conclusion` 实证）：`Android CI (Debug)` run `51024939004` **success**
+  （Lint/test diagnostics/debug build + Sandbox unit tests 两 job 均 success）、
+  `AI docs consistency` run `51025027637` **success**。
 
 ## §4 备注
 

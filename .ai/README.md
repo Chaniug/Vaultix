@@ -11,7 +11,10 @@
   2. **彩色玻璃文案截断**：part6 左对齐横排 + 副标题在 3 列窄卡里只给文字留 ~36dp → 全成
      「安全…」「隐私文…」；回到**居中堆叠**（32dp 淡白图标盘 + 22dp 实心剪影 + 13sp 单行短标签，
      卡高 84dp），删 `tileSubLabelRes` / `glassTileSubLabelStyle` / 7 条 `dock_add_sub_*`。
-- 本地 detekt + **913 单测** + 静态门禁全绿。真源：[SESSION-2026-12-22-part7.md](./SESSION-2026-12-22-part7.md)
+- 本地 detekt + **913 单测** + 静态门禁全绿。
+- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `51024939004` success（两 job 均 success）/
+  `AI docs consistency` run `51025027637` success。
+- 真源：[SESSION-2026-12-22-part7.md](./SESSION-2026-12-22-part7.md)
 
 ## 📦 上一轮（2026-12-22 · **顶栏玻璃按钮 36dp 盘面 + drawCircle 抗锯齿描边；类型卡左对齐横排 + 图标盘 + 副标题** · main `7138a08c`）
 
