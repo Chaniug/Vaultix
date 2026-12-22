@@ -1363,12 +1363,12 @@ private fun BoxScope.ItemsTopBar(
             null
         } else {
             {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
-                }
+                // 2026-12-22：返回按钮与验证码 / 通行密钥页保持一致，走玻璃珠。
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                    onClick = onBack,
+                )
             }
         },
         onTitleClick = onTitleClick,
