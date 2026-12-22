@@ -95,14 +95,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.CreditCard
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -333,17 +333,21 @@ internal fun AddActionSheetBody(
     }
 }
 
-/** 面板分区小标题（动作 / 类型 / 工具三层）：15sp Medium 的安静灰字，不带字距。 */
+/** 面板分区小标题（动作 / 类型 / 工具三层）：13sp Medium 的安静灰字，不带字距（比卡片标签小一档）。 */
 @Composable
 private fun SectionCaption(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.Medium,
+            fontSize = GLASS_SECTION_CAPTION_SIZE,
+            letterSpacing = GLASS_TILE_LABEL_SPACING,
+        ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(
             start = Spacing.xl,
             end = Spacing.xl,
-            top = Spacing.md,
+            top = Spacing.lg,
             bottom = Spacing.sm,
         ),
     )
@@ -584,7 +588,7 @@ private fun AddTypeTile(
     glass: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val label = stringResource(choice.labelRes())
+    val label = stringResource(tileLabelRes(choice))
     if (glass) {
         GlassCard(
             tint = glassTintFor(choice),
@@ -600,14 +604,14 @@ private fun AddTypeTile(
                 Icon(
                     imageVector = glassTileIcon(choice),
                     contentDescription = null,
-                    modifier = Modifier.size(TYPE_TILE_ICON),
+                    modifier = Modifier.size(GLASS_TILE_ICON),
                 )
-                Spacer(Modifier.height(Spacing.sm))
+                Spacer(Modifier.height(Spacing.xs))
                 Text(
                     text = label,
                     style = glassTileLabelStyle(),
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -634,26 +638,37 @@ private fun AddTypeTile(
             )
             Spacer(Modifier.height(Spacing.xs))
             Text(text = label, style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** 玻璃档类型图标：线条风格（Outlined），比 Filled 更轻、更接近参考图的观感。 */
+/** 玻璃档类型图标：**实心剪影**（Filled），与主卡「+」/ 水印 / 生成器剪影同一套「实心墨色」语言。 */
 private fun glassTileIcon(choice: FormTypeChoice): ImageVector = when (choice) {
     is FormTypeChoice.Real -> when (choice.type) {
-        VaultItemType.Login -> Icons.Outlined.Key
-        VaultItemType.SecureNote -> Icons.AutoMirrored.Outlined.Notes
-        VaultItemType.Card -> Icons.Outlined.CreditCard
-        VaultItemType.Identity -> Icons.Outlined.Person
-        VaultItemType.SshKey -> Icons.Outlined.Language
+        VaultItemType.Login -> Icons.Filled.Key
+        VaultItemType.SecureNote -> Icons.AutoMirrored.Filled.Notes
+        VaultItemType.Card -> Icons.Filled.CreditCard
+        VaultItemType.Identity -> Icons.Filled.Person
+        VaultItemType.SshKey -> Icons.Filled.Language
     }
-    FormTypeChoice.Wifi -> Icons.Outlined.Wifi
-    FormTypeChoice.Barcode -> Icons.Outlined.QrCode2
+    FormTypeChoice.Wifi -> Icons.Filled.Wifi
+    FormTypeChoice.Barcode -> Icons.Filled.QrCode2
+}
+
+/**
+ * 面板里类型卡的短标签：只对「条码/二维码」收成「二维码」—— 3 列卡宽约 100dp，
+ * 6 个字在 13sp 下必然折成「条码/二维 / 码」的孤字行（用户 2026-12-22 截图反馈）。
+ * 其余类型沿用 [FormTypeChoice.labelRes]（与表单类型筹码同文案）。
+ */
+internal fun tileLabelRes(choice: FormTypeChoice): Int = when (choice) {
+    FormTypeChoice.Barcode -> R.string.dock_add_barcode
+    else -> choice.labelRes()
 }
 
 private val TYPE_TILE_MIN_HEIGHT = 76.dp
 private val TYPE_TILE_ICON = 28.dp
+private val GLASS_TILE_ICON = 26.dp
 
 /**
  * 玻璃档生成器剪影的墨色：跟随主题前景（`onSurface`），不再用卡片色相染色 ——
@@ -835,23 +850,29 @@ private const val GLASS_TILE_BOTTOM_SHADE_START = 0.55f
 private const val HERO_GLASS_ICON_DARK = 0.16f
 private const val HERO_GLASS_ICON_LIGHT = 0.72f
 
-/** 玻璃版主卡高度：48dp 圆形「+」+ 上下 16dp 内边距 = 80dp（参考图的主卡比例）。 */
-private val HERO_GLASS_MIN_HEIGHT = 80.dp
-private val HERO_GLASS_PLUS_SIZE = 48.dp
-private val HERO_GLASS_PLUS_ICON = 24.dp
+/** 玻璃版主卡高度：44dp 圆形「+」+ 上下 16dp 内边距 = 76dp（第四轮收小，与 13sp 类型卡同一套紧凑比例）。 */
+private val HERO_GLASS_MIN_HEIGHT = 76.dp
+private val HERO_GLASS_PLUS_SIZE = 44.dp
+private val HERO_GLASS_PLUS_ICON = 22.dp
 
 /** 玻璃版主卡的水印画布 = 高度（同 [HERO_GLYPH_BOX] 的约束：≤ 主卡最小高度，不然撑高）。 */
 private val HERO_GLASS_GLYPH_BOX = HERO_GLASS_MIN_HEIGHT
 private const val HERO_GLASS_GLYPH_ALPHA = 0.10f
 private val GLASS_TILE_STROKE = 1.dp
 
-/** 玻璃卡片版式（第三轮：3 列紧凑卡 ≈ 正方形，15sp Medium 标签）。 */
-private val GLASS_TILE_MIN_HEIGHT = 96.dp
-private val GLASS_TILE_LABEL_SIZE = 15.sp
+/**
+ * 玻璃卡片版式（第四轮 2026-12-22：用户「文案大小和排版需要优化」→ 整体收小一档、收紧间距）：
+ * 类型卡 84dp（≈ 3 列正方形）、标签 13sp Medium 单行；主卡标题 17sp；生成器 72dp / 14sp；
+ * 分区标题 12sp（比标签小一档，靠颜色再拉一层）。
+ */
+private val GLASS_TILE_MIN_HEIGHT = 84.dp
+private val GLASS_TILE_LABEL_SIZE = 13.sp
 private val GLASS_TILE_LABEL_SPACING = 0.sp
-private val GLASS_HERO_TITLE_SIZE = 18.sp
-private val GLASS_GENERATOR_MIN_HEIGHT = 74.dp
-private val GLASS_GENERATOR_GLYPH_HEIGHT = 22.dp
+private val GLASS_SECTION_CAPTION_SIZE = 12.sp
+private val GLASS_HERO_TITLE_SIZE = 17.sp
+private val GLASS_GENERATOR_MIN_HEIGHT = 72.dp
+private val GLASS_GENERATOR_GLYPH_HEIGHT = 20.dp
+private val GLASS_GENERATOR_LABEL_SIZE = 14.sp
 
 /** 玻璃生成器剪影的线条透明度（跟 onSurface 墨色配合）。 */
 private const val GLASS_GLYPH_LINE_ALPHA = 0.55f
@@ -896,7 +917,7 @@ private fun AddGeneratorTile(glass: Boolean, onClick: () -> Unit, modifier: Modi
             Spacer(Modifier.height(Spacing.sm))
             Text(
                 text = stringResource(R.string.dock_add_generate_password),
-                style = glassTileLabelStyle(),
+                style = glassTileLabelStyle().copy(fontSize = GLASS_GENERATOR_LABEL_SIZE),
             )
         }
         return

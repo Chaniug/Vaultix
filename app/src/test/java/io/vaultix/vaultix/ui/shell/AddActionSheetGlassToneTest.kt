@@ -12,9 +12,12 @@ import androidx.compose.ui.graphics.Color
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.vaultix.model.VaultItemType
+import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.FormTypeChoice
+import io.vaultix.vaultix.ui.common.labelRes
 import io.vaultix.vaultix.ui.glass.GlassButtonInkDark
 import io.vaultix.vaultix.ui.glass.GlassButtonInkLight
+import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 import org.junit.Test
@@ -60,5 +63,31 @@ class AddActionSheetGlassToneTest {
                 max(ink.red, max(ink.green, ink.blue)) - min(ink.red, min(ink.green, ink.blue))
             assertThat(spread).isAtMost(0.06f)
         }
+    }
+
+    @Test
+    fun `面板条码短标签为二维码其余沿用原标签`() {
+        // 3 列卡宽约 100dp，「条码/二维码」6 字在 13sp 下会折出孤字行（用户截图反馈）。
+        assertThat(tileLabelRes(FormTypeChoice.Barcode)).isEqualTo(R.string.dock_add_barcode)
+        val others = listOf(
+            FormTypeChoice.Real(VaultItemType.Login),
+            FormTypeChoice.Real(VaultItemType.SecureNote),
+            FormTypeChoice.Real(VaultItemType.Card),
+            FormTypeChoice.Real(VaultItemType.Identity),
+            FormTypeChoice.Real(VaultItemType.SshKey),
+            FormTypeChoice.Wifi,
+        )
+        for (choice in others) {
+            assertThat(tileLabelRes(choice)).isEqualTo(choice.labelRes())
+        }
+    }
+
+    @Test
+    fun `面板类型图标为实心剪影而非线条`() {
+        val mainRoot = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
+        val src = File(mainRoot, "java/io/vaultix/vaultix/ui/shell/AddActionSheet.kt").readText()
+        assertWithMessage("类型图标应全部走 Filled 剪影，不得残留 Outlined 线条图标")
+            .that(src.contains("Icons.Outlined") || src.contains("automirrored.outlined"))
+            .isFalse()
     }
 }

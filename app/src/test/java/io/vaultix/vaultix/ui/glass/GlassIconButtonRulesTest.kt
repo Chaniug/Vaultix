@@ -68,6 +68,24 @@ class GlassIconButtonRulesTest {
     }
 
     @Test
+    fun `玻璃按钮更透更细`() {
+        // 2026-12-22 第四轮：用户「和界面格格不入、应该更细更透」→ 填充压到 ≤ 0.30，
+        // 轮廓线 ≤ 1dp，并补淡投影；回退到 0.58 那种实心灰珠会让顶栏再次突兀。
+        val s = stripComments(src("glass/GlassIconButton.kt"))
+        val light = Regex("""GLASS_BUTTON_FILL_LIGHT\s*=\s*([0-9.]+)f""")
+            .find(s)?.groupValues?.get(1)?.toFloat()
+        val dark = Regex("""GLASS_BUTTON_FILL_DARK\s*=\s*([0-9.]+)f""")
+            .find(s)?.groupValues?.get(1)?.toFloat()
+        assertTrue("浅色填充应 ≤ 0.30（更透）", light != null && light <= 0.30f)
+        assertTrue("深色填充应 ≤ 0.30（更透）", dark != null && dark <= 0.30f)
+        val edge = Regex("""GLASS_BUTTON_EDGE_WIDTH\s*=\s*([0-9.]+)\.dp""")
+            .find(s)?.groupValues?.get(1)?.toFloat()
+        assertTrue("轮廓线应 ≤ 1dp（更细）", edge != null && edge <= 1.0f)
+        assertTrue("按钮需画细轮廓线", s.contains("border("))
+        assertTrue("按钮需有淡投影", s.contains("shadow("))
+    }
+
+    @Test
     fun `三页FAB已玻璃化`() {
         listOf(
             "totp/TotpCodesScreen.kt",
