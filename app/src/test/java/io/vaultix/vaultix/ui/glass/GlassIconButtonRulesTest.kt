@@ -32,12 +32,20 @@ class GlassIconButtonRulesTest {
 
     @Test
     fun `玻璃珠用null源避免录源子树内递归采样`() {
+        // 第六轮：玻璃盘改 drawBehind 直绘（淡填充 + 抗锯齿描边 + rim），不再经过 LiquidGlassLayer，
+        // 也就没有 source 采样；断言改为「drawBehind 直绘 + 不用 Modifier.border/shadow」。
         val s = stripComments(src("glass/GlassIconButton.kt"))
+        assertTrue("玻璃盘必须 drawBehind 直绘", s.contains(".drawBehind"))
+        assertTrue("轮廓线必须 drawCircle（抗锯齿圆，border 会变八边形）", s.contains("drawCircle("))
+        assertTrue("必须画 rim 高光弧", s.contains("drawArc("))
         assertTrue(
-            "LiquidGlassLayer 必须 source = null（顶栏按钮在录源子树内，采样自己会递归）",
-            s.contains("source = null"),
+            "⚠️ 不要再 Modifier.border：它在真机上呈八边形（用户两次截图）",
+            !s.contains(".border("),
         )
-        assertTrue("必须挂 LiquidGlassLayer 装饰性玻璃", s.contains("LiquidGlassLayer("))
+        assertTrue(
+            "不要 Modifier.shadow：Android elevation 阴影对圆形 Outline 也是八边形",
+            !s.contains(".shadow("),
+        )
     }
 
     @Test
@@ -53,6 +61,11 @@ class GlassIconButtonRulesTest {
         val s = stripComments(src("glass/GlassIconButton.kt"))
         assertTrue("顶栏触控盒 48dp", s.contains("val BUTTON_SIZE = 48.dp"))
         assertTrue("FAB 触控盒 56dp", s.contains("val FAB_SIZE = 56.dp"))
+        // 2026-12-22 第六轮（用户：顶部 3 个按钮的液态玻璃显得有点大）：顶栏玻璃盘 = 36dp，
+        // 比 48dp 触控盒小一圈（四周透明空气），触控 / 无障碍尺寸不变。
+        assertTrue("顶栏玻璃盘 36dp", s.contains("val GLASS_BUTTON_DISC = 36.dp"))
+        assertTrue("顶栏图标 22dp", s.contains("val ICON_SIZE = 22.dp"))
+        assertTrue("FAB 图标 24dp", s.contains("val FAB_ICON_SIZE = 24.dp"))
     }
 
     @Test
@@ -81,11 +94,19 @@ class GlassIconButtonRulesTest {
         val edge = Regex("""GLASS_BUTTON_EDGE_WIDTH\s*=\s*([0-9.]+)\.dp""")
             .find(s)?.groupValues?.get(1)?.toFloat()
         assertTrue("轮廓线应 ≤ 1dp（更细）", edge != null && edge <= 1.0f)
-        assertTrue("按钮需画细轮廓线", s.contains("border("))
+        assertTrue("按钮需画细轮廓线（drawCircle）", s.contains("drawCircle("))
         assertTrue(
             "不要用 Modifier.shadow：Android 对圆形 Outline 的 elevation 阴影是八边形近似，顶栏按钮会变八边形",
             !s.contains(".shadow("),
         )
+        assertTrue(
+            "不要用 Modifier.border：真机上它的圆形描边同样是八边形（第六轮改 drawCircle）",
+            !s.contains(".border("),
+        )
+        // 高光弧必须收在顶部（120°），不能是一条整圈白线（会变成廉价塑料圈）。
+        val rimSweep = Regex("""GLASS_BUTTON_RIM_SWEEP\s*=\s*([0-9.]+)f""")
+            .find(s)?.groupValues?.get(1)?.toFloat()
+        assertTrue("rim 高光只画上半圈（120°）", rimSweep != null && rimSweep <= 180f)
     }
 
     @Test
