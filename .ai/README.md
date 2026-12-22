@@ -12,6 +12,7 @@
   3. **顶栏玻璃按钮更细更透**（参考 Bitwarden 顶栏）：填充 0.58/0.46 → **0.24/0.26**，sheen/shade 各收一半，
      加 **0.8dp 细轮廓线**（onSurface 10% / 白 16%）与 **2dp / 1dp 淡投影**。
 - 新增 3 条单测（短标签映射、Filled 剪影、按钮更透更细）。本地 detekt + **912 单测** + 静态门禁全绿。
+- ✅ CI（API conclusion 实证）：`Android CI (Debug)` run `50987993121` success（两 job 均 success）/ `AI docs consistency` run `50988054687` success。
 - 真源：[SESSION-2026-12-22-part4.md](./SESSION-2026-12-22-part4.md)
 
 ## 📦 上一轮（2026-12-22 · **加号面板玻璃卡改粉彩 + 玻璃按钮改中性灰玻璃珠** · main `cfde06a9`）

@@ -38,7 +38,10 @@
   **912 tests / 0 failures / 0 errors**（909 + 3 新增）。
 - 静态门禁：`check_ui_hardcoded_text` OK、`check_production_safety` 通过、`check_md_links` 344 文件有效、
   `check_orphan_state` 0 问题；`check_orphan_strings` 仅既有 `passkey_*`。
-- 提交 `471490fa`（已推 `origin main`）。
+- 提交 `471490fa` 代码、`71c4bd4c` 文档回填（均已推 `origin main`）。
+- CI（GitHub API `conclusion` 实证）：`Android CI (Debug)` run `50987993121` **success**
+  （Lint/test diagnostics/debug build + Sandbox unit tests 两 job 均 success）、
+  `AI docs consistency` run `50988054687` **success**。
 
 ## §4 备注
 
