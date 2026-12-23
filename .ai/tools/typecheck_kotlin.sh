@@ -161,7 +161,7 @@ MODULE_ARGS=()
 #   ⚠️ 之所以必须显式做这一步：编译器**不在** $LIBS 的常规依赖清单里
 #      （它是工具，不是被测代码的依赖），而沙箱又跑不了 gradle 去产生它的缓存。
 if [ "${1:-}" = "--fetch-compiler" ]; then
-  KV="${VAULTIX_KOTLIN_VER:-2.1.20}"
+  KV="${VAULTIX_KOTLIN_VER:-2.5.0}"
   mkdir -p "$LIBS"
   fetch() { # gav path-name
     local out="$LIBS/$2"
@@ -192,23 +192,26 @@ fi
 #   我据此误判"dagger 2.60.1 在 Central 不存在"，实际存在（已在本轮订正）。
 #   也不要照抄 libs.versions.toml 就算完：aar/jar 的产物类型要看仓库实际发布的是什么。
 DEPS=(
-  "io.mockk:mockk:1.14.11"
-  "io.mockk:mockk-dsl-jvm:1.14.11"
-  "io.mockk:mockk-agent-jvm:1.14.11"
-  "io.mockk:mockk-agent-api-jvm:1.14.11"
-  "io.mockk:mockk-core-jvm:1.14.11"
-  "io.mockk:mockk-jvm:1.14.11"
+  # ⚠️ 2026-12-23 依赖升级后同步到 gradle/libs.versions.toml 的实际解析版本；
+  #    漏同步的症状是本脚本报 unresolved reference，而 Gradle 构建全绿
+  #    （例如 Retrofit 3 的 converter 坐标从 JakeWharton 独立库改为官方 artifact）。
+  "io.mockk:mockk:1.14.13"
+  "io.mockk:mockk-dsl-jvm:1.14.13"
+  "io.mockk:mockk-agent-jvm:1.14.13"
+  "io.mockk:mockk-agent-api-jvm:1.14.13"
+  "io.mockk:mockk-core-jvm:1.14.13"
+  "io.mockk:mockk-jvm:1.14.13"
   "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0"
   "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.11.0"
-  "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1"
-  "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.6.2"
-  "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.8.1"
+  "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.13.0"
+  "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.9.1"
+  "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0"
   "junit:junit:4.13.2"
   "org.hamcrest:hamcrest-core:1.3"
-  "org.jetbrains.kotlin:kotlin-stdlib:2.1.20"
+  "org.jetbrains.kotlin:kotlin-stdlib:2.5.0"
   "org.jetbrains:annotations:26.0.2"
   "javax.inject:javax.inject:1"
-  "com.google.truth:truth:1.4.4"
+  "com.google.truth:truth:1.4.5"
   # ⚠️ truth 的传递依赖 guava **必须显式列出**（Gradle 会自动带上，本脚本不会）。
   #   漏掉的症状：编译**完全正常**，只有运行期炸，而且报错与真因八竿子打不着——
   #   `NoClassDefFoundError: com/google/common/collect/ImmutableList`
@@ -216,50 +219,53 @@ DEPS=(
   #   ⚠️ 版本号后缀是 `-jre` 不是 `-jvm`（`guava-33.4.0-jvm.jar` 是 404）。
   "com.google.guava:guava:33.7.2-jre"
   "org.checkerframework:checker-qual:3.43.0"
-  "app.cash.turbine:turbine-jvm:1.2.0"
-  "com.squareup.okio:okio-jvm:3.9.0"
+  "app.cash.turbine:turbine-jvm:1.2.1"
+  "com.squareup.okio:okio-jvm:3.19.0"
   # ↓ 运行测试才需要（编译不需要）—— mockk 的字节码增强靠 byte-buddy + objenesis。
   #   漏掉它们的症状很有迷惑性：`ExceptionInInitializerError` +
   #   `Could not initialize class io.mockk.impl.JvmMockKGateway`，看起来像 mockk 坏了。
-  "org.jetbrains.kotlin:kotlin-reflect:2.1.20"
-  "net.bytebuddy:byte-buddy:1.12.19"
-  "net.bytebuddy:byte-buddy-agent:1.12.19"
-  "org.objenesis:objenesis:3.3"
+  "org.jetbrains.kotlin:kotlin-reflect:2.5.0"
+  "net.bytebuddy:byte-buddy:1.18.2"
+  "net.bytebuddy:byte-buddy-agent:1.18.2"
+  "org.objenesis:objenesis:3.4"
   # ↓ 以下是**主源码**才需要的（闭包把主源码一起编进来后必然命中）
-  "org.bouncycastle:bcprov-jdk18on:1.85.2"
+  "org.bouncycastle:bcprov-jdk18on:1.87"
   "com.lambdapioneer.argon2kt:argon2kt:1.6.0|aar"
-  "com.google.dagger:dagger:2.60.1"
+  "com.google.dagger:dagger:2.61"
   # ⚠️ `@InstallIn` / `SingletonComponent` 在**hilt-core**，不在 hilt-android。
   #   只放 hilt-android 会得到 `unresolved reference 'InstallIn'` ——
   #   报错指向 `di/CryptoModule.kt`，真实原因（少一个 jar）完全看不出来。
-  "com.google.dagger:hilt-core:2.60.1"
+  "com.google.dagger:hilt-core:2.61"
   # ↓ kotlinx.serialization 的**编译器插件**（不是运行时库）。
-  #   ⚠️ 版本必须与 kotlin-compiler-embeddable **完全一致**（2.1.20）——
+  #   ⚠️ 版本必须与 kotlin-compiler-embeddable **完全一致**（2.5.0）——
   #   插件按编译器 ABI 加载，版本错了不是"报个错"，而是**静默不生效**：
   #   编译全绿，跑到`Json.decodeFromString<PreLoginResponse>()` 才炸
   #   `Serializer for class 'PreLoginResponse' is not found`。
   #   症状与"漏了依赖"几乎一样，但真因是插件没加载 ⇒ 排查时极易走错路。
-  "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable:2.1.20"
-  "com.google.dagger:hilt-android:2.60.1|aar"
+  "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable:2.5.0"
+  "com.google.dagger:hilt-android:2.61|aar"
   "app.keemobile:kotpass:0.13.0"
-  "com.squareup.retrofit2:retrofit:2.11.0"
-  "com.jakewharton.retrofit:retrofit2-kotlinx-serialization-converter:1.0.0"
-  "com.squareup.okhttp3:okhttp:4.12.0"
-  "com.squareup.okhttp3:logging-interceptor:4.12.0"
-  "androidx.datastore:datastore-preferences-core-jvm:1.2.1"
-  "androidx.datastore:datastore-core-jvm:1.2.1"
-  "androidx.datastore:datastore-preferences-android:1.2.1|aar"
-  "androidx.room:room-runtime-jvm:2.8.4"
-  "androidx.room:room-common-jvm:2.8.4"
-  "androidx.room:room-ktx:2.8.4|aar"
+  "com.squareup.retrofit2:retrofit:3.0.0"
+  # Retrofit 3 官方收编的转换器（包名 retrofit2.converter.kotlinx.serialization），
+  # 取代停更的 com.jakewharton.retrofit:retrofit2-kotlinx-serialization-converter。
+  "com.squareup.retrofit2:converter-kotlinx-serialization:3.0.0"
+  # OkHttp 5 是 KMP 发布：`okhttp` 主坐标只有 pom/module，JVM 字节码在 okhttp-jvm。
+  "com.squareup.okhttp3:okhttp-jvm:5.5.1"
+  "com.squareup.okhttp3:logging-interceptor:5.5.1"
+  "androidx.datastore:datastore-preferences-core-jvm:1.3.0"
+  "androidx.datastore:datastore-core-jvm:1.3.0"
+  "androidx.datastore:datastore-preferences-android:1.3.0|aar"
+  "androidx.room:room-runtime-jvm:2.8.5"
+  "androidx.room:room-common-jvm:2.8.5"
+  "androidx.room:room-ktx:2.8.5|aar"
   # androidx.lifecycle：不是 Compose，普通 jar/aar 就能提供 ⇒ 能查。
   #   少了它 `AutoLockController` 报 `'onStart' overrides nothing`+
   #   `unresolved reference 'LifecycleOwner'`，看着像代码坏了，其实只是缺依赖。
-  "androidx.lifecycle:lifecycle-common-jvm:2.11.0"
-  "androidx.lifecycle:lifecycle-runtime-android:2.11.0|aar"
-  "androidx.lifecycle:lifecycle-viewmodel-android:2.11.0|aar"
-  "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0|aar"
-  "androidx.lifecycle:lifecycle-process:2.11.0|aar"
+  "androidx.lifecycle:lifecycle-common-jvm:2.11.1"
+  "androidx.lifecycle:lifecycle-runtime-android:2.11.1|aar"
+  "androidx.lifecycle:lifecycle-viewmodel-android:2.11.1|aar"
+  "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1|aar"
+  "androidx.lifecycle:lifecycle-process:2.11.1|aar"
 )
 
 # group:artifact:version -> group/artifact/version/artifact-version.<ext>
@@ -366,7 +372,7 @@ KGP="$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin"
 #   ③ **$LIBS 缓存里的那份**（由 `--fetch-compiler` 拉到，见下）。
 # ⚠️ 版本必须与 `kotlin-serialization-compiler-plugin-embeddable` **一致**：
 #    插件按编译器 ABI 加载，不匹配时**静默不生效**（编译全绿、运行期才炸）。
-VAULTIX_KOTLIN_VER="${VAULTIX_KOTLIN_VER:-2.1.20}"
+VAULTIX_KOTLIN_VER="${VAULTIX_KOTLIN_VER:-2.5.0}"
 COMPILER="${VAULTIX_KOTLINC_JAR:-}"
 if [ -z "$COMPILER" ] && [ -d "$KGP" ]; then
   COMPILER="$(find "$KGP" -name 'kotlin-compiler-embeddable-*.jar' 2>/dev/null | sort | tail -1)"
@@ -399,7 +405,7 @@ KCP="$COMPILER"
 # ⚠️ 另外：这段注释里**不能出现反引号**，bash 即使在 # 注释里也会做命令替换，
 #    会把反引号里的字符串当命令执行（实测炸出一屏 command not found）。
 # ⚠️ 2026-11-10：沙箱没有 gradle 缓存 ⇒ 回退到 $LIBS。
-#   文件名是「点换横杠」的**缓存名**：`kotlin-stdlib-2.1.20.jar` → `...kotlin-stdlib-2-1-20.jar`。
+#   文件名是「点换横杠」的**缓存名**：`kotlin-stdlib-2.5.0.jar` → `...kotlin-stdlib-2-1-20.jar`。
 #   ⚠️ 别直接把 $pat 拼进去（那是 gav 原始名，带点，找不到）——
 #      踩过的症状：补了回退却不生效，仍然 `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`。
 for pat in "kotlin-stdlib" "kotlin-script-runtime" \
@@ -604,10 +610,10 @@ compile_and_report() { # outdir sources...
   #   而报错信息（"Serializer not found"）完全看不出是插件缺失。
   local plugarg=()
   # ⚠️ 别按"gav 推导出的文件名"硬编码路径 —— 缓存名里的 `.` 会被换成 `-`
-  #   （2.1.20 -> 2-1-20），写成 `${COMPILER_VER}` 就找不到。
+  #   （2.5.0 -> 2-1-20），写成 `${COMPILER_VER}` 就找不到。
   #   ⇒ 直接glob 匹配，唯一性由 artifactId 保证。
   local serplug
-  # ⚠️ 插件版本**必须**与 COMPILER_VER 一致（2.4.10 编译器 + 2.1.20 插件 ⇒
+  # ⚠️ 插件版本**必须**与 COMPILER_VER 一致（2.4.10 编译器 + 2.5.0 插件 ⇒
   #   运行期 AbstractMethodError: SerializationComponentRegistrar does not define ...
   #   getPluginId() —— 报错指向插件自身，极易误判成业务代码问题，2026-10-04 实测）。
   #   ⇒ 先从 gradle 缓存按版本精确取，取不到才退回 $LIBS（沙箱只有 $LIBS，2026-11-10）。
@@ -658,7 +664,8 @@ compile_and_report() { # outdir sources...
 run_tests() { # outdir classes...
   local outdir="$1"; shift
   [ "$#" -eq 0 ] && return 0
-  local runcp="$CP:$LIBS/kotlin-reflect-2.1.20.jar:$LIBS/byte-buddy-1.12.19.jar:$LIBS/byte-buddy-agent-1.12.19.jar:$LIBS/objenesis-3.3.jar"
+  # $CP 已包含 DEPS 里的 kotlin-reflect / byte-buddy / objenesis，直接复用即可。
+  local runcp="$CP"
   local log rc
   log="$(java -cp "$outdir:$runcp" org.junit.runner.JUnitCore "$@" 2>&1)"; rc=$?
   RUN_LOG="$log"
