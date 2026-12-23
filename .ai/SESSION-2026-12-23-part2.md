@@ -64,3 +64,21 @@
 - 只推 `main`（`10e3b8b6..8c05c7a2`），**未推 rele、未发版**（`VERSION` 仍 0.14.2）。
 - 遗留（历史，非本轮新开）：明文 HTTP WebDAV vs targetSdk 37 待真机确认；`check_orphan_strings` 基线漂移 2 条
   （`items_menu_group_navigate`、`unlock_fingerprint_hint`，非 CI 阻塞）；附注 push 时 GitHub 提示依赖 1 high 漏洞告警（dependabot #57）。
+
+## 续：同日下午两轮（用户「下一步也可以接着做」+「备注遮罩/剪贴板/防截屏放锁与安全？」）
+
+### 第七轮 · 设置页隐私三行下沉「锁与安全」页（`40bf79a8`）
+- 用户问「备注遮罩和剪切板自动清除的选项是否要放到锁与安全设置里面？还有防截屏的设置」→ 三行一起搬：
+  - 首页「密码库与安全」组只剩四个入口行：密码库管理 / 锁与安全 / 自动填充设置 / 权限管理；
+  - `UnlockMethodScreen`（锁与安全页）新增 `group_privacy`（「隐私」）组，依次放：防截屏（`setScreenSecurity`）→ 备注默认遮罩（`NoteMaskRow`）→ 剪贴板自动清除（打开 `ClipboardClearDialog`）；
+  - `ClipboardClearDialog` / `clipboardClearLabel` 随行搬到 `UnlockMethodScreen.kt`；`VaultUnlockSection` 去掉 `state` / `onClipboardClear` 参数；`SettingsScreen` 去掉 `showClipboardDialog` 状态与宿主；
+  - 推翻 2026-11-10「防截屏/剪贴板不下沉」的旧决定（已在 `SettingsScreen` 类 KDoc 第七轮段与 `group_vault_unlock` 注释里记录）；
+  - 测试：`SettingsPrivacyGroupRulesTest`（2 例，静态钉首页无三行/锁与安全页三行与弹窗齐全）；`ItemDetailNotesMaskTest` 的设置页断言改为读 `UnlockMethodScreen.kt`。
+  - 验证：`:app:compileFullDebugKotlin`、`:app:detekt`、`:app:testFullDebugUnitTest`（全绿）、静态门禁全绿。
+
+### B1 · 库统计卡片（`dcdf9e05`）
+- 借鉴 KeePassXC 2.8 数据库统计：「密码库管理」页（`VaultManagementScreen`）新「库统计」组，仅**已解锁**的活跃库显示（锁态 `null` 整组不画，避免把锁态空列表谎报成 0 条目）。
+- `VaultStatsViewModel`（新）：`combine(activeVaultId, observeVaults)` → `(id, unlocked)` `distinctUntilChanged` → `flatMapLatest` 合并 `observeItems` + `observeFolders` → `VaultStats(total/logins/cards/identities/notes/sshKeys/withTotp/passkeys/folders)`；口径对齐 `ConversionStats`（`withTotp` 数条目、`passkeys` 数凭证）。
+- UI：2×2 指标块（条目 / 验证码 / 通行密钥 / 文件夹）+ 一行类型明细；strings 6 条（`vault_stats_*`）。
+- 测试：`VaultStatsViewModelTest` 5 例（口径 / 空库 / 未解锁 null / 已解锁真实计数 / 锁定回 null）。
+- 验证：`:app:compileFullDebugKotlin`、`:app:detekt`、`:app:testFullDebugUnitTest` 932 例全绿；`check_ui_hardcoded_text` / `check_production_safety` / `check_md_links` / `check_orphan_state` / `check_orphan_strings`（116 基线，无新增）/ `check_issues_index` 全绿。只推 main，未发版。
