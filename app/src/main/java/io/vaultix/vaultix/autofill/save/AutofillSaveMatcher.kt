@@ -13,6 +13,7 @@
 package io.vaultix.vaultix.autofill.save
 
 import io.vaultix.common.UriFormat
+import io.vaultix.vaultix.autofill.model.FieldHint
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.autofill.match.UriMatcher
@@ -20,6 +21,39 @@ import java.util.Locale
 
 /** 保存流程的纯判定（无 Android 框架依赖，可 JVM 单测）。 */
 object AutofillSaveMatcher {
+
+    /**
+     * 保存时可当「账号」的字段语义（按优先级）：注册 / 登录页常把账号框标成
+     * `emailAddress` 或电话，只认 `USERNAME` 会把注册邮箱漏掉。
+     */
+    val SAVE_USERNAME_HINTS: List<FieldHint> = listOf(
+        FieldHint.USERNAME,
+        FieldHint.EMAIL_ADDRESS,
+        FieldHint.PHONE_NUMBER,
+    )
+
+    /**
+     * 保存时可当「密码」的字段语义（按优先级）：注册 / 改密页密码框常是 `newPassword`
+     * （[FieldHint.NEW_PASSWORD]），只认 `PASSWORD` 会存成空密码。
+     * 新密码优先于旧密码，避免改密页保存成旧密码。
+     */
+    val SAVE_PASSWORD_HINTS: List<FieldHint> = listOf(
+        FieldHint.NEW_PASSWORD,
+        FieldHint.PASSWORD,
+    )
+
+    /** 按语义优先级取第一个非空可见值（纯函数，便于单测）。 */
+    fun pickSaveValue(
+        candidates: List<Pair<FieldHint, String?>>,
+        preferredHints: List<FieldHint>,
+    ): String {
+        preferredHints.forEach { hint ->
+            candidates.firstOrNull { (fieldHint, value) ->
+                fieldHint == hint && !value.isNullOrBlank()
+            }?.let { return it.second.orEmpty() }
+        }
+        return ""
+    }
 
     /**
      * 本次保存要写入条目的 URI：

@@ -92,6 +92,7 @@ private fun SaveRoute(onOpenVault: () -> Unit, onDismiss: () -> Unit) {
     SaveScreen(
         state = state,
         onTitleChange = vm::onTitleChange,
+        onUsernameChange = vm::onUsernameChange,
         onSave = vm::saveNew,
         onUpdate = vm::updateExisting,
         onOpenVault = onOpenVault,
@@ -117,6 +118,7 @@ private fun SaveEffects(state: AutofillSaveViewModel.UiState, onDismiss: () -> U
 private fun SaveScreen(
     state: AutofillSaveViewModel.UiState,
     onTitleChange: (String) -> Unit,
+    onUsernameChange: (String) -> Unit,
     onSave: () -> Unit,
     onUpdate: () -> Unit,
     onOpenVault: () -> Unit,
@@ -142,6 +144,7 @@ private fun SaveScreen(
                 else -> SaveBody(
                     state = state,
                     onTitleChange = onTitleChange,
+                    onUsernameChange = onUsernameChange,
                     onSave = onSave,
                     onUpdate = onUpdate,
                     onDismiss = onDismiss,
@@ -202,6 +205,7 @@ private fun LockedBody(onOpenVault: () -> Unit, onDismiss: () -> Unit) {
 private fun SaveBody(
     state: AutofillSaveViewModel.UiState,
     onTitleChange: (String) -> Unit,
+    onUsernameChange: (String) -> Unit,
     onSave: () -> Unit,
     onUpdate: () -> Unit,
     onDismiss: () -> Unit,
@@ -240,9 +244,13 @@ private fun SaveBody(
         )
         OutlinedTextField(
             value = state.username,
-            onValueChange = { },
-            readOnly = true,
+            onValueChange = onUsernameChange,
             label = { Text(stringResource(R.string.item_field_username)) },
+            supportingText = if (state.username.isBlank()) {
+                { Text(stringResource(R.string.autofill_save_username_hint)) }
+            } else {
+                null
+            },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )

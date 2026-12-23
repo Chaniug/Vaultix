@@ -56,6 +56,19 @@ data class VaultItem(
      */
     val customFields: List<VaultCustomField> = emptyList(),
     /**
+     * 条目标签（KDBX `<Entry><Tags>` 原生字段；Bitwarden 暂无原生标签 ⇒ 恒为空）。
+     *
+     * ## 2026-12-23 引入（为未来 Bitwarden 官方 tags 预留统一字段）
+     *
+     * - 规范形态：经 [ItemTags.normalize] 规范化的结果（trim、去空、去重、字典序排序，
+     *   大小写敏感，与 KeePassXC 的 `Entry::setTags` 口径一致）；
+     * - KDBX 读写走 kotpass 的 [app.keemobile.kotpass.models.Entry.tags]（`<Tags>` 元素），
+     *   与 [favorite] 的 `VPX_FAVORITE` 工具字段**互不相干**；
+     * - ⚠️ 不得用自定义字段 / 备注伪造 Bitwarden 标签；官方发布原生 tags 后再由
+     *   `CipherMapper` 接入本字段，届时模型与 UI 均无需改动。
+     */
+    val tags: List<String> = emptyList(),
+    /**
      * 所属文件夹（Bitwarden cipher.folderId）。null = 未归类（「无文件夹」）。
      *
      * ⚠️ 2026-09-08 补入：此前领域模型缺此字段，导致**拉取时文件夹信息直接丢弃**、

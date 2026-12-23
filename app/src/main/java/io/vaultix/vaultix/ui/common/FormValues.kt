@@ -4,6 +4,7 @@ import io.vaultix.common.CardBrand
 import io.vaultix.common.CardBrandDetector
 import io.vaultix.common.SshFingerprint
 import io.vaultix.model.BarcodeEntry
+import io.vaultix.model.ItemTags
 import io.vaultix.model.VaultBarcodeMeta
 import io.vaultix.model.VaultCard
 import io.vaultix.model.VaultCustomField
@@ -51,6 +52,8 @@ data class ItemMeta(
     val favorite: Boolean = false,
     val reprompt: VaultReprompt = VaultReprompt.None,
     val customFields: List<VaultCustomField> = emptyList(),
+    /** 条目标签（2026-12-23；KDBX `<Tags>`，Bitwarden 暂无原生字段 ⇒ 空）。 */
+    val tags: List<String> = emptyList(),
 )
 
 /**
@@ -92,6 +95,8 @@ fun buildSnapshot(
         favorite = meta.favorite,
         reprompt = meta.reprompt,
         customFields = resolvedFields,
+        // 与 KDBX 写侧同口径（trim/去空/去重/排序）；空列表 = 无标签。
+        tags = ItemTags.normalize(meta.tags),
     )
     return when (type) {
         VaultItemType.Login -> base.copy(

@@ -275,6 +275,32 @@ class FormValuesTest {
         assertThat(fields).hasSize(1)
     }
 
+    // ------------------------------------------------------ 标签（2026-12-23）
+
+    @Test
+    fun buildSnapshotNormalizesMetaTags() {
+        val snapshot = buildSnapshot(
+            initial = VaultItem(id = "1", title = "旧"),
+            type = VaultItemType.Login,
+            values = values(),
+            meta = ItemMeta(tags = listOf(" 财务 ", "工作", "工作", "")),
+        )
+        assertThat(snapshot.tags).containsExactly("工作", "财务").inOrder()
+    }
+
+    @Test
+    fun buildSnapshotKeepsTagsAcrossTypeSwitch() {
+        // 切换类型不丢标签（本人类型专属字段之外，标签是通用元信息）
+        val snapshot = buildSnapshot(
+            initial = VaultItem(id = "1", title = "x", tags = listOf("工作")),
+            type = VaultItemType.SecureNote,
+            values = values(),
+            meta = ItemMeta(tags = listOf("工作")),
+        )
+        assertThat(snapshot.type).isEqualTo(VaultItemType.SecureNote)
+        assertThat(snapshot.tags).containsExactly("工作")
+    }
+
     /**
      * 一把格式合法的 ed25519 公钥（一次性生成的测试密钥）。
      *

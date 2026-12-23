@@ -72,6 +72,17 @@ class ItemDetailViewModel @Inject constructor(
         .map { orgs -> orgs.associate { org -> org.id to org.name } }
         .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyMap())
 
+    /**
+     * 库内全部已有标签（去重排序；2026-12-23）：详情页编辑表单的标签自动补全来源。
+     *
+     * ⚠️ 不能只传 `item.tags`（当前条目的标签）—— 新条目 / 无标签条目会永远没有候选，
+     * 用户就「加不了已有标签」。与 `ItemsScreen.NewItemDialogHost` 用同一口径。
+     */
+    val knownTags: StateFlow<List<String>> = itemRepository
+        .observeItems(vaultId)
+        .map { items -> items.flatMap { it.tags }.distinct().sorted() }
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+
     /** 一次性 UI 事件。 */
     sealed interface UiEvent {
         data class CopyDone(
@@ -114,7 +125,19 @@ class ItemDetailViewModel @Inject constructor(
 
         /** 附件超过 100MB 上限（文案归 strings.xml，不在 ViewModel 里拼中文）。 */
         data object AttachmentTooLarge : UiEvent
+
+        /** 一次多选的附件总大小超过 100MB 上限。 */
+        data object AttachmentBatchTooLarge : UiEvent
     }
+
+    /** 单个附件上传任务的状态（多选时逐文件串行上传，列表逐行展示）。 */
+    enum class AttachmentUploadStatus { Pending, Running, Done, Failed }
+
+    data class AttachmentUploadTask(
+        val id: Int,
+        val fileName: String,
+        val status: AttachmentUploadStatus,
+    )
 
     data class UiState(
         val item: VaultItem? = null,
@@ -150,6 +173,8 @@ class ItemDetailViewModel @Inject constructor(
         val downloadingAttachment: Boolean = false,
         /** 正在上传 / 删除附件（与下载分开，避免"上传中却把下载按钮也灰掉"）。 */
         val changingAttachment: Boolean = false,
+        /** 多选附件上传进度列表（空 = 当前没有上传任务）。 */
+        val attachmentUploads: List<AttachmentUploadTask> = emptyList(),
         /**
          * 备注是否默认遮罩（A5，2026-12-23）。
          *
@@ -326,25 +351,57 @@ class ItemDetailViewModel @Inject constructor(
      * 成功后**不手动改 UI 的 item**：本地 DTO 更新会经 observeItems 流自动重发，
      * 手改一份等于同一事实存两份（本项目的老教训）。
      */
-    fun addAttachment(fileName: String, plain: ByteArray) {
-        if (_state.value.changingAttachment) return
+    fun addAttachments(files: List<Pair<String, ByteArray>>) {
+        if (files.isEmpty() || _state.value.changingAttachment) return
         // 兜底检查：UI 侧已按 OpenableColumns.SIZE 前置拦截，但部分 Provider 不返回
         // SIZE（虚拟文件 / 云盘），所以读到字节后仍要再判一次，别只信前面那道。
-        if (plain.size.toLong() > MAX_ATTACHMENT_BYTES) {
+        if (files.any { it.second.size.toLong() > MAX_ATTACHMENT_BYTES }) {
             onAttachmentTooLarge()
             return
         }
-        _state.update { it.copy(changingAttachment = true) }
+        if (files.sumOf { it.second.size.toLong() } > MAX_ATTACHMENT_BYTES) {
+            onAttachmentBatchTooLarge()
+            return
+        }
+        val tasks = files.mapIndexed { index, (name, _) ->
+            AttachmentUploadTask(id = index, fileName = name, status = AttachmentUploadStatus.Pending)
+        }
+        _state.update { it.copy(changingAttachment = true, attachmentUploads = tasks) }
         viewModelScope.launch {
-            val result = runCatching {
-                itemRepository.addAttachment(vaultId, itemId, fileName, plain).getOrThrow()
+            var firstFailure: Throwable? = null
+            var anySuccess = false
+            files.forEachIndexed { index, (fileName, plain) ->
+                updateUploadTask(index, AttachmentUploadStatus.Running)
+                val result = runCatching {
+                    itemRepository.addAttachment(vaultId, itemId, fileName, plain).getOrThrow()
+                }
+                if (result.isSuccess) {
+                    anySuccess = true
+                    updateUploadTask(index, AttachmentUploadStatus.Done)
+                } else {
+                    firstFailure = firstFailure ?: result.exceptionOrNull()
+                    updateUploadTask(index, AttachmentUploadStatus.Failed)
+                }
             }
-            _state.update { it.copy(changingAttachment = false) }
-            result.fold(
-                onSuccess = { _events.trySend(UiEvent.AttachmentChanged) },
-                onFailure = { e -> _events.trySend(UiEvent.AttachmentChangeFailed(e.message)) },
+            _state.update { it.copy(changingAttachment = false, attachmentUploads = emptyList()) }
+            if (anySuccess) _events.trySend(UiEvent.AttachmentChanged)
+            firstFailure?.let { e -> _events.trySend(UiEvent.AttachmentChangeFailed(e.message)) }
+        }
+    }
+
+    private fun updateUploadTask(index: Int, status: AttachmentUploadStatus) {
+        _state.update { state ->
+            state.copy(
+                attachmentUploads = state.attachmentUploads.map { task ->
+                    if (task.id == index) task.copy(status = status) else task
+                },
             )
         }
+    }
+
+    /** UI 前置拦截到「多选合计超限」时调用。 */
+    fun onAttachmentBatchTooLarge() {
+        _events.trySend(UiEvent.AttachmentBatchTooLarge)
     }
 
     /**

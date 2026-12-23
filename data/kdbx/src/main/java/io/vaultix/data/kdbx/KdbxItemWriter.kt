@@ -56,6 +56,7 @@ import app.keemobile.kotpass.models.Group
 import app.keemobile.kotpass.models.TimeData
 import io.vaultix.common.logging.VaultixLog
 import io.vaultix.model.CustomFieldType
+import io.vaultix.model.ItemTags
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultReprompt
@@ -134,6 +135,9 @@ internal object KdbxItemWriter {
                 locationChanged = modified,
             ),
             fields = domainFields + extraFields,
+            // 标签（2026-12-23）：KDBX 原生 `<Tags>`（kotpass 序列化为 `;` 分隔，KeePassXC
+            // 读侧 `[,;\t]` 认它）。与收藏的 `VPX_FAVORITE` 工具字段互不混用。
+            tags = ItemTags.normalize(item.tags),
         )
         val target = existingGroupUuid(database, folderId)
         val updated = if (target == null) {
@@ -157,6 +161,10 @@ internal object KdbxItemWriter {
         val uuid = entryUuidOf(after.id) ?: return KdbxWriteResult(database, null, applied = false)
         val existing = database.getEntry { it.uuid == uuid }?.second
             ?: return KdbxWriteResult(database, uuid, applied = false)
+        // 标签（2026-12-23）：「没变就不重写」—— 两边规范后相等时保留原 `Entry.tags`
+        // （KeePassXC 等第三方写入的原始顺序/形态一字不动），只有真改过才写新列表。
+        val beforeTags = ItemTags.normalize(before.tags)
+        val afterTags = ItemTags.normalize(after.tags)
 
         val updated = database.modifyEntry(uuid) {
             // ⚠️ `withHistory` 必须在**最外层**：它把"改前这一版"存成快照，
@@ -169,7 +177,10 @@ internal object KdbxItemWriter {
             //    `createEntry` 靠 `Entry` 数据类默认 `TimeData.create()`（now），
             //    `moveEntry` 刷 `locationChanged`。三处合计：时间戳全链路已有。
             withHistory {
-                copy(fields = applyDomainFields(existing = fields, item = after, before = before))
+                copy(
+                    fields = applyDomainFields(existing = fields, item = after, before = before),
+                    tags = if (afterTags == beforeTags) tags else afterTags,
+                )
             }
         }
         // ★ 毫秒余数要在**上游盖完时间戳之后**重算（2026-11-20）：

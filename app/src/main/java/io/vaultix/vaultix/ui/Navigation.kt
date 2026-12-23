@@ -141,6 +141,15 @@ data object PermissionsRoute
 data object AboutAppRoute
 
 /**
+ * 「外观设计」二级页（设置首页「外观与自定义」里唯一入口，2026-12-23）。
+ *
+ * 主题模式 / 主题色 / 动态取色 / 纯黑背景 / 液态玻璃 / 条目显示原先平铺在设置首页，
+ * 现收进这一页，偏好键与交互语义不变。
+ */
+@Serializable
+data object AppearanceRoute
+
+/**
  * 密码库管理二级页（设置首页「密码库管理」入口进入）。
  *
  * 合并了原先散在两处的三件事：当前密码库 / 添加密码库（原「密码库」组）与

@@ -16,6 +16,7 @@ import io.vaultix.model.VaultSummary
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.KdbxConflictChoice
 import io.vaultix.vaultix.ui.settings.QuickUnlockController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -208,7 +210,11 @@ class VaultListViewModel @Inject constructor(
      */
     fun removeVault(vaultId: String) {
         viewModelScope.launch {
-            runCatching { vaultRepository.removeVault(vaultId) }
+            runCatching {
+                // 清 Room 行 / 凭据 / 落盘缓存 / 派生密钥缓存，全部放 IO：
+                // 留在 Main 上点「移除」会卡住列表页。
+                withContext(Dispatchers.IO) { vaultRepository.removeVault(vaultId) }
+            }
                 .onSuccess {
                     syncOrchestrator.clearVault(vaultId)
                     _events.emit(Event.Removed)

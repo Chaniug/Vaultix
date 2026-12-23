@@ -2,9 +2,12 @@ package io.vaultix.vaultix.ui.detail
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
@@ -38,11 +42,15 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -64,7 +72,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -123,6 +137,8 @@ import io.vaultix.vaultix.ui.common.TypeBadge
 import io.vaultix.vaultix.ui.common.itemTypeLabelRes
 import android.content.Context
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Download
@@ -208,6 +224,8 @@ private fun detailEventMessage(context: Context, event: ItemDetailViewModel.UiEv
         is ItemDetailViewModel.UiEvent.AttachmentChangeFailed ->
             failureText(context, R.string.attachment_change_failed, event.message)
         ItemDetailViewModel.UiEvent.AttachmentTooLarge -> context.getString(R.string.attachment_too_large)
+        ItemDetailViewModel.UiEvent.AttachmentBatchTooLarge ->
+            context.getString(R.string.attachment_batch_too_large)
     }
 
 /**
@@ -257,7 +275,7 @@ private val DETAIL_UNKNOWN_MIN_HEIGHT = 220.dp
  * 12–16sp 的字段行；图标太小会让整页缺少落点，扫视时第一眼不知道落在哪
  * （M3 Expressive 的「hero 元素要足够大」同样适用于详情页头部）。
  */
-private val DETAIL_HEADER_ICON = 56.dp
+private val DETAIL_HEADER_ICON = 64.dp
 
 /**
  * 详情区的复制动作集合。
@@ -274,12 +292,15 @@ private class DetailActions(
     val onCopyField: (String) -> Unit,
     val onCopyHistoryPassword: (String) -> Unit,
     val onDownloadAttachment: (VaultAttachment) -> Unit,
-    val onAddAttachment: (String, ByteArray) -> Unit,
+    val onAddAttachment: (List<Pair<String, ByteArray>>) -> Unit,
     val onRemoveAttachment: (VaultAttachment) -> Unit,
     /** UI 前置拦截到超限文件时上报（选择器里按 SIZE 判，超限不读字节）。 */
     val onAttachmentTooLarge: () -> Unit = {},
+    /** UI 前置拦截到多选合计超限时上报。 */
+    val onAttachmentBatchTooLarge: () -> Unit = {},
     val isDownloadingAttachment: Boolean = false,
     val isChangingAttachment: Boolean = false,
+    val attachmentUploads: List<ItemDetailViewModel.AttachmentUploadTask> = emptyList(),
     /**
      * 条目所属组织名（2026-10-21）。null = 个人条目 / 组织名还没解出来。
      * 做成 getter 而不是常量：组织名随解密流异步到达，条目先到时会短暂为 null。
@@ -458,11 +479,15 @@ private fun DetailSections(
             item = item,
             serverOrigin = serverOrigin,
             syncStatus = actions.syncStatus,
+            onCopyUsername = actions.onCopyUsername,
+            onCopyPassword = actions.onCopyPassword,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Spacing.lg))
+        // 标签（2026-12-23）：无条件调用、函数内判空（不增加本函数分支数，见 :1892 圈复杂度告警）。
+        TagsSection(tags = item.tags)
         // 2026-12-09 WiFi：WiFi 条目用专属分区（字段名贴合 WiFi 语义），不走通用 LoginSection。
         if (WifiEntry.isWifi(item)) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             WifiSection(
                 item = item,
                 showPassword = showPassword,
@@ -472,7 +497,7 @@ private fun DetailSections(
             )
         } else if (BarcodeEntry.isBarcode(item)) {
             // 2026-12-09 条码条目：SecureNote + marker，专属分区展示码内容 + 亮码。
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             BarcodeSection(
                 item = item,
                 showPassword = showPassword,
@@ -493,24 +518,24 @@ private fun DetailSections(
         UrisSection(item = item, onCopyUri = actions.onCopyUri)
         AppsSection(item = item)
         if (item.totp != null) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             // 默认**不显示**验证码：点分区里的眼睛才显示（详情页不跑定时器，见 [TotpSection]）。
             TotpSection(totp = item.totp)
         }
         if (item.fido2Credentials.isNotEmpty()) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             PasskeysSection(creds = item.fido2Credentials)
         }
         if (item.card != null) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             CardSection(item = item, onCopyField = actions.onCopyField)
         }
         if (item.sshKey != null) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             SshKeySection(item = item, onCopyField = actions.onCopyField)
         }
         if (item.identity != null) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             IdentitySection(item = item, onCopyField = actions.onCopyField)
         }
         // WiFi / 条码 marker 是内部元数据，不展示给用户（否则是一坨 JSON）。
@@ -518,11 +543,11 @@ private fun DetailSections(
                 !it.name.equals(WifiEntry.MARKER, ignoreCase = true) &&
                     !it.name.equals(BarcodeEntry.MARKER, ignoreCase = true)
             }) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             CustomFieldsSection(item = item, onCopyField = actions.onCopyField)
         }
         if (item.notes.isNotBlank()) {
-            Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
             NotesSection(
                 notes = item.notes,
                 visible = notesVisible,
@@ -541,86 +566,294 @@ private fun DetailSections(
 }
 
 /**
- * 详情页头部：站点图标 + **一行摘要** + 用户名 + 类型徽标。
+ * 详情页头部：**月台票券 HERO**（2026-12-23 方案 B）。
  *
- * ⚠️ 2026-09-13 用户反馈两件事，本函数一并解决：
- * 1. 「密码标题好像有两个、显示重复了，而且位置太低」—— 此前 `LargeTopAppBar` 与这里
- *    **各画了一遍 `item.title`**。现在标题**只由顶栏承担**：它天然在最上方，收起时自动
- *    变小，且与滚动联动；头部不再重复画标题。
- * 2. 「留白的那半部分可以显示有几条网址、含 2FA、通行密钥之类的内容」—— 省下的标题位
- *    换成 [detailSummary] 的一行摘要。这几项是"核对条目"时要一眼看到的信息，
- *    此前必须滚下去逐个分区看。
+ * 一张浅渐变身份票券收拢头像、用户名、摘要与能力徽标，并把最常用的两个动作
+ * （复制账号 / 复制密码）提到首屏；后续分区仍沿用卡片语言。
+ *
+ * ## 长用户名的完整性与美观
+ *
+ * 用户名/邮箱长度不可控：默认最多 [HERO_USERNAME_MAX_LINES] 行并省略，避免把
+ * HERO 撑成多行标题；真出现溢出时（`onTextLayout` 实测 `hasVisualOverflow`）
+ * 才显示「展开完整用户名」——展开后不限行数、随内容增高，再次点击可收起。
+ * 折叠/展开状态按 `item.id + username` `rememberSaveable`，编辑账号后会回到折叠态。
+ * 两个快捷复制按钮始终对完整值生效，不因视觉截断而丢信息。
+ *
+ * ⚠️ 渐变 + 票根点阵防伪纹只在这一张 hero 容器上，作为静态背景绘制；不使用模糊/动画/位图，
+ *   纯黑 OLED 下仅保留极淡的 tonal 光晕与网点。
  */
 @Composable
 private fun DetailHeader(
     item: VaultItem,
     serverOrigin: String?,
     syncStatus: KdbxCloudSyncStatus?,
+    onCopyUsername: () -> Unit,
+    onCopyPassword: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SiteIcon(item = item, serverOrigin = serverOrigin, size = DETAIL_HEADER_ICON)
-        Spacer(Modifier.width(Spacing.lg))
-        Column(modifier = Modifier.weight(1f)) {
-            val summary = detailSummary(item)
-            if (summary.isNotEmpty()) {
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (item.username.isNotBlank()) {
-                Text(
-                    text = item.username,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = Spacing.sm),
-            ) {
-                TypeBadge(
-                    stringResource(
-                        when {
-                            WifiEntry.isWifi(item) -> R.string.dock_add_wifi
-                            BarcodeEntry.isBarcode(item) -> R.string.item_type_barcode
-                            else -> itemTypeLabelRes(item.type)
-                        },
+    val displayName = item.username.ifBlank {
+        item.title.ifBlank { stringResource(R.string.items_item_unnamed) }
+    }
+    val summary = detailSummary(item)
+    val heroShape = VaultixCorner.Panel
+    val heroPrimary = MaterialTheme.colorScheme.primary
+    val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(heroShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = HERO_GRADIENT_ALPHA),
+                        Color.Transparent,
                     ),
-                    BadgeTone.NEUTRAL,
-                )
-                // 能力用「小图标」而不是文字胶囊（对齐列表行尾，见 [CapabilityIcon]）。
-                if (!item.totp.isNullOrBlank()) {
-                    CapabilityIcon(
-                        icon = Icons.Filled.Timer,
-                        tint = capabilityTint(Capability.TOTP),
-                        contentDescription = stringResource(R.string.items_filter_totp),
-                    )
-                }
-                if (item.fido2Credentials.isNotEmpty()) {
-                    CapabilityIcon(
-                        icon = Icons.Filled.Key,
-                        tint = capabilityTint(Capability.PASSKEY),
-                        contentDescription = stringResource(R.string.items_filter_passkey),
-                    )
-                }
-                // ★ 11-07 第三轮：紧跟类型徽标/能力图标，与「登录 / 验证码 /
-                //    通行密钥」同一基线对齐（用户：推到最右太远、不好看）。
-                DetailSyncIndicator(status = syncStatus)
+                ),
+            )
+            .drawBehind {
+                drawHeroTicketDotMatrix(color = heroPrimary, lightSurface = lightSurface)
             }
-            // ★ 2026-11-08：上传进度条不该挂在详情页。上传是后台行为，
-            //    角标（DetailSyncIndicator）足以表达状态；画一条进度条会把
-            //    「本地已经完成」读成「页面还在等同步」。
+            .border(DETAIL_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outlineVariant, heroShape)
+            .padding(Spacing.lg),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HeroAvatar(item = item, serverOrigin = serverOrigin)
+                Spacer(Modifier.width(Spacing.md))
+                Column(modifier = Modifier.weight(1f)) {
+                    HeroUsername(item = item, displayName = displayName)
+                    if (summary.isNotEmpty()) {
+                        Text(
+                            text = summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = Spacing.xs),
+                        )
+                    }
+                    HeroMetaRow(item = item, syncStatus = syncStatus)
+                }
+            }
+            Spacer(Modifier.height(Spacing.md))
+            HeroQuickActions(
+                item = item,
+                onCopyUsername = onCopyUsername,
+                onCopyPassword = onCopyPassword,
+            )
         }
     }
 }
+
+/**
+ * HERO 头像：直接使用 64dp 站点图标。
+ * 原 4dp `surfaceContainerLow` 外环在纯黑 OLED 下会读成「黑边框」，已移除；
+ * 图标自身圆角/底色负责边界，渐变票券提供对比。
+ */
+@Composable
+private fun HeroAvatar(item: VaultItem, serverOrigin: String?) {
+    SiteIcon(item = item, serverOrigin = serverOrigin, size = DETAIL_HEADER_ICON)
+}
+
+/**
+ * HERO 用户名：默认两行截断；仅在真实溢出时显示「展开完整用户名 / 收起」。
+ * 展开状态与溢出标记都按 `item.id + username` 重置，编辑后回到折叠态。
+ */
+@Composable
+private fun HeroUsername(item: VaultItem, displayName: String) {
+    var expanded by rememberSaveable(item.id, item.username) { mutableStateOf(false) }
+    var overflow by remember(item.id, item.username) { mutableStateOf(false) }
+    Text(
+        text = displayName,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = if (expanded) Int.MAX_VALUE else HERO_USERNAME_MAX_LINES,
+        overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+        onTextLayout = { layout ->
+            if (!expanded && overflow != layout.hasVisualOverflow) {
+                overflow = layout.hasVisualOverflow
+            }
+        },
+    )
+    if (overflow) {
+        TextButton(
+            onClick = { expanded = !expanded },
+            contentPadding = PaddingValues(horizontal = Spacing.xs, vertical = 0.dp),
+            modifier = Modifier.heightIn(min = HERO_USERNAME_TOGGLE_MIN_HEIGHT),
+        ) {
+            Text(
+                text = stringResource(
+                    if (expanded) R.string.detail_username_collapse else R.string.detail_username_expand,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+}
+
+/** HERO 徽标行：类型徽标 + 能力胶囊（TOTP / 通行密钥）+ 同步指示器。 */
+@Composable
+private fun HeroMetaRow(item: VaultItem, syncStatus: KdbxCloudSyncStatus?) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = Spacing.sm),
+    ) {
+        TypeBadge(
+            stringResource(
+                when {
+                    WifiEntry.isWifi(item) -> R.string.dock_add_wifi
+                    BarcodeEntry.isBarcode(item) -> R.string.item_type_barcode
+                    else -> itemTypeLabelRes(item.type)
+                },
+            ),
+            BadgeTone.NEUTRAL,
+        )
+        if (!item.totp.isNullOrBlank() || item.fido2Credentials.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                ) {
+                    if (!item.totp.isNullOrBlank()) {
+                        CapabilityIcon(
+                            icon = Icons.Filled.Timer,
+                            tint = capabilityTint(Capability.TOTP),
+                            contentDescription = stringResource(R.string.items_filter_totp),
+                        )
+                    }
+                    if (item.fido2Credentials.isNotEmpty()) {
+                        CapabilityIcon(
+                            icon = Icons.Filled.Key,
+                            tint = capabilityTint(Capability.PASSKEY),
+                            contentDescription = stringResource(R.string.items_filter_passkey),
+                        )
+                    }
+                }
+            }
+        }
+        DetailSyncIndicator(status = syncStatus)
+    }
+}
+
+/** HERO 底部两个高频动作：复用既有复制语义（敏感剪贴板 / 自动清除提示）。 */
+@Composable
+private fun HeroQuickActions(
+    item: VaultItem,
+    onCopyUsername: () -> Unit,
+    onCopyPassword: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        OutlinedButton(
+            onClick = onCopyUsername,
+            enabled = item.username.isNotBlank(),
+            shape = RoundedCornerShape(Spacing.md),
+            contentPadding = PaddingValues(horizontal = Spacing.sm),
+            modifier = Modifier.weight(1f).heightIn(min = HERO_ACTION_MIN_HEIGHT),
+        ) {
+            HeroActionLabel(stringResource(R.string.detail_action_copy_username))
+        }
+        Button(
+            onClick = onCopyPassword,
+            enabled = item.password.isNotBlank(),
+            shape = RoundedCornerShape(Spacing.md),
+            contentPadding = PaddingValues(horizontal = Spacing.sm),
+            modifier = Modifier.weight(1f).heightIn(min = HERO_ACTION_MIN_HEIGHT),
+        ) {
+            HeroActionLabel(stringResource(R.string.detail_action_copy_password))
+        }
+    }
+}
+
+@Composable
+private fun HeroActionLabel(text: String) {
+    Icon(
+        imageVector = Icons.Filled.ContentCopy,
+        contentDescription = null,
+        modifier = Modifier.size(UiSize.InlineIcon),
+    )
+    Spacer(Modifier.width(Spacing.xs))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+private const val HERO_USERNAME_MAX_LINES = 2
+private const val HERO_GRADIENT_ALPHA = 0.55f
+
+/** 票根点阵防伪纹：点距（dp）。 */
+private val HERO_DOT_SPACING = 13.dp
+
+/** 点阵防伪纹：离右上角最近处（淡出系数最高）的圆点半径。 */
+private val HERO_DOT_RADIUS = 1.35.dp
+
+/** 点阵覆盖范围（占 HERO 宽 / 高的比例，从右上角向左下铺开）。 */
+private const val HERO_DOT_AREA_WIDTH = 0.50f
+private const val HERO_DOT_AREA_HEIGHT = 0.86f
+
+/** 浅色 / 深色下点阵最高透明度（深色略亮一点，否则深色票面上几乎看不见）。 */
+private const val HERO_LIGHT_DOT_ALPHA = 0.18f
+private const val HERO_DARK_DOT_ALPHA = 0.28f
+
+/** 淡出系数低于它就不再画（省掉边缘几乎不可见的点）。 */
+private const val HERO_DOT_MIN_FADE = 0.06f
+
+/** 淡出后圆点半径缩放的下限（靠近右上方点更大，向内逐渐收小）。 */
+private const val HERO_DOT_NEAR_RADIUS_SCALE = 0.55f
+
+/**
+ * HERO 票面纹样：**点阵防伪纹**（2026-12-23 四改）。
+ *
+ * 用户反馈「不规则有机色块不好看」→ 换成弧纹后又选定「点阵防伪纹」：
+ * 从右上角向左下铺开的**错位网点**（奇数行左移半格），透明度与点径按
+ * 「距右上角越近越实」平滑淡出，像票券 / 证照上的防伪网点。
+ * 纯静态 `drawCircle` 直绘（覆盖率约半个 hero，几十枚小圆），
+ * 无动画、无模糊、无位图；深浅色只切换最高透明度数组。
+ */
+private fun DrawScope.drawHeroTicketDotMatrix(color: Color, lightSurface: Boolean) {
+    val spacing = HERO_DOT_SPACING.toPx()
+    val maxRadius = HERO_DOT_RADIUS.toPx()
+    val baseAlpha = if (lightSurface) HERO_LIGHT_DOT_ALPHA else HERO_DARK_DOT_ALPHA
+    val areaWidth = size.width * HERO_DOT_AREA_WIDTH
+    val areaHeight = size.height * HERO_DOT_AREA_HEIGHT
+    val leftX = size.width - areaWidth
+    var y = spacing * 0.5f
+    var row = 0
+    while (y <= areaHeight) {
+        val fadeY = 1f - (y / areaHeight)
+        // 错位排布（奇数行左移半格）更像防伪印刷网点，而不是死板方格。
+        val rowShift = if (row % 2 == 0) 0f else spacing * 0.5f
+        var x = size.width - spacing * 0.5f - rowShift
+        while (x >= leftX) {
+            val fadeX = 1f - ((size.width - x) / areaWidth)
+            val fade = fadeX * fadeY
+            if (fade > HERO_DOT_MIN_FADE) {
+                val nearScale = HERO_DOT_NEAR_RADIUS_SCALE +
+                    (1f - HERO_DOT_NEAR_RADIUS_SCALE) * fade
+                drawCircle(
+                    color = color.copy(alpha = baseAlpha * fade),
+                    radius = maxRadius * nearScale,
+                    center = Offset(x, y),
+                )
+            }
+            x -= spacing
+        }
+        y += spacing
+        row++
+    }
+}
+
+private val HERO_ACTION_MIN_HEIGHT = 44.dp
+private val HERO_USERNAME_TOGGLE_MIN_HEIGHT = 32.dp
 
 /**
  * 头部摘要：`N 个网址 · 2FA · N 个通行密钥`（没有的项直接不出现，都没有则返回空串）。
@@ -713,6 +946,7 @@ fun ItemDetailScreen(
         viewModel,
         state.downloadingAttachment,
         state.changingAttachment,
+        state.attachmentUploads,
         state.syncStatus,
         organizationNames,
     ) {
@@ -724,11 +958,13 @@ fun ItemDetailScreen(
             onCopyField = viewModel::copyField,
             onCopyHistoryPassword = viewModel::copyHistoryPassword,
             onDownloadAttachment = viewModel::downloadAttachment,
-            onAddAttachment = viewModel::addAttachment,
+            onAddAttachment = viewModel::addAttachments,
             onRemoveAttachment = viewModel::removeAttachment,
             onAttachmentTooLarge = viewModel::onAttachmentTooLarge,
+            onAttachmentBatchTooLarge = viewModel::onAttachmentBatchTooLarge,
             isDownloadingAttachment = state.downloadingAttachment,
             isChangingAttachment = state.changingAttachment,
+            attachmentUploads = state.attachmentUploads,
             organizationNameOf = { orgId -> organizationNames[orgId] },
             syncStatus = state.syncStatus,
         )
@@ -793,6 +1029,7 @@ fun ItemDetailScreen(
             initial = item,
             folders = viewModel.folders.collectAsStateWithLifecycle().value,
             saving = state.saving,
+            knownTags = viewModel.knownTags.collectAsStateWithLifecycle().value,
             onDismiss = { editOpen = false },
             // 编辑只改当前库这一份（不做跨库联动）；多库只在新建时可选。
             onSave = { updated, _ ->
@@ -856,7 +1093,7 @@ private fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /** 分区卡片描边宽度（与 [EntryCard] 一致）。 */
-private val DETAIL_CARD_BORDER_WIDTH = 0.5.dp
+private val DETAIL_CARD_BORDER_WIDTH = 0.75.dp
 
 /** 分区卡片圆角（见 [DetailCard] 的取舍说明；与 `EntryCard` 同属「大面」档）。 */
 private val DETAIL_CARD_SHAPE = VaultixCorner.Panel
@@ -886,7 +1123,7 @@ private fun SectionTitle(text: String, icon: ImageVector) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        modifier = Modifier.padding(start = Spacing.xs, bottom = Spacing.sm),
+        modifier = Modifier.padding(start = Spacing.xs, top = Spacing.xs, bottom = Spacing.sm),
     ) {
         Icon(
             imageVector = icon,
@@ -898,7 +1135,48 @@ private fun SectionTitle(text: String, icon: ImageVector) {
             text = text,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
         )
+    }
+}
+
+/**
+ * 标签分区（2026-12-23）：只读展示（KDBX 原生 `<Tags>` / 未来 Bitwarden 原生标签）。
+ *
+ * 空标签整块不渲染；放在头部摘要之后、类型分区之前（标签是元信息，先被看到）。
+ * chip 用 `FlowRow` 自动换行，不做横向滚动（标签是开放集合，横排会越拉越长）。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagsSection(tags: List<String>) {
+    if (tags.isEmpty()) return
+    Column {
+        SectionTitle(text = stringResource(R.string.section_tags), icon = Icons.AutoMirrored.Filled.Label)
+        DetailCard {
+            // 2026-12-23 观感：标签卡收薄（原 12dp 内边距 + 大胶囊显得空旷），
+            // chip 用 secondaryContainer 形成轻量信息标记，而非第二层灰块。
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                tags.forEach { tag ->
+                    Surface(
+                        shape = RoundedCornerShape(Spacing.sm),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    ) {
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -918,6 +1196,8 @@ private fun LoginSection(
                     label = stringResource(R.string.item_field_username),
                     value = item.username,
                     onCopy = onCopyUsername,
+                    // 长账号在字段行允许两行，配合头部可展开完整显示。
+                    maxLines = 2,
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(start = Spacing.lg),
@@ -1450,7 +1730,7 @@ private fun AppsSection(item: VaultItem) {
             }
     }
     if (apps.isEmpty()) return
-    Spacer(Modifier.height(Spacing.md))
+    Spacer(Modifier.height(Spacing.lg))
     Column {
         SectionTitle(text = stringResource(R.string.section_apps), icon = Icons.Filled.PhoneAndroid)
         DetailCard {
@@ -1680,20 +1960,10 @@ private fun TotpSection(totp: String?) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        start = Spacing.lg,
-                        end = Spacing.xs,
-                        top = UiSize.RowVerticalPadding,
-                        bottom = UiSize.RowVerticalPadding,
-                    ),
+                    .padding(horizontal = Spacing.md, vertical = Spacing.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Timer,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(UiSize.SecondaryIcon),
-                )
+                DetailIconPlate(icon = Icons.Filled.Timer)
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -1704,13 +1974,23 @@ private fun TotpSection(totp: String?) {
                         style = MaterialTheme.typography.titleSmall,
                     )
                     if (code != null) {
-                        Text(
-                            text = code,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = UiSize.HairGap),
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(Spacing.sm),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(top = Spacing.xs),
+                        ) {
+                            Text(
+                                text = code,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(
+                                    horizontal = Spacing.sm,
+                                    vertical = Spacing.xs,
+                                ),
+                            )
+                        }
                     } else {
                         Text(
                             text = stringResource(R.string.detail_totp_hidden),
@@ -1720,7 +2000,7 @@ private fun TotpSection(totp: String?) {
                         )
                     }
                 }
-                IconButton(onClick = { revealed = !revealed }) {
+                FilledTonalIconButton(onClick = { revealed = !revealed }) {
                     Icon(
                         imageVector = if (revealed) {
                             Icons.Filled.VisibilityOff
@@ -1765,6 +2045,27 @@ private fun PasskeysSection(creds: List<VaultFido2Credential>) {
     }
 }
 
+/** 详情页提示卡的统一图标台（40dp tonal 圆角方 + 主色图标；静态，无动画/模糊）。 */
+@Composable
+private fun DetailIconPlate(icon: ImageVector) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(DETAIL_ICON_PLATE)
+            .clip(RoundedCornerShape(Spacing.md))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(UiSize.InlineIcon),
+        )
+    }
+}
+
+private val DETAIL_ICON_PLATE = 40.dp
+
 /**
  * 「图标 + 标题 (+ 说明)」的静态提示行。
  *
@@ -1778,15 +2079,10 @@ private fun HintRow(
     body: String?,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
+        modifier = Modifier.fillMaxWidth().padding(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(UiSize.SecondaryIcon),
-        )
+        DetailIconPlate(icon = icon)
         Column(modifier = Modifier.padding(start = Spacing.md)) {
             Text(text = title, style = MaterialTheme.typography.titleSmall)
             if (body != null) {
@@ -1958,12 +2254,14 @@ private fun HistoryAndAttachments(item: VaultItem, actions: DetailActions) {
     Spacer(Modifier.height(Spacing.md))
     AttachmentsSection(
         attachments = item.attachments,
+        uploadTasks = actions.attachmentUploads,
         downloading = actions.isDownloadingAttachment,
         changing = actions.isChangingAttachment,
         onDownload = actions.onDownloadAttachment,
         onAdd = actions.onAddAttachment,
         onRemove = actions.onRemoveAttachment,
         onTooLarge = actions.onAttachmentTooLarge,
+        onBatchTooLarge = actions.onAttachmentBatchTooLarge,
     )
 }
 
@@ -2114,35 +2412,29 @@ private fun PasswordHistoryRow(entry: VaultPasswordHistoryEntry, onCopy: () -> U
 @Composable
 private fun AttachmentsSection(
     attachments: List<VaultAttachment>,
+    uploadTasks: List<ItemDetailViewModel.AttachmentUploadTask>,
     downloading: Boolean,
     changing: Boolean,
     onDownload: (VaultAttachment) -> Unit,
-    onAdd: (String, ByteArray) -> Unit,
+    onAdd: (List<Pair<String, ByteArray>>) -> Unit,
     onRemove: (VaultAttachment) -> Unit,
     onTooLarge: () -> Unit,
+    onBatchTooLarge: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var pendingRemove by remember { mutableStateOf<VaultAttachment?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val pickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val pickLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
-            // 前置拦截：先问系统 SIZE，超 100MB 就不读字节（低内存机型读 100MB 会先 OOM）。
-            // Provider 不报 SIZE 时返回 null，走兜底：仍读出来由 ViewModel 再判一次。
-            val declaredSize = withContext(Dispatchers.IO) { querySize(context, uri) }
-            if (declaredSize != null && declaredSize > MAX_ATTACHMENT_BYTES) {
-                onTooLarge()
-                return@launch
-            }
-            val picked = withContext(Dispatchers.IO) {
-                val displayName = queryDisplayName(context, uri)
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: return@withContext null
-                (displayName ?: resources.getString(R.string.attachment_unnamed)) to bytes
-            }
-            if (picked != null) onAdd(picked.first, picked.second)
+            val outcome = readSelectedAttachments(context, resources, uris)
+            if (outcome.tooLarge) onTooLarge()
+            if (outcome.batchTooLarge) onBatchTooLarge()
+            if (outcome.picked.isNotEmpty()) onAdd(outcome.picked)
         }
     }
 
@@ -2155,10 +2447,11 @@ private fun AttachmentsSection(
         if (expanded) {
             AttachmentExpandedCard(
                 attachments = attachments,
+                uploadTasks = uploadTasks,
                 downloading = downloading,
                 changing = changing,
                 onDownload = onDownload,
-                onAdd = { pickLauncher.launch("*/*") },
+                onAdd = { pickLauncher.launch(arrayOf("*/*")) },
                 onRemove = { pendingRemove = it },
             )
         }
@@ -2189,6 +2482,54 @@ private fun AttachmentsSection(
             },
         )
     }
+}
+
+/**
+ * 多选附件的读取结果：逐文件字节（合计 ≤ 100MB）与两类超限标记分开。
+ * 抽成挂起函数是为了 [AttachmentsSection] 不因读取循环 / 多分支越 detekt 圈复杂度线。
+ */
+private class AttachmentPickOutcome(
+    val picked: List<Pair<String, ByteArray>>,
+    val tooLarge: Boolean,
+    val batchTooLarge: Boolean,
+)
+
+private suspend fun readSelectedAttachments(
+    context: Context,
+    resources: android.content.res.Resources,
+    uris: List<android.net.Uri>,
+): AttachmentPickOutcome = withContext(Dispatchers.IO) {
+    var total = 0L
+    var tooLarge = false
+    var batchTooLarge = false
+    val picked = mutableListOf<Pair<String, ByteArray>>()
+    var index = 0
+    while (index < uris.size && !batchTooLarge) {
+        val uri = uris[index]
+        index += 1
+        // 前置拦截：先问系统 SIZE，超限不读字节（低内存机型读 100MB 会先 OOM）。
+        val declared = querySize(context, uri)
+        if (declared != null && declared > MAX_ATTACHMENT_BYTES) {
+            tooLarge = true
+        } else if (declared != null && total + declared > MAX_ATTACHMENT_BYTES) {
+            batchTooLarge = true
+        } else {
+            val displayName = queryDisplayName(context, uri)
+                ?: resources.getString(R.string.attachment_unnamed)
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes != null) {
+                when {
+                    bytes.size.toLong() > MAX_ATTACHMENT_BYTES -> tooLarge = true
+                    total + bytes.size > MAX_ATTACHMENT_BYTES -> batchTooLarge = true
+                    else -> {
+                        total += bytes.size
+                        picked += displayName to bytes
+                    }
+                }
+            }
+        }
+    }
+    AttachmentPickOutcome(picked, tooLarge, batchTooLarge)
 }
 
 /**
@@ -2249,6 +2590,7 @@ private fun AttachmentHeaderRow(expanded: Boolean, count: Int, onToggle: () -> U
 @Composable
 private fun AttachmentExpandedCard(
     attachments: List<VaultAttachment>,
+    uploadTasks: List<ItemDetailViewModel.AttachmentUploadTask>,
     downloading: Boolean,
     changing: Boolean,
     onDownload: (VaultAttachment) -> Unit,
@@ -2256,7 +2598,7 @@ private fun AttachmentExpandedCard(
     onRemove: (VaultAttachment) -> Unit,
 ) {
     DetailCard {
-        if (attachments.isEmpty()) {
+        if (attachments.isEmpty() && uploadTasks.isEmpty()) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -2286,6 +2628,23 @@ private fun AttachmentExpandedCard(
             }
         } else {
             Column(modifier = Modifier.padding(vertical = Spacing.sm)) {
+                if (uploadTasks.isNotEmpty()) {
+                    uploadTasks.forEachIndexed { index, task ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = Spacing.lg),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                        }
+                        AttachmentUploadTaskRow(task)
+                    }
+                    if (attachments.isNotEmpty()) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = Spacing.lg),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
+                    }
+                }
                 attachments.forEachIndexed { index, attachment ->
                     if (index > 0) {
                         HorizontalDivider(
@@ -2322,6 +2681,86 @@ private fun AttachmentExpandedCard(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * 多选附件上传进度行（借鉴 flyingrtx「多附件进度输入区」的结构：逐文件状态列表，
+ * 不是单个大波浪进度）。任务全部完成后由 ViewModel 清空，这里只读状态、不持有计时器。
+ */
+@Composable
+private fun AttachmentUploadTaskRow(task: ItemDetailViewModel.AttachmentUploadTask) {
+    val statusText = stringResource(
+        when (task.status) {
+            ItemDetailViewModel.AttachmentUploadStatus.Pending -> R.string.attachment_task_pending
+            ItemDetailViewModel.AttachmentUploadStatus.Running -> R.string.attachment_task_running
+            ItemDetailViewModel.AttachmentUploadStatus.Done -> R.string.attachment_task_done
+            ItemDetailViewModel.AttachmentUploadStatus.Failed -> R.string.attachment_task_failed
+        },
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = Spacing.md, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(ATTACHMENT_ICON_BOX)
+                .background(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(UiSize.HairGap),
+                ),
+        ) {
+            Icon(
+                Icons.Filled.AttachFile,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+        }
+        Spacer(Modifier.width(Spacing.sm))
+        Column(modifier = Modifier.weight(1f).padding(end = Spacing.xs)) {
+            Text(
+                text = task.fileName,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall,
+                color = when (task.status) {
+                    ItemDetailViewModel.AttachmentUploadStatus.Failed -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.padding(top = UiSize.HairGap),
+            )
+        }
+        when (task.status) {
+            ItemDetailViewModel.AttachmentUploadStatus.Running -> CircularProgressIndicator(
+                modifier = Modifier.size(UiSize.InlineProgress),
+                strokeWidth = UiSize.InlineProgressStroke,
+                color = MaterialTheme.colorScheme.primary,
+            )
+
+            ItemDetailViewModel.AttachmentUploadStatus.Done -> Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+
+            ItemDetailViewModel.AttachmentUploadStatus.Failed -> Icon(
+                Icons.Filled.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+
+            ItemDetailViewModel.AttachmentUploadStatus.Pending -> Spacer(Modifier.width(UiSize.InlineIcon))
         }
     }
 }

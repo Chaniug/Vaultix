@@ -37,15 +37,20 @@ class ItemsGroupingSiteTest {
         uris = uris.map { VaultUri(it) },
     )
 
-    private fun group(items: List<VaultItem>): List<ItemsGroup> = groupItems(
+    private fun group(
+        items: List<VaultItem>,
+        mode: ItemsGroupMode = ItemsGroupMode.Site,
+        siteMatchMode: ItemsSiteMatchMode = ItemsSiteMatchMode.Relaxed,
+    ): List<ItemsGroup> = groupItems(
         items = items,
         folders = emptyList(),
-        mode = ItemsGroupMode.Site,
+        mode = mode,
         typeLabel = { it.type.name },
         unnamedLabel = "未命名",
         noFolderLabel = "无文件夹",
         ungroupedLabel = "未分组",
         siteLabel = { key, _ -> labels[key] ?: key },
+        siteMatchMode = siteMatchMode,
     )
 
     @Test
@@ -132,8 +137,56 @@ class ItemsGroupingSiteTest {
     @Test
     fun `storageKey落偏好向后兼容`() {
         assertThat(ItemsGroupMode.from("site")).isEqualTo(ItemsGroupMode.Site)
+        assertThat(ItemsGroupMode.from("smart")).isEqualTo(ItemsGroupMode.Smart)
         assertThat(ItemsGroupMode.from("none")).isEqualTo(ItemsGroupMode.None)
         assertThat(ItemsGroupMode.from("bogus")).isEqualTo(ItemsGroupMode.None)
-        assertThat(ItemsGroupMode.Site.storageKey).isEqualTo("site")
+        assertThat(ItemsSiteMatchMode.from("strict")).isEqualTo(ItemsSiteMatchMode.Strict)
+        assertThat(ItemsSiteMatchMode.from("bogus")).isEqualTo(ItemsSiteMatchMode.Relaxed)
+        assertThat(ItemsGroupMode.from("site_strict")).isEqualTo(ItemsGroupMode.Site)
+        assertThat(ItemsGroupMode.from("smart_strict")).isEqualTo(ItemsGroupMode.Smart)
+        assertThat(siteMatchModeFromGroupStorage("smart_strict")).isEqualTo(ItemsSiteMatchMode.Strict)
+        assertThat(siteMatchModeFromGroupStorage("site")).isEqualTo(ItemsSiteMatchMode.Relaxed)
+        assertThat(encodeGroupModeStorage(ItemsGroupMode.Smart, ItemsSiteMatchMode.Strict))
+            .isEqualTo("smart_strict")
+        assertThat(encodeGroupModeStorage(ItemsGroupMode.Type, ItemsSiteMatchMode.Strict))
+            .isEqualTo("type")
+    }
+
+    @Test
+    fun `严格口径只合并相同域名_宽松口径按主域名归并`() {
+        val items = listOf(
+            item("1", uris = listOf("https://a.github.com/x")),
+            item("2", uris = listOf("https://b.github.com/y")),
+            item("3", uris = listOf("https://www.example.com/a")),
+            item("4", uris = listOf("https://example.com/b")),
+        )
+        val relaxed = group(items, siteMatchMode = ItemsSiteMatchMode.Relaxed)
+        assertThat(relaxed.map { it.title }).containsExactly("example.com", "github.com")
+        assertThat(relaxed.first { it.title == "example.com" }.items.map { it.id })
+            .containsExactly("3", "4")
+        val strict = group(items, siteMatchMode = ItemsSiteMatchMode.Strict)
+        // a/b 两个子域各自单条 ⇒ 未分组；example.com 去掉 www 后仍同站。
+        assertThat(strict.map { it.title }).containsExactly("example.com", "未分组")
+        assertThat(strict.first { it.title == "example.com" }.items.map { it.id })
+            .containsExactly("3", "4")
+        assertThat(strict.first { it.title == "未分组" }.items.map { it.id })
+            .containsExactly("1", "2")
+    }
+
+    @Test
+    fun `智能分组优先站点_无站点时按标题归组`() {
+        val items = listOf(
+            item("1", title = "GitHub 工作", uris = listOf("https://github.com/a")),
+            item("2", title = "GitHub 个人", uris = listOf("https://gist.github.com/b")),
+            item("3", title = "公司邮箱"),
+            item("4", title = " 公司邮箱 "),
+            item("5", title = "唯一标题"),
+            item("6", title = "  "),
+        )
+        val groups = group(items, mode = ItemsGroupMode.Smart)
+        assertThat(groups.map { it.title }).containsExactly("github.com", "公司邮箱", "未分组")
+        assertThat(groups[0].items.map { it.id }).containsExactly("1", "2")
+        assertThat(groups[1].items.map { it.id }).containsExactly("3", "4")
+        assertThat(groups[2].items.map { it.id }).containsExactly("5", "6")
     }
 }

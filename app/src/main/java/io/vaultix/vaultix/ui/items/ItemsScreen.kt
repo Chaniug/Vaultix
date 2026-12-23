@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,10 +55,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCode2
@@ -171,6 +177,7 @@ import io.vaultix.vaultix.ui.common.EntryCardTitleLineHeight
 import io.vaultix.vaultix.ui.common.ItemFormDialog
 import io.vaultix.vaultix.ui.common.FormTypeChoice
 import io.vaultix.vaultix.ui.common.blankItemFor
+import io.vaultix.vaultix.ui.common.ItemFilter
 import io.vaultix.vaultix.ui.common.PressAndSwipeToDelete
 import io.vaultix.vaultix.ui.common.SelectionActionBar
 import io.vaultix.vaultix.ui.common.KdbxConflictChoice
@@ -473,6 +480,7 @@ private fun rememberQuickFilterRowInset(expanded: Boolean, organizationRow: Bool
     animateDpAsState(
         // 2026-10-21：有组织时面板多一行（组织 chip 行），让位必须同步加高
         // —— 否则组织 chip 行会压住第一条条目（与 #62 同一类问题）。
+        // 2026-12-23：标签入口已并入第一排 chip（不再单独占一行），故仍只有组织行这一档。
         targetValue = if (!expanded) {
             0.dp
         } else if (organizationRow) {
@@ -627,6 +635,7 @@ fun ItemsScreen(
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val organizations by viewModel.organizations.collectAsStateWithLifecycle()
     val groupMode by viewModel.groupMode.collectAsStateWithLifecycle()
+    val siteMatchMode by viewModel.siteMatchMode.collectAsStateWithLifecycle()
     val cardDisplayMode by viewModel.cardDisplayMode.collectAsStateWithLifecycle()
     val showIcon by viewModel.showIcon.collectAsStateWithLifecycle()
     val jumpToTop by viewModel.filterJumpToTop.collectAsStateWithLifecycle()
@@ -669,7 +678,7 @@ fun ItemsScreen(
     BackHandler(enabled = selectedIds.isNotEmpty()) { selectedIds = emptySet() }
 
     // 分组（纯逻辑在 ItemsGrouping.kt；不分组时只有一项、标题为空 → UI 不画分组头）。
-    val groups = rememberGroupedItems(visibleItems, folders, groupMode)
+    val groups = rememberGroupedItems(visibleItems, folders, groupMode, siteMatchMode)
 
     // 底部导航条「+」→ 打开新建表单（Tab 内嵌时不展示自己的 FAB）
     AddRequestEffect(addRequest, onAddConsumed) {
@@ -688,11 +697,7 @@ fun ItemsScreen(
         topBar = {
             // 搜索态保留固定高度顶栏（输入框不能塞进会折叠的大标题里）。
             if (searchActive) {
-                ItemsSearchBar(
-                    query = state.query,
-                    onQueryChange = viewModel::setQuery,
-                    onClose = closeSearch,
-                )
+                ItemsSearchBar(viewModel = viewModel, onClose = closeSearch)
             }
         },
         floatingActionButton = {
@@ -748,7 +753,9 @@ fun ItemsScreen(
                         selectedIds = selectedIds,
                         listTopInset = listTopInset,
                         bottomInset = bottomInset,
+                        organizations = organizations,
                         onUnlockVault = onUnlockVault,
+                        onClearFilters = viewModel::clearFilters,
                         onOpenItem = onOpenItem,
                         onToggleGroup = { key -> collapsedGroups = toggleSelection(collapsedGroups, key) },
                         onToggleSelect = { item -> selectedIds = toggleSelection(selectedIds, item.id) },
@@ -843,6 +850,11 @@ private fun NewItemDialogHost(
 ) {
     if (!visible) return
     val saveTargets by viewModel.saveTargets.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    // 已有标签（库内全部条目去重排序）供新建表单自动补全；一次算好传下去。
+    val knownTags = remember(state.items) {
+        state.items.flatMap { it.tags }.distinct().sorted()
+    }
     CreateItemDialog(
         folders = folders,
         vaultKind = vaultKind,
@@ -850,6 +862,7 @@ private fun NewItemDialogHost(
         saving = saving,
         saveTargets = saveTargets,
         currentVaultId = viewModel.vaultId,
+        knownTags = knownTags,
         onDismiss = onDismiss,
         onSave = onSave,
         onCreateFolder = onCreateFolder,
@@ -870,12 +883,14 @@ private fun ItemDisplayOptionsHost(
     onDismiss: () -> Unit,
 ) {
     val groupMode by viewModel.groupMode.collectAsStateWithLifecycle()
+    val siteMatchMode by viewModel.siteMatchMode.collectAsStateWithLifecycle()
     val cardDisplayMode by viewModel.cardDisplayMode.collectAsStateWithLifecycle()
     val showIcon by viewModel.showIcon.collectAsStateWithLifecycle()
     val filterJumpToTop by viewModel.filterJumpToTop.collectAsStateWithLifecycle()
     DisplayOptionsHost(
         visible = visible,
         groupMode = groupMode,
+        siteMatchMode = siteMatchMode,
         cardDisplayMode = cardDisplayMode,
         showIcon = showIcon,
         filterJumpToTop = filterJumpToTop,
@@ -884,6 +899,7 @@ private fun ItemDisplayOptionsHost(
         onCardDisplayMode = viewModel::setCardDisplayMode,
         onShowIcon = viewModel::setShowIcon,
         onFilterJumpToTop = viewModel::setFilterJumpToTop,
+        onSiteMatchMode = viewModel::setSiteMatchMode,
     )
 }
 
@@ -928,7 +944,9 @@ private fun ItemsBody(
     /** 列表顶部让位，直接喂 `LazyColumn.contentPadding.top`（见 [itemsTopInset]）。 */
     listTopInset: Dp,
     bottomInset: Dp,
+    organizations: List<VaultOrganization>,
     onUnlockVault: () -> Unit,
+    onClearFilters: () -> Unit,
     onOpenItem: (VaultItem) -> Unit,
     onToggleGroup: (String) -> Unit,
     onToggleSelect: (VaultItem) -> Unit,
@@ -947,14 +965,18 @@ private fun ItemsBody(
         showIcon = showIcon,
     )
     if (visibleItems.isEmpty()) {
-        // 空态 / 搜不到：同样要让位，否则文案与插画被半透明顶栏压住。
+        // 空态 / 搜不到 / 被筛选筛空：同样要让位，否则文案与插画被半透明顶栏压住。
         // ⚠️ 库锁定时**不能**显示「还没有保存的密码」——那是本页最误导人的一句话
         // （2026-09-15 用户报的空白页 bug）：条目都在，只是密文读不出来。
+        // ⚠️ 2026-12-23：筛选到 0 条且搜索框为空时也不能回落「还没有保存的密码」
+        //   （条目都在，只是被筛选藏起来）；把当前筛选摘要传下去单列一种空态。
         ItemsEmptyState(
             query = state.query,
             topInset = listTopInset,
             locked = state.vault?.unlocked == false,
+            filterSummary = filterSummaryOf(state, organizations),
             onUnlock = onUnlockVault,
+            onClearFilters = onClearFilters,
         )
         return
     }
@@ -991,13 +1013,63 @@ private fun ItemsEmptyState(
     topInset: Dp,
     /** 当前库**未解锁**：空列表是「读不到」而非「没有」，文案必须区分开。 */
     locked: Boolean = false,
+    /** 当前生效的筛选摘要（快捷筛选 · 组织名）；null = 无筛选。 */
+    filterSummary: String? = null,
     onUnlock: () -> Unit = {},
+    onClearFilters: () -> Unit = {},
 ) {
     Box(modifier = Modifier.fillMaxSize().padding(top = topInset)) {
         when {
             locked -> LockedItemsState(onUnlock = onUnlock)
-            query.isBlank() -> EmptyItemsState()
-            else -> NoSearchResultState()
+            query.isNotBlank() -> NoSearchResultState()
+            filterSummary != null -> FilteredEmptyState(summary = filterSummary, onClearFilters = onClearFilters)
+            else -> EmptyItemsState()
+        }
+    }
+}
+
+/**
+ * 当前筛选摘要（顶栏副标题 / 空态共用同一口径）：快捷筛选 + 组织名，`·` 连接。
+ *
+ * 2026-12-23：组织筛选此前没有任何回显（收起面板后标题仍只显示库名），
+ * 与快捷筛选也不再互斥；两处都走这一个函数，避免「顶栏显示了、空态没显示」的漂移。
+ */
+@Composable
+private fun filterSummaryOf(
+    state: ItemsViewModel.UiState,
+    organizations: List<VaultOrganization>,
+): String? {
+    val quick = state.quickFilter.takeIf { it != ItemsQuickFilter.All }
+        ?.let { stringResource(quickFilterLabelRes(it)) }
+    val org = state.organizationFilter?.let { id ->
+        organizations.firstOrNull { it.id == id }?.name
+    }
+    val tag = state.tagFilter?.let { "#$it" }
+    return listOfNotNull(quick, org, tag).joinToString(" · ").ifBlank { null }
+}
+
+/** 被筛选筛空（不是库为空，也不是搜索无果）：说清当前条件并提供一键清除。 */
+@Composable
+private fun FilteredEmptyState(summary: String, onClearFilters: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.items_filter_empty_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        Text(
+            text = stringResource(R.string.items_filter_empty_body, summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Spacing.md))
+        TextButton(onClick = onClearFilters) {
+            Text(stringResource(R.string.items_filter_clear))
         }
     }
 }
@@ -1138,14 +1210,16 @@ private fun rememberGroupedItems(
     visibleItems: List<VaultItem>,
     folders: List<VaultFolder>,
     groupMode: ItemsGroupMode,
+    siteMatchMode: ItemsSiteMatchMode,
 ): List<ItemsGroup> {
     val context = LocalContext.current
     val resources = LocalResources.current
-    return remember(visibleItems, folders, groupMode) {
+    return remember(visibleItems, folders, groupMode, siteMatchMode) {
         groupItems(
             items = visibleItems,
             folders = folders,
             mode = groupMode,
+            siteMatchMode = siteMatchMode,
             typeLabel = { resources.getString(itemTypeLabelRes(it.type)) },
             unnamedLabel = resources.getString(R.string.items_item_unnamed),
             noFolderLabel = resources.getString(R.string.items_group_no_folder),
@@ -1207,6 +1281,7 @@ private fun SaveEventSnackbar(
 private fun DisplayOptionsHost(
     visible: Boolean,
     groupMode: ItemsGroupMode,
+    siteMatchMode: ItemsSiteMatchMode,
     cardDisplayMode: ItemsCardDisplayMode,
     showIcon: Boolean,
     /** 展开筛选时是否把列表拉回顶端（默认关；见 [rememberFilterBarCollapse] 的门控）。 */
@@ -1216,6 +1291,7 @@ private fun DisplayOptionsHost(
     onCardDisplayMode: (ItemsCardDisplayMode) -> Unit,
     onShowIcon: (Boolean) -> Unit,
     onFilterJumpToTop: (Boolean) -> Unit = {},
+    onSiteMatchMode: (ItemsSiteMatchMode) -> Unit = {},
 ) {
     if (!visible) return
     DisplayOptionsSheet(
@@ -1223,32 +1299,116 @@ private fun DisplayOptionsHost(
         cardDisplayMode = cardDisplayMode,
         showIcon = showIcon,
         filterJumpToTop = filterJumpToTop,
+        siteMatchMode = siteMatchMode,
         onDismiss = onDismiss,
         onGroupMode = onGroupMode,
         onCardDisplayMode = onCardDisplayMode,
         onShowIcon = onShowIcon,
         onFilterJumpToTop = onFilterJumpToTop,
+        onSiteMatchMode = onSiteMatchMode,
     )
 }
 
-/** 搜索态顶栏（固定高度，见 [VaultixSearchTopAppBar]）。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 搜索态顶栏（固定高度，见 [VaultixSearchTopAppBar]）。
+ *
+ * 2026-12-23（方案 A）：
+ * - 已生效的快捷筛选 / 组织以可点 chip 常显在搜索框下（此前搜索态会替换整层顶栏，
+ *   筛选仍在 `visibleItems` 里生效却完全看不见，用户只觉得「搜不全」）；
+ * - 固定 5 枚结构化建议（收藏 / 验证码 / 通行密钥 / SSH / 笔记），点按把 `is:favorite`
+ *   之类 token 写进搜索框（封闭小集合，`FlowRow` 自动换行，不横向拉长）。
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ItemsSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    viewModel: ItemsViewModel,
     onClose: () -> Unit,
 ) {
-    VaultixSearchTopAppBar(
-        searchTerm = query,
-        placeholder = stringResource(R.string.items_search_hint),
-        onSearchTermChange = onQueryChange,
-        onClose = onClose,
-        clearIconContentDescription = stringResource(R.string.items_search_clear),
-        scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(),
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val organizations by viewModel.organizations.collectAsStateWithLifecycle()
+    val quickActive = state.quickFilter.takeIf { it != ItemsQuickFilter.All }
+        ?.let { stringResource(quickFilterLabelRes(it)) }
+    val orgActive = state.organizationFilter?.let { id ->
+        organizations.firstOrNull { it.id == id }?.name
+    }
+    val tagActive = state.tagFilter?.let { "#$it" }
+    val activeFilters: List<Pair<String, () -> Unit>> = listOfNotNull(
+        quickActive?.let { label -> label to { viewModel.setQuickFilter(ItemsQuickFilter.All) } },
+        orgActive?.let { name -> name to { viewModel.setOrganizationFilter(null) } },
+        tagActive?.let { label -> label to { viewModel.setTagFilter(null) } },
     )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        VaultixSearchTopAppBar(
+            searchTerm = state.query,
+            placeholder = stringResource(R.string.items_search_hint),
+            onSearchTermChange = viewModel::setQuery,
+            onClose = onClose,
+            clearIconContentDescription = stringResource(R.string.items_search_clear),
+            scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(),
+        )
+        if (activeFilters.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                activeFilters.forEach { (label, clear) ->
+                    FilterChip(
+                        selected = true,
+                        onClick = clear,
+                        label = { Text(label) },
+                        leadingIcon = { Icon(Icons.Filled.Check, contentDescription = null) },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.items_search_filter_remove, label),
+                                modifier = Modifier.size(UiSize.InlineIcon),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            ItemFilter.SUGGESTION_TOKENS.forEach { token ->
+                val active = ItemFilter.hasToken(state.query, token)
+                FilterChip(
+                    selected = active,
+                    onClick = { viewModel.setQuery(ItemFilter.toggleToken(state.query, token)) },
+                    label = { Text(stringResource(searchTokenLabelRes(token))) },
+                    leadingIcon = if (active) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
 }
 
+/** 搜索建议 token → 文案（复用快捷筛选既有文案，避免两套词）。 */
+@StringRes
+private fun searchTokenLabelRes(token: String): Int = when (token) {
+    "is:favorite" -> R.string.items_filter_favorite
+    "has:totp" -> R.string.items_filter_totp
+    "has:passkey" -> R.string.items_filter_passkey
+    "type:ssh" -> R.string.items_filter_ssh
+    "type:note" -> R.string.items_filter_note
+    else -> R.string.items_search
+}
 /**
  * 顶栏层：筛选面板 + 沉浸式顶栏，以及它们需要的那一整套回调接线（2026-11-09，#256）。
  *
@@ -1284,6 +1444,12 @@ private fun BoxScope.ItemsTopLayer(
     onSwitchVault: (() -> Unit)?,
     viewModel: ItemsViewModel,
 ) {
+    val quickFilterCounts = remember(state.items) { state.items.countsByQuickFilter() }
+    val organizationCounts = remember(state.items, organizations) {
+        state.items.countsByOrganization(organizations.map { it.id })
+    }
+    val tagOptions = remember(state.items) { state.items.tagFilterOptions() }
+    var tagSheetOpen by rememberSaveable { mutableStateOf(false) }
     QuickFilterPanel(
         visible = quickFiltersExpanded,
         selected = state.quickFilter,
@@ -1293,14 +1459,19 @@ private fun BoxScope.ItemsTopLayer(
         organizations = organizations,
         selectedOrganizationId = state.organizationFilter,
         onSelectOrganization = viewModel::setOrganizationFilter,
+        quickFilterCounts = quickFilterCounts,
+        organizationCounts = organizationCounts,
+        hasTags = tagOptions.isNotEmpty(),
+        selectedTag = state.tagFilter,
+        onPickTag = { tagSheetOpen = true },
     )
     ItemsTopBar(
         title = itemsTitle(
             // ⚠️ #285 第 6 项：KDBX 库统一显示「KDBX」而不是 valk.kdbx。
             //    判据在 VaultOriginLabel.vaultTopBarTitle（单一真源），别在这里再判一次 kind。
             vaultName = vaultTopBarTitle(state.vault),
-            filter = state.quickFilter,
-            filterLabel = stringResource(quickFilterLabelRes(state.quickFilter)),
+            // 2026-12-23：快捷筛选 + 组织名一起回显（组织筛选此前无任何回显）。
+            filterLabel = filterSummaryOf(state, organizations),
         ),
         collapseFraction = collapse,
         embedded = embedded,
@@ -1318,6 +1489,14 @@ private fun BoxScope.ItemsTopLayer(
         onSwitchVault = onSwitchVault,
         vaultCard = vaultCard,
     )
+    if (tagSheetOpen) {
+        TagFilterSheet(
+            tags = tagOptions,
+            selected = state.tagFilter,
+            onSelect = viewModel::setTagFilter,
+            onDismiss = { tagSheetOpen = false },
+        )
+    }
 }
 
 /**
@@ -1464,7 +1643,7 @@ private fun ItemsMoreMenu(
     ) {
         MenuVaultAnchor(vaultCard = vaultCard, onClick = {
             val host = glassHost
-            if (glassMenu && host != null) {
+            if (glassMenu) {
                 host.show {
                     GlassMoreMenuOverlay(
                         anchor = anchorBounds,
@@ -2315,6 +2494,13 @@ private fun BoxScope.QuickFilterPanel(
     organizations: List<VaultOrganization> = emptyList(),
     selectedOrganizationId: String? = null,
     onSelectOrganization: (String?) -> Unit = {},
+    /** 各快捷筛选 / 组织的条目数（2026-12-23；只改 chip 文案，不改面板高度）。 */
+    quickFilterCounts: Map<ItemsQuickFilter, Int> = emptyMap(),
+    organizationCounts: Map<String, Int> = emptyMap(),
+    /** 标签入口（2026-12-23）：并入第一排 chip（不单独占行、不改面板高度）。 */
+    hasTags: Boolean = false,
+    selectedTag: String? = null,
+    onPickTag: () -> Unit = {},
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -2359,12 +2545,17 @@ private fun BoxScope.QuickFilterPanel(
                 QuickFilterChips(
                     selected = selected,
                     topPadding = topPadding,
+                    counts = quickFilterCounts,
                     onSelect = onSelect,
+                    showTagPicker = hasTags,
+                    selectedTag = selectedTag,
+                    onPickTag = onPickTag,
                 )
                 if (organizations.isNotEmpty()) {
                     OrganizationFilterChips(
                         organizations = organizations,
                         selectedId = selectedOrganizationId,
+                        counts = organizationCounts,
                         onSelect = onSelectOrganization,
                     )
                 }
@@ -2399,7 +2590,11 @@ private fun BoxScope.QuickFilterPanel(
 private fun QuickFilterChips(
     selected: ItemsQuickFilter,
     topPadding: Dp,
+    counts: Map<ItemsQuickFilter, Int>,
     onSelect: (ItemsQuickFilter) -> Unit,
+    showTagPicker: Boolean = false,
+    selectedTag: String? = null,
+    onPickTag: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -2418,6 +2613,26 @@ private fun QuickFilterChips(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 标签选择入口（2026-12-23 方案 1）：放在第一排最前面、同款 FilterChip，不再单独占一行。
+        if (showTagPicker) {
+            FilterChip(
+                selected = selectedTag != null,
+                onClick = onPickTag,
+                label = {
+                    Text(selectedTag?.let { "#$it" } ?: stringResource(R.string.items_tag_filter_pick))
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (selectedTag != null) {
+                            Icons.Filled.Check
+                        } else {
+                            Icons.AutoMirrored.Filled.Label
+                        },
+                        contentDescription = null,
+                    )
+                },
+            )
+        }
         ItemsQuickFilter.entries.forEachIndexed { index, filter ->
             key(filter) {
                 // 2026-11-17：错位淡入——每枚 chip 比前一枚晚 30ms 出现，像"依次铺开"。
@@ -2435,7 +2650,11 @@ private fun QuickFilterChips(
                 FilterChip(
                     selected = filter == selected,
                     onClick = { onSelect(filter) },
-                    label = { Text(stringResource(quickFilterLabelRes(filter))) },
+                    label = {
+                        val label = stringResource(quickFilterLabelRes(filter))
+                        val count = counts[filter]
+                        Text(if (count != null) "$label $count" else label)
+                    },
                     leadingIcon = if (filter == selected) {
                         { Icon(Icons.Filled.Check, contentDescription = null) }
                     } else {
@@ -2454,9 +2673,9 @@ private fun QuickFilterChips(
 /**
  * 组织 chip 行（2026-10-21）：第一枚是「不限组织」，其后每个组织一枚。
  *
- * 与上面那排的关系：**单选且互斥** —— 选中任一组织会把快捷筛选重置为「全部」
- * （见 `ItemsViewModel.setOrganizationFilter`），反过来选快捷筛选也会清掉组织。
- * 两套同时生效会造出"组织 A 里的验证码"这种回不去的组合，而顶栏标题只能显示一种。
+ * 2026-12-23：**不再与快捷筛选互斥**（原注释的「两套同时生效会造出组织 A 里的验证码」被
+ * 用户定为有效组合）。两套叠加为 AND，顶栏副标题按 `快捷筛选 · 组织名` 同时回显
+ * （[filterSummaryOf]）；chip 计数来自未筛选全集，仅作快速预判。
  *
  * ⚠️ 高度必须与 [QUICK_FILTER_ORG_ROW_HEIGHT] 一致（列表让位按它计算）。
  * 该行**不自带上内边距**：上边距由 [QuickFilterChips] 的下内边距提供，
@@ -2466,6 +2685,7 @@ private fun QuickFilterChips(
 private fun OrganizationFilterChips(
     organizations: List<VaultOrganization>,
     selectedId: String?,
+    counts: Map<String, Int>,
     onSelect: (String?) -> Unit,
 ) {
     Row(
@@ -2491,7 +2711,10 @@ private fun OrganizationFilterChips(
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelect(if (isSelected) null else org.id) },
-                label = { Text(org.name) },
+                label = {
+                    val count = counts[org.id]
+                    Text(if (count != null) "${org.name} $count" else org.name)
+                },
                 leadingIcon = if (isSelected) {
                     { Icon(Icons.Filled.Check, contentDescription = null) }
                 } else {
@@ -2537,10 +2760,10 @@ private fun quickFilterLabelRes(filter: ItemsQuickFilter): Int = when (filter) {
  * 在同一块 26sp 区域里同样放不下，**两个库都在折**。所以这是**顶栏通用问题**，
  * 修在共享组件里而不是 ItemsScreen 局部。
  */
-private fun itemsTitle(vaultName: String, filter: ItemsQuickFilter, filterLabel: String): TopBarTitle =
+private fun itemsTitle(vaultName: String, filterLabel: String?): TopBarTitle =
     TopBarTitle(
         text = vaultName,
-        subtitle = if (filter == ItemsQuickFilter.All) null else filterLabel,
+        subtitle = filterLabel,
     )
 
 /**
@@ -2626,6 +2849,20 @@ private fun ItemsList(
             }
         }
         groups.forEachIndexed { groupIndex, group ->
+            // 折叠组不再只剩一条分组头：渲染为「堆叠组卡」（展开态仍用既有
+            // 无背景 GroupHeader + 条目卡，见 #285；折叠态要让整组有可点实体）。
+            if (grouped && group.key in collapsedGroups) {
+                item(key = "collapsed:${group.key}", contentType = ItemsContentType.ITEM) {
+                    CollapsedGroupStack(
+                        group = group,
+                        modifier = Modifier.padding(
+                            top = if (groupIndex == 0) Spacing.sm else GROUP_SECTION_GAP,
+                        ),
+                        onExpand = { onToggleGroup(group.key) },
+                    )
+                }
+                return@forEachIndexed
+            }
             if (grouped) {
                 item(key = "header:${group.key}", contentType = ItemsContentType.HEADER) {
                     GroupHeader(
@@ -2702,6 +2939,7 @@ private fun CreateItemDialog(
     saving: Boolean,
     saveTargets: List<SaveTargetVault>,
     currentVaultId: String?,
+    knownTags: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (VaultItem, Set<String>) -> Unit,
     onCreateFolder: (name: String, onCreated: (String) -> Unit) -> Unit,
@@ -2724,6 +2962,7 @@ private fun CreateItemDialog(
         // 新建时才显示「保存到库」多选（多库且未解锁的库置灰）；编辑态各库独立不联动。
         saveTargets = saveTargets,
         currentVaultId = currentVaultId,
+        knownTags = knownTags,
         onCreateFolder = onCreateFolder,
         onDismiss = onDismiss,
         onSave = onSave,
@@ -3072,6 +3311,117 @@ private fun GroupHeader(
         )
     }
 }
+
+
+/**
+ * 折叠分组的「堆叠组卡」（自有外观，不照搬 Monica 的阴影与共享元素转场）。
+ *
+ * 折叠态若只留一条无背景分组头，整组没有实体、点开前看不出是什么；这里用
+ * 「两层错位卡沿 + 一张 [EntryCard] 正卡」表达同一组的多条条目，点击仍走
+ * [onToggleGroup] 展开。展开态保持 #285 的无背景 section header + 平铺条目卡，
+ * 两态职责互不重叠（既有 `ItemsRowStyleTest` 对 GroupHeader 的约束不变）。
+ */
+@Composable
+private fun CollapsedGroupStack(
+    group: ItemsGroup,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val unnamed = stringResource(R.string.items_item_unnamed)
+    val preview = group.items.take(2).joinToString(" · ") { item ->
+        item.title.ifBlank { unnamed }
+    }
+    val summary = stringResource(
+        R.string.items_group_stack_summary,
+        group.items.size,
+        preview,
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) STACK_PRESS_SCALE else 1f,
+        animationSpec = tween(STACK_PRESS_MS),
+        label = "groupStackPress",
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            },
+    ) {
+        // 文件夹切口：顶部左侧小标签，与两层错位卡沿组成「纸叠索引」轮廓
+        // （借鉴 flyingrtx「切口层叠文件夹」的形状语言，静态绘制、无常驻动画）。
+        Box(
+            modifier = Modifier
+                .padding(start = Spacing.lg)
+                .width(GROUP_STACK_TAB_WIDTH)
+                .height(GROUP_STACK_TAB_HEIGHT)
+                .clip(RoundedCornerShape(topStart = Spacing.md, topEnd = Spacing.md))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md)
+                .height(STACK_LAYER_HEIGHT)
+                .clip(RoundedCornerShape(topStart = Spacing.xs, topEnd = Spacing.md))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.xs)
+                .height(STACK_LAYER_HEIGHT)
+                .clip(RoundedCornerShape(topStart = Spacing.sm, topEnd = Spacing.md))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        )
+        EntryCard(onClick = onExpand, interactionSource = interaction) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Layers,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(UiSize.SecondaryIcon),
+                )
+                Spacer(Modifier.width(EntryCardIconSpacing))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(EntryCardTextSpacing),
+                ) {
+                    Text(
+                        text = group.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = EntryCardTitleLineHeight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Filled.ExpandMore,
+                    contentDescription = stringResource(R.string.items_group_stack_expand),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(UiSize.SecondaryIcon),
+                )
+            }
+        }
+    }
+}
+
+private val STACK_LAYER_HEIGHT = 4.dp
+private val GROUP_STACK_TAB_WIDTH = 56.dp
+private val GROUP_STACK_TAB_HEIGHT = 16.dp
+private const val STACK_PRESS_SCALE = 0.985f
+private const val STACK_PRESS_MS = 120
 
 
 @OptIn(ExperimentalMaterial3Api::class)

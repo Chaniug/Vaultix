@@ -760,6 +760,112 @@ class KdbxItemWriterTest {
         assertThat(KdbxItemWriter.duplicateEntryUuids(db)).isEmpty()
     }
 
+    // ------------------------------------------- 标签（<Tags>，2026-12-23）
+
+    @Test
+    fun `新建带标签写入 Entry tags 并规范化读回`() {
+        val db = databaseWith()
+
+        val result = KdbxItemWriter.createEntry(
+            db,
+            folderId = null,
+            item = sampleItem(title = "带标签").copy(tags = listOf(" 财务 ", "工作", "工作", "Prod", "prod")),
+        )
+        val entry = result.database.getEntry { it.uuid == result.entryUuid }!!.second
+
+        // 写侧规范：trim / 去空 / 大小写敏感去重 / 字典序（与 KeePassXC setTags 同口径）
+        assertThat(entry.tags).containsExactly("Prod", "prod", "工作", "财务").inOrder()
+        val item = result.database.toMappedContent().items.single()
+        assertThat(item.tags).isEqualTo(entry.tags)
+        // 标签是原生 <Tags>，绝不能以 <String> 自定义字段或工具字段身份出现
+        assertThat(item.customFields.map { it.name }).doesNotContain("Tags")
+        assertThat(item.favorite).isFalse()
+    }
+
+    @Test
+    fun `编辑未改标签保持原样_改动才写回`() {
+        val uuid = UUID.randomUUID()
+        val db = databaseWith(
+            entries = listOf(entry(uuid = uuid, title = "T", tags = listOf("工作", "财务"))),
+        )
+        val before = db.toMappedContent().items.single()
+        assertThat(before.tags).containsExactly("工作", "财务").inOrder()
+
+        // 只改标题：标签原样保留（不去排序、不改形态）
+        val renamed = KdbxItemWriter.updateEntry(db, before, before.copy(title = "新标题")).database
+        assertThat(renamed.getEntry { it.uuid == uuid }!!.second.tags)
+            .containsExactly("工作", "财务").inOrder()
+
+        // 真改标签：写入新列表并读回
+        val edited = KdbxItemWriter.updateEntry(
+            renamed,
+            before.copy(title = "新标题"),
+            before.copy(title = "新标题", tags = listOf("家庭", "工作")),
+        ).database
+        assertThat(edited.toMappedContent().items.single().tags)
+            .containsExactly("家庭", "工作").inOrder()
+    }
+
+    @Test
+    fun `清空标签写回为空列表`() {
+        val uuid = UUID.randomUUID()
+        val db = databaseWith(
+            entries = listOf(entry(uuid = uuid, title = "T", tags = listOf("工作"))),
+        )
+        val before = db.toMappedContent().items.single()
+
+        val updated = KdbxItemWriter.updateEntry(db, before, before.copy(tags = emptyList())).database
+        assertThat(updated.getEntry { it.uuid == uuid }!!.second.tags).isEmpty()
+        assertThat(updated.toMappedContent().items.single().tags).isEmpty()
+    }
+
+    @Test
+    fun `自定义字段名为 Tags 与原生 Tags 元素互不干扰`() {
+        val uuid = UUID.randomUUID()
+        val db = databaseWith(
+            entries = listOf(
+                entry(
+                    uuid = uuid,
+                    title = "T",
+                    tags = listOf("工作"),
+                    extraFields = mapOf("Tags" to EntryValue.Plain("用户自己的同名字段")),
+                ),
+            ),
+        )
+        val item = db.toMappedContent().items.single()
+
+        // 原生 <Tags> 进 tags；<String><Key>Tags</Key> 仍是自定义字段，两套语义各自独立
+        assertThat(item.tags).containsExactly("工作")
+        assertThat(item.customFields.single().name).isEqualTo("Tags")
+        assertThat(item.customFields.single().value).isEqualTo("用户自己的同名字段")
+    }
+
+    @Test
+    fun `标签经真实编码解码落盘后仍保留`() {
+        val db = databaseWith()
+        val created = KdbxItemWriter.createEntry(
+            db,
+            folderId = null,
+            item = sampleItem(title = "带标签落盘").copy(tags = listOf("财务", "工作")),
+        )
+
+        val bytes = KdbxEncoder.encode(created.database)
+        val reopened = ByteArrayInputStream(bytes).use { input ->
+            KeePassDatabase.decode(
+                inputStream = input,
+                credentials = CREDENTIALS,
+                cipherProviders = KDBX_CIPHER_PROVIDERS,
+            )
+        }
+        val item = reopened.toMappedContent().items.single()
+
+        // 之前只测内存库 → 真正的 encode/decode 没验过；这里必须断真实落盘后仍读得回。
+        assertThat(item.tags).containsExactly("工作", "财务").inOrder()
+        // 往返自检也要通过（不能把有标签的条目当损坏拒写）。
+        val checked = KdbxRoundTrip.verify(created.database, CREDENTIALS, bytes)
+        assertThat(checked.isSafeToWrite).isTrue()
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private fun databaseWith(
@@ -784,6 +890,7 @@ class KdbxItemWriterTest {
         notes: String = "",
         extraFields: Map<String, EntryValue> = emptyMap(),
         customData: Map<String, CustomDataValue> = emptyMap(),
+        tags: List<String> = emptyList(),
     ): Entry = Entry(
         uuid = uuid,
         fields = EntryFields(
@@ -796,6 +903,7 @@ class KdbxItemWriterTest {
             ).apply { putAll(extraFields) },
         ),
         customData = customData,
+        tags = tags,
     )
 
     private fun sampleItem(title: String): VaultItem = VaultItem(

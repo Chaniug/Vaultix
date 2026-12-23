@@ -83,6 +83,17 @@ interface CipherDao {
     @Query("SELECT * FROM ciphers WHERE vaultId = :vaultId ORDER BY id")
     suspend fun listByVault(vaultId: String): List<CipherEntity>
 
+    /**
+     * 该库全部密文行数（含回收站；与 [listByVault] 同口径）。
+     * 同步空库保护只需要计数，不应把整库 `encryptedPayload` 读进内存。
+     */
+    @Query("SELECT COUNT(*) FROM ciphers WHERE vaultId = :vaultId")
+    suspend fun countAllByVault(vaultId: String): Int
+
+    /** 该库全部行 id（含回收站；只取主键，不读 `encryptedPayload`）。 */
+    @Query("SELECT id FROM ciphers WHERE vaultId = :vaultId")
+    suspend fun listIdsByVault(vaultId: String): List<String>
+
     @Query("SELECT * FROM ciphers WHERE id = :id")
     suspend fun get(id: String): CipherEntity?
 
@@ -178,6 +189,10 @@ interface PendingOpDao {
     /** 按入队顺序取待推送操作。 */
     @Query("SELECT * FROM pending_ops WHERE vaultId = :vaultId ORDER BY localId")
     suspend fun listByVault(vaultId: String): List<PendingOpEntity>
+
+    /** 该库待推送操作涉及的 cipherId（去重；不读 payload）。 */
+    @Query("SELECT DISTINCT cipherId FROM pending_ops WHERE vaultId = :vaultId")
+    suspend fun listCipherIdsByVault(vaultId: String): List<String>
 
     /**
      * 观察「尚未推上云」的条目 id 集合（列表云图标的判据，见 `.ai/ISSUES.md` #76）。

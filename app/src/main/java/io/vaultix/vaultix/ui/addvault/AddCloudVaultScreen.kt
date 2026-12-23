@@ -57,12 +57,16 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -79,6 +83,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -101,6 +106,7 @@ import io.vaultix.vaultix.ui.error.UnlockUiError
 import io.vaultix.vaultix.ui.error.unlockErrorText
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
+import io.vaultix.vaultix.ui.theme.VaultixCorner
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -203,34 +209,48 @@ private fun AccountPicker(
     )
     Spacer(Modifier.height(Spacing.sm))
 
-    state.configuredAccounts.forEach { account ->
-        ListItem(
-            // ★ 2026-10-19：这是「从候选里挑一个」的**单选**，但外层没有任何选中标记
-            //   （选中之后就跳去下一步页面了），所以只补 `Role.RadioButton`：
-            //   读屏会归入「一组单选」，不会念成"按钮"。
-            //   ⚠️ 这条**不**加 `selected`：这里没有可表达的选中态，硬塞一个恒 false
-            //   的 `selected` 反而会让读屏多念一句永远不变的"未选中"。
-            modifier = Modifier.clickable(
-                enabled = !state.busy,
-                role = Role.RadioButton,
-                onClick = { onPick(account) },
-            ),
-            leadingContent = {
-                Icon(
-                    imageVector = Icons.Filled.Cloud,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+    // 账号列表收进一张圆角卡片：原先裸 ListItem 直接铺在页面底色上，
+    // 与设置页/本地 KDBX 页的 surfaceContainerLow 卡片语言不一致。
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = VaultixCorner.Panel,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Column {
+            state.configuredAccounts.forEachIndexed { index, account ->
+                if (index > 0) ListRowDivider()
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    // ★ 2026-10-19：这是「从候选里挑一个」的**单选**，但外层没有任何选中标记
+                    //   （选中之后就跳去下一步页面了），所以只补 `Role.RadioButton`：
+                    //   读屏会归入「一组单选」，不会念成"按钮"。
+                    //   ⚠️ 这条**不**加 `selected`：这里没有可表达的选中态，硬塞一个恒 false
+                    //   的 `selected` 反而会让读屏多念一句永远不变的"未选中"。
+                    modifier = Modifier.clickable(
+                        enabled = !state.busy,
+                        role = Role.RadioButton,
+                        onClick = { onPick(account) },
+                    ),
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.Cloud,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    headlineContent = { Text(account.label) },
+                    supportingContent = { AccountSubtitle(account) },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                        )
+                    },
                 )
-            },
-            headlineContent = { Text(account.label) },
-            supportingContent = { AccountSubtitle(account) },
-            trailingContent = {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                )
-            },
-        )
+            }
+        }
     }
 
     Spacer(Modifier.height(Spacing.md))
@@ -346,13 +366,24 @@ private fun BrowserSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        state.entries.forEach { entry ->
-            EntryRow(
-                entry = entry,
-                selected = entry.name == state.selectedName,
-                onSelect = { viewModel.onSelectFile(entry) },
-                onOpen = { viewModel.openDirectory(entry) },
-            )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = VaultixCorner.Panel,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        ) {
+            Column {
+                state.entries.forEachIndexed { index, entry ->
+                    if (index > 0) ListRowDivider()
+                    EntryRow(
+                        entry = entry,
+                        selected = entry.name == state.selectedName,
+                        onSelect = { viewModel.onSelectFile(entry) },
+                        onOpen = { viewModel.openDirectory(entry) },
+                    )
+                }
+            }
         }
     }
 
@@ -403,6 +434,7 @@ private fun EntryRow(
     onOpen: () -> Unit,
 ) {
     ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = if (entry.isDirectory) {
             Modifier.clickable(onClick = onOpen)
         } else {
@@ -493,6 +525,17 @@ private fun SubmitButton(state: AddCloudVaultViewModel.UiState, onSubmit: () -> 
 }
 
 // ---------------------------------------------------------------- 小组件
+
+/** 卡片内行间分隔线：左侧缩进到文字列，避免从卡片圆角边缘切出一条横线。 */
+@Composable
+private fun ListRowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = ROW_DIVIDER_INSET, end = Spacing.md),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+    )
+}
+
+private val ROW_DIVIDER_INSET = 56.dp
 
 /** 带图标的描边按钮（"去设置"这类"跳走去别处"的动作）。 */
 @Composable

@@ -19,10 +19,12 @@ import io.vaultix.vaultix.ui.vaultlist.SyncNotice
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * **逐库动作**（锁定 / 同步 / 退出 / 移除）的交互与执行。
@@ -290,10 +292,15 @@ class VaultActionsController(
      * 否则一次崩溃在用户看来就是"点了没反应"。
      */
     private fun run(vault: VaultSummary, block: suspend (String) -> Outcome?) {
+        // 一次只跑一个逐库动作：`_busyVaultId` 是单个字段，连点两个动作会互相覆盖忙碌态。
+        if (_busyVaultId.value != null) return
         scope.launch {
             _busyVaultId.value = vault.id
-            val outcome = runCatching { block(vault.id) }
-                .getOrElse { Outcome.Failed(it.message.orEmpty()) }
+            // 退出 / 移除会清 Room 行、keystore 信封、落盘缓存与派生密钥缓存 ——
+            // 这些不是主线程该做的事，误放 Main 上就是点「退出库」后界面僵住。
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) { block(vault.id) }
+            }.getOrElse { Outcome.Failed(it.message.orEmpty()) }
             _busyVaultId.value = null
             // null = 已有别的对话框接管（例如冲突拍板），此时不要盖掉它。
             if (outcome != null) _dialog.value = Dialog.Result(outcome, vault.name)

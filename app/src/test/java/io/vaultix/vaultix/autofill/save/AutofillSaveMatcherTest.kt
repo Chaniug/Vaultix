@@ -2,6 +2,7 @@ package io.vaultix.vaultix.autofill.save
 
 import com.google.common.truth.Truth.assertThat
 import io.vaultix.model.VaultItem
+import io.vaultix.vaultix.autofill.model.FieldHint
 import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultUri
 import org.junit.Test
@@ -86,5 +87,49 @@ class AutofillSaveMatcherTest {
             .isEqualTo("演示应用")
         assertThat(AutofillSaveMatcher.defaultTitle(null, "com.demo.app", null))
             .isEqualTo("com.demo.app")
+    }
+
+
+    // ---- 保存取值（注册页字段语义） ----
+
+    @Test
+    fun pickSaveValue_prefersUsernameThenEmail() {
+        assertThat(
+            AutofillSaveMatcher.pickSaveValue(
+                listOf(
+                    FieldHint.UNKNOWN to "搜索框",
+                    FieldHint.EMAIL_ADDRESS to "reg@example.com",
+                ),
+                AutofillSaveMatcher.SAVE_USERNAME_HINTS,
+            ),
+        ).isEqualTo("reg@example.com")
+        assertThat(
+            AutofillSaveMatcher.pickSaveValue(
+                listOf(
+                    FieldHint.EMAIL_ADDRESS to "reg@example.com",
+                    FieldHint.USERNAME to "alice",
+                ),
+                AutofillSaveMatcher.SAVE_USERNAME_HINTS,
+            ),
+        ).isEqualTo("alice")
+    }
+
+    @Test
+    fun pickSaveValue_prefersNewPasswordOverPassword() {
+        assertThat(
+            AutofillSaveMatcher.pickSaveValue(
+                listOf(
+                    FieldHint.PASSWORD to "old-pass",
+                    FieldHint.NEW_PASSWORD to "new-pass",
+                ),
+                AutofillSaveMatcher.SAVE_PASSWORD_HINTS,
+            ),
+        ).isEqualTo("new-pass")
+        assertThat(
+            AutofillSaveMatcher.pickSaveValue(
+                listOf(FieldHint.PASSWORD to "login-pass"),
+                AutofillSaveMatcher.SAVE_PASSWORD_HINTS,
+            ),
+        ).isEqualTo("login-pass")
     }
 }

@@ -25,6 +25,7 @@ import io.vaultix.common.UriKind
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
 import io.vaultix.vaultix.autofill.match.PublicSuffixList
+import java.util.Locale
 
 /** 分组方式（`storageKey` 落偏好，改动需保持向后兼容）。 */
 enum class ItemsGroupMode(val storageKey: String) {
@@ -40,13 +41,58 @@ enum class ItemsGroupMode(val storageKey: String) {
      * 单条站点与无 URI 条目归入尾部「未分组」区，避免站点分散时满屏组头。
      */
     Site("site"),
+
+    /**
+     * 智能分组：有站点 / 应用键时按站点归组，否则按标题（trim 后不区分大小写）归组；
+     * 与 [Site] 一样只把 ≥2 条的桶开成组，单条与无键条目归入尾部「未分组」。
+     */
+    Smart("smart"),
     ;
 
     companion object {
         fun from(storageKey: String?): ItemsGroupMode =
-            entries.firstOrNull { it.storageKey == storageKey } ?: None
+            entries.firstOrNull { mode ->
+                storageKey == mode.storageKey || storageKey == "${mode.storageKey}$STRICT_SUFFIX"
+            } ?: None
     }
 }
+
+/**
+ * 网站归并口径（仅影响「按站点」「智能分组」里的网站维度）：
+ * - [Relaxed]：按公共后缀表的基域（eTLD+1）归并，`a.github.com` 与 `b.github.com` 同组（沿用 #278 默认行为）；
+ * - [Strict]：仅完全相同的域名归并（去掉协议、大小写与 `www.` 前缀；不同子域不合并）。
+ */
+enum class ItemsSiteMatchMode(val storageKey: String) {
+    Relaxed("relaxed"),
+    Strict("strict"),
+    ;
+
+    companion object {
+        fun from(storageKey: String?): ItemsSiteMatchMode =
+            entries.firstOrNull { it.storageKey == storageKey } ?: Relaxed
+    }
+}
+
+private const val STRICT_SUFFIX = "_strict"
+
+/**
+ * 网站归并口径的持久化解析：沿用 `items_group_mode` 单个键（`site_strict` / `smart_strict`），
+ * 不为一个二选一口径新增偏好函数（`VaultixPreferences` 贴 40 函数硬上限）。
+ */
+internal fun siteMatchModeFromGroupStorage(storageKey: String?): ItemsSiteMatchMode =
+    if (storageKey != null && storageKey.endsWith(STRICT_SUFFIX)) {
+        ItemsSiteMatchMode.Strict
+    } else {
+        ItemsSiteMatchMode.Relaxed
+    }
+
+/** 把「分组方式 + 网站归并口径」压进步偏好存储串（非站点类分组不带后缀）。 */
+internal fun encodeGroupModeStorage(mode: ItemsGroupMode, siteMatchMode: ItemsSiteMatchMode): String =
+    when {
+        mode == ItemsGroupMode.Site || mode == ItemsGroupMode.Smart ->
+            if (siteMatchMode == ItemsSiteMatchMode.Strict) "${mode.storageKey}$STRICT_SUFFIX" else mode.storageKey
+        else -> mode.storageKey
+    }
 
 /** 一个分组：标题 + 归属条目（顺序与列表一致）。 */
 data class ItemsGroup(
@@ -79,12 +125,14 @@ fun groupItems(
     noFolderLabel: String,
     ungroupedLabel: String = noFolderLabel,
     siteLabel: (String, Boolean) -> String = { key, _ -> key },
+    siteMatchMode: ItemsSiteMatchMode = ItemsSiteMatchMode.Relaxed,
 ): List<ItemsGroup> = when (mode) {
     ItemsGroupMode.None -> listOf(ItemsGroup(key = NONE_KEY, title = "", items = items))
     ItemsGroupMode.Type -> groupByType(items, typeLabel)
     ItemsGroupMode.Folder -> groupByFolder(items, folders, noFolderLabel)
     ItemsGroupMode.Initial -> groupByInitial(items, unnamedLabel)
-    ItemsGroupMode.Site -> groupBySite(items, ungroupedLabel, siteLabel)
+    ItemsGroupMode.Site -> groupBySite(items, ungroupedLabel, siteLabel, siteMatchMode)
+    ItemsGroupMode.Smart -> groupBySmart(items, ungroupedLabel, siteLabel, siteMatchMode)
 }
 
 private const val NONE_KEY = "__all__"
@@ -162,6 +210,14 @@ internal fun groupModeLabelRes(mode: ItemsGroupMode): Int = when (mode) {
     ItemsGroupMode.Folder -> io.vaultix.vaultix.R.string.items_group_folder
     ItemsGroupMode.Initial -> io.vaultix.vaultix.R.string.items_group_initial
     ItemsGroupMode.Site -> io.vaultix.vaultix.R.string.items_group_site
+    ItemsGroupMode.Smart -> io.vaultix.vaultix.R.string.items_group_smart
+}
+
+/** 网站归并口径的中文名（显示选项弹层用）。 */
+@androidx.annotation.StringRes
+internal fun siteMatchModeLabelRes(mode: ItemsSiteMatchMode): Int = when (mode) {
+    ItemsSiteMatchMode.Relaxed -> io.vaultix.vaultix.R.string.items_site_match_relaxed
+    ItemsSiteMatchMode.Strict -> io.vaultix.vaultix.R.string.items_site_match_strict
 }
 
 /** 「未分组」尾部分组键（避免与站点键冲突的前缀命名）。 */
@@ -181,14 +237,20 @@ private data class SiteKey(val key: String, val value: String, val isApp: Boolea
  * `a.github.com` 与 `b.github.com` 归一组，但 `a.github.io` 与 `b.github.io` 不归
  * （`github.io` 在公共后缀列表里，各自基域独立）——对齐 Bitwarden 的 PSL 口径。
  */
-private fun siteKeyOf(item: VaultItem): SiteKey? {
+private fun siteKeyOf(item: VaultItem, matchMode: ItemsSiteMatchMode): SiteKey? {
     val kinds = item.uris.map { UriFormat.classify(it.uri) }
     (kinds.filterIsInstance<UriKind.AndroidApp>().firstOrNull())?.let { app ->
         return SiteKey("app:${app.packageName}", app.packageName, isApp = true)
     }
     (kinds.filterIsInstance<UriKind.Website>().firstOrNull())?.let { site ->
-        val base = PublicSuffixList.baseDomain(site.host)
-        return SiteKey("web:$base", base, isApp = false)
+        val host = site.host.trim().trimEnd('.').lowercase(Locale.ROOT).removePrefix("www.")
+        if (host.isEmpty()) return null
+        val domain = if (matchMode == ItemsSiteMatchMode.Strict) {
+            host
+        } else {
+            PublicSuffixList.baseDomain(host)
+        }
+        return SiteKey("web:$domain", domain, isApp = false)
     }
     return null
 }
@@ -206,12 +268,13 @@ private fun groupBySite(
     items: List<VaultItem>,
     ungroupedLabel: String,
     siteLabel: (String, Boolean) -> String,
+    matchMode: ItemsSiteMatchMode,
 ): List<ItemsGroup> {
     val titles = HashMap<String, String>()
     val buckets = LinkedHashMap<String, MutableList<VaultItem>>()
     val noSite = mutableListOf<VaultItem>()
     items.forEach { item ->
-        val key = siteKeyOf(item)
+        val key = siteKeyOf(item, matchMode)
         if (key == null) {
             // ⚠️ 没有站点键的条目必须仍出现在列表里（曾因直接 return 丢条目）。
             noSite.add(item)
@@ -232,3 +295,55 @@ private fun groupBySite(
 
 /** 同一站点 / 应用至少这么多条条目才值得开一个组头。 */
 private const val MIN_SITE_GROUP_SIZE = 2
+
+/** 智能分组的候选桶：站点键优先，没有站点键时退回标题。 */
+private data class SmartBucket(
+    val key: String,
+    val value: String,
+    val isApp: Boolean,
+    val isSite: Boolean,
+)
+
+/**
+ * 智能分组：站点 / 应用键（按 [matchMode] 归并）→ 标题（trim 后小写）→ 未分组兜底。
+ * 与 [groupBySite] 同一阈值：≥2 条才开组，其余并入尾部「未分组」。
+ */
+private fun groupBySmart(
+    items: List<VaultItem>,
+    ungroupedLabel: String,
+    siteLabel: (String, Boolean) -> String,
+    matchMode: ItemsSiteMatchMode,
+): List<ItemsGroup> {
+    val titles = HashMap<String, String>()
+    val buckets = LinkedHashMap<String, MutableList<VaultItem>>()
+    val noKey = mutableListOf<VaultItem>()
+    items.forEach { item ->
+        val site = siteKeyOf(item, matchMode)
+        val rawTitle = item.title.trim()
+        val bucket = when {
+            site != null -> SmartBucket(site.key, site.value, site.isApp, isSite = true)
+            rawTitle.isNotEmpty() -> SmartBucket(
+                "title:${rawTitle.lowercase(Locale.ROOT)}",
+                rawTitle,
+                isApp = false,
+                isSite = false,
+            )
+            else -> null
+        }
+        if (bucket == null) {
+            noKey.add(item)
+            return@forEach
+        }
+        buckets.getOrPut(bucket.key) { mutableListOf() }.add(item)
+        if (bucket.key !in titles) {
+            titles[bucket.key] = if (bucket.isSite) siteLabel(bucket.value, bucket.isApp) else bucket.value
+        }
+    }
+    val grouped = buckets.entries
+        .filter { it.value.size >= MIN_SITE_GROUP_SIZE }
+        .sortedBy { (titles[it.key] ?: it.key).lowercase(Locale.ROOT) }
+        .map { (key, grouped) -> ItemsGroup(key = key, title = titles[key].orEmpty(), items = grouped) }
+    val ungrouped = buckets.entries.filter { it.value.size < MIN_SITE_GROUP_SIZE }.flatMap { it.value } + noKey
+    if (ungrouped.isEmpty()) return grouped
+    return grouped + ItemsGroup(key = UNGROUPED_KEY, title = ungroupedLabel, items = ungrouped)
+}

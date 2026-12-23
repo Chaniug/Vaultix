@@ -11,6 +11,7 @@ package io.vaultix.vaultix.autofill.save
 import android.os.Build
 import android.service.autofill.SaveInfo
 import android.view.autofill.AutofillId
+import io.vaultix.vaultix.autofill.model.FieldHint
 import io.vaultix.vaultix.autofill.model.ParsedStructure
 
 /**
@@ -28,9 +29,22 @@ object AutofillSaveInfo {
     fun build(parsed: ParsedStructure): SaveInfo? {
         // SaveInfo.Builder 需要 API 27+；API 26 上不挂保存提示（好过运行时 NoSuchMethodError）。
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
-        val ids: List<AutofillId> = listOfNotNull(parsed.usernameId, parsed.passwordId)
+        val visible = parsed.fields.filter { it.isVisible }
+        val usernameField = AutofillSaveMatcher.SAVE_USERNAME_HINTS.firstNotNullOfOrNull { hint ->
+            visible.firstOrNull { it.hint == hint }
+        }
+        val passwordField = AutofillSaveMatcher.SAVE_PASSWORD_HINTS.firstNotNullOfOrNull { hint ->
+            visible.firstOrNull { it.hint == hint }
+        }
+        val ids: List<AutofillId> = listOfNotNull(
+            usernameField?.id ?: parsed.usernameId,
+            passwordField?.id ?: parsed.passwordId,
+        ).distinct()
         if (ids.isEmpty()) return null
-        val types = SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD
+        var types = SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD
+        if (usernameField?.hint == FieldHint.EMAIL_ADDRESS) {
+            types = types or SaveInfo.SAVE_DATA_TYPE_EMAIL_ADDRESS
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             SaveInfo.Builder(types, ids.toTypedArray()).build()
         } else {

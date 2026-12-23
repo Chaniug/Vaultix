@@ -28,8 +28,10 @@ package io.vaultix.vaultix.ui.common
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +41,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -114,9 +117,12 @@ fun EntryCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     selected: Boolean = false,
+    /** 可选外部交互源：折叠组卡用来观察按压缩放，其它列表保持默认内部实现。 */
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape: Shape = VaultixCorner.Panel
+    val source = interactionSource ?: remember { MutableInteractionSource() }
     val baseColors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
@@ -155,9 +161,18 @@ fun EntryCard(
                 //    必须把这行加回来，否则 ripple 的四角会溢出圆角。
                 .then(
                     if (onLongClick == null) {
-                        Modifier.clickable(onClick = onClick)
+                        Modifier.clickable(
+                            interactionSource = source,
+                            indication = LocalIndication.current,
+                            onClick = onClick,
+                        )
                     } else {
-                        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                        Modifier.combinedClickable(
+                            interactionSource = source,
+                            indication = LocalIndication.current,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
                     },
                 )
                 .padding(CARD_PADDING),

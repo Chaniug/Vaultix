@@ -8,17 +8,23 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,6 +34,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.StarBorder
@@ -37,11 +45,11 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -58,15 +66,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.datastore.VaultTimeout
+import io.vaultix.model.VaultItemType
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.common.Capability
+import io.vaultix.vaultix.ui.common.FormTypeChoice
+import io.vaultix.vaultix.ui.common.capabilityTint
+import io.vaultix.vaultix.ui.common.paletteFor
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.vaultlist.SyncNotice
@@ -287,11 +305,21 @@ fun VaultManagementScreen(
 }
 
 /**
- * 「库统计」卡片（B1，2026-12-23）：四个指标块（条目 / 验证码 / 通行密钥 / 文件夹）+ 一行类型明细。
+ * 「库统计」卡片（B1 初版 2026-12-23；同日二版重做视觉）：**总览 + 类型分布**。
  *
- * 为什么四个大块而不是四行设置行：统计是**只读数字**，设置行的 48dp 行高 + 图标槽是为
- * "可点击的设置项"设计的；数字用 [SettingsRow] 会显得像能点进去。`SettingsGroupCard` 同样
- * 不用于此（它是行的容器），这里用一张独立的 `Card` + 2×2 指标块，视觉上与分组卡同圆角同色。
+ * ## 二版为什么推翻 2×2 指标块
+ *
+ * 初版四个等大的 `surfaceContainerHigh` 方块 + 一行类型小字：四个盒子一样重、没有视觉焦点，
+ * 用户实机反馈「很呆板、效果不好看、不够高级」。二版把信息重新分了三层：
+ * 1. **一个主数字**（条目总数，`headlineLarge`）当锚点；
+ * 2. 右侧三行次级指标（验证码 / 通行密钥 / 文件夹）：小图标着色 + 标签 + 右对齐数字，
+ *    不再各占一个方盒 —— 去掉盒子后版面更轻，也和设置组卡的留白一致；
+ * 3. 下半部分把原来的类型小字换成**分段分布条 + 图例**：段色直接用 [paletteFor] 的
+ *    条目类型内容色（与列表/表单的类型色同源），一眼能看出结构比例。
+ *
+ * 统计是**只读数字**：不用 `SettingsRow`（48dp 行 + 图标槽会读成"可点"），也不把整卡做成
+ * `SettingsGroupCard`（那是行的容器）；外层仍是独立 `Card` + `VaultixCorner.Panel`。
+ * 锁态整组不出现仍由调用方的 `vaultStats?.let` 保证（见 [VaultStatsViewModel] 的 null 语义）。
  */
 @Composable
 private fun VaultStatsGroup(stats: VaultStatsViewModel.VaultStats) {
@@ -310,77 +338,186 @@ private fun VaultStatsGroup(stats: VaultStatsViewModel.VaultStats) {
                 .fillMaxWidth()
                 .padding(Spacing.lg),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                StatTile(
-                    value = stats.total,
-                    label = stringResource(R.string.vault_stats_entries),
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    value = stats.withTotp,
-                    label = stringResource(R.string.vault_stats_totp),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(Spacing.sm))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                StatTile(
-                    value = stats.passkeys,
-                    label = stringResource(R.string.vault_stats_passkeys),
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    value = stats.folders,
-                    label = stringResource(R.string.vault_stats_folders),
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            VaultStatsOverview(stats = stats)
             Spacer(Modifier.height(Spacing.md))
-            // 类型明细：一行小字（与上方指标块同一口径的"只读信息"层级）。
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            Spacer(Modifier.height(Spacing.md))
+            VaultStatsDistribution(stats = stats)
+        }
+    }
+}
+
+/** 统计卡片上半：左侧条目总数锚点 + 右侧三行次级指标。 */
+@Composable
+private fun VaultStatsOverview(stats: VaultStatsViewModel.VaultStats) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(
-                    R.string.vault_stats_breakdown,
-                    stats.logins,
-                    stats.cards,
-                    stats.identities,
-                    stats.notes,
-                    stats.sshKeys,
-                ),
-                style = MaterialTheme.typography.bodySmall,
+                text = stats.total.toString(),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.vault_stats_entries),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            VaultStatLine(
+                icon = Icons.Filled.Timer,
+                iconTint = capabilityTint(Capability.TOTP),
+                label = stringResource(R.string.vault_stats_totp),
+                value = stats.withTotp,
+            )
+            VaultStatLine(
+                icon = Icons.Filled.Key,
+                iconTint = capabilityTint(Capability.PASSKEY),
+                label = stringResource(R.string.vault_stats_passkeys),
+                value = stats.passkeys,
+            )
+            VaultStatLine(
+                icon = Icons.Filled.Folder,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                label = stringResource(R.string.vault_stats_folders),
+                value = stats.folders,
             )
         }
     }
 }
 
-/** 「库统计」里的一个指标块：大数字 + 小标签。 */
+/** 次级指标一行：着色小图标 + 定宽标签 + 数值（三行数值左对齐成列）。 */
 @Composable
-private fun StatTile(value: Int, label: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = VaultixCorner.Small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+private fun VaultStatLine(icon: ImageVector, iconTint: Color, label: String, value: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Column(modifier = Modifier.padding(Spacing.md)) {
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(UiSize.InlineIcon),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(VAULT_STAT_LINE_LABEL_WIDTH),
+        )
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** 类型分布：标题 + 分段比例条 + 网点图例。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VaultStatsDistribution(stats: VaultStatsViewModel.VaultStats) {
+    val segments = vaultStatSegments(stats)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(
+            text = stringResource(R.string.vault_stats_breakdown_title),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(VAULT_STATS_BAR_HEIGHT)
+                .clip(VaultixCorner.Pill)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            horizontalArrangement = Arrangement.spacedBy(VAULT_STATS_BAR_GAP),
+        ) {
+            segments.forEach { segment ->
+                if (segment.count > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(segment.count.toFloat())
+                            .fillMaxHeight()
+                            .background(segment.color),
+                    )
+                }
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            segments.forEach { segment -> VaultStatsLegend(segment = segment) }
         }
     }
 }
+
+/** 图例项：类型色圆点 + 「类型 数量」。 */
+@Composable
+private fun VaultStatsLegend(segment: VaultStatSegment) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(VAULT_STATS_LEGEND_DOT)
+                .clip(CircleShape)
+                .background(segment.color),
+        )
+        Text(
+            text = "${segment.label} ${segment.count}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 类型分布的一段：显示名、数量、段色（与条目类型语义色同源）。 */
+private class VaultStatSegment(val label: String, val count: Int, val color: Color)
+
+@Composable
+private fun vaultStatSegments(stats: VaultStatsViewModel.VaultStats): List<VaultStatSegment> {
+    return listOf(
+        VaultStatSegment(
+            stringResource(R.string.item_type_login),
+            stats.logins,
+            paletteFor(FormTypeChoice.Real(VaultItemType.Login)).content,
+        ),
+        VaultStatSegment(
+            stringResource(R.string.item_type_card),
+            stats.cards,
+            paletteFor(FormTypeChoice.Real(VaultItemType.Card)).content,
+        ),
+        VaultStatSegment(
+            stringResource(R.string.item_type_identity),
+            stats.identities,
+            paletteFor(FormTypeChoice.Real(VaultItemType.Identity)).content,
+        ),
+        VaultStatSegment(
+            stringResource(R.string.item_type_secure_note),
+            stats.notes,
+            paletteFor(FormTypeChoice.Real(VaultItemType.SecureNote)).content,
+        ),
+        VaultStatSegment(
+            stringResource(R.string.item_type_ssh_key),
+            stats.sshKeys,
+            paletteFor(FormTypeChoice.Real(VaultItemType.SshKey)).content,
+        ),
+    )
+}
+
+private val VAULT_STATS_BAR_HEIGHT = 10.dp
+private val VAULT_STATS_BAR_GAP = 2.dp
+private val VAULT_STATS_LEGEND_DOT = 8.dp
+private val VAULT_STAT_LINE_LABEL_WIDTH = 52.dp
 
 /**
  * 一行的全部动作回调（打包传递：单独列参数会撞上 detekt `LongParameterList`

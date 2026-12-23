@@ -166,8 +166,10 @@ class ItemsViewModel @Inject constructor(
         val query: String = "",
         /** 顶栏点库名展开的那一排快捷筛选中，当前选中的维度。 */
         val quickFilter: ItemsQuickFilter = ItemsQuickFilter.All,
-        /** 按组织筛选（`null` = 不限）；与 [quickFilter] 互斥，见 [setOrganizationFilter]。 */
+        /** 按组织筛选（`null` = 不限）；可与 [quickFilter] 叠加（AND），2026-12-23 起不再互斥。 */
         val organizationFilter: String? = null,
+        /** 按标签筛选（`null` = 不限；Phase 4，2026-12-23）：与其它条件叠加（AND），临时态不持久化。 */
+        val tagFilter: String? = null,
         val syncNote: SyncNote? = null,
         /** ⋮ 菜单「同步」项的常态状态点：网盘库用持久状态，Bitwarden 库用编排器运行时状态。 */
         val syncDot: SyncStatusDot? = null,
@@ -356,22 +358,33 @@ class ItemsViewModel @Inject constructor(
      * **刻意不持久化**：筛选是「我这一会儿想看什么」的临时状态。落盘会让用户
      * 下次打开 App 对着一个空列表发呆（条目都在，只是被上次的筛选挡着），
      * 而顶部那排 chip 收起时看不见 —— 这就是「条目莫名其妙不见了」类投诉的来源。
+     *
+     * 2026-12-23：不再清空 [organizationFilter] —— 组织与快捷筛选可以叠加
+     * （`公司 A ∩ 收藏`），顶栏副标题会同时回显两者；与搜索词仍是 AND。
      */
     fun setQuickFilter(filter: ItemsQuickFilter) =
-        _state.update { it.copy(quickFilter = filter, organizationFilter = null) }
+        _state.update { it.copy(quickFilter = filter) }
 
     /**
      * 按组织筛选（`null` = 不限组织）。
      *
-     * ⚠️ 与 [setQuickFilter] **互相清空**：两套筛选叠加时列表会变成
-     * "组织 A 里的验证码条目"这种极难回到全集的组合；顶栏标题也只能显示一种。
-     * ⇒ 同一时刻只有一种"范围筛选"生效（搜索框是独立维度，可叠加）。
+     * 2026-12-23：不再清空 [quickFilter]；「组织 A 里的收藏 / 验证码」是有效组合，
+     * 筛选面板同时高亮两边、顶栏副标题按 `快捷筛选 · 组织名` 回显。
+     * 组织自身是数据范围（权限域）而非内容谓词，不并入搜索框语法。
      */
     fun setOrganizationFilter(organizationId: String?) =
+        _state.update { it.copy(organizationFilter = organizationId) }
+
+    /** 设置按标签筛选（`null` = 不限标签；与快捷筛选 / 组织 / 搜索词叠加）。 */
+    fun setTagFilter(tag: String?) = _state.update { it.copy(tagFilter = tag) }
+
+    /** 清除全部筛选（快捷筛选 + 组织 + 标签），保留搜索词与其它视图状态。 */
+    fun clearFilters() =
         _state.update {
             it.copy(
-                organizationFilter = organizationId,
-                quickFilter = if (organizationId != null) ItemsQuickFilter.All else it.quickFilter,
+                quickFilter = ItemsQuickFilter.All,
+                organizationFilter = null,
+                tagFilter = null,
             )
         }
 
@@ -398,7 +411,22 @@ class ItemsViewModel @Inject constructor(
         )
 
     fun setGroupMode(mode: ItemsGroupMode) {
-        viewModelScope.launch { preferences.setItemsGroupMode(mode.storageKey) }
+        val encoded = encodeGroupModeStorage(mode, siteMatchMode.value)
+        viewModelScope.launch { preferences.setItemsGroupMode(encoded) }
+    }
+
+    /** 网站归并口径（宽松主域名 / 严格同域名），只影响按站点 / 智能分组。 */
+    val siteMatchMode: StateFlow<ItemsSiteMatchMode> = preferences.itemsGroupMode
+        .map(::siteMatchModeFromGroupStorage)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = ItemsSiteMatchMode.Relaxed,
+        )
+
+    fun setSiteMatchMode(mode: ItemsSiteMatchMode) {
+        val encoded = encodeGroupModeStorage(groupMode.value, mode)
+        viewModelScope.launch { preferences.setItemsGroupMode(encoded) }
     }
 
     /** 卡片信息密度（全部 / 标题+用户名 / 仅标题），对齐 Bastion `PasswordCardDisplayMode`。 */
@@ -472,7 +500,8 @@ class ItemsViewModel @Inject constructor(
             ItemFilter.filter(
                 state.items
                     .applyOrganizationFilter(state.organizationFilter)
-                    .applyQuickFilter(state.quickFilter),
+                    .applyQuickFilter(state.quickFilter)
+                    .applyTagFilter(state.tagFilter),
                 state.query,
             )
         }

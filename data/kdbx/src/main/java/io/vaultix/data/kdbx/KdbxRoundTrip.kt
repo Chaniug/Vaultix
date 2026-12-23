@@ -39,6 +39,7 @@ import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.decode
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.Group
+import io.vaultix.model.ItemTags
 import java.io.ByteArrayInputStream
 
 /**
@@ -241,6 +242,16 @@ internal object KdbxRoundTrip {
                 .filter { (key, value) -> roundTrippedValues[key] != value }
                 .keys
             return "字段值变化（$changed）"
+        }
+
+        // 标签（2026-12-23）：KDBX 原生 `<Entry><Tags>` 往返也必须保留。
+        // ⚠️ 此前只比 fields / CustomData ⇒ 标签在编码/解码中丢了也会判「安全可写」。
+        val originalTags = ItemTags.normalize(original.tags)
+        val roundTrippedTags = ItemTags.normalize(roundTripped.tags)
+        if (originalTags != roundTrippedTags) {
+            val lost = originalTags - roundTrippedTags.toSet()
+            val added = roundTrippedTags - originalTags.toSet()
+            return "标签变化（丢=$lost 多=$added）"
         }
 
         // ★ CustomData（`KPEX_*` 插件字段就住在这里 —— 丢了等于通行密钥失效）

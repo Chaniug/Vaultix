@@ -26,26 +26,9 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.util.Base64
-import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.PublicKeyCredential
@@ -64,14 +47,12 @@ import io.vaultix.vaultix.R
 import io.vaultix.vaultix.autofill.AutofillLogger
 import io.vaultix.vaultix.autofill.match.UriMatcher
 import io.vaultix.vaultix.passkey.CredentialProviderIntentUtils.consumeUserPreVerified
-import io.vaultix.vaultix.ui.theme.VaultixTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import javax.inject.Inject
-import io.vaultix.vaultix.ui.theme.Spacing
 
 /**
  * 现场诊断日志统一走 [AutofillLogger] 的 `VaultixAutofill` tag。
@@ -128,7 +109,7 @@ class PasskeyGetActivity : FragmentActivity() {
     /**
      * 本次流程内**已完成**设备验证（由解锁那一步的认证结转而来）。
      *
-     * 为真时 [showConfirm] 的确认按钮**不再弹生物识别**，直接把 [isUserVerified]
+     * 为真时直接跳过生物识别，直接把 [isUserVerified]
      * 结成真后签名。安全依据见 `.ai/decisions/通行密钥UV豁免-定稿.md`。
      *
      * ⚠️ 它是**一次性**结论：只服务本 Activity 的这一次流程（消费点见 `onCreate`）。
@@ -301,10 +282,13 @@ class PasskeyGetActivity : FragmentActivity() {
                 // 用户失去最后一道确认机会（尤其站名/账号不符时）。
                 AutofillLogger.d(
                     "PK lookup: preVerified=$preVerified vaultUnlocked=$vaultUnlocked " +
-                        "→ ${if (preVerified) "跳过 UV 生物识别（保留确认卡片）" else "确认后弹 UV"}",
+                        "→ ${if (preVerified) "跳过 UV 生物识别，直接签名" else "直接弹 UV 生物识别"}",
                 )
-                AutofillLogger.d("PK confirm shown, waiting for user")
-                showConfirm()
+                // 2026-12-23：去掉额外的自绘「使用通行密钥登录」确认卡。
+                // 系统凭据面板选中条目本身已是用户授权；未预验证时系统 BiometricPrompt
+                // 的标题/副标题已完整说明「使用通行密钥登录 / 验证以使用 X 的通行密钥」，
+                // 再套一层全屏确认卡只会让登录变成 面板 → 确认卡 → 指纹 三次点击。
+                onConfirmClicked()
             }
         }
     }
@@ -338,24 +322,10 @@ class PasskeyGetActivity : FragmentActivity() {
         overridePendingTransition(0, 0)
     }
 
-    private fun showConfirm() {
-        setContent {
-            VaultixTheme {
-                PasskeyAuthSheet(
-                    rpName = rpName,
-                    rpId = rpId,
-                    userName = credential?.userName.orEmpty(),
-                    onConfirm = { onConfirmClicked() },
-                    onCancel = { cancel() },
-                )
-            }
-        }
-    }
-
     /**
-     * 用户点了确认：已预验证则**直接签名**，否则先做设备验证。
+     * 开始执行断言：已预验证则**直接签名**，否则进入系统设备验证。
      *
-     * 两条路的**授权语义完全相同**（用户都显式点了确认）；差别只在"设备用户在场"
+     * 两条路的授权来源相同（系统凭据面板选中条目即授权）；差别只在"设备用户在场"
      * 这件事要不要再证明一次 —— 本流程内刚证明过就不再重复
      * （`.ai/decisions/通行密钥UV豁免-定稿.md` §2）。
      */
@@ -589,47 +559,5 @@ class PasskeyGetActivity : FragmentActivity() {
     private companion object {
         /** 验证尝试上限，照抄 Bitwarden `private const val MAX_AUTHENTICATION_ATTEMPTS = 5`。 */
         const val MAX_AUTHENTICATION_ATTEMPTS = 5
-    }
-}
-
-@Composable
-private fun PasskeyAuthSheet(
-    rpName: String,
-    rpId: String,
-    userName: String,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.xl),
-        ) {
-            Column(
-                modifier = Modifier.padding(Spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                Text(text = stringResource(R.string.passkey_auth_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = stringResource(R.string.passkey_auth_message, rpName.ifBlank { rpId }),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (userName.isNotBlank()) {
-                    Text(text = userName, style = MaterialTheme.typography.bodySmall)
-                }
-                Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) {
-                    Text(text = stringResource(R.string.passkey_auth_confirm))
-                }
-                TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                    Text(text = stringResource(R.string.action_cancel))
-                }
-            }
-        }
     }
 }

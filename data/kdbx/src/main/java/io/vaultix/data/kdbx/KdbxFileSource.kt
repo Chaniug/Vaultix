@@ -175,8 +175,23 @@ interface KdbxFileSource {
      *   （它的 `read()` 每次都真读文件）。带缓存的装饰器**必须覆写** ——
      *   覆写是契约的一部分，不是优化。
      * ⚠️ 代价是**整份下载**（真机 1–10 s，取决于库大小与网络），别在热路径上随手调。
+     *
+     * ⚠️ 2026-12-23 下载提速的「已知令牌」入口是缓存装饰器的内部方法
+     *   （`CachedKdbxFileSource.readRemoteCurrentWithToken`），**不改本接口签名**：
+     *   外部实现/单测 mock 只需实现原本的零参方法。
      */
     suspend fun readRemoteCurrent(): ByteArray = read()
+
+    /**
+     * 缓存里**尚未上传的本地字节**（仅缓存装饰器覆写；无脏缓存 / 读失败 = `null`）。
+     *
+     * 2026-12-23 上传提速：`persist` 在保存时已经整库编码过一次（KDF 级耗时）并把字节
+     * 写进脏缓存；上传若再让 `Kdbx.saveVia` 现编码，就要白付第二次 KDF。
+     * 默认实现返回 `null`（不缓存的来源 / 测试假来源照旧走现编码，行为不变）。
+     *
+     * ⚠️ 只能返回 `pendingLocalEdits == true` 的那份：返回干净缓存等于把旧字节当本地改动重传。
+     */
+    suspend fun pendingLocalBytes(): ByteArray? = null
 
     /**
      * 写入（覆盖或创建）。

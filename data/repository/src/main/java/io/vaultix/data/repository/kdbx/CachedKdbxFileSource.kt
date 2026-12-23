@@ -148,6 +148,13 @@ internal class CachedKdbxFileSource(
     /** 元数据请求照旧直连（它本来就不下载内容）；也保证 `write` 前拿到的令牌是真的。 */
     override suspend fun stat(): KdbxFileStat = delegate.stat()
 
+    /** 上传复用：只把 `pendingLocalEdits = true` 的脏缓存字节交出去（干净缓存/读失败 = null）。 */
+    override suspend fun pendingLocalBytes(): ByteArray? =
+        runCatching { cache.load(cacheKey) }.getOrNull()
+            ?.takeIf { it.pendingLocalEdits }
+            ?.bytes
+            ?.takeIf { it.isNotEmpty() }
+
     // 来源可能是网络 / HTTP / IO / 解析，异常族无法穷举；这里要的是"**任何**读不到"
     // 都退化为读缓存，而不是分类处理 ⇒ 与 `Kdbx.unlock` 同款压制（那里也这么写）。
     @Suppress("TooGenericExceptionCaught")
@@ -242,11 +249,21 @@ internal class CachedKdbxFileSource(
      *   `replaceSession` 并 `bump`）。在这里置 `VERIFIED` 会在"对账读了远端、
      *   但会话仍是旧的"那一瞬说谎。
      */
+    override suspend fun readRemoteCurrent(): ByteArray = readRemoteCurrentWithToken(null)
+
+    /**
+     * 已知远端令牌时的读远端（2026-12-23 下载提速）。
+     *
+     * 调用方刚 `stat()` 过就把令牌递进来，省掉装饰器内部的第二次元数据往返
+     * （OneDrive stat 真机 1–2.8 s）。偏旧令牌安全（最坏多判一次远端有更新）。
+     */
     @Suppress("TooGenericExceptionCaught")
-    override suspend fun readRemoteCurrent(): ByteArray {
+    internal suspend fun readRemoteCurrentWithToken(knownVersion: String?): ByteArray {
         // stat 只为给缓存配对令牌；拿不到就以 null 落缓存（下次后台校验会重下一次，安全）。
+        // ★ 2026-12-23 下载提速：调用方刚 stat 过就把令牌递进来，省掉第二次元数据往返
+        //   （OneDrive stat 真机 1–2.8s）。偏旧的已知令牌安全，不会导致漏拉。
         // ⚠️ 取消必须**原样抛**：它表示"这次不要了"，不是"读不到"（同 `Kdbx.unlock` 的取向）。
-        val token = try {
+        val token = knownVersion ?: try {
             delegate.stat().versionToken
         } catch (cancellation: CancellationException) {
             throw cancellation

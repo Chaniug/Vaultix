@@ -18,7 +18,6 @@
  */
 package io.vaultix.data.bitwarden.di
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,6 +36,8 @@ import okhttp3.Authenticator
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Provider
@@ -169,13 +170,22 @@ object NetworkModule {
 class BitwardenApiFactory @Inject constructor(
     private val builder: Retrofit.Builder,
 ) {
-    fun identity(server: String): BitwardenIdentityApi = builder
-        .baseUrl(BitwardenEndpoints.identity(server))
-        .build()
-        .create(BitwardenIdentityApi::class.java)
+    // 同一个服务器地址复用同一份 Retrofit 实例：一次同步会多次取 vault/identity API，
+    // 每次 build() 都重新解析接口注解与创建 ServiceMethod 缓存，纯 CPU/分配浪费。
+    private val identityApis = ConcurrentHashMap<String, BitwardenIdentityApi>()
+    private val vaultApis = ConcurrentHashMap<String, BitwardenVaultApi>()
 
-    fun vault(server: String): BitwardenVaultApi = builder
-        .baseUrl(BitwardenEndpoints.api(server))
-        .build()
-        .create(BitwardenVaultApi::class.java)
+    fun identity(server: String): BitwardenIdentityApi = identityApis.getOrPut(server) {
+        builder
+            .baseUrl(BitwardenEndpoints.identity(server))
+            .build()
+            .create(BitwardenIdentityApi::class.java)
+    }
+
+    fun vault(server: String): BitwardenVaultApi = vaultApis.getOrPut(server) {
+        builder
+            .baseUrl(BitwardenEndpoints.api(server))
+            .build()
+            .create(BitwardenVaultApi::class.java)
+    }
 }

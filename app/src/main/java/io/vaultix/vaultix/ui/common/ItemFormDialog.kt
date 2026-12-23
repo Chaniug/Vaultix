@@ -2,6 +2,8 @@ package io.vaultix.vaultix.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +33,8 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.QrCode2
@@ -51,6 +56,8 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
@@ -75,11 +82,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -95,6 +104,7 @@ import io.vaultix.common.WifiQrCredentials
 import io.vaultix.common.WifiQrParser
 import io.vaultix.model.BarcodeEntry
 import io.vaultix.model.CustomFieldType
+import io.vaultix.model.ItemTags
 import io.vaultix.model.VaultBarcodeMeta
 import io.vaultix.model.VaultCustomField
 import io.vaultix.model.VaultFolder
@@ -150,6 +160,8 @@ fun ItemFormDialog(
     saveTargets: List<SaveTargetVault> = emptyList(),
     /** 表单所属当前库 id：默认勾选与文件夹归属判断的基准。 */
     currentVaultId: String? = null,
+    /** 已有标签（当前库内其它条目的标签，供自动补全；空 = 不做建议）。 */
+    knownTags: List<String> = emptyList(),
     /**
      * 下拉里的「新建文件夹」（2026-11-09）。null = 本场景没有写能力，不显示该入口。
      *
@@ -192,6 +204,7 @@ fun ItemFormDialog(
             addAll(BarcodeEntry.withoutMarker(WifiEntry.withoutMarker(initial.customFields)))
         }
     }
+    val tagState = rememberTagEditorState(initial)
     // 2026-12-09 WiFi：模式由 initial 的 marker 决定；stringResource 不能写进扫码回调 lambda，先缓存。
     var wifiEnabled by rememberSaveable(initial) { mutableStateOf(WifiEntry.isWifi(initial)) }
     var wifiMeta by rememberSaveable(initial, saver = WIFI_META_SAVER) {
@@ -212,7 +225,6 @@ fun ItemFormDialog(
     var showAppPicker by rememberSaveable { mutableStateOf(false) }
     // 保存到库：勾选与规范化都收在共用助手里（本函数贴着 detekt LongMethod 上限）。
     val targetSelection = rememberSaveTargetSelection(saveTargets, currentVaultId, resetKey = initial)
-
     // ★ 2026-11-05：判脏与保存**共用同一个快照构造**。
     //   分开写两套判据必然漂移 —— 会出现「明明没改却拦着不让走」或「改了却不拦」。
     //   buildSnapshot 会做字段 trim / 过滤，用它比较等价于问「保存后会变成什么样」。
@@ -222,7 +234,7 @@ fun ItemFormDialog(
             type = type,
             // 用 helper 打包，避免本函数越过 detekt LongMethod 上限。
             values = formValuesOf(name, username, password, notes, totp, uris, cardValues, identityValues),
-            meta = itemMetaOf(folderId, favorite, reprompt, customFields),
+            meta = itemMetaOf(folderId, favorite, reprompt, customFields, tagState.tags, tagState.draft.value),
             ssh = sshValues.toList(),
             wifiMeta = wifiMeta.takeIf { wifiEnabled },
             barcodeMeta = barcodeMeta.takeIf { barcodeEnabled },
@@ -307,6 +319,9 @@ fun ItemFormDialog(
                 identityValues = identityValues,
                 sshValues = sshValues,
                 customFields = customFields,
+                tags = tagState.tags,
+                knownTags = knownTags,
+                tagDraft = tagState.draft.value, onTagDraftChange = { tagState.draft.value = it },
             ),
             folders = folders,
             folderId = folderId,
@@ -500,6 +515,10 @@ private fun ItemFormBody(
     }
     ItemFormTail(
         customFields = lists.customFields,
+        tags = lists.tags,
+        knownTags = lists.knownTags,
+        tagDraft = lists.tagDraft,
+        onTagDraftChange = lists.onTagDraftChange,
         notes = fields.notes,
         onNotesChange = fields.onNotesChange,
         reprompt = fields.reprompt,
@@ -528,17 +547,36 @@ private fun formValuesOf(
     identityValues = identityValues.toList(),
 )
 
+/** 标签编辑状态：已选列表 + 未提交草稿（草稿也进保存快照：打完字直接点保存不丢）。 */
+private class TagEditorState(
+    val tags: SnapshotStateList<String>,
+    val draft: MutableState<String>,
+)
+
+@Composable
+private fun rememberTagEditorState(initial: VaultItem): TagEditorState {
+    val tags = rememberSaveable(initial, saver = STRING_LIST_SAVER) {
+        mutableStateListOf<String>().apply { addAll(ItemTags.normalize(initial.tags)) }
+    }
+    val draft = rememberSaveable(initial) { mutableStateOf("") }
+    return remember(tags, draft) { TagEditorState(tags, draft) }
+}
+
 /** 打包表单元信息为 [ItemMeta]（同上）。 */
 private fun itemMetaOf(
     folderId: String?,
     favorite: Boolean,
     reprompt: VaultReprompt,
     customFields: SnapshotStateList<VaultCustomField>,
+    tags: SnapshotStateList<String>,
+    tagDraft: String,
 ): ItemMeta = ItemMeta(
     folderId = folderId,
     favorite = favorite,
     reprompt = reprompt,
     customFields = customFields.toList(),
+    // 草稿也算进快照：打完字没点 + / 回车 / 逗号就直接点保存，标签不能丢。
+    tags = ItemTags.normalize(tags + tagDraft),
 )
 
 /**
@@ -575,7 +613,167 @@ private class FormBodyLists(
     val identityValues: SnapshotStateList<String>,
     val sshValues: SnapshotStateList<String>,
     val customFields: SnapshotStateList<VaultCustomField>,
+    val tags: SnapshotStateList<String>,
+    val knownTags: List<String>,
+    val tagDraft: String,
+    val onTagDraftChange: (String) -> Unit,
 )
+
+/**
+ * 标签编辑器（2026-12-23）：已选标签 chip（点 ✕ 移除）+ 输入框 + 已有标签自动补全。
+ *
+ * - 输入遇到分隔符（`,` `;` `:` 或中文逗号/分号）即刻把已完成片段收入；回车/右侧按钮提交剩余草稿；
+ * - 已有标签**常显**（有草稿时按包含过滤），最多 [TAG_SUGGESTION_LIMIT] 条，点一下即添加；
+ * - 所有写入都过 [ItemTags.normalize]（trim / 去空 / 去重 / 排序），与 KDBX 写侧同口径。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagsEditor(
+    tags: SnapshotStateList<String>,
+    knownTags: List<String>,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+) {
+    var showAllTags by rememberSaveable { mutableStateOf(false) }
+    fun commitParts(parts: List<String>) {
+        val merged = ItemTags.normalize(tags + parts)
+        tags.clear()
+        tags.addAll(merged)
+    }
+    fun commitDraft() {
+        val parts = ItemTags.normalize(listOf(draft))
+        if (parts.isNotEmpty()) commitParts(parts)
+        if (draft.isNotEmpty()) onDraftChange("")
+    }
+    // 候选来自**全库已有标签**（过滤掉已加上的）；有草稿时按最后一段包含过滤。
+    val matching = matchingTags(knownTags, tags, draft)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (tags.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                tags.forEach { tag ->
+                    InputChip(
+                        selected = true,
+                        onClick = { tags.remove(tag) },
+                        label = { Text(tag) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.item_tag_remove, tag),
+                                modifier = Modifier.size(UiSize.InlineIcon),
+                            )
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+        }
+        OutlinedTextField(
+            value = draft,
+            // ⚠️ 不改写用户输入（2026-12-23 真机反馈）：中文输入法组合态里若在 onValueChange
+            // 里重写 value，会把候选词/分隔符吞掉。这里原样收下，点 + / 回车 / 失焦 / 保存时统一拆分。
+            onValueChange = onDraftChange,
+            label = { FormFieldLabel(R.string.item_field_tags) },
+            placeholder = { Text(stringResource(R.string.item_field_tags_hint)) },
+            leadingIcon = { FieldIcon(Icons.AutoMirrored.Filled.Label) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commitDraft() }),
+            // 显式添加按钮（2026-12-23 真机反馈：部分中文键盘 ↵ 不触发 onDone、逗号也不提交）
+            trailingIcon = {
+                if (draft.isNotBlank()) {
+                    IconButton(onClick = { commitDraft() }) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.item_tag_add),
+                        )
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                // 失焦时把草稿落成标签：点别处 / 收起键盘 / 点保存都不丢
+                .onFocusChanged { state ->
+                    if (!state.isFocused && draft.isNotBlank()) commitDraft()
+                },
+        )
+        TagSuggestions(
+            matching = matching,
+            showAll = showAllTags,
+            onToggleShowAll = { showAllTags = !showAllTags },
+            onPick = { suggestion ->
+                commitParts(listOf(suggestion))
+                onDraftChange("")
+            },
+        )
+    }
+}
+
+/**
+ * 候选列表：默认只铺 [TAG_SUGGESTION_LIMIT] 枚，多了点「展开全部 / 收起」
+ * （2026-12-23 用户问「已有标签多了怎么显示」：不常驻一墙 chip，也不藏死）。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagSuggestions(
+    matching: List<String>,
+    showAll: Boolean,
+    onToggleShowAll: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    if (matching.isEmpty()) return
+    Spacer(Modifier.height(Spacing.sm))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.item_tag_existing_hint, matching.size),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (matching.size > TAG_SUGGESTION_LIMIT) {
+            TextButton(onClick = onToggleShowAll) {
+                Text(
+                    stringResource(if (showAll) R.string.item_tag_less else R.string.item_tag_more),
+                )
+            }
+        }
+    }
+    Spacer(Modifier.height(Spacing.xs))
+    val visible = if (showAll) matching else matching.take(TAG_SUGGESTION_LIMIT)
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        visible.forEach { suggestion ->
+            SuggestionChip(
+                onClick = { onPick(suggestion) },
+                label = { Text(suggestion) },
+            )
+        }
+    }
+}
+
+/** 已有标签里、未选且匹配当前草稿末段的候选（草稿含逗号时只看最后一段）。 */
+private fun matchingTags(
+    knownTags: List<String>,
+    tags: List<String>,
+    draft: String,
+): List<String> {
+    val query = ItemTags.split(draft).lastOrNull { it.isNotBlank() }?.trim().orEmpty()
+    return knownTags.filter { tag ->
+        tag !in tags && (query.isEmpty() || tag.contains(query, ignoreCase = true))
+    }
+}
+
+/** 自动补全候选上限：避免标签多时把表单撑成一片 chip 墙。 */
+private const val TAG_SUGGESTION_LIMIT = 8
 
 /**
  * 表单尾段：自定义字段 → 备注 → 附加选项（主密码二次验证）。
@@ -586,6 +784,10 @@ private class FormBodyLists(
 @Composable
 private fun ItemFormTail(
     customFields: SnapshotStateList<VaultCustomField>,
+    tags: SnapshotStateList<String>,
+    knownTags: List<String>,
+    tagDraft: String,
+    onTagDraftChange: (String) -> Unit,
     notes: String,
     onNotesChange: (String) -> Unit,
     reprompt: VaultReprompt,
@@ -593,8 +795,15 @@ private fun ItemFormTail(
 ) {
     // 2026-10-04 观感：卡片↔卡片 12dp → 24dp（理由见 [FormGroupCard] 的间距阶梯）。
     Spacer(Modifier.height(Spacing.xl))
-    // 卡片 2：附加内容（自定义字段 + 备注）
+    // 卡片 2：附加内容（标签 + 自定义字段 + 备注）
     FormGroupCard {
+        SectionLabel(
+            text = stringResource(R.string.section_tags),
+            icon = Icons.AutoMirrored.Filled.Label,
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        TagsEditor(tags = tags, knownTags = knownTags, draft = tagDraft, onDraftChange = onTagDraftChange)
+        Spacer(Modifier.height(Spacing.lg))
         SectionLabel(
             text = stringResource(R.string.section_custom_fields),
             icon = Icons.Filled.Tune,

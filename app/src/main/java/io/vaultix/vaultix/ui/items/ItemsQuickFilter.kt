@@ -79,14 +79,56 @@ enum class ItemsQuickFilter(val storageKey: String) {
  */
 fun List<VaultItem>.applyQuickFilter(filter: ItemsQuickFilter): List<VaultItem> = when (filter) {
     ItemsQuickFilter.All -> this
-    ItemsQuickFilter.Totp -> filter { !it.totp.isNullOrBlank() }
-    ItemsQuickFilter.Passkey -> filter { it.fido2Credentials.isNotEmpty() }
-    ItemsQuickFilter.Ssh -> filter { it.type == VaultItemType.SshKey }
-    ItemsQuickFilter.Note -> filter { it.type == VaultItemType.SecureNote }
-    ItemsQuickFilter.Wifi -> filter { WifiEntry.isWifi(it) }
-    ItemsQuickFilter.Barcode -> filter { BarcodeEntry.isBarcode(it) }
-    ItemsQuickFilter.Favorite -> filter { it.favorite }
+    else -> filter { matchesQuickFilter(it, filter) }
 }
+
+/**
+ * 单个条目是否命中快捷筛选（[applyQuickFilter] 与计数共用同一谓词，避免两处口径漂移）。
+ */
+private fun matchesQuickFilter(item: VaultItem, filter: ItemsQuickFilter): Boolean = when (filter) {
+    ItemsQuickFilter.All -> true
+    ItemsQuickFilter.Totp -> !item.totp.isNullOrBlank()
+    ItemsQuickFilter.Passkey -> item.fido2Credentials.isNotEmpty()
+    ItemsQuickFilter.Ssh -> item.type == VaultItemType.SshKey
+    ItemsQuickFilter.Note -> item.type == VaultItemType.SecureNote
+    // 2026-12-22 上游补齐：WiFi = Login + marker、条码 = SecureNote + marker（不能按 type 筛）
+    ItemsQuickFilter.Wifi -> WifiEntry.isWifi(item)
+    ItemsQuickFilter.Barcode -> BarcodeEntry.isBarcode(item)
+    ItemsQuickFilter.Favorite -> item.favorite
+}
+
+/**
+ * 各快捷筛选在**未筛选全集**中的条目数（面板 chip 后缀用，2026-12-23）。
+ *
+ * 用 [matchesQuickFilter] 同一谓词统计，不会出现「chip 写 3 条、点进去只有 2 条」。
+ */
+fun List<VaultItem>.countsByQuickFilter(): Map<ItemsQuickFilter, Int> =
+    ItemsQuickFilter.entries.associateWith { mode ->
+        if (mode == ItemsQuickFilter.All) size else count { matchesQuickFilter(it, mode) }
+    }
+
+/** 各组织在未筛选全集中的条目数（与 [applyOrganizationFilter] 同口径）。 */
+fun List<VaultItem>.countsByOrganization(organizationIds: List<String>): Map<String, Int> =
+    organizationIds.associateWith { id -> count { it.organizationId == id } }
+
+/**
+ * 按标签筛选（2026-12-23，Phase 4）：精确匹配（标签大小写敏感，与 KeePassXC 语义一致）。
+ * `null` ⇒ 原样返回（不筛）；与快捷筛选 / 组织 / 搜索词按 AND 组合。
+ */
+fun List<VaultItem>.applyTagFilter(tag: String?): List<VaultItem> =
+    if (tag == null) this else filter { item -> item.tags.any { it == tag } }
+
+/**
+ * 标签筛选项（标签 → 条目数），按「次数降序 → 名称」排序：常用标签排前面。
+ * 弹层里的 `FlowRow` 与顶栏摘要共用同一份结果。
+ */
+fun List<VaultItem>.tagFilterOptions(): List<Pair<String, Int>> =
+    flatMap { it.tags }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .map { it.key to it.value }
 
 /**
  * 按组织筛选（2026-10-21，P1 组织视图）。

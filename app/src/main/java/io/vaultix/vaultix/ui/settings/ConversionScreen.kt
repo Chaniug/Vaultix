@@ -620,6 +620,17 @@ private fun PreviewStatsCard(preview: JsonImportPreview) {
                     modifier = Modifier.padding(top = Spacing.xs),
                 )
             }
+            if (preview.stats.tagLossCount > 0) {
+                Text(
+                    text = stringResource(
+                        R.string.conversion_preview_tags_lost,
+                        preview.stats.tagLossCount,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = Spacing.xs),
+                )
+            }
             if (preview.stats.skippedCount > 0) {
                 Text(
                     text = stringResource(

@@ -23,9 +23,12 @@ import org.junit.Test
 class SettingsCapabilityGateTest {
 
     private val repoRoot: File = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
-    private val screen: String = stripComments(
-        File(repoRoot, "java/io/vaultix/vaultix/ui/settings/SettingsScreen.kt").readText(),
-    )
+    private val screen: String = listOf("SettingsScreen.kt", "AppearanceScreen.kt")
+        .joinToString(separator = "\n") { name ->
+            stripComments(
+                File(repoRoot, "java/io/vaultix/vaultix/ui/settings/$name").readText(),
+            )
+        }
 
     @Test
     fun `液态玻璃不支持时整行与开关都要禁用`() {

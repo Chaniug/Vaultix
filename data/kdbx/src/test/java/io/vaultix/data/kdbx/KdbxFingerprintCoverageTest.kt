@@ -341,6 +341,7 @@ class KdbxFingerprintCoverageTest {
             "type" to { it.copy(type = VaultItemType.SecureNote) },
             "folderId" to { it.copy(folderId = "f1") },
             "favorite" to { it.copy(favorite = true) },
+            "tags" to { it.copy(tags = listOf("工作")) },
             "reprompt" to { it.copy(reprompt = VaultReprompt.Password) },
             "uris" to { it.copy(uris = listOf(VaultUri(uri = "https://example.com"))) },
             "uris.match" to {

@@ -43,6 +43,7 @@ import io.vaultix.vaultix.ui.permissions.PermissionsScreen
 import io.vaultix.vaultix.ui.rootnav.RootNavState
 import io.vaultix.vaultix.ui.rootnav.RootNavViewModel
 import io.vaultix.vaultix.ui.settings.AboutAppScreen
+import io.vaultix.vaultix.ui.settings.AppearanceScreen
 import io.vaultix.vaultix.ui.settings.AutofillSettingsScreen
 import io.vaultix.vaultix.ui.settings.ConversionScreen
 import io.vaultix.vaultix.ui.settings.ImportExportScreen
@@ -375,8 +376,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
             // 兜底：确实没有可解锁的库（例如列表异步变化）时退回库列表，
             // 不把用户留在"永远转圈"的解锁页上。
             onNoVault = { navController.navigateToRoot(VaultListRoute) },
-            // 换一个库：回「我的密码库」页（列出全部库，含未解锁项）。
-            onSwitchVault = { navController.navigate(VaultListRoute) },
+            // 换一个库：清栈进「我的密码库」页（推入式导航会让返回键在解锁页与库列表间来回循环）。
+            onSwitchVault = { navController.navigateToRoot(VaultListRoute) },
         )
     }
     composable<VaultListRoute> {
@@ -393,9 +394,10 @@ private fun NavGraphBuilder.vaultEntryGraph(
             onAddCloud = { navController.navigate(AddCloudVaultRoute) },
             onOpenVault = { vault ->
                 if (vault.unlocked) {
-                    // 已解锁：定为活跃库后直接进主界面（A4：库是筛选状态，不是导航参数）
+                    // 已解锁：定为活跃库后直接进主界面（A4：库是筛选状态，不是导航参数）。
+                    // 清栈进入：否则「主壳 → 切库列表 → 再进主壳」会让 MainShell 在返回栈里叠多份。
                     shellBridge.activeVaultStore.select(vault.id)
-                    navController.navigate(MainShellRoute)
+                    navController.navigateToRoot(MainShellRoute)
                 } else {
                     navController.navigate(UnlockRoute(vault.id))
                 }
@@ -432,6 +434,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
             // 设置 Tab 内的「权限管理」二级页（2026-09-18）：与独立 SettingsRoute 里
             // 那一行是同一个去处，两处都必须接线（SettingsScreen 的参数不给默认值）。
             onOpenPermissions = { navController.navigate(PermissionsRoute) },
+            // 设置 Tab 内的「外观设计」二级页：主题 / 材质 / 条目显示统一收口。
+            onOpenAppearance = { navController.navigate(AppearanceRoute) },
             // 设置 Tab 内的「关于」二级页（2026-09-28）：源码 / 反馈 / 更新日志 / 许可
             // 合并收进那一页，与独立 SettingsRoute 是同一个去处（两处都必须接线）。
             onOpenAbout = { navController.navigate(AboutAppRoute) },
@@ -450,8 +454,9 @@ private fun NavGraphBuilder.vaultEntryGraph(
             // 独立生成器「使用」：复制走安全剪贴板，自动清除跟随用户偏好。
             onCopyGeneratedPassword = shellBridge::copyGeneratedPassword,
             // 切换密码库 → 「我的密码库」页（列出全部库，未解锁项可点进去输密码）。
+            // 用清栈入口，避免重复进出在主壳之上叠出多层库列表。
             onSwitchVault = if (vaultCount > 1) {
-                { navController.navigate(VaultListRoute) }
+                { navController.navigateToRoot(VaultListRoute) }
             } else {
                 null
             },
@@ -511,7 +516,11 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenVaultManagement = { navController.navigate(VaultManagementRoute) },
             // 「解锁方式」二级页（2026-09-30 晚）：门锁是全局的，与"逐个库"的库管理分开。
             onOpenUnlockMethod = { navController.navigate(UnlockMethodRoute) },
+            onOpenAppearance = { navController.navigate(AppearanceRoute) },
         )
+    }
+    settingsComposable<AppearanceRoute> {
+        AppearanceScreen(onBack = { navController.popBackStack() })
     }
     settingsComposable<UnlockMethodRoute> {
         UnlockMethodScreen(onBack = { navController.popBackStack() })

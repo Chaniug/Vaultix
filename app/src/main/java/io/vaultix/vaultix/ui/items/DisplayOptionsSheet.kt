@@ -20,22 +20,32 @@
  */
 package io.vaultix.vaultix.ui.items
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,15 +56,20 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.settings.SettingsSwitch
@@ -82,11 +97,13 @@ fun DisplayOptionsSheet(
      * 同样**可空**：`null` = 偏好还没读出来 ⇒ 交给 [SettingsSwitch] 画占位，不猜状态。
      */
     filterJumpToTop: Boolean? = null,
+    siteMatchMode: ItemsSiteMatchMode = ItemsSiteMatchMode.Relaxed,
     onDismiss: () -> Unit,
     onGroupMode: (ItemsGroupMode) -> Unit,
     onCardDisplayMode: (ItemsCardDisplayMode) -> Unit,
     onShowIcon: (Boolean) -> Unit,
     onFilterJumpToTop: (Boolean) -> Unit = {},
+    onSiteMatchMode: (ItemsSiteMatchMode) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -127,6 +144,18 @@ fun DisplayOptionsSheet(
                     selected = mode == groupMode,
                     onClick = { pick { onGroupMode(mode) } },
                 )
+            }
+            if (groupMode == ItemsGroupMode.Site || groupMode == ItemsGroupMode.Smart) {
+                OptionDivider()
+                OptionGroupTitle(stringResource(R.string.items_site_match_mode))
+                ItemsSiteMatchMode.entries.forEach { mode ->
+                    OptionRow(
+                        icon = iconOf(mode),
+                        title = stringResource(siteMatchModeLabelRes(mode)),
+                        selected = mode == siteMatchMode,
+                        onClick = { pick { onSiteMatchMode(mode) } },
+                    )
+                }
             }
 
             OptionDivider()
@@ -228,18 +257,36 @@ private fun OptionRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val checkScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(CHECK_ANIM_MS),
+        label = "optionCheckScale",
+    )
+    val shape = RoundedCornerShape(Spacing.md)
+    val container = when {
+        pressed -> MaterialTheme.colorScheme.surfaceContainerHigh
+        selected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        else -> Color.Transparent
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = Spacing.md)
+            .clip(shape)
+            .background(container, shape)
             .clickable(
                 // ★ 2026-10-19：这行是**单选**（选中靠 Semibold + 末尾对勾，两者都不播报）。
                 //   缺 role 时读屏只会说「Double-tap to activate」，用户不知道这是一组互斥选项，
                 //   也不知道当前选的是哪一个。补 `Role.RadioButton` + `selected`。
+                interactionSource = interaction,
+                indication = LocalIndication.current,
                 role = Role.RadioButton,
                 onClick = onClick,
             )
             .semantics { this.selected = selected }
-            .padding(horizontal = Spacing.xl, vertical = 14.dp),
+            .padding(horizontal = Spacing.md, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -254,16 +301,25 @@ private fun OptionRow(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             modifier = Modifier.weight(1f).padding(start = Spacing.lg),
         )
-        if (selected) {
+        Box(modifier = Modifier.size(UiSize.SecondaryIcon), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(UiSize.SecondaryIcon),
+                modifier = Modifier
+                    .size(UiSize.SecondaryIcon)
+                    .graphicsLayer {
+                        scaleX = checkScale
+                        scaleY = checkScale
+                        alpha = checkScale
+                    },
             )
         }
     }
 }
+
+private const val CHECK_ANIM_MS = 140
+
 
 private fun iconOf(mode: ItemsGroupMode): ImageVector = when (mode) {
     ItemsGroupMode.None -> Icons.Filled.Dashboard
@@ -271,6 +327,12 @@ private fun iconOf(mode: ItemsGroupMode): ImageVector = when (mode) {
     ItemsGroupMode.Folder -> Icons.Filled.Folder
     ItemsGroupMode.Initial -> Icons.Filled.Title
     ItemsGroupMode.Site -> Icons.Filled.Language
+    ItemsGroupMode.Smart -> Icons.Filled.AutoAwesome
+}
+
+private fun iconOf(mode: ItemsSiteMatchMode): ImageVector = when (mode) {
+    ItemsSiteMatchMode.Relaxed -> Icons.Filled.Public
+    ItemsSiteMatchMode.Strict -> Icons.Filled.Language
 }
 
 private fun iconOf(mode: ItemsCardDisplayMode): ImageVector = when (mode) {

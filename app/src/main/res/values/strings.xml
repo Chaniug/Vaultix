@@ -398,6 +398,11 @@
          这类纯观感项。旧名里的"填充"是为了安置自动填充才加的兼职，现在不必再兼职。
          沿革：「显示与填充」(2026-09-15) →「外观与填充」(2026-11-08) → 本名。 -->
     <string name="group_appearance">外观与自定义</string>
+    <string name="appearance_title">外观设计</string>
+    <string name="appearance_entry_desc">主题模式、动态取色、背景材质与条目显示</string>
+    <string name="appearance_section_theme">主题</string>
+    <string name="appearance_section_material">背景与材质</string>
+    <string name="appearance_section_list">条目列表</string>
     <string name="group_data">数据</string>
     <string name="permission_management_title">权限管理</string>
     <!-- ★ 2026-11-08：原文「看看这个应用要什么权限、拿去做什么」——
@@ -586,8 +591,9 @@
     <string name="autofill_unlock_title">解锁 Vaultix</string>
     <string name="autofill_unlock_subtitle">解锁后回到输入框即可填充</string>
     <string name="autofill_unlock_action">打开 Vaultix 解锁</string>
-    <string name="autofill_no_match_title">没有匹配的密码</string>
-    <string name="autofill_no_match_subtitle">点此在 Vaultix 中搜索</string>
+    <string name="autofill_no_match_title">没有匹配的登录条目</string>
+    <string name="autofill_no_match_subtitle">可先去 Vaultix 新建登录条目并补全信息，注册完成后再回来填充</string>
+    <string name="autofill_no_match_action">打开 Vaultix 新建 / 搜索</string>
     <string name="autofill_locked_title">Vaultix 已锁定</string>
     <!-- 填充面板品牌头（不可点击，只做归属感；见 layout/autofill_header.xml） -->
     <string name="autofill_header_brand">Vaultix</string>
@@ -1119,6 +1125,13 @@
     <string name="items_filter_favorite">收藏</string>
     <!-- 组织筛选（2026-10-21）：仅当库里有组织时才出现 -->
     <string name="items_filter_organization_clear">不限组织</string>
+    <!-- 标签筛选（Phase 4，2026-12-23）：顶栏面板入口 + 底部弹层换行选择 -->
+    <string name="items_tag_filter_pick">标签</string>
+    <string name="items_tag_filter_title">按标签筛选</string>
+    <string name="items_tag_filter_search">搜索标签</string>
+    <string name="items_tag_filter_clear">不限标签</string>
+    <string name="items_tag_filter_empty">没有匹配的标签</string>
+    <string name="items_tag_filter_none">这个库里还没有标签</string>
     <!-- 条目详情：共享库归属（2026-10-21） -->
     <string name="section_organization">共享组织</string>
     <string name="organization_name_pending">（正在读取组织名…）</string>
@@ -1126,8 +1139,22 @@
     <string name="items_new_item">新建条目</string>
     <string name="items_item_unnamed">（未命名）</string>
     <string name="items_search">搜索</string>
-    <string name="items_search_hint">搜索名称、用户名或网址</string>
+    <string name="items_search_hint">搜索名称、用户名、网址、备注、标签</string>
     <string name="items_search_empty">没有匹配的条目</string>
+    <!-- 筛选空态（2026-12-23）：条目被筛选藏起来 ≠ 库里没条目，必须分开说并给清除入口 -->
+    <string name="items_filter_empty_title">当前筛选下没有条目</string>
+    <string name="items_filter_empty_body">已启用筛选：%1$s</string>
+    <string name="items_filter_clear">清除筛选</string>
+    <string name="items_search_filter_remove">移除筛选 %1$s</string>
+    <!-- 条目标签（2026-12-23；KDBX 原生 <Tags>，对齐 KeePassXC） -->
+    <string name="section_tags">标签</string>
+    <string name="item_field_tags">标签</string>
+    <string name="item_field_tags_hint">输入后点 + 或回车；多个用逗号分隔</string>
+    <string name="item_tag_remove">移除标签 %1$s</string>
+    <string name="item_tag_add">添加标签</string>
+    <string name="item_tag_existing_hint">已有标签（%1$d），点选添加</string>
+    <string name="item_tag_more">展开全部</string>
+    <string name="item_tag_less">收起</string>
     <!-- 分组折叠头的读屏状态（`GroupHeader` 的 `stateDescription`）。
          展开态在视觉上只有箭头旋转在表达，读屏拿不到，必须显式给一句。 -->
     <string name="items_group_expanded">已展开</string>
@@ -1150,6 +1177,12 @@
     <string name="items_group_initial">按首字母</string>
     <string name="items_group_no_folder">无文件夹</string>
     <string name="items_group_site">按站点</string>
+    <string name="items_group_smart">智能分组</string>
+    <string name="items_site_match_mode">网站归并方式</string>
+    <string name="items_site_match_relaxed">按主域名归并</string>
+    <string name="items_site_match_strict">仅相同域名</string>
+    <string name="items_group_stack_summary">%1$d 条 · %2$s</string>
+    <string name="items_group_stack_expand">展开分组</string>
     <string name="items_group_ungrouped">未分组</string>
     <string name="items_deleted_to_trash">「%1$s」已移入回收站</string>
     <string name="items_search_clear">清除搜索</string>
@@ -1349,6 +1382,10 @@
     <string name="section_totp">2FA</string>
     <!-- 详情页头部摘要（一行概览：几条网址 / 有没有 2FA / 几个通行密钥） -->
     <string name="detail_summary_uris">%1$d 个网址</string>
+    <string name="detail_action_copy_username">复制账号</string>
+    <string name="detail_action_copy_password">复制密码</string>
+    <string name="detail_username_expand">展开完整用户名</string>
+    <string name="detail_username_collapse">收起用户名</string>
     <string name="detail_summary_passkeys">%1$d 个通行密钥</string>
     <!-- 2FA 分区：默认不显示验证码，点眼睛才显示（详情页不跑定时器，省电） -->
     <string name="detail_totp_hidden">点右侧眼睛显示验证码</string>
@@ -1388,7 +1425,7 @@
     <string name="qr_open_permission_settings">去系统设置里开启</string>
     <string name="section_passkeys">通行密钥</string>
     <!-- 详情页只做「存在性提示」：动态验证码与通行密钥明细都移到「验证码」页（降功耗） -->
-    <string name="detail_totp_present">该条目含 2FA</string>
+    <string name="detail_totp_present">动态验证码</string>
     <string name="detail_totp_where">在底部「验证码」页查看动态码（此页不再每秒刷新，省电）</string>
     <string name="detail_passkey_where">在「验证码」页右上角的指纹按钮中查看与管理</string>    <string name="passkey_count">%1$d 个通行密钥</string>
     <string name="passkey_readonly_hint">通行密钥由服务器管理，不可在此编辑</string>
@@ -1516,6 +1553,11 @@
     <string name="attachment_changed">附件已更新</string>
     <string name="attachment_change_failed">附件操作失败：%1$s</string>
     <string name="attachment_too_large">单个附件超过 100 MB 上限</string>
+    <string name="attachment_batch_too_large">一次多选附件的合计大小超过 100 MB 上限</string>
+    <string name="attachment_task_pending">等待上传</string>
+    <string name="attachment_task_running">正在上传…</string>
+    <string name="attachment_task_done">已上传</string>
+    <string name="attachment_task_failed">上传失败</string>
 
     <!-- 通用字段复制提示 -->
     <string name="copy_field">已复制</string>
@@ -1665,9 +1707,8 @@
 
     <!-- 通行密钥断言（GET）确认 / 设备验证 -->
     <string name="passkey_auth_title">使用通行密钥登录</string>
-    <string name="passkey_auth_subtitle">验证以使用 %1$s 的通行密钥</string>
-    <string name="passkey_auth_message">Vaultix 即将使用 %1$s 的通行密钥完成登录</string>
-    <string name="passkey_auth_confirm">使用通行密钥</string>
+    <string name="passkey_auth_subtitle">验证以使用 %1$s 的通行密钥登录</string>
+    <string name="autofill_save_username_hint">账号为空？可在这里补全邮箱或用户名</string>
     <string name="passkey_create_confirm">创建</string>
 
     <!-- 主界面底部导航（迁移自 Bastion BottomNavModel；Vaultix 裁剪为 4 项 + 中央「+」） -->
@@ -1801,6 +1842,7 @@
     <string name="conversion_preview_totp">其中 %1$d 个带 TOTP 验证码（可保留）</string>
     <string name="conversion_preview_passkey">其中 %1$d 个通行密钥（可保留）</string>
     <string name="conversion_preview_degraded">其中 %1$d 个条目的部分内容无法完整保留（当前版本应恒为 0，可见即缺陷）</string>
+    <string name="conversion_preview_tags_lost">其中 %1$d 个条目带有标签：Bitwarden 暂不支持标签，转换后不会保留</string>
     <string name="conversion_preview_skipped">其中 %1$d 个无法识别的条目将被跳过</string>
     <string name="conversion_kdbx_success">已生成 KDBX 文件（%1$d 个条目）</string>
     <string name="conversion_json_success">已生成 JSON 文件（%1$d 个条目）</string>
@@ -1888,6 +1930,7 @@
     <string name="vault_stats_passkeys">通行密钥</string>
     <string name="vault_stats_folders">文件夹</string>
     <string name="vault_stats_breakdown">登录 %1$d · 银行卡 %2$d · 身份 %3$d · 笔记 %4$d · SSH %5$d</string>
+    <string name="vault_stats_breakdown_title">类型分布</string>
     <string name="vault_action_lock">锁定</string>
     <string name="vault_action_sync">同步</string>
     <string name="vault_action_signout">退出</string>

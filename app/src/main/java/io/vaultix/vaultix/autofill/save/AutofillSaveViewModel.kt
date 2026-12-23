@@ -57,7 +57,7 @@ class AutofillSaveViewModel @Inject constructor(
     private val pending: PendingSave? =
         pendingSaveStore.consume(savedStateHandle[AutofillSaveIntents.EXTRA_TOKEN])
 
-    private val username: String = pending?.username.orEmpty()
+    private val initialUsername: String = pending?.username.orEmpty()
     private val password: String = pending?.password.orEmpty()
 
     /** 票据取不到（过期 / 进程被杀 / 重复取）⇒ 明文已经不存在，界面必须让用户重来。 */
@@ -77,7 +77,7 @@ class AutofillSaveViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(
         UiState(
-            username = username,
+            username = initialUsername,
             password = password,
             uri = uri,
             title = suggestedTitle,
@@ -95,18 +95,22 @@ class AutofillSaveViewModel @Inject constructor(
 
     fun onTitleChange(value: String) = _state.update { it.copy(title = value) }
 
+    /** 允许补全/修改账号：注册页的邮箱框可能没被识别，保存前可手动补齐。 */
+    fun onUsernameChange(value: String) = _state.update { it.copy(username = value) }
+
     /** 新建条目（无同名同站条目时）。 */
     fun saveNew() {
-        val vaultId = _state.value.vaultId ?: return
+        val current = _state.value
+        val vaultId = current.vaultId ?: return
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
             val item = VaultItem(
                 id = "",
-                title = _state.value.title.ifBlank { suggestedTitle },
+                title = current.title.ifBlank { suggestedTitle },
                 type = VaultItemType.Login,
-                username = username,
+                username = current.username.trim(),
                 password = password,
-                uris = uri?.let { listOf(VaultUri(it)) }.orEmpty(),
+                uris = current.uri?.let { listOf(VaultUri(it)) }.orEmpty(),
             )
             // ★ #297：`saving` 复位必须走 `finally`。否则任何一条中途抛出
             //   （合并网址 / 写库异常）都会让遮罩永久停在「保存中」，
@@ -168,7 +172,7 @@ class AutofillSaveViewModel @Inject constructor(
             vaultRepository.observeVaults().first().firstOrNull { it.id == vaultId }?.name
         }.getOrNull().orEmpty()
         val items = runCatching { itemRepository.observeItems(vaultId).first() }.getOrDefault(emptyList())
-        val existing = AutofillSaveMatcher.findExisting(items, uri, username)
+        val existing = AutofillSaveMatcher.findExisting(items, uri, initialUsername)
         _state.update {
             it.copy(
                 vaultId = vaultId,
@@ -180,12 +184,15 @@ class AutofillSaveViewModel @Inject constructor(
         }
     }
 
-    /** 更新时把本次来源网址并入条目（已存在则不重复加）。 */
+    /** 更新时把本次来源网址并入条目（已存在则不重复加），并应用可编辑的账号/密码。 */
     private fun mergeUri(existing: VaultItem): VaultItem {
-        if (uri == null || uri.isBlank()) return existing.copy(password = password)
-        val already = existing.uris.any { it.uri == uri }
-        val uris = if (already) existing.uris else existing.uris + VaultUri(uri)
-        return existing.copy(password = password, uris = uris)
+        val current = _state.value
+        val base = existing.copy(username = current.username.trim(), password = password)
+        val target = current.uri
+        if (target.isNullOrBlank()) return base
+        val already = base.uris.any { it.uri == target }
+        val uris = if (already) base.uris else base.uris + VaultUri(target)
+        return base.copy(uris = uris)
     }
 
     private fun appLabelOf(context: Context, packageName: String?): String? {

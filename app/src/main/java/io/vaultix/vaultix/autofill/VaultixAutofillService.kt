@@ -37,6 +37,7 @@ import io.vaultix.vaultix.autofill.model.FieldHint
 import io.vaultix.vaultix.autofill.model.ParsedStructure
 import io.vaultix.vaultix.autofill.parser.AssistStructureParser
 import io.vaultix.vaultix.autofill.save.AutofillSaveInfo
+import io.vaultix.vaultix.autofill.save.AutofillSaveMatcher
 import io.vaultix.vaultix.autofill.save.AutofillSaveIntents
 import io.vaultix.vaultix.autofill.save.PendingSaveStore
 import io.vaultix.vaultix.session.ActiveVaultStore
@@ -195,8 +196,8 @@ class VaultixAutofillService : AutofillService() {
             )
         }.getOrNull() ?: return
 
-        val username = saveValueOf(parsed, FieldHint.USERNAME)
-        val password = saveValueOf(parsed, FieldHint.PASSWORD)
+        val username = saveValueOf(parsed, AutofillSaveMatcher.SAVE_USERNAME_HINTS)
+        val password = saveValueOf(parsed, AutofillSaveMatcher.SAVE_PASSWORD_HINTS)
         if (username.isEmpty() && password.isEmpty()) {
             AutofillLogger.d("saveRequest: 没有取到可保存的值，放弃")
             return
@@ -228,13 +229,13 @@ class VaultixAutofillService : AutofillService() {
      * 页头的搜索框占用（`AutofillFillTargetPolicy` 在填充侧专门处理这件事，
      * 保存侧却漏了）。宁可让后一个真账号框胜出，也不要存进搜索词。
      */
-    private fun saveValueOf(parsed: ParsedStructure, hint: FieldHint): String =
-        parsed.fields
-            .firstOrNull { field ->
-                field.hint == hint && field.isVisible && !field.value.isNullOrBlank()
-            }
-            ?.value
-            .orEmpty()
+    private fun saveValueOf(parsed: ParsedStructure, hints: List<FieldHint>): String =
+        AutofillSaveMatcher.pickSaveValue(
+            candidates = parsed.fields
+                .filter { it.isVisible }
+                .map { it.hint to it.value },
+            preferredHints = hints,
+        )
 
     override fun onDestroy() {
         activeJob?.cancel()

@@ -67,6 +67,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -183,10 +184,20 @@ private fun rememberSwitchingVault(
     onOpen: (VaultSummary) -> Unit,
 ): MutableState<String?> {
     val switching = remember { mutableStateOf<String?>(null) }
+    // 240ms 延迟期间列表 / 回调都可能更新（同步刷新、库被移除），读最新值而不是启动时快照。
+    val latestVaults by rememberUpdatedState(vaults)
+    val latestOnOpen by rememberUpdatedState(onOpen)
     LaunchedEffect(switching.value) {
         val id = switching.value ?: return@LaunchedEffect
         delay(SWITCH_PRELUDE_MS)
-        vaults?.firstOrNull { it.id == id }?.let(onOpen)
+        val target = latestVaults?.firstOrNull { it.id == id }
+        if (target != null) {
+            latestOnOpen(target)
+        } else {
+            // ⚠️ 库在 240ms 前置动画期间消失时**必须复位**：否则 switching 永远非空，
+            //    `startVaultSwitch` 会忽略之后所有点击 —— 表现就是点了库卡住不动。
+            switching.value = null
+        }
     }
     return switching
 }

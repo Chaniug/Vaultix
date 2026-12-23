@@ -29,6 +29,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import io.vaultix.vaultix.ui.items.ItemsCardDisplayMode
 import io.vaultix.vaultix.ui.items.ItemsGroupMode
+import io.vaultix.vaultix.ui.items.ItemsSiteMatchMode
+import io.vaultix.vaultix.ui.items.encodeGroupModeStorage
+import io.vaultix.vaultix.ui.items.siteMatchModeFromGroupStorage
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -397,7 +400,22 @@ class SettingsViewModel @Inject constructor(
         )
 
     fun setItemsGroupMode(mode: ItemsGroupMode) {
-        viewModelScope.launch { preferences.setItemsGroupMode(mode.storageKey) }
+        val encoded = encodeGroupModeStorage(mode, itemsSiteMatchMode.value)
+        viewModelScope.launch { preferences.setItemsGroupMode(encoded) }
+    }
+
+    /** 网站归并口径（宽松主域名 / 严格同域名；随 `items_group_mode` 的 `_strict` 后缀持久化）。 */
+    val itemsSiteMatchMode: StateFlow<ItemsSiteMatchMode> = preferences.itemsGroupMode
+        .map(::siteMatchModeFromGroupStorage)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ItemsSiteMatchMode.Relaxed,
+        )
+
+    fun setItemsSiteMatchMode(mode: ItemsSiteMatchMode) {
+        val encoded = encodeGroupModeStorage(itemsGroupMode.value, mode)
+        viewModelScope.launch { preferences.setItemsGroupMode(encoded) }
     }
 
     /** 卡片信息密度（全部 / 标题+用户名 / 仅标题）。 */

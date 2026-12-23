@@ -8,6 +8,7 @@ import io.vaultix.domain.VaultRepository
 import io.vaultix.vaultix.ui.common.TwoFactorProvider
 import io.vaultix.vaultix.ui.error.UnlockUiError
 import io.vaultix.vaultix.ui.error.toUnlockUiError
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -127,11 +129,15 @@ class AddVaultViewModel @Inject constructor(
 
         _state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
-            val result = vaultRepository.addBitwardenVault(
-                server = current.server,
-                email = current.email,
-                masterPassword = current.password,
-            )
+            // 主密码派生（PBKDF2 / Argon2）与网络登录都不能占主线程：
+            // 主密码错误时的 KDF 可达数百毫秒到数秒，放 Main 上就是界面冻住。
+            val result = withContext(Dispatchers.IO) {
+                vaultRepository.addBitwardenVault(
+                    server = current.server,
+                    email = current.email,
+                    masterPassword = current.password,
+                )
+            }
             handleSubmitResult(result, submitTwoFactor = false)
         }
     }
@@ -143,13 +149,15 @@ class AddVaultViewModel @Inject constructor(
         if (current.submitting || code.isBlank()) return
         _state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
-            val result = vaultRepository.addBitwardenVaultWithTwoFactor(
-                server = current.server,
-                email = current.email,
-                masterPassword = current.password,
-                provider = tf.provider,
-                code = code.trim(),
-            )
+            val result = withContext(Dispatchers.IO) {
+                vaultRepository.addBitwardenVaultWithTwoFactor(
+                    server = current.server,
+                    email = current.email,
+                    masterPassword = current.password,
+                    provider = tf.provider,
+                    code = code.trim(),
+                )
+            }
             handleSubmitResult(result, submitTwoFactor = true)
         }
     }

@@ -557,4 +557,58 @@ class CachedKdbxFileSourceTest {
             cache.peek(key)?.versionToken,
         )
     }
+
+    // ---- 6. 上传复用已编码脏缓存（2026-12-23）----
+
+    @Test
+    fun `pendingLocalBytes 只返回带未上传标记的缓存字节`() = runTest {
+        val cache = FakeCache()
+        cache.save(key, CachedKdbxFile("clean".toByteArray(), "etag-1"))
+        val sut = CachedKdbxFileSource(source("remote".toByteArray(), "etag-1"), cache, key, backgroundScope)
+
+        // 干净缓存不能当成本地上传内容（否则会把旧字节重传一次）
+        assertNull(sut.pendingLocalBytes())
+
+        // 脏缓存 = persist 刚落盘的本地改动，必须原样交出去供上传复用
+        cache.save(key, CachedKdbxFile("dirty-local".toByteArray(), "etag-1", pendingLocalEdits = true))
+        assertArrayEquals("dirty-local".toByteArray(), sut.pendingLocalBytes())
+    }
+
+    @Test
+    fun `没有缓存时 pendingLocalBytes 返回 null`() = runTest {
+        val cache = FakeCache()
+        val sut = CachedKdbxFileSource(source("remote".toByteArray(), "etag-1"), cache, key, backgroundScope)
+
+        assertNull(sut.pendingLocalBytes())
+    }
+
+    // ---- 7. 下载去重元数据往返（2026-12-23）----
+
+    @Test
+    fun `已知远端令牌时 readRemoteCurrent 不再重复 stat`() = runTest {
+        val cache = FakeCache()
+        cache.save(key, CachedKdbxFile("remote".toByteArray(), "etag-2"))
+        val delegate = source("remote".toByteArray(), token = "etag-2")
+        val sut = CachedKdbxFileSource(delegate, cache, key, backgroundScope)
+
+        val bytes = sut.readRemoteCurrentWithToken("etag-2")
+
+        assertArrayEquals("remote".toByteArray(), bytes)
+        assertEquals("已知令牌 ⇒ 不该再发一次 stat", 0, delegate.statCount)
+        assertEquals("缓存令牌匹配且干净 ⇒ 也不该重新下载", 0, delegate.readCount)
+    }
+
+    @Test
+    fun `已知远端令牌且无缓存时跳过一次 stat 直接下载`() = runTest {
+        val cache = FakeCache()
+        val delegate = source("fresh".toByteArray(), token = "etag-3")
+        val sut = CachedKdbxFileSource(delegate, cache, key, backgroundScope)
+
+        val bytes = sut.readRemoteCurrentWithToken("etag-3")
+
+        assertArrayEquals("fresh".toByteArray(), bytes)
+        assertEquals(0, delegate.statCount)
+        assertEquals(1, delegate.readCount)
+        assertEquals("etag-3", cache.peek(key)?.versionToken)
+    }
 }

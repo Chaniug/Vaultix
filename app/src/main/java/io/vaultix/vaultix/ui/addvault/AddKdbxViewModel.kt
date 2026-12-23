@@ -51,6 +51,7 @@ import io.vaultix.domain.NewKdbxVaultOutcome
 import io.vaultix.domain.VaultRepository
 import io.vaultix.vaultix.ui.error.UnlockUiError
 import io.vaultix.vaultix.ui.error.toUnlockUiError
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +59,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -188,12 +190,16 @@ class AddKdbxViewModel @Inject constructor(
 
         _state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
-            val outcome = vaultRepository.addKdbxVault(
-                sourceUri = current.fileUri,
-                displayName = current.fileName,
-                masterPassword = current.password,
-                keyFileUri = current.keyFileUri,
-            )
+            // KDBX 解锁/校验要跑完整 KDF（以及读文件），必须离开主线程；
+            // 否则点「打开」后整个界面停顿，看起来像没反应。
+            val outcome = withContext(Dispatchers.IO) {
+                vaultRepository.addKdbxVault(
+                    sourceUri = current.fileUri,
+                    displayName = current.fileName,
+                    masterPassword = current.password,
+                    keyFileUri = current.keyFileUri,
+                )
+            }
             when (outcome) {
                 // 允许覆盖 + 成功反馈（D5 定稿，见 .ai/decisions/库选择与快速解锁-逻辑定稿.md §7）
                 KdbxAddOutcome.Added, KdbxAddOutcome.Updated -> {
@@ -265,12 +271,16 @@ class AddKdbxViewModel @Inject constructor(
         _state.update { it.copy(submitting = true, error = null) }
 
         viewModelScope.launch {
-            val outcome = kdbxCreateRepository.createVault(
-                targetUri = persistedUri.toString(),
-                displayName = current.vaultName,
-                masterPassword = current.password,
-                keyFileBytes = keyFileBytes,
-            )
+            // 新建库同样包含 KDF 派生 + SAF 写文件 + 登记行，全部放 IO：
+            // `Kdbx.createVault` 的 KDoc 明确要求调用方切到 IO。
+            val outcome = withContext(Dispatchers.IO) {
+                kdbxCreateRepository.createVault(
+                    targetUri = persistedUri.toString(),
+                    displayName = current.vaultName,
+                    masterPassword = current.password,
+                    keyFileBytes = keyFileBytes,
+                )
+            }
             when (outcome) {
                 is NewKdbxVaultOutcome.Created -> {
                     // 与打开态同款：密码用完即弃。

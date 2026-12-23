@@ -91,8 +91,7 @@ class ThemeDefaultRulesTest {
     @Test
     fun `动态取色版本门控单一真源且门槛为S`() {
         val theme = appSource("ui/theme/Theme.kt")
-        val settings = appSource("ui/settings/SettingsScreen.kt")
-        val display = functionBody(settings, "DisplaySection")
+        val display = functionBody(appSource("ui/settings/AppearanceScreen.kt"), "DisplaySection")
         val missing = buildList {
             if (!theme.contains("fun supportsDynamicColor(sdkInt: Int = Build.VERSION.SDK_INT)")) {
                 add("缺 supportsDynamicColor 纯函数（门槛要可单测）")
@@ -122,9 +121,8 @@ class ThemeDefaultRulesTest {
      */
     @Test
     fun `低版本禁用动态取色开关并给出说明`() {
-        val settings = appSource("ui/settings/SettingsScreen.kt")
         val components = appSource("ui/settings/SettingsComponents.kt")
-        val display = functionBody(settings, "DisplaySection")
+        val display = functionBody(appSource("ui/settings/AppearanceScreen.kt"), "DisplaySection")
         val switch = functionBody(components, "SettingsSwitch")
         // ⚠️ `enabled: Boolean = true` 是**参数声明**，在签名里、不在函数体里：
         //    functionBody() 从 `{` 起，捞不到它（#283 AddActionSheetStyleTest 的 `dark`

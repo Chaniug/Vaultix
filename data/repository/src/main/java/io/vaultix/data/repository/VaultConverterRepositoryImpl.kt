@@ -111,7 +111,11 @@ class VaultConverterRepositoryImpl @Inject constructor(
             item.copy(folderId = item.folderId?.let { folderIdRemap[it] ?: it })
         }
         val json = facade.export(folders = folders, items = items, exportPassword = exportPassword)
-        ConversionOutput(bytes = json.toByteArray(Charsets.UTF_8), stats = statsOf(items))
+        // KDBX→Bitwarden：标签是已知有损项（官方暂无 tags 字段），在统计里显式登记、预览页提示。
+        ConversionOutput(
+            bytes = json.toByteArray(Charsets.UTF_8),
+            stats = statsOf(items, tagLossCount = items.count { it.tags.isNotEmpty() }),
+        )
     }
 
     // ------------------------------------------------------------------ 计数
@@ -127,13 +131,19 @@ class VaultConverterRepositoryImpl @Inject constructor(
      *    的条目数"，当前没有这类条目 ⇒ 恒 0。将来若出现新的降级（如附件），
      *    在这里把它算进来即可，UI 文案无需改。
      */
-    private fun statsOf(items: List<VaultItem>, skippedCount: Int = 0): ConversionStats =
+    private fun statsOf(
+        items: List<VaultItem>,
+        skippedCount: Int = 0,
+        /** 仅 KDBX→Bitwarden 传：Bitwarden 无原生标签，带标签条目必丢（有损须显式告知）。 */
+        tagLossCount: Int = 0,
+    ): ConversionStats =
         ConversionStats(
             itemCount = items.size,
             totpCount = items.count { !it.totp.isNullOrBlank() },
             passkeyCount = items.sumOf { it.fido2Credentials.size },
             skippedCount = skippedCount,
             typeDegradedCount = 0,
+            tagLossCount = tagLossCount,
         )
 
     // ------------------------------------------------------------------ id 重映射

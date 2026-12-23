@@ -97,38 +97,45 @@ class SettingsTransitionRulesTest {
     // ------------------------------------------------------------------ 规则 4
 
     /**
-     * **必须走官方 `slideIntoContainer` / `slideOutOfContainer`，并且不做 alpha。**
+     * **必须复用 Tab 那套无位移短淡入淡出，禁止再引入横向滑动。**
      *
-     * 这条规则是 2026-11-12 两轮返工换来的：
-     * v1 自创「180ms + 1/16 位移 + alpha 0.92」→ 真机一帧 74ms，用户报卡顿；
-     * v2 为了省性能改成「让位 60ms / 进入 130ms」→ 不对称导致视觉撕裂，用户报
-     * 「和常见项目完全不对」。两版的共同错误是**自创参数**，而 Material 3 的
-     * Shared Axis X 本来就有官方取值，Navigation 也有官方 API。
+     * 2026-12-23 用户实机反馈：设置里点二级页（密码库设置等）「闪一下然后像往右边滑」，
+     * 浅色下尤其难受 —— 这是 v3 `slideIntoContainer` Shared Axis X 的横向位移本身
+     * 在浅色整屏上造成的错位观感。v4 改回复用 `tabSwitchEnter/Exit`：
+     * 140ms、进出等长、起步 alpha 0.95、零位移，与 Tab 切换同一套抗闪烁参数。
      *
-     * 另外**禁止引入 `fadeIn` / `fadeOut`**：两页同时半透明会漏出背景
-     * （`(1-a)(1-b)`，a=b=0.5 时 25%），深色模式下就是历史那个「闪一下」。
-     * 本文件靠纯位移建立层次，不需要也不会叠 alpha。
+     * 因此禁止在 `SettingsTransitions.kt` 里出现任何滑动 / 自写淡入淡出字面量：
+     * 淡入淡出参数只允许在 `TabTransitions.kt` 维护一份，防止两套参数再次漂移。
      */
     @Test
-    fun `设置转场必须走官方 Shared Axis_且不做 alpha`() {
-        val source = transitionsSource()
+    fun `设置转场复用 Tab 无位移短淡入淡出_不引入横向滑动`() {
+        val code = transitionsSource()
+            .replace(Regex("(?s)/\\*.*?\\*/"), "")
+            .replace(Regex("//[^\\n]*"), "")
         listOf(
-            "slideIntoContainer(",
-            "slideOutOfContainer(",
-            "AnimatedContentTransitionScope.SlideDirection.Start",
-            "AnimatedContentTransitionScope.SlideDirection.End",
-        ).forEach { assertTrue("转场缺少官方 API 或方向：$it", source.contains(it)) }
+            "tabSwitchEnter()",
+            "tabSwitchExit()",
+        ).forEach { assertTrue("设置转场必须复用 Tab 的淡入淡出：$it", code.contains(it)) }
+        listOf(
+            "slideIntoContainer",
+            "slideOutOfContainer",
+            "slideInHorizontally",
+            "slideOutHorizontally",
+            "slideInVertically",
+            "slideOutVertically",
+        ).forEach { token ->
+            assertFalse(
+                "禁止在设置转场引入位移（浅色下会露成闪烁/往右滑）：$token",
+                code.contains(token),
+            )
+        }
         assertFalse(
-            "不要引入 fadeIn：两页半透明会漏背景（见 TabTransitions 的推导）",
-            Regex("""\bfadeIn\(""").containsMatchIn(source),
+            "不要在本文件重写 fadeIn 参数：统一由 TabTransitions 单点维护",
+            Regex("""\bfadeIn\(""").containsMatchIn(code),
         )
         assertFalse(
-            "不要引入 fadeOut：同上",
-            Regex("""\bfadeOut\(""").containsMatchIn(source),
+            "不要在本文件重写 fadeOut 参数：统一由 TabTransitions 单点维护",
+            Regex("""\bfadeOut\(""").containsMatchIn(code),
         )
-        val durations = Regex("""SETTINGS_(?:ENTER|EXIT)_MS\s*=\s*(\d+)""")
-            .findAll(source).map { it.groupValues[1].toInt() }.toList()
-        assertTrue("必须同时定义进入与退出时长", durations.size == 2)
-        assertTrue("时长超过 350ms 已偏离 M3 Standard：$durations", durations.all { it <= 350 })
     }
 }

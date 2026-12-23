@@ -30,6 +30,7 @@ import app.keemobile.kotpass.models.EntryValue
 import app.keemobile.kotpass.models.Group
 import app.keemobile.kotpass.models.Meta
 import io.vaultix.model.CustomFieldType
+import io.vaultix.model.ItemTags
 import io.vaultix.model.VaultAttachment
 import io.vaultix.model.VaultAttachmentSource
 import io.vaultix.model.VaultCard
@@ -179,6 +180,10 @@ private fun Entry.toVaultItem(
         passwordHistory = payload.toPasswordHistory(),
         reprompt = if (payload.toRepromptFlag()) VaultReprompt.Password else VaultReprompt.None,
         customFields = custom,
+        // 标签（2026-12-23）：KDBX 原生 `<Entry><Tags>`（kotpass `Entry.tags`），不是
+        // `<String>` 自定义字段，也不与 `VPX_FAVORITE` 工具区混用。kotpass 已按 `[;,:]`
+        // 拆过一次；这里再过一遍 ItemTags.normalize 做 trim / 去重 / 排序 / `\t` 兜底（幂等）。
+        tags = ItemTags.normalize(this.tags),
         folderId = folderId,
         // 收藏（A1 · 2026-10-13）：KDBX 无标准键 ⇒ `VPX_FAVORITE` 工具字段，
         // 缺失即非收藏。此前整块没读 ⇒ KDBX 库的星标是**静默 no-op**：

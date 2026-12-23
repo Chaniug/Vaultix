@@ -192,7 +192,10 @@ class BitwardenSyncService @Inject constructor(
         VaultixLog.d(TAG) { "sync pulled: cipher ${response.ciphers.size} / folder ${response.folders.size}" }
 
         // 3) 安全校验：防止服务端故障返回空数据而清空本地
-        val protection = checkProtection(vaultId, localRevision, response)
+        //    待删除集合只算一次（同一份结果供删除确认与 prune 使用）：
+        //    此前两处各自 `listByVault` 完整加载密文行，大库同步白读两三遍。
+        val removableCiphers = computeRemovableCipherIds(vaultId, response)
+        val protection = checkProtection(vaultId, localRevision, response, removableCiphers)
         if (protection != null) {
             // ★ 阻断是**保护性事件**，必须留痕：用户报"同步没动静"时，
             //   这条能立刻分辨「被空库保护挡了」还是「网络问题」。
@@ -204,7 +207,7 @@ class BitwardenSyncService @Inject constructor(
         persistCiphers(vaultId, response.ciphers)
         persistFolders(vaultId, response.folders)
         persistOrganizations(vaultId, response)
-        pruneRemovedRows(vaultId, response)
+        pruneRemovedRows(vaultId, response, removableCiphers)
         vaultDao.updateRevision(vaultId, remoteRevision?.toString() ?: localRevision)
 
         // 拉取本身成功；但若推送仍有失败，**不能报 Success** —— 那等于告诉用户「已同步」，
@@ -541,9 +544,11 @@ class BitwardenSyncService @Inject constructor(
         vaultId: String,
         localRevision: String?,
         response: SyncResponse,
+        removableCiphers: List<String>,
     ): SyncOutcome? {
         val isFirstSync = localRevision == null
-        val localCount = cipherDao.listByVault(vaultId).size
+        // 只取 COUNT(*)：原先 listByVault(...).size 会把整库密文载荷读进内存。
+        val localCount = cipherDao.countAllByVault(vaultId)
 
         val result = EmptyVaultProtection.checkSyncAllowed(
             localCipherCount = localCount,
@@ -561,7 +566,7 @@ class BitwardenSyncService @Inject constructor(
             )
         }
 
-        return checkDeleteConfirmation(vaultId, localCount, response)
+        return checkDeleteConfirmation(vaultId, localCount, removableCiphers)
     }
 
     /**
@@ -589,9 +594,8 @@ class BitwardenSyncService @Inject constructor(
     private suspend fun checkDeleteConfirmation(
         vaultId: String,
         localCount: Int,
-        response: SyncResponse,
+        removable: List<String>,
     ): SyncOutcome? {
-        val removable = computeRemovableCipherIds(vaultId, response)
         if (!EmptyVaultProtection.requiresDeleteConfirmation(removable.size, localCount)) {
             // 没有可疑删除 ⇒ 清掉可能残留的旧指纹，否则下次会被误判成"已确认过"。
             if (preferences.pendingPruneFingerprint(vaultId).first() != null) {
@@ -627,10 +631,10 @@ class BitwardenSyncService @Inject constructor(
         vaultId: String,
         response: SyncResponse,
     ): List<String> {
-        val pendingIds = pendingOpDao.listByVault(vaultId).map { op -> op.cipherId }.toSet()
+        // 只需要 id 集合：不读 payload，也不把 pending_ops 整行读出来。
+        val pendingIds = pendingOpDao.listCipherIdsByVault(vaultId).toSet()
         val serverIds = response.ciphers.map { it.id }.toSet()
-        return cipherDao.listByVault(vaultId)
-            .map { row -> row.id }
+        return cipherDao.listIdsByVault(vaultId)
             .filter { id -> id !in serverIds && id !in pendingIds }
     }
 
@@ -650,17 +654,29 @@ class BitwardenSyncService @Inject constructor(
      */
     private suspend fun persistCiphers(vaultId: String, ciphers: List<CipherDto>) {
         if (ciphers.isEmpty()) return
-        val pendingIds = pendingOpDao.listByVault(vaultId).map { op -> op.cipherId }.toSet()
-        val incoming = ciphers
-            .filter { dto -> dto.id !in pendingIds }
-            .map { dto -> dto.toEntity(vaultId) }
-        if (incoming.isEmpty()) return
-        cipherDao.upsertAll(incoming)
+        val pendingIds = pendingOpDao.listCipherIdsByVault(vaultId).toSet()
+        val existingById = cipherDao.listByVault(vaultId).associateBy { it.id }
+        val changed = ArrayList<CipherEntity>(ciphers.size)
+        var unchanged = 0
+        for (dto in ciphers) {
+            // 队列里的条目有未推送本地改动：整行跳过，服务端版本不能覆盖它（#91）。
+            if (dto.id in pendingIds) continue
+            val entity = dto.toEntity(vaultId)
+            val old = existingById[entity.id]
+            // 全字段一致（含 encryptedPayload）⇒ 不再 upsert：避免整库重写与
+            // Room Flow 无谓失效导致列表全部重新解密/重组。
+            if (old == entity) {
+                unchanged += 1
+            } else {
+                changed += entity
+            }
+        }
+        if (changed.isNotEmpty()) cipherDao.upsertAll(changed)
         // 「跳过几条」比「落库几条」更能说明问题：跳过 > 0 意味着本地有未推送改动
         // 被 #91 的保护挡住了覆盖 —— 这正是用户改了东西又"变回去"的反面证据。
         VaultixLog.d(TAG) {
-            "persist cipher: 落库 ${incoming.size} 条，" +
-                "跳过 ${ciphers.size - incoming.size} 条（本地待推送，受 #91 保护）"
+            "persist cipher: 落库 ${changed.size} 条，未变 $unchanged 条，" +
+                "跳过 ${ciphers.size - changed.size - unchanged} 条（本地待推送，受 #91 保护）"
         }
     }
 
@@ -786,8 +802,11 @@ class BitwardenSyncService @Inject constructor(
      * - folder：Vaultix 尚无本地文件夹待推送操作，直接按服务端集合收敛
      *   （Bastion deleteNotIn 同款语义）。
      */
-    private suspend fun pruneRemovedRows(vaultId: String, response: SyncResponse) {
-        val removedCiphers = computeRemovableCipherIds(vaultId, response)
+    private suspend fun pruneRemovedRows(
+        vaultId: String,
+        response: SyncResponse,
+        removedCiphers: List<String>,
+    ) {
         if (removedCiphers.isNotEmpty()) {
             // ★ 删除本地行是**不可逆**动作，必须留痕（在此之前这里一条日志都没有）。
             //   排查「条目凭空消失」（#92）时，第一个要回答的问题就是

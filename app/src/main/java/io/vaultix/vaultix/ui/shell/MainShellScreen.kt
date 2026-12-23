@@ -112,6 +112,8 @@ fun MainShellScreen(
      * [onOpenAbout][onOpenAbout] 参数**刻意不给默认值**，漏接线时编译不过。
      */
     onOpenAbout: () -> Unit,
+    /** 设置 Tab 内的「外观设计」二级页（主题 / 材质 / 条目显示）。 */
+    onOpenAppearance: () -> Unit,
     /**
      * 去解锁**当前活跃库**（条目页空态里的兜底出口）。
      *
@@ -344,6 +346,7 @@ fun MainShellScreen(
                                     onOpenUnlockMethod = onOpenUnlockMethod,
                                     onOpenPermissions = onOpenPermissions,
                                     onOpenAbout = onOpenAbout,
+                                    onOpenAppearance = onOpenAppearance,
                                 )
                             }
                         }

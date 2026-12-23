@@ -41,6 +41,7 @@ import io.vaultix.data.kdbx.KdbxFileStat
 import io.vaultix.data.kdbx.KdbxFileSource
 import io.vaultix.data.kdbx.KdbxFileWriteResult
 import io.vaultix.data.kdbx.KdbxWriteFailure
+import io.vaultix.data.kdbx.isSameVersionToken
 import io.vaultix.database.dao.VaultDao
 import io.vaultix.model.KdbxCloudSyncStatus
 import io.vaultix.model.VaultKind
@@ -555,7 +556,14 @@ class KdbxCloudSyncCoordinator(
         //   （否则下次解锁又读回旧缓存，用户会以为"同步没生效"）。
         // ⚠️ 代价是**两次元数据往返**：这里一次（给基线），装饰器内部再一次（给缓存配对）。
         //    比"多一次整库下载"便宜得多，而且两次都偏旧 ⇒ 只会多拉一次，不会漏拉。
-        val bytes = runCatching { source.readRemoteCurrent() }.getOrElse { error ->
+        // 2026-12-23 下载提速：把上面刚取的 remoteToken 递进去，跳过装饰器的第二次 stat。
+        val bytes = runCatching {
+            if (source is CachedKdbxFileSource) {
+                source.readRemoteCurrentWithToken(remoteToken)
+            } else {
+                source.readRemoteCurrent()
+            }
+        }.getOrElse { error ->
             return KdbxSyncResult.Failed(error.message?.takeIf { it.isNotBlank() } ?: "无法读取远端文件")
         }
 
@@ -591,7 +599,11 @@ class KdbxCloudSyncCoordinator(
         //   `readRemoteCurrent()` 在缓存带 pendingLocalEdits 时故意不回写（保住本地改动），
         //   但走到这里说明用户已明确选「用远端覆盖」（或本地确实没改动），
         //   留着脏缓存会让下次解锁又读回被丢弃的本地内容。
-        runCatching { fileCache.save(row.origin, CachedKdbxFile(bytes, remoteToken)) }
+        // 2026-12-23：`readRemoteCurrent` 已在干净路径把这一版写进缓存，别再把大文件整份重写一遍。
+        val existingCache = runCatching { fileCache.load(row.origin) }.getOrNull()
+        if (!isCacheAlreadyRemote(existingCache, bytes, remoteToken)) {
+            runCatching { fileCache.save(row.origin, CachedKdbxFile(bytes, remoteToken)) }
+        }
         return KdbxSyncResult.Downloaded
     }
 
@@ -635,6 +647,17 @@ class KdbxCloudSyncCoordinator(
      */
     suspend fun notifyLocalChangedDuringUpload(vaultId: String) {
         orchestrator.notifyLocalChangedDuringUpload(vaultId)
+    }
+
+    /** 缓存已是远端当前那一版（且无本地脏标记）⇒ 不必再整份写盘。 */
+    private fun isCacheAlreadyRemote(
+        existing: CachedKdbxFile?,
+        bytes: ByteArray,
+        remoteToken: String?,
+    ): Boolean {
+        if (existing == null || existing.pendingLocalEdits) return false
+        if (!isSameVersionToken(existing.versionToken, remoteToken)) return false
+        return existing.bytes.contentEquals(bytes)
     }
 
     private fun SyncOutcome.toResult(): KdbxSyncResult = when (this) {

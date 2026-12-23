@@ -403,7 +403,8 @@ class VaultixPreferences @Inject constructor(
         safeData.map { it[FILL_ASSIST_ENABLED] ?: true }
 
     /**
-     * 条目列表的分组方式（`none` / `type` / `folder` / `initial`）。
+     * 条目列表的分组方式（`none` / `type` / `folder` / `initial` / `site` / `smart`；
+     * 网站类分组可带 `_strict` 后缀表示「仅相同域名」，见 `ItemsGrouping.kt`）。
      *
      * 默认 `none` = 不分组，与历史观感一致；分组是**列表展示**偏好，不影响任何数据。
      * 取值到枚举的映射在 UI 层（`ItemsGroupMode.from`），偏好层只存字符串。

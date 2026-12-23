@@ -320,16 +320,19 @@ class AddCloudVaultViewModel @Inject constructor(
         _state.update { it.copy(busy = true, error = null) }
 
         launchGuarded("submit") {
-            val outcome = vaultRepository.addKdbxVault(
-                sourceUri = origin,
-                displayName = current.selectedName,
-                masterPassword = current.masterPassword,
-                // ⚠️ WebDAV / OneDrive 的库**没有**本地 keyfile URI：
-                //    keyfile 是"和库文件配对的本地字节"，放到网盘流程里会把
-                //    "选一个 keyfile" 变成第二套需要持久授权的状态。
-                //    真需要 keyfile 的库请用「打开 KDBX 文件」走本地路径。
-                keyFileUri = null,
-            )
+            // 入库包含 KDF 校验 / 读网盘文件 / 写库表，整体放 IO，避免列表页卡住。
+            val outcome = withContext(Dispatchers.IO) {
+                vaultRepository.addKdbxVault(
+                    sourceUri = origin,
+                    displayName = current.selectedName,
+                    masterPassword = current.masterPassword,
+                    // ⚠️ WebDAV / OneDrive 的库**没有**本地 keyfile URI：
+                    //    keyfile 是"和库文件配对的本地字节"，放到网盘流程里会把
+                    //    "选一个 keyfile" 变成第二套需要持久授权的状态。
+                    //    真需要 keyfile 的库请用「打开 KDBX 文件」走本地路径。
+                    keyFileUri = null,
+                )
+            }
             when (outcome) {
                 KdbxAddOutcome.Added, KdbxAddOutcome.Updated -> {
                     _state.update { it.copy(busy = false, masterPassword = "", error = null) }
@@ -364,8 +367,15 @@ class AddCloudVaultViewModel @Inject constructor(
                 if (error is CancellationException || error is Error) throw error
                 val message = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
                 VaultixLog.e(TAG, error) { "$label 失败：$message" }
-                _state.update { it.copy(busy = false, loadingAccounts = false) }
-                failWith(UnlockUiError.Detail(message))
+                // 一次更新收口：分开写 loadingAccounts=false 与 error 会让测试/UI 读到中间态
+                // （先看到 loading 结束、error 还是 null ⇒ 误以为已回到成功终态）。
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        loadingAccounts = false,
+                        error = UnlockUiError.Detail(message),
+                    )
+                }
             }
         }
 
@@ -376,7 +386,9 @@ class AddCloudVaultViewModel @Inject constructor(
      * 只会把真正的目标淹掉 —— 单测文件夹里的杂项文件往往有几十个。
      */
     private suspend fun listInto(source: KdbxFileSource, label: String) {
-        val listed = runCatching { source.listChildren() }.getOrElse { error ->
+        val listed = runCatching {
+            withContext(Dispatchers.IO) { source.listChildren() }
+        }.getOrElse { error ->
             failWith(
                 error.message?.let(UnlockUiError::Detail)
                     ?: UnlockUiError.Validation.CloudListFailed,

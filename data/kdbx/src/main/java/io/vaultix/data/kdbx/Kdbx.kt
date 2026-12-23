@@ -1277,6 +1277,7 @@ object Kdbx {
 
         // ⚠️ 字节只算一次：主写路径由调用方把 `mutate` 现成的字节递进来（避免多跑一遍
         //    KDF 级别的编码）；没有递进来时（强制覆盖 / 旧路径）才在这里补一次。
+        // ★ 2026-12-23：上传路径现在也递脏缓存字节（`KdbxFileSource.pendingLocalBytes()`）。
         val bytes = encodedBytes ?: KdbxEncoder.encode(session.database)
 
         // ★★ 基线与内容对账（`.ai/ISSUES.md` #185）：令牌对得上 ≠ 内容来源对得上。
@@ -1300,11 +1301,21 @@ object Kdbx {
             return Result.failure(KdbxWriteFailure.StaleBaseline())
         }
 
-        val checked = KdbxRoundTrip.verify(
+        var checked = KdbxRoundTrip.verify(
             database = session.database,
             credentials = session.credentials,
             encoded = bytes,
         )
+        if (!checked.isSafeToWrite && encodedBytes != null) {
+            // 复用的脏缓存字节与当前会话不一致（读完缓存后又改了一笔）⇒ 退回现编码当前会话，
+            // 既不能把旧内容推上去，也不能把「只是落后」误报成损坏。
+            val fresh = KdbxEncoder.encode(session.database)
+            checked = KdbxRoundTrip.verify(
+                database = session.database,
+                credentials = session.credentials,
+                encoded = fresh,
+            )
+        }
         if (!checked.isSafeToWrite) {
             return Result.failure(KdbxWriteFailure.RoundTripFailed(checked))
         }

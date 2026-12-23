@@ -232,12 +232,20 @@ class AutofillActivity : FragmentActivity() {
         if (mode == AutofillIntents.MODE_UNLOCK) {
             showPrompt.value = false
         }
+        val promptAction = getString(
+            if (mode == AutofillIntents.MODE_SEARCH) {
+                R.string.autofill_no_match_action
+            } else {
+                R.string.autofill_unlock_action
+            },
+        )
         setContent {
             VaultixTheme {
                 if (showPrompt.value) {
                     AutofillPromptScreen(
                         title = title,
                         subtitle = subtitleOverride.value ?: subtitle,
+                        actionLabel = promptAction,
                         onOpenVault = { openVaultAndFinish() },
                         onDismiss = { finish() },
                     )
@@ -444,6 +452,17 @@ class AutofillActivity : FragmentActivity() {
      * 用户体感是「被卡在解锁页反复弹」。留在栈上等返回，回来时 [onResume] 会收尾。
      */
     private fun openVaultAndFinish() {
+        // 无匹配是「引导去主界面新建 / 搜索」，不是解锁认证桥：
+        // 不能带 EXTRA_MAIN_UNLOCK_EXIT（MainActivity 会在已解锁时立刻 finish，
+        // 用户点了按钮只看到闪一下什么也做不了），正常打开主界面后收掉本页。
+        if (AutofillIntents.modeOf(intent) == AutofillIntents.MODE_SEARCH) {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            )
+            finish()
+            return
+        }
         val hasPending = pendingFillStore.hasPending()
         // ⚠️ 诊断埋点（常驻）：这是「打开 Vaultix 解锁」**卡片**路径 ——
         // 与生物弹窗路径并列的另一条路，收尾方式完全不同（靠 onResume 回灌）。
@@ -1114,6 +1133,7 @@ private sealed interface BiometricUnlockOutcome {
 private fun AutofillPromptScreen(
     title: String,
     subtitle: String,
+    actionLabel: String,
     onOpenVault: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1139,7 +1159,7 @@ private fun AutofillPromptScreen(
                     Text(text = subtitle, style = MaterialTheme.typography.bodyMedium)
                 }
                 Button(onClick = onOpenVault, modifier = Modifier.fillMaxWidth()) {
-                    Text(text = stringResource(R.string.autofill_unlock_action))
+                    Text(text = actionLabel)
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text(text = stringResource(R.string.action_cancel))

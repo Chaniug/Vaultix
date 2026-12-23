@@ -277,7 +277,7 @@ class KdbxSyncOrchestrator(
             //    内容若碰巧不同，保守起见仍由条件写（412 → CONFLICT）去处理。
             val baseline = Kdbx.baselineStateOf(vaultId)
             if (baseline != null && !baseline.aligned) {
-                adoptRemoteIfSameContent(vaultId, source)
+                adoptRemoteIfSameContent(vaultId, source, knownVersion = remoteNow)
             }
             return SyncOutcome.AlreadyInSync
         }
@@ -311,7 +311,7 @@ class KdbxSyncOrchestrator(
             //     （这不算"提前推进"—— 内容确实已在远端那一版上，采纳只是让它变成可用基线）；
             //     不同 ⇒ **保持 REMOTE_CHANGED、一个字节都不写**，直到用户真的拉下来。
             markStatus(vaultId, KdbxSyncTransitions.markRemoteChanges())
-            return if (adoptRemoteIfSameContent(vaultId, source)) {
+            return if (adoptRemoteIfSameContent(vaultId, source, knownVersion = remoteNow)) {
                 // 内容本来就等于远端那一版（典型：本机刚打开时读到过它）⇒ 从"远端有改动"
                 // 降级为"一致"。持久化状态由上面的 markStatus 先写，这里再补一次真相。
                 markStatus(vaultId, KdbxSyncStatus.IN_SYNC, remoteNow)
@@ -332,6 +332,9 @@ class KdbxSyncOrchestrator(
             vaultId = vaultId,
             source = source,
             expectedVersion = lastKnownVersion,
+            // 2026-12-23 上传提速：复用 persist 保存时已编码的脏缓存字节，免掉上传前的
+            // 第二次整库编码（KDF 级）；若期间又改了一笔，saveVia 自检会发现不一致并退回现编码。
+            encodedBytes = source.pendingLocalBytes(),
         )
 
         return saveResult.fold(
@@ -530,8 +533,14 @@ class KdbxSyncOrchestrator(
     private suspend fun adoptRemoteIfSameContent(
         vaultId: String,
         source: KdbxFileSource,
+        knownVersion: String? = null,
     ): Boolean = runCatching {
-        Kdbx.adoptBaselineIfMatches(vaultId, source.readRemoteCurrent())
+        val bytes = if (source is CachedKdbxFileSource) {
+            source.readRemoteCurrentWithToken(knownVersion)
+        } else {
+            source.readRemoteCurrent()
+        }
+        Kdbx.adoptBaselineIfMatches(vaultId, bytes)
     }.getOrElse { error ->
         // 只记原因类别，不记内容（VaultixLog 铁律）。
         error.message?.let { reason -> VaultixLog.d(TAG) { "对账失败（按未对齐处理）：$vaultId $reason" } }
@@ -573,7 +582,7 @@ class KdbxSyncOrchestrator(
         source: KdbxFileSource,
         remoteNow: String?,
     ): SyncOutcome {
-        if (adoptRemoteIfSameContent(vaultId, source)) {
+        if (adoptRemoteIfSameContent(vaultId, source, knownVersion = remoteNow)) {
             // 内容本来就一致 ⇒ "两边都改了"不成立。状态回到干净，基线采成远端当前版本。
             markStatus(vaultId, KdbxSyncStatus.IN_SYNC, remoteNow)
             VaultixLog.d(TAG) { "对账通过：本机内容 == 远端内容，冲突不成立（$vaultId）" }

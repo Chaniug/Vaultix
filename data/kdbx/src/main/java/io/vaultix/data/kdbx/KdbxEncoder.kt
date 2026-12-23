@@ -155,6 +155,10 @@ internal object KdbxEncoder {
             fingerprintSshKey(digest, item.sshKey)
             fingerprintIdentity(digest, item.identity)
             fingerprintCustomFields(digest, item.customFields)
+            // 标签（2026-12-23）：漏掉会让「只改标签」在同步对账里被误判成内容没变
+            // （`adoptBaselineIfMatches` 返回 true ⇒ 直接记 IN_SYNC、跳过上传），
+            // 真机表现是手机加了标签后电脑 KeePassXC 永远看不到，而提示已同步。
+            fingerprintTags(digest, item.tags)
             fingerprintSecureNote(digest, item.secureNote)
             fingerprintPasswordHistory(digest, item.passwordHistory)
         }
@@ -316,6 +320,12 @@ internal object KdbxEncoder {
                 field.linkedId?.toString().orEmpty(),
             )
         }
+    }
+
+    /** 标签（2026-12-23）：数量 + 逐项（`update` 自带分隔符，避免拼接碰撞）。 */
+    private fun fingerprintTags(digest: MessageDigest, tags: List<String>) {
+        update(digest, tags.size.toString())
+        tags.forEach { tag -> update(digest, tag) }
     }
 
     private fun fingerprintSecureNote(digest: MessageDigest, note: VaultSecureNote?) {

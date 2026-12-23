@@ -3,6 +3,7 @@ package io.vaultix.vaultix.ui.totp
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -51,6 +52,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +68,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +80,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -194,8 +200,11 @@ fun TotpCodesScreen(
     BackHandler(enabled = selectionMode) { selectedIds = emptySet() }
 
     // 实时时钟：每秒推进，驱动所有验证码滚动刷新（见 [TotpTickerEffect]）。
-    var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
-    TotpTickerEffect { nowSeconds = it }
+    // ⚠️ 2026-12-23 省电：存成 State 对象向下传，不在本 composable 里拆箱读取 ——
+    //    否则秒针每跳一次都会重组整个页面（Scaffold / 顶栏 / 弹层 / 列表定义全重算）；
+    //    现在只有真正读 `.value` 的进度条与各行的派生状态响应 tick。
+    val nowSeconds = remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    TotpTickerEffect { nowSeconds.longValue = it }
 
     // 底部导航条「+」→ 打开新建 TOTP 表单（Tab 内嵌时不展示自己的 FAB）
     LaunchedEffect(addRequest) {
@@ -395,7 +404,7 @@ private fun TotpBody(
     state: TotpCodesViewModel.UiState,
     entries: List<TotpEntry>,
     listState: LazyListState,
-    nowSeconds: Long,
+    nowSeconds: State<Long>,
     collapse: Float,
     selectionMode: Boolean,
     selectedIds: Set<String>,
@@ -811,7 +820,7 @@ private fun copyAction(
 @Composable
 private fun TotpRow(
     entry: TotpEntry,
-    nowSeconds: Long,
+    nowSeconds: State<Long>,
     serverOrigin: String?,
     /**
      * 本行的交互与状态（勾选态 / 云同步 / 四个回调）。
@@ -831,6 +840,19 @@ private fun TotpRow(
     val onCopy = actions.onCopy
     val onCopyNext = actions.onCopyNext
     val config = entry.toConfig()
+    val isHotp = entry.type == OtpType.HOTP
+    // ⚠️ 2026-12-23 降功耗：不再每秒重算 HMAC。
+    //    旧写法直接吃 `nowSeconds: Long`，秒针一跳整行重组并重算「当前码 + 下一个码」
+    //    两次 HMAC —— 而验证码本身每周期（通常 30s）才变一次。
+    //    现在只订阅 `step`（时间步）与 `isExpiring`（临期布尔）两个派生状态：
+    //    · step 只在跨周期时变 ⇒ 每周期只算一次当前码 + 一次下一个码；
+    //    · isExpiring 只在进入/离开最后 5 秒时翻转；
+    //    · HOTP 完全不依赖时间，step 恒 0，不再随秒重组。
+    //    `nowSeconds` 仍是同一份秒级时钟（不新增定时器），只是读得足够深。
+    val stepSeconds = totpStepSeconds(entry)
+    val step by remember(config, nowSeconds) {
+        derivedStateOf { if (isHotp) 0L else nowSeconds.value / stepSeconds }
+    }
     // ★ `generateUi` 而非 `generate`（2026-10-10）：失败返回 **null**，而不是一个静态的
     //   占位码。原先走 `generate` 时，一条密钥坏掉的条目会显示**永不变化的 `000000`**，
     //   页面不报错、也不提示 ⇒ 用户一遍遍复制这个死码，还以为是自己或对方站点的问题。
@@ -838,18 +860,18 @@ private fun TotpRow(
     //
     //   ⚠️ 判据必须只在**这一处**取：`entry.type == HOTP` 下面仍用同一份 `config`，
     //      而 nextCode 也走同一个入口 —— 三处若各写一套"算不算失败"的判断，必然劈叉。
-    val code = TotpGenerator.generateUi(config, nowSeconds)
-    val isHotp = entry.type == OtpType.HOTP
-    // HOTP 没有时间衰减，不做过期警示。
-    val remaining = TotpGenerator.remainingSeconds(entry.period, nowSeconds)
+    val code = remember(config, step) {
+        TotpGenerator.generateUi(config, step * stepSeconds)
+    }
     // 下一个时间步的验证码（HOTP 无此概念 ⇒ 复用当前码，配合下面的 [isExpiring] 短路，
-    // 永远不会被复制走）。用当前时刻 + 一个周期去算，与 Bastion `TotpCodeCard` 的
-    // `currentSeconds + period` 口径一致。
+    // 永远不会被复制走）。直接取下一个时间步起点（与 `nowSeconds + period` 同周期口径）。
     // ⚠️ 当前码算不出来时**不再尝试下一个**：同一条密钥、只差一个时间步，
     //    结果必然也是失败。这里直接复用 null，省掉一次注定失败的 HMAC。
-    val nextCode = when {
-        isHotp || code == null -> code
-        else -> TotpGenerator.generateUi(config, nowSeconds + entry.period)
+    val nextCode = remember(config, step, code) {
+        when {
+            isHotp || code == null -> code
+            else -> TotpGenerator.generateUi(config, (step + 1) * stepSeconds)
+        }
     }
     // 点一下即复制（对齐 Bastion 验证器页：整行可点 → 复制）。
     //
@@ -859,7 +881,12 @@ private fun TotpRow(
     //    判据与验证码转警示色的阈值共用 [TOTP_HOT_WARNING_SECONDS]：**同一个「快过期了」
     //    概念在两处必须是同一个数**，否则会出现「码变红了但复制到的还是它」的错位。
     // HOTP 基于计数器、无时间衰减 ⇒ 不参与临期换码。
-    val isExpiring = !isHotp && remaining <= TOTP_HOT_WARNING_SECONDS
+    val isExpiring by remember(entry.type, entry.period, nowSeconds) {
+        derivedStateOf {
+            !isHotp &&
+                TotpGenerator.remainingSeconds(entry.period, nowSeconds.value) <= TOTP_HOT_WARNING_SECONDS
+        }
+    }
     // 显示/复制/提示这三个量全部由**纯函数**派生（见文件末尾 [displayCode] /
     // [previewNextCode] / [copyAction]）：① 判据只在一处成立，不会两处漂移；
     // ② [TotpRow] 本身已经很长，直接在体里堆 if/else 会顶穿 detekt `CyclomaticComplexMethod ≤14`。
@@ -949,7 +976,7 @@ private fun TotpRow(
                 shownCode = shownCode,
                 nextCode = nextCode,
                 isHotp = isHotp,
-                remaining = remaining,
+                isExpiring = isExpiring,
                 counter = entry.counter,
                 codesHidden = actions.codesHidden,
             )
@@ -1053,7 +1080,7 @@ private fun TotpCodeArea(
     shownCode: String?,
     nextCode: String?,
     isHotp: Boolean,
-    remaining: Int,
+    isExpiring: Boolean,
     counter: Long,
     codesHidden: Boolean,
 ) {
@@ -1061,24 +1088,41 @@ private fun TotpCodeArea(
         TotpCodeUnavailable()
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SelectionContainer(modifier = Modifier.weight(1f)) {
-            Text(
-                text = shownCode.orEmpty(),
-                // 对齐 Bastion `TotpCodeCard`（40sp / 普通模式 32–36sp）：
-                // 验证码是「一眼读出来照着敲」的数字，24sp 的 `headlineSmall` 在小屏上
-                // 得凑近看；**等宽**保证每秒刷新时数字宽度不抖，分组空格（[groupCode]）
-                // 比 letterSpacing 更利于口头念读。
-                fontSize = TOTP_CODE_FONT_SP,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.ExtraBold,
-                // 剩余 ≤5 秒转警示色：不必盯着顶部进度条也知道「快过期了，先别念」。
-                color = if (isHotp || remaining > TOTP_HOT_WARNING_SECONDS) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.error
-                },
-            )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        // 「码牌」：大码放进一块低对比圆角色块（surfaceContainerHigh），让它成为卡片
+        // 唯一焦点；临期时换淡 errorContainer 底 + error 色字，不必盯着顶部进度条也知道
+        // 「快过期了，先别念」。纯色容器，无渐变/动画/阴影（OLED 省电与观感纪律）。
+        Surface(
+            shape = RoundedCornerShape(Spacing.md),
+            color = if (isExpiring) {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = TOTP_PLATE_TINT_ALPHA)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            SelectionContainer {
+                Text(
+                    text = shownCode.orEmpty(),
+                    // 对齐 Bastion `TotpCodeCard`（40sp / 普通模式 32–36sp）：
+                    // 验证码是「一眼读出来照着敲」的数字；**等宽**保证每秒刷新时数字宽度
+                    // 不抖，分组空格（[groupCode]）比 letterSpacing 更利于口头念读。
+                    // 34sp：加码牌内边距后仍能单行放下 8 位分组码 + 右侧 Next 块。
+                    fontSize = TOTP_CODE_FONT_SP,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isExpiring) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                )
+            }
         }
         if (isHotp) {
             // HOTP 基于计数器，无时间衰减：展示当前 counter 而非倒计时
@@ -1159,7 +1203,15 @@ private fun TotpCodeUnavailable() {
  */
 @Composable
 private fun NextCodePreview(code: String) {
-    Column(horizontalAlignment = Alignment.End) {
+    // 小胶囊块：与左侧「码牌」同一套 tonal 容器，但没有 SelectionContainer
+    // （长按选择留给整行复制手势，见 [TotpCodeArea] 注释）。
+    Column(
+        horizontalAlignment = Alignment.End,
+        modifier = Modifier
+            .clip(RoundedCornerShape(Spacing.sm))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+    ) {
         Text(
             text = stringResource(R.string.totp_next_label),
             style = MaterialTheme.typography.labelSmall,
@@ -1167,9 +1219,10 @@ private fun NextCodePreview(code: String) {
         )
         Text(
             text = groupCode(code),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -1366,12 +1419,13 @@ private val BOUND_BADGE_ICON_SIZE = 14.dp
 @Composable
 private fun TotpPageProgress(
     entries: List<TotpEntry>,
-    nowSeconds: Long,
+    nowSeconds: State<Long>,
     collapseFraction: Float,
     onOpenPasskeys: () -> Unit,
 ) {
     val passkeyEntry: @Composable () -> Unit = {
-        IconButton(onClick = onOpenPasskeys) {
+        // tonal 圆形按钮：与详情页 2FA 眼睛按钮同一套控件语言，不再是裸图标。
+        FilledTonalIconButton(onClick = onOpenPasskeys) {
             Icon(
                 imageVector = Icons.Filled.Fingerprint,
                 contentDescription = stringResource(R.string.totp_passkey_button),
@@ -1379,7 +1433,9 @@ private fun TotpPageProgress(
             )
         }
     }
-    val soonest = entries.minByOrNull { TotpGenerator.remainingSeconds(it.period, nowSeconds) }
+    // 只有这一处读秒级时钟：整行进度条随 tick 重组（轻量），列表与页面外壳不再跟着重算。
+    val now = nowSeconds.value
+    val soonest = entries.minByOrNull { TotpGenerator.remainingSeconds(it.period, now) }
     // 高度随收起动画收缩到 0；clipToBounds 防止内容在压扁过程中溢出到下一行。
     val barHeight by animateDpAsState(
         targetValue = lerp(TOTP_PROGRESS_BAR_HEIGHT, 0.dp, collapseFraction),
@@ -1397,7 +1453,7 @@ private fun TotpPageProgress(
         } else {
             UnifiedTotpProgressBar(
                 periodSeconds = soonest.period,
-                nowSeconds = nowSeconds,
+                nowSeconds = now,
                 trailingContent = passkeyEntry,
             )
         }
@@ -1432,9 +1488,12 @@ private const val TOTP_PROGRESS_COLLAPSE_MS = 200
 
 /**
  * 验证码字号（对齐 Bastion `TotpCodeCard`：统一进度条模式 40sp / 普通 32–36sp）。
- * 取 36sp：小屏一行放得下 6 位分组码 + 复制按钮，又明显大于正文。
+ * 取 34sp：放进「码牌」内边距后仍单行放得下 8 位分组码 + 右侧 Next 小胶囊。
  */
-private val TOTP_CODE_FONT_SP = 36.sp
+private val TOTP_CODE_FONT_SP = 34.sp
+
+/** 临期时「码牌」底色（errorContainer 叠加透明度，避免实心红块抢眼）。 */
+private const val TOTP_PLATE_TINT_ALPHA = 0.22f
 
 /** 剩余秒数 ≤ 它时验证码转 `error` 警示色（对齐 Bastion 的 5 秒阈值）。 */
 private const val TOTP_HOT_WARNING_SECONDS = 5
@@ -1450,6 +1509,18 @@ private const val MOTP_FIXED_PERIOD = 10
 private const val MOTP_FIXED_DIGITS = 6
 private const val DEFAULT_EDIT_PERIOD = 30
 private const val DEFAULT_EDIT_DIGITS = 6
+
+/**
+ * 验证码计算的时间步长（秒）：与 [TotpGenerator] 内部口径一致 ——
+ * mOTP 固定 10s、HOTP 不随时间变化，其余类型取条目 period（非法值兜底 30s）。
+ *
+ * 把「秒级时钟」折叠成「周期序号」后，HMAC 每周期只算一次（见 [TotpRow] 的派生状态）。
+ */
+private fun totpStepSeconds(entry: TotpEntry): Int = when {
+    entry.type == OtpType.MOTP -> MOTP_FIXED_PERIOD
+    entry.period > 0 -> entry.period
+    else -> DEFAULT_EDIT_PERIOD
+}
 
 // ===== 编辑 / 新增对话框（类型对齐 Bastion：TOTP/HOTP/Steam/Yandex/mOTP）=====
 

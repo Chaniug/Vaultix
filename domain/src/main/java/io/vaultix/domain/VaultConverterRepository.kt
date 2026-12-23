@@ -118,6 +118,7 @@ class ConversionOutput(
  * | [passkeyCount] | 其中通行密钥凭证总数（一条登录可挂多个） |
  * | [skippedCount] | 因未知类型被**跳过**的条目数（仅 JSON 侧有意义） |
  * | [typeDegradedCount] | 卡片 / 身份 / SSH 条目数——转 KDBX 后仅保留标题与备注 |
+ * | [tagLossCount] | 带标签的条目数——**KDBX→Bitwarden** 时 Bitwarden 暂不支持标签会丢 |
  */
 data class ConversionStats(
     val itemCount: Int,
@@ -125,6 +126,8 @@ data class ConversionStats(
     val passkeyCount: Int,
     val skippedCount: Int,
     val typeDegradedCount: Int,
+    /** 2026-12-23：带标签的条目数（仅 KDBX→Bitwarden 方向登记；有损需在预览显式提示）。 */
+    val tagLossCount: Int = 0,
 ) {
     companion object {
         /** 空计数（空文件 / 空库）。 */
@@ -134,6 +137,7 @@ data class ConversionStats(
             passkeyCount = 0,
             skippedCount = 0,
             typeDegradedCount = 0,
+            tagLossCount = 0,
         )
     }
 }
