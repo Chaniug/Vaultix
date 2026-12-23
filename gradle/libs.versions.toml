@@ -1,16 +1,14 @@
 [versions]
 # ===== 构建工具链：与 Bastion 对齐 =====
-# AGP 9.3.2 要求最低 Gradle 9.5.0（见 gradle-wrapper.properties，取 9.5.1）。
-agp = "9.5.0"
-# Kotlin 停在 2.3.21。升 2.4.x 会被 KSP 阻塞：KSP 至今只发到 2.3.11，
-# 没有 2.4.x，Room 编译器跑不起来。待 KSP 2.4 发布后再动。
-# Kotlin 2.4.10（当前最新稳定版）。
-# 注：Bastion 的注释称「升 2.4.x 会被 KSP 阻塞」，实测该结论已过时。
-#     2026-09-07 实测：Kotlin 2.4.10 + KSP 2.3.11 组合下，
-#     :app:kspFullDebugKotlin（Hilt 注解处理）与 :app:compileFullDebugKotlin 均通过。
-#     原因：KSP 采用独立版本线（2.3.x 可支持 Kotlin 2.4.x），并非与 Kotlin 一一对应。
-kotlin = "2.4.21"
-ksp = "2.3.14"
+# AGP 9.5.3 为 9.5 线最新稳定补丁（9.7.0-alpha01 属预览版不采用）；
+# Gradle 9.8.2 满足其最低要求（见 gradle-wrapper.properties）。
+agp = "9.5.3"
+# Kotlin 2.5.0（2026-12-02 发布，当前最新稳定版；2.5.20-Beta1 属预览版不采用）。
+# KSP 自 2.3.0 起与 Kotlin 版本解耦（独立 2.3.x 版本线，官方最低要求 KGP 2.2.10+），
+# 并非「Kotlin 2.4/2.5 需要 KSP 2.4/2.5」。取最新 2.3.16：支持 Kotlin 2.5.0，
+# 且修复了 AGP 内置 Kotlin 下 kspClassOutput 的 Gradle 隐式任务依赖问题（#3328）。
+kotlin = "2.5.0"
+ksp = "2.3.16"
 
 # ===== Compose =====
 # ⚠️ composeBom 与 material3 是【硬绑定】，禁止只升级其中一个。
@@ -56,17 +54,22 @@ composeBom = "2026.06.01"
 material3 = "1.5.0-alpha16"
 
 coreKtx = "1.20.0"
-lifecycle = "2.11.0"
-activityCompose = "1.13.0"
+lifecycle = "2.11.1"
+activityCompose = "1.13.1"
 navigationCompose = "2.10.2"
 # FragmentActivity：androidx.biometric 的 BiometricPrompt 宿主要求
 fragment = "1.9.2"
-# ⚠️ Hilt 与 Kotlin 强绑定：Hilt 内置的 kotlin-metadata-jvm 决定了能解析的 metadata 版本。
-#    官方对应：Kotlin 2.4.10 → Hilt 2.60.1（KSP 2.3.10）；Kotlin 2.3.21 → Hilt 2.59.2。
-#    实测：Kotlin 2.4.10 + Hilt 2.59 会报
-#    "[Hilt] Provided Metadata instance has version 2.4.0, while maximum supported version is 2.3.0"。
+# ⚠️ Hilt 与 Kotlin 元数据版本相关：Hilt 内置的 kotlin-metadata-jvm 决定了能解析的 metadata 版本。
+#    Hilt 传递的 kotlin-metadata-jvm 落后于 Kotlin 2.5.0 时会报
+#    "Provided Metadata instance has version 2.5.0, while maximum supported version is 2.4.0"
+#    ⇒ 已在根 build.gradle.kts 对 Hilt 模块的 ksp*/annotationProcessor 配置强制
+#      kotlin-metadata-jvm = kotlin 版本，不必为此升 Hilt。
+#    2026-12-23 升 2.61（此前因无法本地编译、担心 2.61 更严格的检查而保留 2.60.1）：
+#    本机实测 assembleFullDebug / detekt / testFullDebugUnitTest 三关全过，
+#    更严格的检查（重复 map key、@AssistedInject 所在库必须跑 Dagger 处理、
+#    拒绝 private Kotlin 类等）在当前代码库无命中。
 #    另：Hilt < 2.59 在 AGP 9 下会抛 "Android BaseExtension not found"（旧 DSL 已被 newDsl 移除）。
-hilt = "2.60.1"
+hilt = "2.61"
 hiltNavigationCompose = "1.4.0"
 room = "2.8.5"
 datastore = "1.3.0"
@@ -74,7 +77,7 @@ securityCrypto = "1.1.0"
 coroutines = "1.11.0"
 collectionsImmutable = "0.5.2"
 kotlinxSerializationJson = "1.13.0"
-kotlinxDatetime = "0.8.0"
+kotlinxDatetime = "0.9.1"
 coil = "2.7.0"
 # 稳定版 1.1.0 比 alpha 线更旧；alpha 线跨 2 个 minor 风险不划算（Bastion 同策略）
 biometric = "1.4.0"
@@ -97,28 +100,33 @@ workManager = "2.12.0"
 
 # ---- 网络层（data:bitwarden）----
 # Retrofit 与 OkHttp 成对维护，避免 converter 与 OkHttp 主版本不匹配。
-retrofit = "2.12.0"
-okhttp = "4.12.1"
-retrofitSerialization = "1.0.0"
+# 2026-12-23：Retrofit 2.12.0 → 3.0.0（与 2.x 前向二进制兼容）、OkHttp 4.12.1 → 5.5.1
+# （5.x 稳定线，5.5.1 屏蔽 8 张被吊销的 eMudhra 中间证书）；
+# 序列化转换器改用 Retrofit 官方收编的 `converter-kotlinx-serialization`，
+# 取代 2023 年停更的 JakeWharton 独立库（其 1.0.0 源码即官方转换器的来源）。
+retrofit = "3.0.0"
+okhttp = "5.5.1"
+retrofitSerialization = "3.0.0"
 
 # okio 单列（而不是靠 okhttp 传递）：data:repository 要在**不引入 okhttp** 的前提下
 # 声明“okhttp 的同代人”这一约束。传递依赖拿不到版本目录里的名字，只能硬编码版本串，
 # 那会在升 okhttp 时静默漂移。单列后 `libs.okio` 与 `libs.okhttp` 成对维护。
-okio = "3.18.2"
+okio = "3.19.0"
 
 # ---- OneDrive / Microsoft Graph（app 模块：KDBX 网盘同步）----
 # MSAL（Microsoft Authentication Library）走 **public client + PKCE**，**不配 client secret** ——
 # 移动端存不住 secret，配了才是错的做法（上游 Bastion 同样没配，可对照）。
 # 1.86 之前与 Bastion 对齐（8.4.2）；2026-11-03 升 8.6.0 是为了修依赖链上的
-# httpcore5（Bastion 侧未跟，排查差异时注意这条已不是同版本）。
+# httpcore5（Bastion 侧未跟，排查差异时注意这条已不是同版本）；
+# 2026-12-23 升 8.7.1（同 8.x 稳定版，含依赖与鉴权修复）。
 # ⚠️ 它会传递带入 androidx.appcompat / browser / constraintlayout / gson / nimbus-jose-jwt。
-msal = "8.6.0"
+msal = "8.7.1"
 
 # MSAL 的遥测链仍写 opentelemetry-api 1.62.0（common:25.0.0 的 POM），
 # 而 1.62.0 落在 GHSA-ccrj-gw8r-854m 的受影响区间（<= 1.66.0）。
 # 它只被遥测用、1.x 内向后兼容 ⇒ 用 constraints 顶到修复版，
 # 不去改 MSAL 的传递树（改传递树等于接管上游的依赖决议，下次升级必炸）。
-opentelemetry = "1.67.0"
+opentelemetry = "1.69.1"
 
 # ---- 扫码（TOTP 相机扫码，app 模块）----
 # 相机层用 CameraX（Google 现行推荐，生命周期感知）；解码用 ZXing core。
@@ -126,8 +134,8 @@ opentelemetry = "1.67.0"
 # ② 零 GMS 依赖（ML Kit bundled 依赖 Google Play Services，国内机型不可用）；
 # ③ ZXing 是 Google Play 扫码类 SDK 集成率第一（60%+），QR 为 ISO 固定标准，
 #    解码内核成熟，不依赖 ML 模型更新。
-cameraX = "1.5.2"
-zxing = "3.5.4"
+cameraX = "1.7.0"
+zxing = "3.6.0"
 
 # ---- Markdown 渲染（更新日志展示，app 模块）----
 # 用途**只有一个**：设置 →「版本」→ 检查更新对话框里展示 GitHub Release 的
@@ -178,24 +186,24 @@ markdownRenderer = "0.45.0"
 #   2) 内置 arm64-v8a / armeabi-v7a / x86 / x86_64 四种 .so，覆盖 minSdk 26 全部 ABI；
 #   3) 上游无更高稳定版，1.6.0 即当前最新，不存在升级收益。
 argon2kt = "1.6.0"
-# BouncyCastle 提供者。1.86（2026-11-03 由 1.85.2 升，原与 Bastion 对齐），选 jdk18on 而非 jdk15to18：
+# BouncyCastle 提供者。1.87（2026-11-03 由 1.85.2 升 1.86、2026-12-23 升 1.87），选 jdk18on 而非 jdk15to18：
 #   - jdk18on 面向 JDK 1.8+，是 BC 当前唯一的活跃主线，AGP 9 / JDK 17 下无反射警告；
 #   - 需要它做两件事：PBKDF2-SHA256（PKCS5S2ParametersGenerator 直接吃原始字节 seed，
 #     绕开 JCE PBEKeySpec 必须 char[] 的限制 —— MasterKey 是任意二进制，不能转 char[]），
 #     以及 Argon2id 的 JVM 回退（Argon2BytesGenerator）。
-bcprov = "1.86"
+bcprov = "1.87"
 
 junit = "4.13.2"
 truth = "1.4.5"
 turbine = "1.2.1"
-mockk = "1.14.11"
+mockk = "1.14.13"
 # org.json：**仅供 JVM 单测**使用的真实实现。
 #
 # AGP 的 mockable android.jar 把 `org.json.JSONObject` 的每个方法都换成
 # "返回默认值"（连 `JSONObject(String)` 构造器都是空的），于是任何解析 JSON
 # 的逻辑在单测里都只会走"解析失败"分支 —— 表现为"看起来像 bug"的假红。
 # 运行时与编译期都用系统自带的 org.json，本依赖不进制品。
-orgJson = "20260719"
+orgJson = "20261213"
 # Kover：行覆盖率工具。选 0.9.9（当前最新稳定版）：
 #   - 0.9.x 是唯一同时提供 Android 变体报告（koverHtmlReportDebug / koverVerifyDebug）
 #     与 JVM 字节码插桩的线，0.7.x 在 AGP 9 下拿不到 Kotlin 编译产物；
@@ -203,11 +211,12 @@ orgJson = "20260719"
 #     因此可配合 Kotlin 2.4.10 + AGP 9 内置 Kotlin 使用；
 #   - 与 JaCoCo 不混用：AGP 9 内置 Kotlin 下 JaCoCo 无法插桩 Kotlin 内联函数。
 kover = "0.9.11"
-# Detekt（P1 门禁）。2.0 起插件 id 为 dev.detekt；官方兼容表 2.0.0-alpha.6 =
-# Gradle 9.6.1 / Kotlin 2.4.10 / AGP 9.3.1 / JDK25，与本站 Kotlin 2.4.10 精确对齐。
+# Detekt（P1 门禁）。2.0 起插件 id 为 dev.detekt。
+# 取 2.0.0-alpha.8：其 kotlin-analysisApi 已对齐 2.5.0（与项目 Kotlin 2.5.0 一致）；
+# 旧 alpha.6 内嵌 Kotlin 2.4.10 分析引擎，在 2.0 默认开启 type resolution 下读 2.5 元数据有风险。
 # 2.0 特性：type resolution 默认开启并按 compilation 自动注册任务、AGP9 内置
 # Kotlin 可用、不再需要 txt 报告 / maxIssues（severity=error 即失败）。
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.8"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -215,7 +224,7 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 # ⚠️ AGP 9 起内置 Kotlin（默认 2.2.10），禁止 apply org.jetbrains.kotlin.android：
 #    会与内置 kotlin 扩展冲突（Cannot add extension with name 'kotlin'），故不再提供该别名。
-# kgp：仅把 KGP 2.3.21 带上 build classpath 以覆盖 AGP 内置版本，只在根工程 apply false。
+# kgp：仅把 KGP（版本同 kotlin）带上 build classpath 以覆盖 AGP 内置版本，只在根工程 apply false。
 # 别名刻意避开 "kotlin-" 前缀：Gradle 9 的 plugins 块中 "kotlin" 会与内置 kotlin {} DSL
 # 撞名，导致 libs.plugins.kotlin.jvm 被误解析为 ToolchainManagement.jvm。
 kgp = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -278,8 +287,8 @@ turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 # 只挂到单测 classpath（见 app/build.gradle.kts 的 testRuntimeOnly 声明）。
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
-androidx-junit = { group = "androidx.test.ext", name = "junit", version = "1.2.1" }
-androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version = "3.6.1" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version = "1.3.0" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version = "3.7.0" }
 
 # ---- 持久化与后台任务（此前仅在 [versions] 声明、[libraries] 缺失，导致无法引用）----
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
@@ -289,7 +298,7 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 
 # ---- 网络层（data:bitwarden）----
 retrofit-core = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
-retrofit-kotlinx-serialization = { group = "com.jakewharton.retrofit", name = "retrofit2-kotlinx-serialization-converter", version.ref = "retrofitSerialization" }
+retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofitSerialization" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 # ⚠️ 用 `okio-jvm` 而不是 `okio`：`okio`（KMP 元数据 jar）里**没有** `okio.ByteString`

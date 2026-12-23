@@ -28,6 +28,9 @@ complexity:
     allowedFunctionsPerFile: 60
 
 style:
+  StringShouldBeRawString:
+    # alpha.8 默认开启的新规则，强制将带转义字符串改为三引号；对测试/JSON 场景属负优化，关闭。
+    active: false
   ReturnCount:
     active: true
     # 守卫子句（if 提前 return）默认不计入；其余早退风格封顶 5 个 return

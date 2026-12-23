@@ -5,8 +5,8 @@ plugins {
     alias(libs.plugins.android.library) apply false
     // ⚠️ AGP 9 起内置 Kotlin，禁止声明或应用 kotlin-android
     //    （会与内置 kotlin 扩展冲突：Cannot add extension with name 'kotlin'）。
-    // kotlin-jvm 仅把 KGP 2.3.21 带上 classpath，覆盖 AGP 内置的 2.2.10，
-    // 实现多模块统一 Kotlin 版本；任何模块都不得 apply 它。
+    // kotlin-jvm 仅把 KGP（版本见 libs.versions.toml 的 kotlin）带上 classpath，
+    // 覆盖 AGP 内置 Kotlin 版本，实现多模块统一 Kotlin 版本；任何模块都不得 apply 它。
     alias(libs.plugins.kgp) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
@@ -24,9 +24,22 @@ plugins {
 // 2.0 插件按 source set / compilation 自动注册类型解析任务（含 AGP 内置 Kotlin）。
 import dev.detekt.gradle.extensions.DetektExtension
 
+// Kotlin 2.5 元数据兼容：Hilt 2.60.1 传递的 kotlin-metadata-jvm 2.3.21 最高只支持 2.4.0 元数据，
+// 在 Hilt 的 KSP 与 javac 注解处理 classpath 上强制对齐到当前 Kotlin 版本（不影响运行时依赖）。
+val kotlinMetadataVersion: String = libs.versions.kotlin.get()
+
 subprojects {
     plugins.withId("com.android.application") { enableVaultixDetekt() }
     plugins.withId("com.android.library") { enableVaultixDetekt() }
+    plugins.withId("com.google.dagger.hilt.android") {
+        configurations.configureEach {
+            if (name.startsWith("ksp", ignoreCase = true) ||
+                name.contains("annotationProcessor", ignoreCase = true)
+            ) {
+                resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:$kotlinMetadataVersion")
+            }
+        }
+    }
 }
 
 fun Project.enableVaultixDetekt() {
