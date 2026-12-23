@@ -316,6 +316,9 @@ jobs:
 
       # 只读工程改进：把 R8 裁剪报告留档，供后续量化 dex 体积与 keep 规则影响。
       # if-no-files-found=warn ⇒ 目录随 AGP 变化也不会让发版失败（零功能风险）。
+      # ⚠️ 不写 retention-days：仓库的 artifact 最长保留期是 5 天，写 30 会被
+      #    upload-artifact 自动降级并刷 warning（"Retention days cannot be greater..."）。
+      #    省略即跟随仓库默认值，仓库设置调整时也不会再产生这条警告。
       - name: Upload R8 shrink report
         if: always()
         uses: actions/upload-artifact@v7
@@ -327,7 +330,6 @@ jobs:
             app/build/outputs/mapping/fullRelease/mapping.txt
             app/build/outputs/mapping/fullRelease/configuration.txt
           if-no-files-found: warn
-          retention-days: 30
 
       - name: Collect APK + SHA-256
         id: apk_meta
