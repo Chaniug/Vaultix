@@ -116,6 +116,7 @@ class KdbxSession(
 | 领域概念 | KDBX 表达 | 兼容处理 |
 |---|---|---|
 | 条目类型 | `Vaultix.Type` 自定义字符串字段 | 缺省按 `LOGIN` |
+| 标签 | `<Entry><Tags>`（kotpass `Entry.tags`；写 `;` 分隔，读侧兼容 `, ; : \t` 与中文 `，；`） | 规范：trim / 去空 / 大小写敏感去重 / 字典序排序（`ItemTags`）；不复用 `Tags` 存收藏 |
 | 收藏 | `Vaultix.Favorite` = `true` 或 `Tags` 含 `Favorite` | 读取时兼容 KeePassDX/KeePass2Android 的 `Favorite` 标签 |
 | 重验证主密码 | `Vaultix.Reprompt` | — |
 | TOTP | `otp` 字段（`otpauth://...`）或 `TOTP Seed`/`TOTP Settings` 组合 | 兼容 KeePassXC 与 KeePass2Android 两种写法 |

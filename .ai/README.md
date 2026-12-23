@@ -2,13 +2,15 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-23 · **设置 UI 打磨（导入导出页选择器溢出修复 + 表单统一），推 main，未发版** · main `b71cea2f`）
+## 🔄 最新状态（2026-12-23 晚 · **条目标签 + 筛选/搜索方案 A + 同步提速 + 新建/切换/退出库卡顿修复** · 工作区未提交，基于 main `01c54984`）
 
-- 用户反馈「设置里面好多UI做的不好看」+ 导入导出页截图 → `b71cea2f`：
-  - 根因修复：导出格式三段选择器弃用 M3 `SegmentedButton`（长标签折行致选中块溢出胶囊），改自绘等宽胶囊（`weight(1f)`、单行、瞬切、48dp）；标签缩短为「加密 / 兼容模式 / 明文 JSON」，完整名称进说明。
-  - 明文警告改 `errorContainer` 提示卡 + 图标；`export_subtitle` 改形态无关说明，新增 `export_encrypted_hint`。
-  - `FormComponents`：新增 `FormTextField`（填充 + 细边 + 12dp 圆角）、`ActionButton` 委托 `PrimaryActionButton`；`SettingsSectionDesc` 统一说明段；次要按钮补 48dp。
-  - 新增 `ImportExportUiRulesTest` 4 例；验证 detekt + `:app:testFullDebugUnitTest` 936 例 + 静态门禁全绿。真源：[SESSION-2026-12-23-part2.md](./SESSION-2026-12-23-part2.md)
+- **条目标签（KDBX 原生）**：`VaultItem.tags` + `ItemTags`（`,`/`;`/`:`/全角逗号分号/制表/换行归一化、去空、去重、排序），读写 KDBX `<Entry><Tags>` 与 KeePassXC 互通；内容指纹/往返自检补 `tags`（修「新标签不显示/不上传」）；详情 `TagsSection`、表单 `TagsEditor`（全库已有标签候选/折叠/显式「+」/失焦提交/草稿进快照）、搜索命中；`VPX_FAVORITE` 不动。Bitwarden 官方 tags 上线后再接 mapper。
+- **筛选/搜索方案 A**：解除快捷/组织筛选互斥，顶栏回显 `快捷筛选 · 组织 · #标签`；搜索态显示已选筛选 + 5 枚结构化建议；空态三分（锁定 / 搜索无果 / 筛选无果）；chip 计数；`ItemFilter` 支持 `is:/has:/type:/tag:`；新增 `TagFilterSheet` 标签面板（Phase 4）与「KDBX→Bitwarden 标签丢失」转换提示。
+- **同步提速**：上传复用脏缓存字节 `pendingLocalBytes()`（自检失败回退重编码）；下载跳过重复 `stat()` 与重复写缓存。
+- **卡顿/交互修复**：新建 Bitwarden/KDBX/网盘库、逐库动作（锁定/同步/退出/移除）、列表移除统一切 `Dispatchers.IO`（KDF/SAF/网盘/清缓存不再压主线程），`VaultActionsController.run` 拒绝并发；切库 240ms 前置态在目标消失时复位；`VaultixApp` 换库/进库三处改 `navigateToRoot` 防返回栈叠加；`AddCloudVaultScreen` 账号/文件列表卡片化；`Icons.Filled.Label` 改 `AutoMirrored`、去掉恒真条件。
+- **验证**：`detekt`、`:app:testFullDebugUnitTest`、`:data:repository:testDebugUnitTest`、`:data:kdbx:testDebugUnitTest` 全绿；`assembleFullDebug` 成功并 `adb install -r` Success（HONOR BKQ-AN00）。真源：[SESSION-2026-12-23-part3.md](./SESSION-2026-12-23-part3.md)、[PLAN-条目标签-2026-12-23.md](./PLAN-条目标签-2026-12-23.md)。
+- **追加同日两轮**：① Bitwarden 同步提速：下载增量落库（仅写变化项）+ 轻量计数/id 查询 + 删除集合只算一次 + Retrofit API 按 server 缓存（“跳过 revision 预检”经核对有基线竞态，未做）；② 设置首页「外观与自定义」6 行收进独立「外观设计」二级页（三段：主题/背景与材质/条目列表），首页只留入口，偏好键不变，相关规则测试同步更新。密码条目/分组借鉴 Monica 的评估已给出（建议堆叠组卡 + 智能分组键，不搬阴影/共享元素转场）。
+- **继续追加**：密码页分组新增「智能分组」+ 网站归并严格/宽松（存 `items_group_mode` 的 `_strict` 后缀，避开偏好函数上限），折叠分组改为两层卡沿 + 组卡（展开态保留 #285 无背景组头），显示选项弹层接线并补单测；自有外观方案见 `.ai/proposals/密码条目与分组外观方案-2026-12-23.html`（方案 A「保险库索引卡」/ 方案 B「极简档案」），分组逻辑与堆叠组卡已落地，条目卡视觉阶段待确认。 随后参考 flyingrtx 交互库落地三批低风险反馈：折叠组卡切口+按压缩放、多选附件逐文件进度列表（合计 100MB 上限）、显示选项选中/按压反馈（不引入 WebGL/阴影/逐行动画）。 再补自动填充/通行密钥细节：注册页 email/newPassword 保存捕获与账号可编辑、无匹配引导新建并修复打开主界面被立刻关闭、移除通行密钥登录多余确认卡（直接系统生物验证/预验证直签）。 另完成密码条目详情页高级感一轮：头像光环/标题层级/能力胶囊/分区留白/标签紧凑 chip/2FA 与通行密钥图标台及 tonal 按钮。 用户选定方案 B：详情页改为「月台票券 HERO」（渐变票券 + 复制账号/密码快捷键），超长用户名默认两行省略、仅真实溢出时提供展开完整用户名/收起，复制始终取完整值。 随后按实机反馈去掉头像外环、把 HERO 装饰从不规则有机色块改为右上角**点阵防伪纹**（错位网点 + 淡出，纯静态 drawCircle；中途试过同心弧纹，用户选定点阵）；验证码页完成视觉与省电一轮：细胶囊进度条（8dp 自绘）+ 码牌 + Next 胶囊，时钟改 `State<Long>` 下传避免整页每秒重组、行内 `derivedStateOf` 按周期步长派生（HMAC 每周期一次、HOTP 不随秒重组）、进度补间断至 320ms 且仅在绘制层读值。 再按用户反馈修体验：设置二级页转场去掉 Shared Axis X 横向滑动，改为复用 Tab 的无位移 140ms 高起步 alpha 淡入淡出（浅色下不再闪/往右滑，`SettingsTransitionRulesTest` 已钉住）；库管理页「库统计」重做为「总览大数字 + 三行带色图标次级指标 + 分隔线 + 分段类型分布条 + FlowRow 图例」。
 
 ## 📦 前序状态（2026-12-23 下午 · **A1–A5 + 设置隐私组搬迁 + B1 库统计** · main `dcdf9e05`）
 

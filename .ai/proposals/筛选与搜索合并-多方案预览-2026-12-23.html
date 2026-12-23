@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix 筛选 × 搜索 · 交互排查与合并方案预览 · 2026-12-23</title>
+<style>
+  :root{
+    --primary:#3B5BC4; --ink:#1A1B1A; --sub:#45464A; --bg:#eef0f5; --card:#fff;
+    --shadow:0 8px 26px rgba(30,40,90,.11);
+    --dev:#000; --dev-card:#1d1b20; --dev-line:#5c5c62; --dev-txt:#e6e0e9; --dev-sub:#cac4d0;
+    --violet:#d0bcff; --violet-ink:#381e72; --chip:#4a4459; --badge:#e8def8; --badge-ink:#4a4458;
+    --ok:#237a4a; --warn:#a8620a; --bad:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5;padding:26px 16px 70px;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1560px;margin:0 auto}
+  h1{font-size:25px;margin:0 0 6px}
+  .lead{color:var(--sub);font-size:13.5px;margin:0 0 4px;max-width:1120px}
+  .banner{background:linear-gradient(120deg,#1b1d24,#262a36);color:#eef0f7;border-radius:16px;
+    padding:15px 20px;margin:16px 0 10px;display:flex;gap:14px;align-items:flex-start}
+  .banner .ic{font-size:15px;font-weight:800;letter-spacing:.5px;flex-shrink:0;
+    border:1.5px solid currentColor;border-radius:8px;padding:3px 6px;line-height:1}
+  .banner b{color:#fff}
+  .banner p{margin:3px 0 0;font-size:12.5px;color:#b9bfd0;line-height:1.7}
+  h2.sec{font-size:18px;margin:30px 0 4px;padding-left:11px;border-left:4px solid var(--primary)}
+  .secsub{color:var(--sub);font-size:12.5px;margin:0 0 15px 15px}
+
+  /* ---------- 现状排查 ---------- */
+  .audit{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}
+  @media(max-width:860px){.audit{grid-template-columns:1fr}}
+  .audit-phone{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .scen-tabs{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+  .scen-tabs button{border:1px solid #cfd4e2;background:#fff;color:#3b4252;border-radius:99px;
+    font-size:11px;padding:5px 11px;cursor:pointer;transition:.15s;font-family:inherit}
+  .scen-tabs button:hover{border-color:var(--primary);color:var(--primary)}
+  .scen-tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
+  .issue-list{display:flex;flex-direction:column;gap:10px}
+  .issue{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:12px 15px;
+    cursor:pointer;border:2px solid transparent;transition:.15s}
+  .issue:hover{border-color:#cfd4e2}
+  .issue.on{border-color:var(--primary);background:#f7f9ff}
+  .issue h4{margin:0 0 3px;font-size:13px;display:flex;align-items:center;gap:7px}
+  .issue h4 .no{font-size:10px;font-weight:800;color:#fff;background:var(--bad);border-radius:99px;
+    width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  .issue h4 .no.ok{background:var(--ok)}
+  .issue p{margin:0;font-size:11.5px;color:var(--sub);line-height:1.65}
+  .issue code{background:#f2f3f7;color:#8a3b2e;padding:1px 5px;border-radius:5px;font-size:10.5px}
+
+  /* ---------- 手机壳 ---------- */
+  .phone{width:280px;height:534px;border-radius:24px;border:6px solid #202228;overflow:hidden;
+    position:relative;background:var(--dev);box-shadow:0 6px 16px rgba(0,0,0,.28);flex-shrink:0}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--dev);overflow:hidden}
+  .status{height:21px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+    padding:0 13px;font-size:8.5px;color:#e8e8ec;font-weight:600}
+  .topbar{height:52px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 13px;position:relative}
+  .topbar .vname{flex:1;min-width:0}
+  .topbar .vname .t{font-size:18px;font-weight:700;color:var(--dev-txt);line-height:1.15;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar .vname .sub{font-size:10px;color:var(--violet);margin-top:1px}
+  .tb-ic{width:28px;height:28px;border-radius:99px;display:flex;align-items:center;justify-content:center;
+    color:var(--dev-sub);flex-shrink:0;border:1px solid #2c2a31;cursor:pointer}
+  .tb-ic svg{width:14px;height:14px}
+  .tb-ic.hot{color:var(--violet);border-color:#4a4459;background:#1c1924}
+  .subtitle-bar{height:1px;background:#222127;margin:0 13px}
+
+  .filter-panel{flex-shrink:0;padding:9px 13px 5px;border-bottom:1px solid #1f1e24;background:#0c0b10}
+  .chip-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:7px;scrollbar-width:none}
+  .chip-scroll::-webkit-scrollbar{display:none}
+  .fchip{border:1px solid var(--dev-line);color:var(--dev-sub);font-size:10px;padding:5px 11px;
+    border-radius:99px;white-space:nowrap;flex-shrink:0;display:flex;align-items:center;gap:4px}
+  .fchip.on{background:var(--chip);border-color:transparent;color:#eaddff;font-weight:600}
+  .fchip svg{width:10px;height:10px}
+  .panel-cap{font-size:9px;color:#9d97a8;padding:2px 0 6px}
+
+  .list{flex:1;min-height:0;overflow:hidden;padding:8px 11px 0}
+  .list.pushed{padding-top:0}
+  .ecard{background:var(--dev-card);border:1px solid #2a2830;border-radius:14px;padding:9px 10px;
+    margin-bottom:7px;display:flex;gap:9px;align-items:center}
+  .eicon{width:30px;height:30px;border-radius:9px;background:#4a4459;color:#eaddff;font-size:12px;
+    font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .eicon.g{background:#2b4a3a;color:#a6e6c5}
+  .eicon.b{background:#3a3a55;color:#c8d0ff}
+  .ecard .meta{min-width:0;flex:1}
+  .ecard .ttl{font-size:12px;color:var(--dev-txt);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ecard .usr{font-size:10px;color:#9d97a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ecard .tags{display:flex;gap:4px;margin-top:3px;flex-wrap:wrap}
+  .mini-tag{font-size:8px;color:#cfc7e6;background:#332e40;border-radius:99px;padding:1px 6px}
+  .mini-badge{font-size:8px;color:var(--violet);border:1px solid #4a4459;border-radius:99px;padding:1px 6px}
+  .ecard .star{color:var(--violet);font-size:11px;flex-shrink:0}
+
+  .bottombar{height:50px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+    padding:0 16px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.9) 40%)}
+  .nav-pill{display:flex;gap:12px;align-items:center}
+  .nav-i{width:26px;height:18px;border-radius:6px;background:#24222a}
+  .fab{width:38px;height:38px;border-radius:99px;background:var(--violet);color:var(--violet-ink);
+    display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700}
+
+  /* 搜索顶栏 */
+  .searchbar{height:52px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 11px}
+  .searchbox{flex:1;height:38px;border-radius:99px;background:#1d1b20;display:flex;align-items:center;
+    gap:7px;padding:0 12px;color:var(--dev-txt);font-size:12px}
+  .searchbox svg{width:14px;height:14px;color:var(--dev-sub);flex-shrink:0}
+  .caret{width:1.5px;height:14px;background:var(--violet);display:inline-block;margin-left:1px;
+    animation:blink 1.1s step-end infinite}
+  @keyframes blink{50%{opacity:0}}
+  .token-row{display:flex;flex-wrap:wrap;gap:5px;padding:0 11px 8px}
+  .tok{display:flex;align-items:center;gap:4px;background:#332e40;color:#eaddff;font-size:9.5px;
+    border-radius:99px;padding:4px 8px}
+  .tok .x{color:#9d97a8;font-weight:700;margin-left:1px}
+  .tok.suggest{background:transparent;border:1px dashed #4a4459;color:var(--dev-sub)}
+
+  .empty-phone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;padding:0 26px;text-align:center}
+  .empty-phone .eti{font-size:13px;color:var(--dev-txt);font-weight:600}
+  .empty-phone .ebd{font-size:10px;color:#9d97a8;line-height:1.6}
+  .ghost-btn{margin-top:6px;border:1px solid #4a4459;color:var(--violet);font-size:10px;
+    border-radius:99px;padding:6px 14px}
+  .ghost-btn.solid{background:var(--violet);color:var(--violet-ink);border-color:transparent;font-weight:700}
+
+  .callout{position:absolute;left:10px;right:10px;bottom:56px;background:rgba(192,57,43,.94);
+    color:#fff;font-size:9.5px;line-height:1.55;border-radius:10px;padding:7px 9px;z-index:5}
+  .callout.blue{background:rgba(59,91,196,.95)}
+  .callout.green{background:rgba(35,122,74,.95)}
+  .callout b{font-weight:700}
+
+  /* 需求式面板（方案 B/D） */
+  .sheet{background:#141318;border:1px solid #2c2a33;border-radius:16px 16px 0 0;padding:11px 11px 14px;flex-shrink:0}
+  .sheet .grip{width:28px;height:3px;border-radius:99px;background:#3b3744;margin:0 auto 8px}
+  .sheet h5{margin:0 0 6px;font-size:10px;color:var(--violet);font-weight:700;letter-spacing:.2px}
+  .sheet .input{height:32px;border-radius:9px;background:#1d1b20;border:1px solid #35323d;
+    display:flex;align-items:center;gap:6px;padding:0 9px;color:#9d97a8;font-size:10.5px;margin-bottom:8px}
+  .sheet .input svg{width:12px;height:12px}
+
+  /* ---------- 重叠地图 ---------- */
+  .overlap{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:980px){.overlap{grid-template-columns:1fr}}
+  .o-card{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:14px 16px}
+  .o-card h3{margin:0 0 9px;font-size:13.5px;display:flex;align-items:center;gap:7px}
+  .o-card h3 .dot{width:9px;height:9px;border-radius:99px;flex-shrink:0}
+  .o-card p{font-size:11.5px;color:var(--sub);margin:0 0 9px;line-height:1.65}
+  .o-list{display:flex;flex-direction:column;gap:7px}
+  .o-row{display:flex;align-items:center;gap:7px;font-size:11.5px;color:#30343d;
+    background:#f7f8fc;border-radius:9px;padding:6px 9px}
+  .o-row b{color:var(--ink)}
+  .o-row .k{font-size:9.5px;background:#eceffe;color:#3a4f9c;border-radius:5px;padding:1px 5px;
+    margin-left:auto;flex-shrink:0;font-family:ui-monospace,Consolas,monospace}
+  .o-row.keep{background:#fff7ea}
+  .o-row.keep .k{background:#f6e7c8;color:#7a5310}
+  .o-row.no{background:#fdeeee}
+  .o-row.no .k{background:#f6d5d5;color:#8a2f24}
+
+  /* ---------- 方案卡 ---------- */
+  .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start}
+  @media(max-width:1380px){.opts{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:760px){.opts{grid-template-columns:1fr}}
+  .opt{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:13px 13px 15px;
+    border:2px solid transparent;transition:.15s;display:flex;flex-direction:column;align-items:center}
+  .opt:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(30,40,90,.15)}
+  .opt.picked{border-color:var(--primary);background:#fafbff}
+  .opt h3{font-size:14px;margin:0 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;align-self:flex-start}
+  .badge{font-size:9.5px;font-weight:700;padding:3px 7px;border-radius:99px;background:#eef0f5;color:#5a6070}
+  .badge.rec{background:#e6f4ec;color:var(--ok)}
+  .badge.low{background:#eef2fb;color:#3a5a9c}
+  .badge.bad{background:#fdeeee;color:var(--bad)}
+  .badge.warn{background:#fff3e0;color:var(--warn)}
+  .opt .desc{color:var(--sub);font-size:11px;line-height:1.65;margin:5px 0 10px;align-self:flex-start}
+  .opt .desc b{color:var(--ink)}
+  .opt .notes{font-size:10.5px;color:var(--sub);line-height:1.65;margin:10px 0 0;padding-left:15px;align-self:stretch}
+  .opt .notes li{margin-bottom:2px}
+  .opt .notes b{color:var(--ink)}
+  .opt .pick-row{align-self:stretch;margin-top:11px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .opt .pick-btn{border:1px solid #cfd4e2;background:#fff;color:#3b4252;font-size:11px;border-radius:99px;
+    padding:6px 14px;cursor:pointer;font-family:inherit;transition:.15s}
+  .opt .pick-btn:hover{border-color:var(--primary);color:var(--primary)}
+  .opt.picked .pick-btn{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
+  .opt .cost{font-size:10px;color:#8a90a0}
+  .opt .scen-tabs{margin-bottom:9px}
+
+  /* ---------- 对比表 ---------- */
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;
+    overflow:hidden;box-shadow:var(--shadow);font-size:12px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #eceef4;vertical-align:top}
+  th{background:#f5f6fa;font-size:11.5px;color:#3a3f4c}
+  tr:last-child td{border-bottom:none}
+  td.good{color:var(--ok);font-weight:600}
+  td.mid{color:var(--warn);font-weight:600}
+  td.bad{color:var(--bad);font-weight:600}
+  td:first-child{font-weight:700;white-space:nowrap}
+  code{background:#f2f3f7;color:#8a3b2e;padding:1px 6px;border-radius:5px;font-size:11px}
+  .key{background:#fff4e5;border:1px solid #f3d9a8;border-radius:11px;padding:11px 14px;
+    font-size:12px;color:#7a5310;line-height:1.75;margin-top:14px}
+  .foot{margin-top:22px;font-size:11.5px;color:#7a8090;text-align:center}
+  svg.sprite{display:none}
+</style>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-search" viewBox="0 0 24 24"><path fill="currentColor" d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></symbol>
+  <symbol id="i-view" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path fill="currentColor" d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4z"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path fill="currentColor" d="M21.4 11.6 12.4 2.6A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8zM6.5 8A1.5 1.5 0 1 1 8 6.5 1.5 1.5 0 0 1 6.5 8z"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3H3V5zm0 5h18v4H3v-4zm0 6h18v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>Vaultix 筛选 × 搜索 · 交互排查与合并方案</h1>
+  <p class="lead">2026-12-23 · 依据 <code>ItemsScreen.kt</code> / <code>ItemsViewModel.kt</code> / <code>ItemsQuickFilter.kt</code> / <code>ItemFilter.kt</code> 实码核对。
+    可与 <code>.ai/PLAN-条目标签-2026-12-23.md</code> §6.4 配套阅读。本页为可视化草稿，非最终 UI 规格。</p>
+
+  <div class="banner">
+    <div class="ic">结论</div>
+    <div>
+      <b>筛选本身能留，但「筛选状态不可见 + 互斥 + 空态误报」必须先修；重叠的结构化谓词可以并入搜索，但要用可点 token 承载，不能只让用户手打语法。</b>
+      <p>现状 5 个交互问题 → 见下方可点排查；筛选 × 搜索的重叠地图 → 见 §二；四种处理方案 → 见 §三，点选后页面会高亮你的选择。</p>
+    </div>
+  </div>
+
+  <!-- ================= 一、现状排查 ================= -->
+  <h2 class="sec">一 · 现状交互排查（点问题切换手机场景）</h2>
+  <p class="secsub">左：当前实现逐帧还原（黑底手机）；右：5 个问题时序/状态组合。点任一问题，手机自动切到复现场景。</p>
+  <div class="audit">
+    <div class="audit-phone">
+      <div class="scen-tabs" id="cur-tabs">
+        <button data-s="browse" class="on">浏览</button>
+        <button data-s="panel">展开筛选</button>
+        <button data-s="search">搜索中</button>
+        <button data-s="empty">空态误报</button>
+      </div>
+      <div class="phone"><div class="screen" id="cur-phone"></div></div>
+    </div>
+    <div class="issue-list" id="issue-list">
+      <div class="issue" data-s="panel">
+        <h4><span class="no">1</span>组织筛选没有任何回显：收起面板后，顶栏只显示库名</h4>
+        <p><code>itemsTitle()</code> 只拿 <code>quickFilter</code> 生成副标题（<code>ItemsScreen.kt:1294-1300</code>、<code>:2532</code>），
+          <code>organizationFilter</code> 只在展开的面板里高亮。收起后列表少了一大半，界面上没有任何字说明为什么。</p>
+      </div>
+      <div class="issue" data-s="search">
+        <h4><span class="no">2</span>进入搜索后，筛选仍在生效，但完全看不见</h4>
+        <p>搜索态会替换整层顶栏（<code>:686-692</code>、<code>:759</code>），但 <code>visibleItems</code> 仍是
+          「组织 ∩ 快捷筛选 ∩ 搜索词」（<code>ItemsViewModel.kt:470-478</code>）。用户只觉得「搜不全」。</p>
+      </div>
+      <div class="issue" data-s="empty">
+        <h4><span class="no">3</span>筛选到 0 条且搜索框为空 → 误报「还没有保存的密码」</h4>
+        <p><code>ItemsEmptyState</code> 只判 <code>query.isBlank()</code>（<code>ItemsScreen.kt:993-997</code>），不知道筛选状态，
+          于是把「筛空了」说成「库里没条目，点 ＋ 新建」——用户第一反应是数据丢了。</p>
+      </div>
+      <div class="issue" data-s="panel">
+        <h4><span class="no">4</span>组织与快捷筛选互相清空，不能组合</h4>
+        <p><code>setQuickFilter</code> 清组织、<code>setOrganizationFilter</code> 清快捷筛选（<code>ItemsViewModel.kt:360-376</code>）。
+          注释理由只是「顶栏标题只能显示一种」，业务上「组织 A 里的收藏 / 验证码」完全成立。</p>
+      </div>
+      <div class="issue" data-s="search">
+        <h4><span class="no">5</span>chip 没有计数，也看不到当前已选摘要</h4>
+        <p><code>QuickFilterChips</code>（<code>:2393</code>）只读选中态，不显示每项条数；点选后按设计保持展开（<code>:545</code> 注释），
+          但一旦切到 0 条结果就撞上问题 3 的错文案。</p>
+      </div>
+      <div class="issue" data-s="browse">
+        <h4><span class="no ok">做得好</span>视觉结构本身合格，不用推倒重来</h4>
+        <p>面板浮层 + 遮罩、点外收起、chip 勾选态、以及面板高度和列表让位共用同一套
+          <code>rememberQuickFilterRowInset</code>（<code>:468</code>）逐帧同步契约；这些值得在改造中保留。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 二、重叠地图 ================= -->
+  <h2 class="sec">二 · 筛选 × 搜索：业务重叠地图</h2>
+  <p class="secsub">筛选 = 结构谓词（精确、可组合）；搜索 = 自由文本（模糊）。代码上目前是两套纯函数串联，但用户意图高度重叠。</p>
+  <div class="overlap">
+    <div class="o-card">
+      <h3><span class="dot" style="background:#237a4a"></span>可并入搜索（做结构化谓词）</h3>
+      <p>这些本质是「类型 / 存在性 / 布尔 / 标签」精确条件，适合成为查询的一部分，并配可点建议，不该要求手打语法。</p>
+      <div class="o-list">
+        <div class="o-row">验证码　<b>存在性</b><span class="k">has:totp</span></div>
+        <div class="o-row">通行密钥　<b>存在性</b><span class="k">has:passkey</span></div>
+        <div class="o-row">SSH　<b>条目类型</b><span class="k">type:ssh</span></div>
+        <div class="o-row">笔记　<b>条目类型</b><span class="k">type:note</span></div>
+        <div class="o-row">收藏　<b>布尔</b><span class="k">is:favorite</span></div>
+        <div class="o-row">标签（待接）　<b>集合</b><span class="k">tag:工作</span></div>
+      </div>
+    </div>
+    <div class="o-card">
+      <h3><span class="dot" style="background:#3B5BC4"></span>搜索现在已经覆盖</h3>
+      <p><code>ItemFilter.matches</code>（<code>ItemFilter.kt:30-41</code>）只搜这些字段；密码永不入搜索（既有红线）。</p>
+      <div class="o-list">
+        <div class="o-row">标题 / 用户名 / 任一网址</div>
+        <div class="o-row">备注全文</div>
+        <div class="o-row">自定义字段 <b>名称 + 值</b></div>
+        <div class="o-row">标签文本（标签方案 P2 接入后）</div>
+        <div class="o-row no">不搜：类型、收藏、TOTP、Passkey、文件夹<span class="k">当前缺口</span></div>
+      </div>
+    </div>
+    <div class="o-card">
+      <h3><span class="dot" style="background:#a8620a"></span>不建议塞进搜索</h3>
+      <p>这些要么是数据范围、要么是浏览方式；埋进文字里会看不见，反而重演「条目丢了」的错觉。</p>
+      <div class="o-list">
+        <div class="o-row keep">组织筛选　<b>数据范围 / 权限域</b><span class="k">保留可见 scope</span></div>
+        <div class="o-row keep">标签一键浏览　<b>开放集合</b><span class="k">保留标签面板</span></div>
+        <div class="o-row keep">分组方式（类型/文件夹/首字母/站点）<span class="k">展示维度</span></div>
+        <div class="o-row keep">空结果 / 已选条件提示<span class="k">必须可见</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 三、四方案 ================= -->
+  <h2 class="sec">三 · 四种处理方案（点场景看效果；点「倾向这个」做标记）</h2>
+  <p class="secsub">每个手机上方的小按钮可切换该方案在「浏览 / 筛选或搜索 / 空态」下的实际样子。底部有对比表。</p>
+  <div class="opts" id="opts"></div>
+
+  <!-- ================= 四、对比表 ================= -->
+  <h2 class="sec">四 · 方案对比</h2>
+  <p class="secsub">按「现在就要动多少 / 是否解决 5 个问题 / 对现有习惯冲击 / 未来标签扩展」四轴看。</p>
+  <table>
+    <thead>
+      <tr><th>维度</th><th>现状（对照）</th><th>A 并存增强</th><th>B 统一查询模型</th><th>C 搜索主导</th><th>D 面板收编搜索</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>改动范围</td><td>—</td>
+        <td class="good">小：ItemFilter + 面板/空态修补</td>
+        <td class="bad">大：ViewModel 状态 + 过滤管道 + 搜索 UI + 高度契约</td>
+        <td class="mid">中：删 chip / 重做搜索建议，破坏面大</td>
+        <td class="mid">中：面板加输入 + 摘要条，键盘/返回要重做</td>
+      </tr>
+      <tr>
+        <td>5 个交互问题</td>
+        <td class="bad">全在</td>
+        <td class="good">全部可修（互斥可改可叠加）</td>
+        <td class="good">天然统一（query 摘要生成回显/空态）</td>
+        <td class="good">空态/可见性统一，但入口收缩</td>
+        <td class="good">同屏可见，天然不隐身</td>
+      </tr>
+      <tr>
+        <td>组合筛选（组织∩收藏）</td>
+        <td class="bad">不支持（互清）</td>
+        <td class="mid">可放宽，但仍两套状态需约定</td>
+        <td class="good">支持（谓词 AND + 文本）</td>
+        <td class="good">支持（token）</td>
+        <td class="good">支持（面板内多选/叠加）</td>
+      </tr>
+      <tr>
+        <td>搜索态看见当前筛选</td>
+        <td class="bad">看不见</td>
+        <td class="mid">可在搜索栏下加摘要</td>
+        <td class="good">token 常显、可删</td>
+        <td class="good">token 常显</td>
+        <td class="good">搜索与筛选同屏</td>
+      </tr>
+      <tr>
+        <td>现有「点库名展筛选」习惯</td>
+        <td>—</td>
+        <td class="good">完全保留</td>
+        <td class="good">保留（面板变快捷写入器）</td>
+        <td class="bad">取消，改为搜索建议</td>
+        <td class="mid">保留面板但先弹面板再搜</td>
+      </tr>
+      <tr>
+        <td>移动端输入成本</td>
+        <td class="mid">点 chip 即可，但能力少</td>
+        <td class="good">chip + 搜索建议双路</td>
+        <td class="good">谓词都是一点即选</td>
+        <td class="bad">依赖建议行，否则要打字</td>
+        <td class="good">面板里点选 + 键盘搜索</td>
+      </tr>
+      <tr>
+        <td>高度/动画契约风险</td>
+        <td>—</td>
+        <td class="good">基本不动 rememberQuickFilterRowInset</td>
+        <td class="bad">面板行数/换行要重算</td>
+        <td class="bad">入口从顶栏变成搜索，需重排</td>
+        <td class="mid">面板高度改为动态（搜索框 + 多行）</td>
+      </tr>
+      <tr>
+        <td>推荐度</td><td>—</td>
+        <td class="good">先做（阶段 1）</td>
+        <td class="good">目标态（阶段 2，推荐）</td>
+        <td class="mid">不首选</td>
+        <td class="mid">备选（若更想单面板）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="key">
+    <b>我（助手）的建议路径：</b>先做 <b>A</b> 作为可独立合入的一步：修 5 个交互问题（组织回显、搜索态筛选摘要、空态区分、解锁互斥、计数）
+    + <code>ItemFilter</code> 支持结构化谓词与标签文本，搜索框下给可点建议。目标态定为 <b>B</b>：下阶段把快捷筛选/组织/搜索词收进统一的
+    <code>ItemQuery</code>，面板 chip 变成写入 query 的快捷按钮，已选谓词以可删 token 常显；未来 Bitwarden 官方标签上线，也只是往同一套 query 里加一种谓词。
+    如果你更偏「一个面板同时装搜索与筛选」，选 <b>D</b>；选好后告诉我编号，我再回填方案文档 §6.4 与实施顺序。
+  </div>
+  <div class="foot">Vaultix · 交互方案可视化草稿 · 2026-12-23 · 生成文件：<code>.ai/proposals/筛选与搜索合并-多方案预览-2026-12-23.html</code></div>
+</div>
+
+<script>
+(function(){
+  const ico = id => `<svg><use href="#${id}"/></svg>`;
+
+  /* ---------------- 现状手机 ---------------- */
+  const curPhone = document.getElementById('cur-phone');
+  function card(a, title, user, opts={}){
+    return `<div class="ecard">
+      <div class="eicon ${opts.c||''}">${a}</div>
+      <div class="meta">
+        <div class="ttl">${title}</div>
+        <div class="usr">${user}</div>
+        ${opts.tags?`<div class="tags">${opts.tags.map(t=>`<span class="mini-tag">${t}</span>`).join('')}</div>`:''}
+      </div>
+      ${opts.badge?`<span class="mini-badge">${opts.badge}</span>`:''}
+      ${opts.fav?`<span class="star">★</span>`:''}
+    </div>`;
+  }
+  function topbar(name, sub, hot=false){
+    return `<div class="topbar">
+      <div class="vname"><div class="t">${name}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>
+      <div class="tb-ic ${hot?'hot':''}">${ico('i-search')}</div>
+      <div class="tb-ic">${ico('i-view')}</div>
+      <div class="tb-ic">${ico('i-more')}</div>
+    </div><div class="subtitle-bar"></div>`;
+  }
+  function filterPanel(){
+    return `<div class="filter-panel">
+      <div class="chip-scroll">
+        <span class="fchip on">${ico('i-check')}全部</span>
+        <span class="fchip">验证码</span><span class="fchip">通行密钥</span>
+        <span class="fchip">SSH</span><span class="fchip">笔记</span><span class="fchip">收藏</span>
+      </div>
+      <div class="chip-scroll">
+        <span class="fchip on">${ico('i-check')}不限组织</span>
+        <span class="fchip">公司 A</span><span class="fchip">团队 B</span>
+      </div>
+      <div class="panel-cap">点面板外任意处收起 · chip 横向滚动</div>
+    </div>`;
+  }
+  function bottomFab(){
+    return `<div class="bottombar"><div class="nav-pill"><span class="nav-i"></span><span class="nav-i"></span><span class="nav-i"></span></div><div class="fab">＋</div></div>`;
+  }
+  function curBrowse(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','')}
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true,tags:['工作']})}
+        ${card('M','公司邮箱','me@company.com',{c:'b',badge:'验证码'})}
+        ${card('N','NAS 家庭','admin',{c:'g',tags:['家庭']})}
+        ${card('招','招商银行','card',{c:'b'})}
+      </div>${bottomFab()}`;
+  }
+  function curPanel(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','',true)}
+      ${filterPanel()}
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true})}
+        ${card('M','公司邮箱','me@company.com',{c:'b',badge:'验证码'})}
+      </div>
+      <div class="callout">⚠ 选「公司 A」后已收起？<b>顶栏没有任何提示</b>；再点「收藏」会把组织清掉（问题 1 / 4）。</div>
+      ${bottomFab()}`;
+  }
+  function curSearch(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      <div class="searchbar">
+        <div class="tb-ic">${ico('i-arrow')}</div>
+        <div class="searchbox">${ico('i-search')}<span>git</span><span class="caret"></span></div>
+      </div>
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码'})}
+      </div>
+      <div class="callout">⚠ 搜索前开启了「收藏」筛选：它仍在过滤，<b>但搜索栏里完全看不到</b>（问题 2）。</div>
+      ${bottomFab()}`;
+  }
+  function curEmpty(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','')}
+      <div class="empty-phone">
+        <div class="eti">还没有保存的密码</div>
+        <div class="ebd">点右下角 ＋ 新建条目</div>
+      </div>
+      <div class="callout">⚠ 实际库里有条目，只是「收藏 ∩ 公司 A」筛出 0 条 —— 空态却按「库为空」显示（问题 3）。</div>
+      ${bottomFab()}`;
+  }
+  const curMap = {browse:curBrowse, panel:curPanel, search:curSearch, empty:curEmpty};
+  function setCur(s){
+    curPhone.innerHTML = curMap[s]();
+    document.querySelectorAll('#cur-tabs button').forEach(b=>b.classList.toggle('on', b.dataset.s===s));
+    document.querySelectorAll('#issue-list .issue').forEach(el=>el.classList.toggle('on', el.dataset.s===s));
+  }
+  document.querySelectorAll('#cur-tabs button').forEach(b=>b.addEventListener('click',()=>setCur(b.dataset.s)));
+  document.querySelectorAll('#issue-list .issue').forEach(el=>el.addEventListener('click',()=>setCur(el.dataset.s)));
+  setCur('browse');
+
+  /* ---------------- 四方案手机 ---------------- */
+  const opts = [
+    {
+      id:'A', name:'方案 A · 并存增强', badge:'低风险 / 阶段 1', cls:'low',
+      desc:'保留现有点库名展开的 chip 面板作为<b>一键快捷筛选</b>；搜索做成超集：支持 <code>has:</code>/<code>type:</code>/<code>is:</code>/<code>tag:</code> 语法，并在搜索框下给可点建议。只修 5 个交互缺陷。',
+      notes:['<b>优点</b>：改动局部，不动 <code>rememberQuickFilterRowInset</code> 高度契约；现有肌肉记忆保留。',
+             '<b>缺点</b>：仍是两套状态（面板选中态 vs 搜索语法），需要约定「搜索语法不反向写面板 chip」。',
+             '<b>修 5 问题</b>：组织进标题副标题、搜索态加筛选摘要、空态区分、解锁互斥、chip 加计数。'],
+      scenarios:[
+        {key:'browse', label:'浏览+面板', tpl:'A面板'},
+        {key:'search', label:'搜索+建议', tpl:'A搜索'},
+        {key:'empty', label:'筛选空态', tpl:'A空态'}
+      ]
+    },
+    {
+      id:'B', name:'方案 B · 统一查询模型', badge:'推荐目标态', cls:'rec',
+      desc:'单一 <code>ItemQuery</code>（文本 + 谓词）驱动过滤；<b>筛选面板变成快捷写入器</b>，搜索态下已选条件以可删 token 常显在搜索框下，搜索与筛选自动 AND。',
+      notes:['<b>优点</b>：一个真相；组织∩收藏∩搜索词可组合；回显/空态由同一份 query 摘要生成；标签天然作为一种谓词接入。',
+             '<b>缺点</b>：改 ViewModel 状态、过滤管道、搜索 UI 与面板高度契约，需分阶段并补回归测试。',
+             '<b>交互</b>：顶栏库名仍可展开面板；返回键先清文本，再退出搜索态但保留谓词（与原「临时但可见」一致）。'],
+      scenarios:[
+        {key:'panel', label:'面板=写入器', tpl:'B面板'},
+        {key:'search', label:'搜索+token', tpl:'B搜索'},
+        {key:'empty', label:'筛选空态', tpl:'B空态'}
+      ]
+    },
+    {
+      id:'C', name:'方案 C · 搜索主导', badge:'最简 / 破坏习惯', cls:'warn',
+      desc:'取消大部分快捷 chip，列表只留搜索入口与建议行（验证码 / 通行密钥 / 收藏 / SSH / 笔记 / 标签），点选即插入谓词 token；顶栏只保留可见的「组织范围」。',
+      notes:['<b>优点</b>：UI 最简，从根上消灭「横排 chip 变长」；语法与 KeePassXC 的 <code>is:</code>/<code>tag:</code> 习惯一致。',
+             '<b>缺点</b>：失去点库名一键展开筛选的可见性；移动端要依赖建议行补偿输入；对老用户是行为破坏。'],
+      scenarios:[
+        {key:'browse', label:'浏览', tpl:'C面板收起'},
+        {key:'search', label:'搜索建议', tpl:'C搜索'},
+        {key:'empty', label:'空态', tpl:'C空态'}
+      ]
+    },
+    {
+      id:'D', name:'方案 D · 面板收编搜索', badge:'同屏 / 输入体验待验', cls:'warn',
+      desc:'点击搜索不再切全屏搜索顶栏，而是展开现有筛选面板并在顶部放搜索输入框：<b>搜索与筛选同屏</b>；收起后只在有活动条件时显示一行紧凑摘要。',
+      notes:['<b>优点</b>：单一入口、天然同屏可见、不隐身；空态与回显统一。',
+             '<b>缺点</b>：键盘弹出、自动聚焦、返回键、下拉收起要重做；面板高度会动态变化，要重算让位契约。'],
+      scenarios:[
+        {key:'panel', label:'面板+搜索', tpl:'D面板'},
+        {key:'search', label:'收起摘要', tpl:'D摘要'},
+        {key:'empty', label:'空态', tpl:'D空态'}
+      ]
+    }
+  ];
+
+  function A面板(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','',true)}
+      <div class="filter-panel">
+        <div class="chip-scroll">
+          <span class="fchip on">${ico('i-check')}全部</span><span class="fchip">验证码</span>
+          <span class="fchip">通行密钥</span><span class="fchip">SSH</span><span class="fchip">笔记</span>
+          <span class="fchip">收藏 <b style="opacity:.65">3</b></span>
+        </div>
+        <div class="chip-scroll">
+          <span class="fchip on">${ico('i-check')}不限组织</span><span class="fchip">公司 A <b style="opacity:.65">12</b></span><span class="fchip">团队 B <b style="opacity:.65">4</b></span>
+        </div>
+        <div class="panel-cap">组织与快捷筛选可叠加（不再互清）</div>
+      </div>
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true})}
+        ${card('M','公司邮箱','me@company.com',{c:'b',badge:'验证码'})}
+      </div>
+      <div class="callout blue">组织选中后会进入标题副标题，收起面板也看得见。</div>
+      ${bottomFab()}`;
+  }
+  function A搜索(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      <div class="searchbar">
+        <div class="tb-ic">${ico('i-arrow')}</div>
+        <div class="searchbox">${ico('i-search')}<span>git</span><span class="caret"></span></div>
+      </div>
+      <div class="token-row">
+        <span class="tok">收藏 <span class="x">×</span></span>
+        <span class="tok">公司 A <span class="x">×</span></span>
+      </div>
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true})}
+      </div>
+      <div class="callout green">搜索框下只显示「当前已生效条件」摘要，搜索/筛选不再互相隐身。</div>
+      ${bottomFab()}`;
+  }
+  function A空态(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','收藏 · 公司 A')}
+      <div class="empty-phone">
+        <div class="eti">当前筛选下没有条目</div>
+        <div class="ebd">已在筛：收藏 × 公司 A</div>
+        <div class="ghost-btn">清除筛选</div>
+      </div>
+      ${bottomFab()}`;
+  }
+
+  function B面板(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','',true)}
+      <div class="sheet">
+        <div class="grip"></div>
+        <h5>筛选与查找</h5>
+        <div class="input">${ico('i-search')}<span>搜索标题、用户名、网址、备注…</span></div>
+        <h5>快捷条件</h5>
+        <div class="chip-scroll" style="padding-bottom:2px">
+          <span class="fchip">${ico('i-tag')}标签…</span>
+          <span class="fchip">验证码</span><span class="fchip">通行密钥</span>
+          <span class="fchip">SSH</span><span class="fchip">笔记</span><span class="fchip on">${ico('i-check')}收藏</span>
+        </div>
+        <h5 style="margin-top:9px">范围</h5>
+        <div class="chip-scroll" style="padding-bottom:2px">
+          <span class="fchip">不限组织</span><span class="fchip on">${ico('i-check')}公司 A</span><span class="fchip">团队 B</span>
+        </div>
+      </div>
+      <div class="callout blue" style="bottom:12px">面板 chip 只是把谓词写进同一个 <b>ItemQuery</b>：点选=切换，不是另一套 state。</div>`;
+  }
+  function B搜索(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      <div class="searchbar">
+        <div class="tb-ic">${ico('i-arrow')}</div>
+        <div class="searchbox">${ico('i-search')}<span>git</span><span class="caret"></span></div>
+      </div>
+      <div class="token-row">
+        <span class="tok">${ico('i-check')}收藏 <span class="x">×</span></span>
+        <span class="tok">公司 A <span class="x">×</span></span>
+        <span class="tok suggest">＋ 添加条件</span>
+      </div>
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true})}
+      </div>
+      <div class="callout green">查询 = 文本「git」AND 收藏 AND 公司 A；返回键先清文本、再退出搜索保留谓词。</div>
+      ${bottomFab()}`;
+  }
+  function B空态(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      <div class="searchbar">
+        <div class="tb-ic">${ico('i-arrow')}</div>
+        <div class="searchbox">${ico('i-search')}<span>git</span><span class="caret"></span></div>
+      </div>
+      <div class="token-row">
+        <span class="tok">${ico('i-check')}收藏 <span class="x">×</span></span>
+        <span class="tok">公司 A <span class="x">×</span></span>
+      </div>
+      <div class="empty-phone">
+        <div class="eti">没有匹配的条目</div>
+        <div class="ebd">当前条件：文本「git」∩ 收藏 ∩ 公司 A</div>
+        <div class="ghost-btn">清除筛选条件</div>
+      </div>
+      ${bottomFab()}`;
+  }
+
+  function C面板收起(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','')}
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true})}
+        ${card('M','公司邮箱','me@company.com',{c:'b',badge:'验证码'})}
+        ${card('N','NAS 家庭','admin',{c:'g'})}
+      </div>
+      <div class="callout">点库名不再展开 chip 面板；查找统一走右上角搜索。</div>
+      ${bottomFab()}`;
+  }
+  function C搜索(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      <div class="searchbar">
+        <div class="tb-ic">${ico('i-arrow')}</div>
+        <div class="searchbox">${ico('i-search')}<span class="caret"></span></div>
+      </div>
+      <div class="list" style="padding-top:2px">
+        <div style="font-size:10px;color:#9d97a8;margin:4px 2px 6px">常用条件</div>
+        <div class="chip-scroll" style="padding-bottom:8px;flex-wrap:wrap">
+          <span class="fchip">验证码</span><span class="fchip">通行密钥</span>
+          <span class="fchip">收藏</span><span class="fchip">SSH</span><span class="fchip">笔记</span>
+          <span class="fchip">${ico('i-tag')}标签…</span>
+        </div>
+        <div style="font-size:10px;color:#9d97a8;margin:2px 2px 6px">最近搜索</div>
+        <div class="chip-scroll"><span class="fchip">git</span><span class="fchip">银行</span></div>
+      </div>
+      <div class="callout blue">空查询先给建议 chips，点一下即插入谓词 token；不必手打语法。</div>
+      ${bottomFab()}`;
+  }
+  function C空态(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      <div class="searchbar">
+        <div class="tb-ic">${ico('i-arrow')}</div>
+        <div class="searchbox">${ico('i-search')}<span>git</span><span class="caret"></span></div>
+      </div>
+      <div class="token-row"><span class="tok">收藏 <span class="x">×</span></span><span class="tok">公司 A <span class="x">×</span></span></div>
+      <div class="empty-phone">
+        <div class="eti">没有匹配的条目</div>
+        <div class="ebd">试试移除一个条件，或换个关键词</div>
+        <div class="ghost-btn">清除全部条件</div>
+      </div>
+      ${bottomFab()}`;
+  }
+
+  function D面板(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','',true)}
+      <div class="sheet">
+        <div class="grip"></div>
+        <div class="input">${ico('i-search')}<span>搜名称、用户名、网址、备注、标签…</span></div>
+        <div class="chip-scroll" style="padding-bottom:3px">
+          <span class="fchip on">${ico('i-check')}收藏</span><span class="fchip">验证码</span>
+          <span class="fchip">通行密钥</span><span class="fchip">SSH</span><span class="fchip">笔记</span>
+          <span class="fchip">${ico('i-tag')}标签…</span>
+        </div>
+        <div class="chip-scroll" style="padding-bottom:2px;margin-top:6px">
+          <span class="fchip">不限组织</span><span class="fchip on">${ico('i-check')}公司 A</span>
+        </div>
+      </div>
+      <div class="list" style="padding-top:6px">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true})}
+      </div>
+      <div class="callout blue" style="bottom:8px">搜索与筛选同屏（面板即查找区），不存在「见不到筛选」的搜索态。</div>`;
+  }
+  function D摘要(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','')}
+      <div style="padding:0 11px 6px">
+        <div class="tok" style="display:inline-flex">收藏 · 公司 A <span class="x">×</span></div>
+      </div>
+      <div class="list">
+        ${card('G','GitHub','dev@example.com',{c:'g',badge:'验证码',fav:true})}
+        ${card('M','公司邮箱','me@company.com',{c:'b',badge:'验证码'})}
+      </div>
+      <div class="callout green">收起面板后只在有活动条件时保留一行紧凑摘要，不常驻全量标签/chip。</div>
+      ${bottomFab()}`;
+  }
+  function D空态(){
+    return `<div class="status"><span>9:41</span><span>5G · 100%</span></div>
+      ${topbar('Bitwarden','')}
+      <div style="padding:0 11px 6px">
+        <div class="tok" style="display:inline-flex">收藏 · 公司 A <span class="x">×</span></div>
+      </div>
+      <div class="empty-phone">
+        <div class="eti">当前条件下没有条目</div>
+        <div class="ebd">点上方摘要或重新打开面板即可清除</div>
+        <div class="ghost-btn">清除条件</div>
+      </div>
+      ${bottomFab()}`;
+  }
+
+  const tplMap = {
+    'A面板':A面板,'A搜索':A搜索,'A空态':A空态,
+    'B面板':B面板,'B搜索':B搜索,'B空态':B空态,
+    'C面板收起':C面板收起,'C搜索':C搜索,'C空态':C空态,
+    'D面板':D面板,'D摘要':D摘要,'D空态':D空态
+  };
+
+  const optsWrap = document.getElementById('opts');
+  let picked = null;
+  opts.forEach(o=>{
+    const el = document.createElement('div');
+    el.className = 'opt';
+    el.dataset.id = o.id;
+    el.innerHTML = `
+      <h3>${o.name} <span class="badge ${o.cls}">${o.badge}</span></h3>
+      <div class="desc">${o.desc}</div>
+      <div class="scen-tabs" data-for="${o.id}">
+        ${o.scenarios.map((s,i)=>`<button data-i="${i}" class="${i===0?'on':''}">${s.label}</button>`).join('')}
+      </div>
+      <div class="phone"><div class="screen" id="phone-${o.id}"></div></div>
+      <ul class="notes">${o.notes.map(n=>`<li>${n}</li>`).join('')}</ul>
+      <div class="pick-row">
+        <span class="cost">${o.id==='A'?'改动最小，可先合入':o.id==='B'?'长期最干净':o.id==='C'?'最简但冲击习惯':'同屏方案，待验证输入'}</span>
+        <button class="pick-btn" data-pick="${o.id}">倾向这个</button>
+      </div>`;
+    optsWrap.appendChild(el);
+  });
+
+  function setOptScenario(optId, idx){
+    const o = opts.find(x=>x.id===optId);
+    const s = o.scenarios[idx];
+    document.getElementById('phone-'+optId).innerHTML = tplMap[s.tpl]();
+    document.querySelectorAll(`.scen-tabs[data-for="${optId}"] button`)
+      .forEach(b=>b.classList.toggle('on', Number(b.dataset.i)===idx));
+  }
+  opts.forEach(o=>{
+    const tabs = document.querySelector(`.scen-tabs[data-for="${o.id}"]`);
+    tabs.addEventListener('click', e=>{
+      const b = e.target.closest('button');
+      if(!b) return;
+      setOptScenario(o.id, Number(b.dataset.i));
+    });
+    setOptScenario(o.id, 0);
+  });
+
+  optsWrap.addEventListener('click', e=>{
+    const b = e.target.closest('.pick-btn');
+    if(!b) return;
+    picked = picked === b.dataset.pick ? null : b.dataset.pick;
+    document.querySelectorAll('.opt').forEach(el=>{
+      el.classList.toggle('picked', el.dataset.id === picked);
+    });
+    document.querySelectorAll('.pick-btn').forEach(btn=>{
+      btn.textContent = (picked && btn.dataset.pick === picked) ? '✓ 已倾向' : '倾向这个';
+    });
+  });
+})();
+</script>
+</body>
+</html>

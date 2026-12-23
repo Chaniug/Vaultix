@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vaultix 密码页 · 条目与分组外观优化方案</title>
+<style>
+  :root {
+    --bg: #f4f1f7;
+    --surface: #ffffff;
+    --card: #f6f2f9;
+    --card-border: #d9d1e2;
+    --text: #1c1b1f;
+    --muted: #5f5a66;
+    --primary: #65558f;
+    --primary-container: #e8ddff;
+    --on-primary-container: #22114b;
+    --secondary-container: #e3dcf5;
+    --tertiary-container: #ffd8ec;
+    --outline: #8a828f;
+    --rail: #c7bcd6;
+    --capsule: #ece6f2;
+    --shadow: rgba(29, 24, 38, 0.08);
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  body[data-theme="dark"] {
+    --bg: #141218;
+    --surface: #1d1b20;
+    --card: #242129;
+    --card-border: #443f4b;
+    --text: #e7e0e9;
+    --muted: #b3acb9;
+    --primary: #cfbcff;
+    --primary-container: #4b3d72;
+    --on-primary-container: #e8ddff;
+    --secondary-container: #3f3852;
+    --tertiary-container: #553348;
+    --outline: #938f99;
+    --rail: #4a4356;
+    --capsule: #322d38;
+    --shadow: rgba(0, 0, 0, 0.35);
+  }
+  body[data-theme="oled"] {
+    --bg: #000000;
+    --surface: #000000;
+    --card: #0d0d0f;
+    --card-border: #242428;
+    --text: #f2f0f5;
+    --muted: #9c98a3;
+    --primary: #cfbcff;
+    --primary-container: #3a2c5e;
+    --on-primary-container: #efe4ff;
+    --secondary-container: #29252f;
+    --tertiary-container: #3d2835;
+    --outline: #7c7883;
+    --rail: #2b2831;
+    --capsule: #1c1a20;
+    --shadow: rgba(0, 0, 0, 0.6);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 18px 64px;
+    background: var(--bg); color: var(--text); font-family: var(--sans);
+    transition: background .2s ease, color .2s ease;
+  }
+  .page { max-width: 1240px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: space-between; margin-bottom: 22px; }
+  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: .01em; }
+  .sub { color: var(--muted); font-size: 13px; line-height: 1.7; max-width: 780px; }
+  .tabs { display: flex; gap: 8px; }
+  .tab {
+    border: 1px solid var(--card-border); background: var(--card); color: var(--text);
+    border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer;
+  }
+  .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  body[data-theme="dark"] .tab.active, body[data-theme="oled"] .tab.active { color: #1c1b1f; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--card-border); border-radius: 18px;
+    padding: 18px; box-shadow: 0 10px 28px var(--shadow);
+  }
+  .panel h2 { font-size: 15px; margin: 0 0 4px; }
+  .panel .hint { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 14px; }
+  .phone {
+    background: var(--bg); border: 1px solid var(--card-border); border-radius: 24px;
+    padding: 14px 12px 18px; overflow: hidden;
+  }
+  .phone-top { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 12px; }
+  .phone-title { font-size: 20px; font-weight: 700; }
+  .top-actions { display: flex; gap: 8px; }
+  .top-dot { width: 30px; height: 30px; border-radius: 50%; background: var(--secondary-container); display: grid; place-items: center; font-size: 13px; }
+  .meta-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; padding: 0 4px 10px; }
+
+  /* baseline style */
+  .base-card {
+    background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
+    padding: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px;
+  }
+  .base-icon {
+    width: 40px; height: 40px; border-radius: 12px; background: var(--primary-container);
+    color: var(--on-primary-container); display: grid; place-items: center;
+    font-weight: 700; font-size: 14px; flex: 0 0 auto;
+  }
+  .base-title { font-size: 15px; font-weight: 600; line-height: 1.25; }
+  .base-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .base-capa {
+    margin-left: auto; background: var(--capsule); border-radius: 999px;
+    padding: 4px 8px; display: flex; gap: 6px; color: var(--muted); font-size: 11px; flex: 0 0 auto;
+  }
+  .base-group-head {
+    display: flex; align-items: center; gap: 6px; padding: 10px 4px 6px;
+    color: var(--text); font-size: 13px; font-weight: 600;
+  }
+  .base-group-head .count { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 400; }
+
+  /* proposal style */
+  .group-stack { margin: 6px 0 12px; }
+  .deck {
+    height: 5px; border-radius: 14px 14px 0 0; background: var(--card);
+    border: 1px solid var(--card-border); border-bottom: none;
+  }
+  .deck.d1 { margin: 0 14px; background: var(--secondary-container); }
+  .deck.d2 { margin: 0 7px; background: var(--card); }
+  .stack-front {
+    background: var(--card); border: 1px solid var(--card-border); border-radius: 16px;
+    padding: 13px 12px; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 6px 18px var(--shadow);
+  }
+  .stack-emblem {
+    width: 36px; height: 36px; border-radius: 11px; background: var(--primary-container);
+    color: var(--on-primary-container); display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    flex: 0 0 auto;
+  }
+  .stack-name { font-size: 14px; font-weight: 700; }
+  .stack-sum { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .chev {
+    margin-left: auto; width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--muted); font-size: 14px;
+  }
+  .group-title-row { display: flex; align-items: center; gap: 6px; padding: 12px 2px 6px; font-size: 12px; font-weight: 700; }
+  .group-title-row .count { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .group-bundle { position: relative; padding-left: 10px; }
+  .group-bundle::before {
+    content: ""; position: absolute; left: 3px; top: 14px; bottom: 14px; width: 2px;
+    background: var(--rail); border-radius: 99px;
+  }
+  .item-card {
+    position: relative; background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 11px 12px 11px 13px; display: flex; gap: 12px;
+    align-items: center; margin-bottom: 5px;
+  }
+  .item-card::before {
+    content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px;
+    border-radius: 0 3px 3px 0; background: var(--primary);
+  }
+  .item-card.t2::before { background: #b16b00; }
+  .item-card.t3::before { background: #8a4c6f; }
+  .item-card.t4::before { background: #5d6b7a; }
+  .item-icon {
+    width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; flex: 0 0 auto;
+    background: var(--primary-container); color: var(--on-primary-container);
+    outline: 1px solid var(--card-border);
+  }
+  .item-card.t2 .item-icon { background: var(--tertiary-container); }
+  .item-card.t3 .item-icon { background: var(--secondary-container); }
+  .item-card.t4 .item-icon { background: var(--capsule); color: var(--muted); }
+  .item-main { min-width: 0; flex: 1; }
+  .item-title { font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-sub { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .type-tag { border: 1px solid var(--card-border); border-radius: 6px; padding: 1px 5px; font-size: 10px; color: var(--muted); }
+  .capa { margin-left: auto; display: flex; gap: 5px; background: var(--capsule); border-radius: 999px; padding: 4px 7px; font-size: 11px; color: var(--muted); flex: 0 0 auto; }
+  .section-label { font-size: 11px; color: var(--muted); margin: 12px 4px 6px; letter-spacing: .04em; }
+
+  .specs { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .spec { background: var(--surface); border: 1px solid var(--card-border); border-radius: 16px; padding: 16px; }
+  .spec h3 { font-size: 14px; margin: 0 0 8px; }
+  .spec ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.75; }
+  .spec code { font-family: var(--mono); font-size: 11px; color: var(--text); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 11px; margin-right: 6px; }
+  body[data-theme="dark"] .pill, body[data-theme="oled"] .pill { color: #1c1b1f; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 14px; line-height: 1.7; }
+</style>
+</head>
+<body data-theme="light">
+<div class="page">
+  <header>
+    <div>
+      <h1>Vaultix 密码页 · 条目与分组外观优化方案</h1>
+      <div class="sub">
+        设计主题：<b>「保险库索引卡」</b> —— 用固定类型色脊线、统一图标台、纸叠式分组与同组导轨建立自己的识别度；
+        不照搬 Monica 的阴影 elevation 与共享元素转场，全部落在现有 M3 色彩角色与低绘制开销约束内。
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-theme="light">浅色</button>
+      <button class="tab" data-theme="dark">深色</button>
+      <button class="tab" data-theme="oled">纯黑 OLED</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>当前基线（条目与折叠组头）</h2>
+      <div class="hint">已可用：图标/标题/副标题/能力胶囊；问题在条目缺类型身份，折叠后只剩一条无背景组头，整组没有实体。</div>
+      <div class="phone">
+        <div class="phone-top">
+          <div class="phone-title">密码</div>
+          <div class="top-actions"><div class="top-dot">⌕</div><div class="top-dot">⋮</div></div>
+        </div>
+        <div class="meta-row"><span>个人库 · 128 条</span><span>隐私遮罩 · 同步正常</span></div>
+        <div class="base-group-head"><span>▾ github.com</span><span class="count">3</span></div>
+        <div class="base-card">
+          <div class="base-icon">GH</div>
+          <div><div class="base-title">GitHub 工作</div><div class="base-sub">dev@example.com</div></div>
+          <div class="base-capa">☁ ✓</div>
+        </div>
+        <div class="base-group-head"><span>▸ example.com</span><span class="count">2</span></div>
+        <div class="base-group-head"><span>▸ 未分组</span><span class="count">1</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2><span class="pill">主推</span>方案 A · 类型色索引卡 + 堆叠组卡</h2>
+      <div class="hint">条目左侧 3dp 类型色脊线（颜色取现有 ItemTypeColors，不写死）；图标统一进圆角图标台；折叠组用两层错位卡沿 + 一张组卡表达整组，展开后组头保持无背景（#285），同组条目左侧一条细导轨收束成整体。</div>
+      <div class="phone">
+        <div class="phone-top">
+          <div class="phone-title">密码</div>
+          <div class="top-actions"><div class="top-dot">⌕</div><div class="top-dot">⋮</div></div>
+        </div>
+        <div class="meta-row"><span>个人库 · 128 条</span><span>智能分组</span></div>
+
+        <div class="section-label">折叠态 · 堆叠组卡</div>
+        <div class="group-stack">
+          <div class="deck d1"></div>
+          <div class="deck d2"></div>
+          <div class="stack-front">
+            <div class="stack-emblem">ex</div>
+            <div>
+              <div class="stack-name">example.com</div>
+              <div class="stack-sum">2 条 · 工作邮箱 · 备用登录</div>
+            </div>
+            <div class="chev">⌄</div>
+          </div>
+        </div>
+
+        <div class="section-label">展开态 · 组头 + 组导轨</div>
+        <div class="group-title-row"><span>▾ github.com</span><span class="count">3</span></div>
+        <div class="group-bundle">
+          <div class="item-card t1">
+            <div class="item-icon">GH</div>
+            <div class="item-main">
+              <div class="item-title">GitHub 工作</div>
+              <div class="item-sub">dev@example.com</div>
+            </div>
+            <div class="capa">☁ ✓　◷</div>
+          </div>
+          <div class="item-card t2">
+            <div class="item-icon">卡</div>
+            <div class="item-main">
+              <div class="item-title">公司报销卡</div>
+              <div class="item-sub"><span class="type-tag">银行卡</span> 招商 **** 8821</div>
+            </div>
+            <div class="capa">☁ ✓</div>
+          </div>
+          <div class="item-card t3">
+            <div class="item-icon">身</div>
+            <div class="item-main">
+              <div class="item-title">个人身份信息</div>
+              <div class="item-sub"><span class="type-tag">身份</span> 张三</div>
+            </div>
+            <div class="capa">☁ ✓</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>方案 B · 极简档案（备选）</h2>
+      <div class="hint">更克制：去掉组导轨与图标台外框，仅保留「类型色脊线 + 标题/副标题层级 + 轻量组卡」。适合觉得方案 A 层次偏多时回退。</div>
+      <div class="phone">
+        <div class="phone-top">
+          <div class="phone-title">密码</div>
+          <div class="top-actions"><div class="top-dot">⌕</div><div class="top-dot">⋮</div></div>
+        </div>
+        <div class="section-label">折叠态 · 轻堆叠</div>
+        <div class="group-stack">
+          <div class="deck d1" style="height:4px;margin:0 12px"></div>
+          <div class="stack-front" style="box-shadow:none;border-radius:14px">
+            <div class="stack-emblem" style="width:30px;height:30px;font-size:11px">ex</div>
+            <div>
+              <div class="stack-name" style="font-size:13px">example.com</div>
+              <div class="stack-sum">2 条</div>
+            </div>
+            <div class="chev">⌄</div>
+          </div>
+        </div>
+        <div class="section-label">展开态 · 纯平条目</div>
+        <div class="item-card t1" style="margin-bottom:5px">
+          <div class="item-icon">GH</div>
+          <div class="item-main">
+            <div class="item-title">GitHub 工作</div>
+            <div class="item-sub">dev@example.com</div>
+          </div>
+          <div class="capa">☁ ✓</div>
+        </div>
+        <div class="item-card t2">
+          <div class="item-icon">卡</div>
+          <div class="item-main">
+            <div class="item-title">公司报销卡</div>
+            <div class="item-sub">银行卡 · 招商 **** 8821</div>
+          </div>
+          <div class="capa">☁ ✓</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="specs">
+    <div class="spec">
+      <h3>① 条目卡：索引卡规格</h3>
+      <ul>
+        <li>卡片仍是 <code>surfaceContainerLow</code> + 1dp <code>outlineVariant</code> 细边、16dp 圆角，不引入阴影/渐变。</li>
+        <li>左侧 3dp×24dp 类型色脊线：颜色取 <code>ItemTypeColors</code>（登录/卡/身份/笔记/SSH），每行只多 1 次 draw。</li>
+        <li>图标统一放入 38–40dp 圆角图标台（<code>primaryContainer</code> / <code>tertiaryContainer</code> / <code>secondaryContainer</code> 按类型），品牌 favicon 仍优先，无图回退首字母。</li>
+        <li>标题保持 16sp SemiBold / 21sp 行高 / 单行；副标题保持一行：用户名优先，非登录类型用现有 <code>TypeBadge(NEUTRAL)</code>。</li>
+        <li>行尾能力胶囊保持整组一个 <code>surfaceContainerHigh</code> 底（云/TOTP/passkey/收藏），无点缀不画。</li>
+      </ul>
+    </div>
+    <div class="spec">
+      <h3>② 分组：纸质索引叠</h3>
+      <ul>
+        <li>折叠组：两层错位卡沿（水平缩进 12dp / 6dp，高 4dp）+ 一张 <code>EntryCard</code> 正卡；正卡显示组徽标、组名、<code>N 条 · 前两条标题</code>、展开箭头。</li>
+        <li>展开组：沿用 #285 无背景 <code>GroupHeader</code>；组内条目左侧增加 2dp 细导轨（仅首/中/末段绘制，带圆角端头），不改分组头样式。</li>
+        <li>分组方式新增「智能分组」（站点/应用优先 → 标题）与「网站归并方式（按主域名 / 仅相同域名）」，都复用同一组卡表现。</li>
+        <li>折叠/展开只复用既有 State，不新增每行动画；组卡点击整卡命中，触控高度 ≥ 56dp。</li>
+      </ul>
+    </div>
+    <div class="spec">
+      <h3>③ 主题与性能边界</h3>
+      <ul>
+        <li>浅色/深色：跟随动态取色；纯黑 OLED 下卡片只比背景亮一档并用细边定界，不浮灰块。</li>
+        <li>液态玻璃只作用于底栏/浮层，条目不叠实时模糊；不复制 Monica 的 3–6dp elevation 与 SharedTransition。</li>
+        <li>每行绘制预算：卡片 1 次背景/描边 + 脊线/图标台静态绘制；禁止逐行渐变、模糊、无限动画。</li>
+        <li>可访问性：组卡读屏念出「组名、N 条、已收起/已展开」，颜色类提示都配文字/形状，不单靠颜色。</li>
+      </ul>
+    </div>
+    <div class="spec">
+      <h3>④ 实施顺序</h3>
+      <ul>
+        <li><b>已完成（逻辑与组卡）</b>：智能分组、网站严格/宽松、折叠堆叠组卡、显示选项弹层入口与单测。</li>
+        <li><b>阶段 1（待确认）</b>：条目卡类型脊线 + 统一图标台 + 类型着色（改 <code>ItemRow</code> / <code>SiteIcon</code> 调用处，更新 ItemsRowStyleTest 白名单）。</li>
+        <li><b>阶段 2</b>：展开组细导轨、组卡站点徽标/类型图标与空态细节。</li>
+        <li><b>阶段 3</b>：真机量帧与对比度复核，按反馈在方案 A/B 间收口。</li>
+      </ul>
+    </div>
+  </section>
+  <div class="note">说明：本页是视觉方案预览，不改变应用数据；实际实现仍遵守项目 8.4/8.8 与 <code>ItemsRowStyleTest</code> 的零每行动画/零渐变约束。</div>
+</div>
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(tab => tab.addEventListener('click', () => {
+    tabs.forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.body.dataset.theme = tab.dataset.theme;
+  }));
+</script>
+</body>
+</html>

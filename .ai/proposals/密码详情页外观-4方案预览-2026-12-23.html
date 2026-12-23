@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vaultix 密码详情页 · 4 套视觉方案预览</title>
+<style>
+  :root {
+    --bg: #f3f0f7;
+    --surface: #ffffff;
+    --phone-bg: #f8f6fa;
+    --text: #1c1b1f;
+    --muted: #625d68;
+    --faint: #8f8a95;
+    --line: #ded7e6;
+    --card: #ffffff;
+    --card-line: #d9d2e2;
+    --primary: #65558f;
+    --primary-soft: #e9defc;
+    --on-primary-soft: #28194f;
+    --secondary-soft: #e6def4;
+    --tertiary-soft: #f7d9e8;
+    --chip: #ece7f3;
+    --avatar: #3f6fd8;
+    --avatar-text: #ffffff;
+    --shadow: rgba(35, 26, 49, .10);
+    --sans: "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  body[data-theme="dark"] {
+    --bg: #141218;
+    --surface: #1d1b20;
+    --phone-bg: #0f0d13;
+    --text: #ede7f1;
+    --muted: #b8b1bf;
+    --faint: #8f8997;
+    --line: #34303b;
+    --card: #151318;
+    --card-line: #3f3947;
+    --primary: #cfbcff;
+    --primary-soft: #3d2f61;
+    --on-primary-soft: #eee4ff;
+    --secondary-soft: #2f2a3b;
+    --tertiary-soft: #3b2a35;
+    --chip: #27232f;
+    --avatar: #8fa7ff;
+    --avatar-text: #0c1640;
+    --shadow: rgba(0, 0, 0, .35);
+  }
+  body[data-theme="oled"] {
+    --bg: #000000;
+    --surface: #09090b;
+    --phone-bg: #000000;
+    --text: #f4f2f7;
+    --muted: #a19ca8;
+    --faint: #77727e;
+    --line: #1d1c21;
+    --card: #0b0b0e;
+    --card-line: #28272d;
+    --primary: #cfbcff;
+    --primary-soft: #2e234b;
+    --on-primary-soft: #f0e7ff;
+    --secondary-soft: #1c1a22;
+    --tertiary-soft: #261b22;
+    --chip: #17161b;
+    --avatar: #a4b8ff;
+    --avatar-text: #08102e;
+    --shadow: rgba(0, 0, 0, .7);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 18px 70px; background: var(--bg); color: var(--text);
+    font-family: var(--sans); transition: background .2s ease, color .2s ease;
+  }
+  .page { max-width: 1380px; margin: 0 auto; }
+  header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  h1 { margin: 0 0 7px; font-size: 25px; letter-spacing: .01em; }
+  .sub { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; max-width: 800px; }
+  .themes { display: flex; gap: 8px; }
+  .theme-btn {
+    border: 1px solid var(--card-line); background: var(--surface); color: var(--text);
+    border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer;
+  }
+  .theme-btn.active { background: var(--primary); color: var(--phone-bg); border-color: var(--primary); font-weight: 600; }
+  body[data-theme="oled"] .theme-btn.active { color: #16121f; }
+
+  .principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .principle { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: 12px; color: var(--muted); line-height: 1.65; }
+  .principle b { color: var(--text); display: block; margin-bottom: 2px; font-size: 12px; }
+
+  .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 20px; align-items: start; }
+  .option { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; box-shadow: 0 12px 34px var(--shadow); }
+  .option.recommended { border-color: var(--primary); }
+  .option-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .option-head h2 { margin: 0; font-size: 16px; }
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; background: var(--primary-soft); color: var(--on-primary-soft); white-space: nowrap; }
+  .badge.ghost { background: var(--chip); color: var(--muted); }
+  .tagline { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 4px 0 14px; min-height: 38px; }
+
+  /* phone */
+  .phone {
+    background: var(--phone-bg); border: 1px solid var(--card-line); border-radius: 26px;
+    padding: 14px 12px 18px; overflow: hidden;
+  }
+  .statusbar { display: flex; justify-content: space-between; font-size: 10px; color: var(--text); padding: 2px 4px 10px; }
+  .topbar { display: flex; align-items: center; gap: 8px; padding: 4px 2px 14px; }
+  .topbar .title { font-size: 20px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-ghost { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--text); font-size: 14px; }
+  .body { display: flex; flex-direction: column; gap: 12px; }
+
+  /* shared pieces */
+  .avatar {
+    width: 54px; height: 54px; border-radius: 50%; background: var(--avatar); color: var(--avatar-text);
+    display: grid; place-items: center; font-weight: 700; font-size: 24px; flex: 0 0 auto;
+  }
+  .avatar.halo { box-shadow: 0 0 0 4px var(--chip); }
+  .avatar.sm { width: 44px; height: 44px; font-size: 19px; }
+  .avatar.xl { width: 64px; height: 64px; font-size: 28px; box-shadow: 0 0 0 4px var(--chip), 0 8px 20px var(--shadow); }
+
+  .username-lg { font-size: 20px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  .username-xl { font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .summary { color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: var(--chip); color: var(--muted); font-size: 11px; line-height: 1.3; }
+  .pill.primary { background: var(--primary-soft); color: var(--on-primary-soft); }
+  .capsule { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); font-size: 11px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); display: inline-block; }
+  .dot.green { background: #3c9a62; }
+
+  .sec { display: flex; flex-direction: column; gap: 7px; }
+  .sec-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 2px 0; }
+  .sec-title .ic { color: var(--primary); font-size: 13px; }
+  .sec-title .line { flex: 1; height: 1px; background: var(--card-line); opacity: .55; margin-left: 4px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--card-line); border-radius: 17px; overflow: hidden;
+  }
+  .card.pad { padding: 12px 14px; }
+  .field {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  }
+  .field + .field { border-top: 1px solid var(--card-line); }
+  .field .fmain { flex: 1; min-width: 0; }
+  .field .flabel { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .field .fvalue { font-size: 15px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .field .fvalue.mono { font-family: var(--mono); letter-spacing: 1px; }
+  .field .actions { display: flex; align-items: center; gap: 4px; color: var(--muted); flex: 0 0 auto; }
+  .act { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; }
+  .act.tonal { background: var(--chip); color: var(--primary); }
+  .url-row { display: flex; align-items: center; gap: 9px; padding: 9px 14px; }
+  .url-row + .url-row { border-top: 1px solid var(--card-line); }
+  .url-row .url { flex: 1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .url-row .globe { color: var(--muted); font-size: 12px; }
+  .url-row .copy { color: var(--primary); font-size: 12px; }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 10px; }
+  .tag { padding: 3px 9px; border-radius: 8px; background: var(--secondary-soft); color: var(--text); font-size: 11px; }
+  .tag.round { border-radius: 999px; }
+
+  .hint-row { display: flex; align-items: center; gap: 11px; padding: 11px 13px; }
+  .plate {
+    width: 38px; height: 38px; border-radius: 12px; background: var(--chip); color: var(--primary);
+    display: grid; place-items: center; font-size: 16px; flex: 0 0 auto;
+  }
+  .hint-row .ht { font-size: 13px; font-weight: 600; }
+  .hint-row .hs { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+  .hint-row .hact { margin-left: auto; }
+  .code-chip { display: inline-block; margin-top: 6px; padding: 4px 9px; border-radius: 8px; background: var(--secondary-soft); font-family: var(--mono); font-weight: 700; font-size: 17px; letter-spacing: 2px; }
+
+  .attach { display: flex; align-items: center; gap: 8px; padding: 10px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .attach .count { margin-left: auto; font-weight: 400; }
+  .footer-time { text-align: center; font-size: 10px; color: var(--faint); padding-top: 6px; }
+
+  /* Scheme B hero */
+  .hero {
+    position: relative; border-radius: 22px; padding: 16px 15px;
+    border: 1px solid var(--card-line);
+    background: linear-gradient(145deg, var(--primary-soft) 0%, var(--card) 62%);
+    overflow: hidden;
+  }
+  .hero::after {
+    content: ""; position: absolute; right: -32px; top: -36px; width: 130px; height: 130px;
+    border-radius: 50%; background: var(--primary-soft); opacity: .45; pointer-events: none;
+  }
+  .hero-top { display: flex; align-items: center; gap: 13px; position: relative; z-index: 1; }
+  .hero-actions { display: flex; gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
+  .quick-btn {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 38px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-line);
+    font-size: 12px; font-weight: 600; color: var(--text);
+  }
+  .quick-btn.primary { background: var(--primary); border-color: var(--primary); color: var(--phone-bg); }
+  body[data-theme="oled"] .quick-btn.primary { color: #16121f; }
+  .hero .summary { margin-top: 3px; }
+
+  /* Scheme C compact inline */
+  .section-pill-title { display: flex; align-items: center; gap: 7px; padding: 2px 2px 0; }
+  .section-pill-title .pt { padding: 3px 9px; border-radius: 999px; background: var(--chip); color: var(--muted); font-size: 11px; font-weight: 600; }
+  .inline-row { display: flex; align-items: center; gap: 10px; padding: 11px 13px; }
+  .inline-row + .inline-row { border-top: 1px solid var(--card-line); }
+  .inline-row .lbl { width: 58px; color: var(--muted); font-size: 11px; flex: 0 0 auto; }
+  .inline-row .val { flex: 1; font-size: 14px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inline-row .val.mono { font-family: var(--mono); letter-spacing: 1px; }
+  .mini-avatar { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 14px; background: var(--primary-soft); color: var(--on-primary-soft); flex: 0 0 auto; }
+
+  /* Scheme D minimal */
+  .minimal-header { display: flex; align-items: center; gap: 14px; padding: 4px 2px 6px; }
+  .minimal-name { font-size: 24px; font-weight: 300; letter-spacing: -.01em; line-height: 1.15; overflow-wrap: anywhere; }
+  .minimal-name b { font-weight: 700; }
+  .min-list { display: flex; flex-direction: column; }
+  .min-row { display: flex; align-items: center; gap: 10px; padding: 13px 2px; border-bottom: 1px solid var(--line); }
+  .min-row:last-child { border-bottom: none; }
+  .min-row .ml { width: 60px; color: var(--muted); font-size: 11px; flex: 0 0 auto; }
+  .min-row .mv { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .min-row .mv.mono { font-family: var(--mono); letter-spacing: 1px; }
+  .min-actions { display: flex; gap: 4px; color: var(--primary); }
+  .minuris { display: flex; flex-direction: column; }
+  .min-url { display: flex; align-items: center; gap: 8px; padding: 11px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .min-url:last-child { border-bottom: none; }
+  .min-url .u { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .min-sec-label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); padding: 8px 2px 2px; }
+  .min-hint { display: flex; align-items: center; gap: 10px; padding: 11px 2px; }
+  .min-hint .mi { color: var(--primary); font-size: 15px; }
+  .min-hint .mt { flex: 1; font-size: 13px; }
+  .min-hint .ms { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .minimal .card { background: transparent; border: none; border-radius: 0; }
+
+  .notes { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .note-box { background: var(--phone-bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; }
+  .note-box h4 { margin: 0 0 4px; font-size: 11px; color: var(--text); }
+  .note-box p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.65; }
+  .note-box ul { margin: 0; padding-left: 15px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+  .matrix { margin-top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .matrix h2 { margin: 0 0 8px; font-size: 15px; }
+  .matrix table { width: 100%; border-collapse: collapse; font-size: 12px; color: var(--muted); }
+  .matrix th, .matrix td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.55; }
+  .matrix th { color: var(--text); font-weight: 600; }
+  .matrix tr:last-child td { border-bottom: none; }
+  .footer-note { margin-top: 14px; font-size: 12px; color: var(--faint); line-height: 1.7; }
+
+  @media (max-width: 520px) {
+    .notes { grid-template-columns: 1fr; }
+    .matrix { overflow-x: auto; }
+  }
+</style>
+</head>
+<body data-theme="dark">
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>密码条目详情页 · 视觉方案对比</h1>
+      <p class="sub">示例条目为 Google 登录（多网址 + 标签 + 2FA + 通行密钥）。四套方案都保留现有功能与字段，只调整信息层级、材质和布局；全部静态绘制、无逐行动画，适配浅色 / 深色 / 纯黑 OLED。</p>
+    </div>
+    <div class="themes">
+      <button class="theme-btn" data-theme="light">浅色</button>
+      <button class="theme-btn" data-theme="dark">深色</button>
+      <button class="theme-btn" data-theme="oled">纯黑 OLED</button>
+    </div>
+  </header>
+
+  <div class="principles">
+    <div class="principle"><b>① 先看人，再看字段</b>用户名 / 身份标识是页面的第一视觉落点，标题与摘要不再抢焦点。</div>
+    <div class="principle"><b>② 卡片是容器，不是主角</b>靠留白、字重、图标台与细分隔建立层级，不堆更多背景色。</div>
+    <div class="principle"><b>③ 能量预算不变</b>无逐行动画、无逐行模糊、无新增定时任务；渐变只允许出现在单个 hero 容器上。</div>
+    <div class="principle"><b>④ 光感有节制</b>需要强调的地方只给一个：头像光环 / 主操作 / 状态点，避免整页发亮。</div>
+  </div>
+
+  <div class="gallery">
+    <!-- ===================== 方案 A ===================== -->
+    <section class="option recommended">
+      <div class="option-head">
+        <h2>方案 A · 暗纹索引卡</h2>
+        <span class="badge">当前已落地</span>
+      </div>
+      <p class="tagline">最稳的一版：头像光环 + 大字用户名 + 分区卡片 + tonal 图标台。和现有列表/设置页的卡片语言无缝衔接。</p>
+
+      <div class="phone">
+        <div class="statusbar"><span>22:49</span><span>5G · 50%</span></div>
+        <div class="topbar"><div class="title">Google</div><div class="icon-ghost">✎</div><div class="icon-ghost">🗑</div></div>
+        <div class="body">
+          <div style="display:flex;align-items:center;gap:13px;">
+            <div class="avatar halo">G</div>
+            <div style="flex:1;min-width:0;">
+              <div class="username-lg">valkjin9@gmail.com</div>
+              <div class="summary" style="margin-top:4px;">3 个网址 · 2FA · 1 个通行密钥</div>
+              <div class="meta-row">
+                <span class="pill">登录</span>
+                <span class="capsule">⏱ 2FA　🔑</span>
+                <span style="color:#3c9a62;font-size:12px;">☁✓</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">▰</span>标签<span class="line"></span></div>
+            <div class="card"><div class="tag-row"><span class="tag">通行密钥</span></div></div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">👤</span>登录信息<span class="line"></span></div>
+            <div class="card">
+              <div class="field">
+                <div class="fmain"><div class="flabel">用户名</div><div class="fvalue">valkjin9@gmail.com</div></div>
+                <div class="actions"><span class="act">⧉</span></div>
+              </div>
+              <div class="field">
+                <div class="fmain"><div class="flabel">密码</div><div class="fvalue">••••••••••</div></div>
+                <div class="actions"><span class="act">👁</span><span class="act">⧉</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">🌐</span>网址<span class="line"></span></div>
+            <div class="card">
+              <div class="url-row"><span class="url">https://accounts.google.com/</span><span class="globe">🌐</span><span class="copy">⧉</span></div>
+              <div class="url-row"><span class="url">https://www.google.com/</span><span class="globe">🌐</span><span class="copy">⧉</span></div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">⏱</span>2FA<span class="line"></span></div>
+            <div class="card">
+              <div class="hint-row">
+                <div class="plate">⏱</div>
+                <div style="flex:1;"><div class="ht">动态验证码</div><div class="hs">点右侧眼睛显示验证码</div></div>
+                <span class="act tonal hact">👁</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">🔑</span>通行密钥<span class="line"></span></div>
+            <div class="card">
+              <div class="hint-row"><div class="plate">🔑</div><div class="ht">1 个通行密钥</div></div>
+            </div>
+          </div>
+
+          <div class="attach"><span>📎</span>附件<span class="count">⌄</span></div>
+          <div class="footer-time">创建于 2026-10-28 18:15 · 修改于 2026-11-04 18:10</div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note-box"><h4>亮点</h4><p>改动最小、与现有详情页连续；信息密度适中；视觉焦点从字段标题转到用户名和头像。</p></div>
+        <div class="note-box"><h4>取舍</h4><p>视觉冲击仍偏克制；标签、2FA、通行密钥各占一个独立分区，长条目页仍会偏长。</p></div>
+      </div>
+    </section>
+
+    <!-- ===================== 方案 B ===================== -->
+    <section class="option">
+      <div class="option-head">
+        <h2>方案 B · 月台票券 HERO</h2>
+        <span class="badge ghost">最强调高级感</span>
+      </div>
+      <p class="tagline">头部变成一张浅色渐变的“身份票券”，直接把最常用的两个动作（复制账号 / 密码）放到手边；后续分区沿用卡片。</p>
+
+      <div class="phone">
+        <div class="statusbar"><span>22:49</span><span>5G · 50%</span></div>
+        <div class="topbar"><div class="title">Google</div><div class="icon-ghost">✎</div><div class="icon-ghost">🗑</div></div>
+        <div class="body">
+          <div class="hero">
+            <div class="hero-top">
+              <div class="avatar xl" style="background:#fff;color:#4c6fe0;">G</div>
+              <div style="flex:1;min-width:0;">
+                <div class="username-xl">valkjin9@gmail.com</div>
+                <div class="summary" style="margin-top:4px;">3 个网址 · 2FA · 1 个通行密钥</div>
+                <div class="meta-row">
+                  <span class="pill primary">登录</span>
+                  <span class="capsule">⏱ 2FA</span>
+                  <span class="capsule">🔑 通行密钥</span>
+                </div>
+              </div>
+            </div>
+            <div class="hero-actions">
+              <span class="quick-btn">⧉ 复制账号</span>
+              <span class="quick-btn primary">⧉ 复制密码</span>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">▰</span>标签<span class="line"></span></div>
+            <div class="card"><div class="tag-row"><span class="tag round">通行密钥</span><span class="tag round">Google</span></div></div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">👤</span>登录信息<span class="line"></span></div>
+            <div class="card">
+              <div class="field">
+                <div class="fmain"><div class="flabel">用户名</div><div class="fvalue">valkjin9@gmail.com</div></div>
+                <div class="actions"><span class="act tonal">⧉</span></div>
+              </div>
+              <div class="field">
+                <div class="fmain"><div class="flabel">密码</div><div class="fvalue">••••••••••</div></div>
+                <div class="actions"><span class="act tonal">👁</span><span class="act tonal">⧉</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">🌐</span>网址<span class="line"></span></div>
+            <div class="card">
+              <div class="url-row"><span class="url">https://accounts.google.com/</span><span class="globe">🌐</span><span class="copy">⧉</span></div>
+              <div class="url-row"><span class="url">https://www.google.com/</span><span class="globe">🌐</span><span class="copy">⧉</span></div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">⏱</span>2FA<span class="line"></span></div>
+            <div class="card">
+              <div class="hint-row">
+                <div class="plate">⏱</div>
+                <div style="flex:1;"><div class="ht">动态验证码</div><div class="hs">点右侧眼睛显示当前验证码</div></div>
+                <span class="act tonal hact">👁</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-title"><span class="ic">🔑</span>通行密钥<span class="line"></span></div>
+            <div class="card"><div class="hint-row"><div class="plate">🔑</div><div class="ht">1 个通行密钥</div></div></div>
+          </div>
+
+          <div class="attach"><span>📎</span>附件<span class="count">⌄</span></div>
+          <div class="footer-time">创建于 2026-10-28 18:15 · 修改于 2026-11-04 18:10</div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note-box"><h4>亮点</h4><p>打开即看到最重要的内容和两个高频动作；渐变的 hero 最能拉开与普通列表页的档次差。</p></div>
+        <div class="note-box"><h4>取舍</h4><p>新增 hero 渐变与快捷按钮（复用现有 copy 回调，风险低）；需要确认纯黑模式下渐变不发灰。</p></div>
+      </div>
+    </section>
+
+    <!-- ===================== 方案 C ===================== -->
+    <section class="option">
+      <div class="option-head">
+        <h2>方案 C · 紧凑分段卡</h2>
+        <span class="badge ghost">信息密度最高</span>
+      </div>
+      <p class="tagline">把“标签→值”改成同一行的左标签右值布局，分区标题收成小胶囊。一屏能多看到 2~3 个分区，适合字段多的条目。</p>
+
+      <div class="phone">
+        <div class="statusbar"><span>22:49</span><span>5G · 50%</span></div>
+        <div class="topbar"><div class="title">Google</div><div class="icon-ghost">✎</div><div class="icon-ghost">🗑</div></div>
+        <div class="body">
+          <div style="display:flex;align-items:center;gap:12px;padding:2px 2px 4px;">
+            <div class="avatar sm" style="border-radius:14px;">G</div>
+            <div style="flex:1;min-width:0;">
+              <div class="username-lg" style="font-size:18px;">valkjin9@gmail.com</div>
+              <div class="summary" style="margin-top:3px;">3 个网址 · 2FA · 1 个通行密钥</div>
+            </div>
+            <span class="pill primary">登录</span>
+          </div>
+
+          <div class="card">
+            <div class="inline-row">
+              <span class="lbl">用户名</span><span class="val">valkjin9@gmail.com</span>
+              <span class="act tonal">⧉</span>
+            </div>
+            <div class="inline-row">
+              <span class="lbl">密码</span><span class="val mono">••••••••••</span>
+              <span class="act tonal">👁</span><span class="act tonal">⧉</span>
+            </div>
+            <div class="inline-row">
+              <span class="lbl">标签</span>
+              <div style="flex:1;display:flex;gap:5px;flex-wrap:wrap;"><span class="tag">通行密钥</span></div>
+            </div>
+          </div>
+
+          <div class="section-pill-title"><span class="pt">🌐 网址</span></div>
+          <div class="card">
+            <div class="url-row"><span class="url">https://accounts.google.com/</span><span class="globe">🌐</span><span class="copy">⧉</span></div>
+            <div class="url-row"><span class="url">https://www.google.com/</span><span class="globe">🌐</span><span class="copy">⧉</span></div>
+          </div>
+
+          <div class="section-pill-title"><span class="pt">⏱ 2FA · 🔑 通行密钥</span></div>
+          <div class="card">
+            <div class="inline-row">
+              <div class="mini-avatar">⏱</div>
+              <div style="flex:1;"><div class="ht" style="font-size:13px;font-weight:600;">动态验证码</div><div class="hs">点眼睛显示验证码</div></div>
+              <span class="act tonal">👁</span>
+            </div>
+            <div class="inline-row">
+              <div class="mini-avatar">🔑</div>
+              <div style="flex:1;"><div class="ht" style="font-size:13px;font-weight:600;">1 个通行密钥</div></div>
+              <span style="color:var(--muted);">›</span>
+            </div>
+          </div>
+
+          <div class="attach"><span>📎</span>附件<span class="count">⌄</span></div>
+          <div class="footer-time">创建于 2026-10-28 18:15 · 修改于 2026-11-04 18:10</div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note-box"><h4>亮点</h4><p>竖向空间最省，字段扫读路径短；把标签并进主卡，避免标签单独占一张大卡。</p></div>
+        <div class="note-box"><h4>取舍</h4><p>左标签右值会压缩长用户名/密码的可视宽度；分区胶囊标题比文字标题更“功能化”，高级感略弱于 A/B。</p></div>
+      </div>
+    </section>
+
+    <!-- ===================== 方案 D ===================== -->
+    <section class="option">
+      <div class="option-head">
+        <h2>方案 D · 极简清单</h2>
+        <span class="badge ghost">最克制 / 类 1Password</span>
+      </div>
+      <p class="tagline">去掉卡片外框，改用细线分隔、宽留白和低饱和小标签；像一份精致的纸质档案，在纯黑 OLED 下最干净。</p>
+
+      <div class="phone minimal">
+        <div class="statusbar"><span>22:49</span><span>5G · 50%</span></div>
+        <div class="topbar"><div class="title" style="font-weight:600;font-size:18px;">Google</div><div class="icon-ghost">✎</div><div class="icon-ghost">🗑</div></div>
+        <div class="body">
+          <div class="minimal-header">
+            <div class="avatar sm" style="width:48px;height:48px;">G</div>
+            <div style="flex:1;min-width:0;">
+              <div class="minimal-name"><b>valkjin9</b>@gmail.com</div>
+              <div class="summary" style="margin-top:4px;">3 个网址 · 2FA · 1 个通行密钥</div>
+            </div>
+          </div>
+
+          <div class="min-list">
+            <div class="min-row">
+              <span class="ml">用户名</span><span class="mv">valkjin9@gmail.com</span>
+              <span class="min-actions">⧉</span>
+            </div>
+            <div class="min-row">
+              <span class="ml">密码</span><span class="mv mono">••••••••••</span>
+              <span class="min-actions">👁　⧉</span>
+            </div>
+            <div class="min-row">
+              <span class="ml">标签</span>
+              <span class="mv" style="display:flex;gap:5px;flex-wrap:wrap;"><span class="tag">通行密钥</span></span>
+            </div>
+          </div>
+
+          <div class="min-sec-label">网址</div>
+          <div class="minuris">
+            <div class="min-url"><span class="u">https://accounts.google.com/</span><span>🌐</span><span>⧉</span></div>
+            <div class="min-url"><span class="u">https://www.google.com/</span><span>🌐</span><span>⧉</span></div>
+          </div>
+
+          <div class="min-sec-label">安全</div>
+          <div class="min-list">
+            <div class="min-hint">
+              <span class="mi">⏱</span>
+              <div style="flex:1;"><div class="mt">动态验证码</div><div class="ms">点眼睛显示当前验证码</div></div>
+              <span class="min-actions">👁</span>
+            </div>
+            <div class="min-hint">
+              <span class="mi">🔑</span>
+              <div style="flex:1;"><div class="mt">1 个通行密钥</div></div>
+            </div>
+          </div>
+
+          <div class="attach" style="border-top:1px solid var(--line);padding-top:12px;"><span>📎</span>附件<span class="count">⌄</span></div>
+          <div class="footer-time">创建于 2026-10-28 18:15 · 修改于 2026-11-04 18:10</div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note-box"><h4>亮点</h4><p>页面最轻，OLED 纯黑下几乎无“卡片块”；对齐 1Password/Proton Pass 的清单式质感。</p></div>
+        <div class="note-box"><h4>取舍</h4><p>与列表页、设置页、卡包页的“填充卡片”语言不一致；分区边界主要靠留白，长页面更容易糊成一片。</p></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="matrix">
+    <h2>怎么选</h2>
+    <table>
+      <thead><tr><th>方案</th><th>高级感来源</th><th>改动量</th><th>最适合</th><th>风险</th></tr></thead>
+      <tbody>
+        <tr><td><b>A 暗纹索引卡</b></td><td>头像光环、字阶层级、统一图标台</td><td>已完成</td><td>稳妥升级、与现有全 App 语言一致</td><td>低</td></tr>
+        <tr><td><b>B 月台票券</b></td><td>渐变 hero、身份票券、快捷复制按钮</td><td>中</td><td>最想一眼“贵”、常用登录条目高频操作</td><td>低~中（需验证纯黑渐变）</td></tr>
+        <tr><td><b>C 紧凑分段卡</b></td><td>左标签右值、分区胶囊、垂直空间最省</td><td>中</td><td>字段多的条目（多网址/多自定义字段）</td><td>中（长账号可读宽度变窄）</td></tr>
+        <tr><td><b>D 极简清单</b></td><td>去卡片、留白 + 细线、轻字重用户名</td><td>中~高</td><td>喜欢 1Password / 原生极简风格</td><td>中（与现有卡片体系分叉）</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <p class="footer-note">注：以上均为静态方案预览，不涉及数据模型与复制/显隐/保存逻辑；确认方向后再进入 Compose 实现与真机帧率检查。</p>
+</div>
+<script>
+  const buttons = document.querySelectorAll('.theme-btn');
+  function setTheme(theme) {
+    document.body.dataset.theme = theme;
+    buttons.forEach(b => b.classList.toggle('active', b.dataset.theme === theme));
+  }
+  buttons.forEach(b => b.addEventListener('click', () => setTheme(b.dataset.theme)));
+  setTheme('dark');
+</script>
+</body>
+</html>

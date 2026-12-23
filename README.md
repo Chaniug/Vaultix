@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/release/Chaniug/Vaultix?include_prereleases&label=release)](https://github.com/Chaniug/Vaultix/releases)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 
 [**官网**](https://vaultix.valk.ccwu.cc) · [**下载 APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**预览版**](https://github.com/Chaniug/Vaultix/releases/tag/preview)
@@ -55,6 +55,7 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 - 条目类型：登录 / 安全笔记 / 支付卡 / 身份（身份按 Bitwarden `CipherIdentityData` **全 18 字段**建模）/ SSH 密钥
 - 分组文件夹、收藏、回收站、批量多选删除
 - 自定义字段（文本 / 隐藏 / 布尔）、附加选项（主密码二次验证）
+- **条目标签**：KDBX 原生 `<Entry><Tags>`，与 KeePassXC 互通（`,` / `;` 分隔自动归一）；详情展示、表单自动补全、标签面板筛选，搜索支持 `tag:` / `is:` / `has:` / `type:` 结构化谓词
 - **附件**：Bitwarden 与 KDBX 双库均可新增 / 下载 / 删除；条目页**默认折叠**展示，按需展开；单附件上限 **100 MB**（对齐 Bitwarden 移动端硬限），选择文件前先查大小、超限不读字节
 - 站点图标**四级优先级**：KDBX 自定义图标 → **离线品牌矢量包**（229 个，本地命中零联网）→ 服务器图标（仅 https origin 的 Bitwarden/Vaultwarden 库）→ 按标题哈希上色的首字母头像
 - 密码生成器、SSH 密钥对生成
@@ -122,7 +123,7 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 
 | 层 | 选型 |
 |---|---|
-| 语言 | Kotlin 2.4.21（以 `gradle/libs.versions.toml` 为准） |
+| 语言 | Kotlin 2.5.0（以 `gradle/libs.versions.toml` 为准） |
 | UI | Jetpack Compose + Material 3 |
 | 异步 | Coroutines / Flow |
 | 本地存储 | Room（条目缓存）+ DataStore（偏好）+ Android Keystore（密钥） |

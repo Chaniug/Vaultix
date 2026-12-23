@@ -86,22 +86,22 @@
 | M4 / M5 | 发布准备 / 1.0 | ⬜ TODO |
 
 ## 4. 技术栈与硬约束
-Gradle 9.8.2 / AGP 9.5.0 / Kotlin 2.4.21 / KSP 2.3.13 / Hilt 2.60.1 / compileSdk 37 / JDK 17
+Gradle 9.8.2 / AGP 9.5.0 / Kotlin 2.5.0 / KSP 2.3.16 / Hilt 2.60.1 / compileSdk 37 / JDK 17
 
 > ⚠️ **2026-11-11 按 `libs.versions.toml` + wrapper 订正**：旧口径
 > `9.5.1 / 9.3.2 / 2.4.10 / 2.3.11` 曾长期留在本节，是整体排查报告 §1.4 版本漂移的**第 5 处**
 > （在 AI 必读文档里，危害比版本目录注释更大）。
 > **版本类事实只信版本目录与 wrapper，不信记忆正文**；正文只记约束与 why。
 
-- **Hilt 与 Kotlin 强绑定**：Kotlin 2.4.x → Hilt **2.60.1**；AGP 9 要求 Hilt ≥ 2.59
+- **Hilt 与 Kotlin 元数据**：Kotlin 2.5.x + Hilt **2.60.1** 需将 kotlin-metadata-jvm 强制到 2.5.0（已在根 `build.gradle.kts` 配好）；AGP 9 要求 Hilt ≥ 2.59
 - AGP 9 **禁止** apply `kotlin-android`（内置 Kotlin 冲突）
 - version catalog 别名避免 `kotlin-` 前缀（撞内置 `kotlin {}` DSL）；KGP 用别名 `kgp`
 - 类型安全项目访问器需 `enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")`
 - 本机 SDK 在 `C:\AndroidSDK`，**无 android-36** ⇒ compileSdk **必须 ≥ 37**
 - **daemon 堆各 4g**（`org.gradle.jvmargs` 与 `kotlin.daemon.jvmargs`），**禁止回退 2g**
   （含多 Compose 模块 + Bitwarden 全载荷映射，分析大型 composable 时易 OOM）
-- **detekt `2.0.0-alpha.6`**（1.23.x 不可用）。⚠️ 官方兼容表写 Kotlin 2.4.10 / AGP 9.3.1 /
-  Gradle 9.6.1，**已过期**：本项目 2.4.21 / 9.5.0 / 9.8.2 下 CI `detekt` 绿。
+- **detekt `2.0.0-alpha.8`**（1.23.x 不可用；kotlin-analysisApi 为 2.5.0，与 Kotlin 2.5.0 对齐；已关闭 `StringShouldBeRawString`）
+  本地全模块 `detekt` 已验证通过。
   升 Gradle 9.9.1 前先单独试 `detekt --configuration-cache`，别整条 CI 一起推
   - 阈值 = `Docs/16` 硬上限：`LongMethod ≤ 150` / `LargeClass ≤ 1200` / 参数 ≤ 8 / 单文件 ≤ 60 函数
   - **行长上限 120**，按 Kotlin `String.length`（UTF-16）算 —— CJK 按**字符**，别用字节数
@@ -373,3 +373,25 @@ Gradle 9.8.2 / AGP 9.5.0 / Kotlin 2.4.21 / KSP 2.3.13 / Hilt 2.60.1 / compileSdk
 > - `SESSION-2026-09-26.md` —— **设置页缺陷修复（开关「不猜状态」#120、快解三态开关 #121）
 >   + 两个新探针（都坏过 #124/#126）+ detekt 阈值勘误 #123 + 七篇计数校正**。
 >   **下一轮起点 = 开放 KDBX 单条编辑（R-6…R-9）**，该文件 §7 是完整交接。
+
+## 11. 2026-12-23 新增长期判据
+
+- **主线程红线（新建/退出/切换库）**：`viewModelScope.launch` 默认 Main；Bitwarden/KDBX 入库的 KDF、SAF 读写、网盘列表/入库、退出/移除库的清缓存（`Kdbx.forgetDerivedKeys`、Room/Keystore/DataStore 清理）都必须显式 `withContext(Dispatchers.IO)`；逐库动作 `VaultActionsController.run` 需挡并发点击。
+- **切库状态**：`VaultListScreen.rememberSwitchingVault` 的前置延迟里必须读最新 `vaults`（`rememberUpdatedState`），目标库消失时复位 `switching = null`，否则后续点击被永久忽略。
+- **导航清栈**：切换密码库 / 从库列表进已解锁库统一用 `navigateToRoot`，不要用累加式的 `navigate`（否则返回栈叠出多份 MainShell/VaultList）。
+- **标签格式**：KDBX `<Entry><Tags>` 是原生 XML 元素（不是自定义字段），`ItemTags.normalize` 按 `, ; : ， ； \t \n` 拆分去重排序；内容指纹与往返自检必须覆盖 `tags`。
+- **Compose 图标**：`Icons.Filled.Label` 已弃用，使用 `Icons.AutoMirrored.Filled.Label`。
+- **构建现状**：本机可运行 `./gradlew.bat` 完成 detekt / 单测 / assembleFullDebug（约 40s 增量）；配置缓存/并行/4g daemon 已开启，编译耗时主要来自超大 Compose 文件而非构建配置。
+- **条目分组偏好**：`items_group_mode` 可带 `_strict` 后缀（`site_strict` / `smart_strict`）表达网站严格归并；`VaultixPreferences` 已贴 40 函数上限，不要再往里加单 function setter，新偏好族优先抽类。智能分组不按备注首行（会绕过备注遮罩）。
+- **外观分层**：设置首页只留「外观设计」二级页入口（`AppearanceRoute`），主题/背景材质/条目显示在其内；条目折叠态用堆叠组卡、展开态保留无背景 GroupHeader + 间距层次（#285）。
+- **flyingrtx 借鉴边界**：只借结构/触感（组卡切口+按压缩放、逐文件附件进度、选项按压/选中短反馈），不借 WebGL、hover 聚光、阴影 elevation、逐行动画；EntryCard 提供可选 `interactionSource` 供组卡观察按压，不改变默认列表行为。
+- **自动填充保存语义**：保存取值/ SaveInfo 必须同时覆盖 `EMAIL_ADDRESS`/`PHONE_NUMBER` 账号与 `NEW_PASSWORD` 新密码（注册页常见），且保存确认里的账号可编辑；`AutofillIntents.MODE_SEARCH` 打开主界面不得带 `EXTRA_MAIN_UNLOCK_EXIT`（会立刻 finish）。
+- **通行密钥登录确认**：系统凭据面板选中条目即授权，未预验证直接系统 BiometricPrompt，预验证（解锁刚过 UV）直接签名；不再叠加自绘确认卡。`BiometricPromptData` 仍不挂（ROM/cipher 原因）。
+
+## 12. 2026-12-23 视觉与功耗判据（详情 HERO / 验证码页）
+
+- **HERO 纹样**：不用不规则有机色块/波浪；用 `drawHeroTicketGuilloche`（右上角同心 1dp 弧纹，静态 drawArc），浅/深色只切透明度，不复用位图/模糊/动画。
+- **验证码页时钟**：`nowSeconds` 以 `State<Long>` 下传，不要在页面级 `by` 拆箱读取（会每秒重组整页）；行内用 `derivedStateOf` 派生 `step`/`isExpiring`，HMAC 每周期一次、HOTP 不随时间重组；`repeatOnLifecycle(STARTED)` 保后台停表。
+- **验证码进度条**：自绘 8dp 胶囊，`rememberSmoothProgress` 返回 `State<Float>` 并在 `drawBehind` 读值（补间只在绘制层），补间 320ms/秒 控制帧耗。
+- **设置二级页转场**：用 `tabSwitchEnter/tabSwitchExit`（140ms、高起步 alpha、零位移）；**禁止**对设置页用 `slideIntoContainer` 横向位移（浅色整屏下就是「闪一下 + 往右滑」）。源码门禁 `SettingsTransitionRulesTest` 已钉住。
+- **库统计卡**：总览大数字 + 三行带色图标次级指标 + 分段类型分布条（段色用 `paletteFor` 类型语义色）+ FlowRow 图例；不再用 2×2 等大方盒。
