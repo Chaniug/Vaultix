@@ -162,6 +162,28 @@ internal fun SettingsGroupTitle(title: String, onClick: (() -> Unit)? = null) {
 }
 
 /**
+ * 分组标题下的**说明段**（导入导出 / 格式转换等表单型页面共用）。
+ *
+ * 2026-12-23 统一：此前这几页各自写裸 `Text`，上下边距是 4dp、
+ * 紧跟输入控件显得顶得慌。统一成「标题下 8dp、控件前 8dp」的呼吸感，
+ * 文案色 / 字号也只在这里维护一处。
+ */
+@Composable
+internal fun SettingsSectionDesc(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(
+            start = Spacing.lg,
+            end = Spacing.lg,
+            top = Spacing.xs,
+            bottom = Spacing.sm,
+        ),
+    )
+}
+
+/**
  * 单行设置项（Bastion `SettingsItem` 规格）。
  *
  * @param trailing 右侧控件（Switch / 值文本等）；为空且 [onClick] 非空时右侧给箭头。

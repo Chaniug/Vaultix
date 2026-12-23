@@ -19,16 +19,21 @@ import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +43,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,9 +56,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -67,10 +70,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,15 +87,30 @@ import io.vaultix.domain.ExportFormat
 import io.vaultix.domain.ImportPlan
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
+import io.vaultix.vaultix.ui.common.PRIMARY_ACTION_HEIGHT
 import io.vaultix.vaultix.ui.common.readAllBytes
 import io.vaultix.vaultix.ui.common.writeBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.vaultix.vaultix.ui.theme.Spacing
+import io.vaultix.vaultix.ui.theme.UiSize
+import io.vaultix.vaultix.ui.theme.VaultixCorner
 
 /** 导出文件 MIME：JSON（SAF 保存对话框据此给默认扩展名）。 */
 private const val JSON_MIME = "application/json"
+
+/** 导出形态胶囊的轨道内边距（3 × 2 + [SEGMENT_HEIGHT] 42 = 48dp 触摸高度）。 */
+private val SEGMENT_TRACK_INSET = 3.dp
+
+/** 相邻分段之间的间隙。 */
+private val SEGMENT_GAP = 2.dp
+
+/** 单个分段的净高度。 */
+private val SEGMENT_HEIGHT = 42.dp
+
+/** 导出中禁用选择器时的整体透明度。 */
+private const val SEGMENT_DISABLED_ALPHA = 0.45f
 
 /**
  * 通配 MIME：加密导出文件不一定被系统登记为 JSON（用户改过后缀 / 下载器标记），
@@ -355,18 +379,15 @@ private fun ExportSection(
     onExportClick: () -> Unit,
 ) {
     SettingsGroupTitle(stringResource(R.string.export_title))
-    Text(
-        text = stringResource(R.string.export_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-    )
+    SettingsSectionDesc(stringResource(R.string.export_subtitle))
     ExportFormatPicker(
         selected = state.exportFormat,
         onSelect = onFormatChange,
         enabled = !state.exporting,
     )
     when (state.exportFormat) {
+        ExportFormat.ENCRYPTED ->
+            ExportFormatHint(stringResource(R.string.export_encrypted_hint))
         ExportFormat.BITWARDEN_COMPATIBLE ->
             ExportFormatHint(stringResource(R.string.export_compat_hint))
         ExportFormat.PLAIN_JSON ->
@@ -374,7 +395,6 @@ private fun ExportSection(
                 stringResource(R.string.export_format_plain_hint),
                 emphasize = true,
             )
-        ExportFormat.ENCRYPTED -> Unit
     }
     if (state.exportFormat.needsPassword) {
         ExportPasswordFields(
@@ -395,7 +415,18 @@ private fun ExportSection(
 }
 
 /**
- * 导出形态三选一（`SingleChoiceSegmentedButtonRow`，与加库页模式切换同款 stable 组件）。
+ * 导出形态三选一：**等宽胶囊分段**（2026-12-23 重写）。
+ *
+ * ## 为什么不用 M3 `SingleChoiceSegmentedButtonRow`
+ *
+ * 三项里「Bitwarden 兼容模式」是长标签：在 360dp 宽的屏上三等分放不下，M3 组件
+ * 会把选中项的 label 折成两行、选中块随之撑高，**溢出胶囊轨道**（真机截图里中间
+ * 那格变成比轨道高一截的矩形，勾号压在字上）。M3 的修复口径是"缩短标签"，
+ * 所以这里同时把文案压到 2~4 字（完整名称进下方说明），并自绘等宽分段：
+ * - 每段 `weight(1f)` 等宽、`labelLarge` 单行（`softWrap = false` + 省略兜底）；
+ * - 轨道高度 = 净高 42dp + 上下内边距 3dp × 2 = **48dp**（触摸目标达标）；
+ * - 选中色**瞬切**（不渐变）：与底栏 pill 同一教训 —— 两个分段同时渐变会闪；
+ * - 语义补 `selectableGroup` + `Role.RadioButton`，读屏归入一组单选。
  *
  * 「加密」在首位 = 默认；形态切换不改变密码输入内容（切到明文时 ViewModel 会清空
  * 两份密码，切回需重输——见 `ImportExportViewModel.onExportFormatChange`）。
@@ -407,19 +438,50 @@ private fun ExportFormatPicker(
     enabled: Boolean,
 ) {
     val formats = ExportFormat.entries
-    SingleChoiceSegmentedButtonRow(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+            .clip(VaultixCorner.Pill)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(SEGMENT_TRACK_INSET)
+            .selectableGroup()
+            .alpha(if (enabled) 1f else SEGMENT_DISABLED_ALPHA),
+        horizontalArrangement = Arrangement.spacedBy(SEGMENT_GAP),
     ) {
-        formats.forEachIndexed { index, format ->
-            SegmentedButton(
-                selected = selected == format,
-                onClick = { onSelect(format) },
-                enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = formats.size),
-                label = { Text(stringResource(format.labelRes())) },
-            )
+        formats.forEach { format ->
+            val isSelected = selected == format
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = SEGMENT_HEIGHT)
+                    .clip(VaultixCorner.Pill)
+                    .background(
+                        if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    )
+                    .selectable(
+                        selected = isSelected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(format) },
+                    )
+                    .padding(horizontal = Spacing.xs),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(format.labelRes()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -431,15 +493,49 @@ private fun ExportFormat.labelRes(): Int = when (this) {
     ExportFormat.PLAIN_JSON -> R.string.export_format_plain
 }
 
-/** 形态说明一行；明文提示用 error 色强调（它是安全警告，不是普通说明）。 */
+/**
+ * 当前选中形态的说明。普通形态一行灰字；明文是**安全警告**，升级成
+ * `errorContainer` 圆角提示卡（带警示图标）而不是仅仅把文字染红 ——
+ * 提示卡和设置页的 `AutoLockHintCard` 同一语言，长文案也不会淹没在正文里。
+ */
 @Composable
 private fun ExportFormatHint(text: String, emphasize: Boolean = false) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (emphasize) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-    )
+    if (emphasize) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+            shape = VaultixCorner.Small,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+            ),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(UiSize.InlineIcon),
+                )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+    } else {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+        )
+    }
 }
 
 /** 需要文件密码的两种形态共用的密码两联输入（明文形态整组隐藏）。 */
@@ -517,12 +613,7 @@ private fun ImportSection(
         )
     }
     SettingsGroupTitle(stringResource(R.string.import_title))
-    Text(
-        text = stringResource(R.string.import_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-    )
+    SettingsSectionDesc(stringResource(R.string.import_subtitle))
 
     val preview = state.importPreview
     if (preview == null) {
@@ -576,7 +667,8 @@ private fun ImportSection(
             onClick = onClearPreview,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+                .heightIn(min = PRIMARY_ACTION_HEIGHT),
         ) {
             Text(stringResource(R.string.action_cancel))
         }

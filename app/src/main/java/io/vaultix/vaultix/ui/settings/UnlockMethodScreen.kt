@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
@@ -232,7 +233,9 @@ fun UnlockMethodScreen(
                 NoteMaskRow(viewModel = viewModel)
                 SettingsDivider()
                 SettingsRow(
-                    icon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                    // 2026-12-23 UI 打磨：与上一行「备注遮罩」共用 VisibilityOff 会显得像重复图标，
+                    // 剪贴板清除用更贴切的 ContentCopy。
+                    icon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
                     title = stringResource(R.string.setting_clipboard_clear),
                     subtitle = clipboardClearLabel(state.clipboardClearMs),
                     onClick = { showClipboardDialog = true },

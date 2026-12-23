@@ -1712,7 +1712,7 @@
 
     <!-- 导出 -->
     <string name="export_title">导出密码库</string>
-    <string name="export_subtitle">导出为 Bitwarden 加密 JSON（.json）。文件用你设置的密码加锁，只有知道该密码的人能打开。</string>
+    <string name="export_subtitle">把当前密码库导出为一个文件，之后可重新导入或迁移到其他密码管理器。</string>
     <string name="export_button">导出</string>
     <string name="export_password_label">文件密码</string>
     <string name="export_password_confirm_label">确认文件密码</string>
@@ -1724,11 +1724,12 @@
     <string name="export_success">导出成功</string>
     <string name="export_failed">导出失败：%1$s</string>
     <!-- 导出形态（2026-12-23 A1/A2）：加密 / 兼容模式 / 明文 -->
-    <string name="export_format_encrypted">加密（推荐）</string>
-    <string name="export_format_compat">Bitwarden 兼容模式</string>
+    <string name="export_format_encrypted">加密</string>
+    <string name="export_format_compat">兼容模式</string>
     <string name="export_format_plain">明文 JSON</string>
     <string name="export_format_plain_hint">明文导出不加密：任何拿到文件的人都能读到全部凭据</string>
-    <string name="export_compat_hint">仍是密码保护的加密文件，内容按 Bitwarden 官方明文结构整理，方便其他客户端导入</string>
+    <string name="export_encrypted_hint">推荐：Bitwarden 加密 JSON（.json），文件用你设置的密码加锁，只有知道密码的人能打开。</string>
+    <string name="export_compat_hint">Bitwarden 兼容模式：仍是密码保护的加密文件，内容按 Bitwarden 官方结构整理，方便其他客户端导入。</string>
     <string name="export_plain_confirm_title">确认导出明文文件？</string>
     <string name="export_plain_confirm_body">明文 JSON 不含任何加密：任何拿到文件的人都能直接读到你的全部账号、密码和备注。
 

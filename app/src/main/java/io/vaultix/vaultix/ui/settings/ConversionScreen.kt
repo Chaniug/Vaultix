@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -58,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -82,6 +82,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.domain.JsonImportPreview
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.common.PRIMARY_ACTION_HEIGHT
 import io.vaultix.vaultix.ui.common.queryDisplayName
 import io.vaultix.vaultix.ui.common.readAllBytes
 import io.vaultix.vaultix.ui.common.writeBytes
@@ -404,12 +405,7 @@ private fun JsonToKdbxSection(
     output: KdbxOutputActions,
 ) {
     SettingsGroupTitle(stringResource(R.string.conversion_json_to_kdbx_title))
-    Text(
-        text = stringResource(R.string.conversion_json_to_kdbx_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-    )
+    SettingsSectionDesc(stringResource(R.string.conversion_json_to_kdbx_subtitle))
 
     val preview = state.jsonPreview
     if (preview == null) {
@@ -449,7 +445,8 @@ private fun JsonToKdbxSection(
             onClick = output.onPickFile,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+                .heightIn(min = PRIMARY_ACTION_HEIGHT),
         ) {
             Text(stringResource(R.string.conversion_change_file))
         }
@@ -472,12 +469,7 @@ private fun KdbxToJsonSection(
     actions: KdbxJsonActions,
 ) {
     SettingsGroupTitle(stringResource(R.string.conversion_kdbx_to_json_title))
-    Text(
-        text = stringResource(R.string.conversion_kdbx_to_json_subtitle),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-    )
+    SettingsSectionDesc(stringResource(R.string.conversion_kdbx_to_json_subtitle))
 
     SettingsGroupCard {
         SettingsRow(
@@ -541,14 +533,10 @@ private fun KdbxOutputFields(
     state: ConversionViewModel.UiState,
     output: KdbxOutputActions,
 ) {
-    OutlinedTextField(
+    FormTextField(
         value = state.outputName,
         onValueChange = output.onNameChange,
-        label = { Text(stringResource(R.string.conversion_output_name_label)) },
-        singleLine = true,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = UiSize.TightGap),
+        label = stringResource(R.string.conversion_output_name_label),
     )
     PasswordField(
         value = state.outputPassword,
