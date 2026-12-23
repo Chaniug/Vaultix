@@ -118,7 +118,8 @@ class ItemDetailNotesMaskTest {
 
     @Test
     fun `设置页备注遮罩开关走专用写口与三态开关`() {
-        val src = File(settingsDir(), "SettingsScreen.kt").readText()
+        // ★ 2026-12-23 第七轮：备注遮罩行随隐私组下沉进「锁与安全」页（UnlockMethodScreen）。
+        val src = File(settingsDir(), "UnlockMethodScreen.kt").readText()
         assertTrue(
             "设置页必须把开关接到 viewModel::setMaskNotes（否则拨了没反应）",
             src.contains("onCheckedChange = viewModel::setMaskNotes"),

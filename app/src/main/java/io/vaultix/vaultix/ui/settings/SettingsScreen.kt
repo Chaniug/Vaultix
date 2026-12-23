@@ -32,10 +32,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RadioButton
@@ -92,10 +90,15 @@ import io.vaultix.vaultix.util.UpdateChecker
  *
  * | 组 | 内容 |
  * |---|---|
- * | 密码库与安全 | 密码库管理 · 锁与安全 · 防截屏 · 剪贴板自动清除 · 自动填充 · 权限管理 |
+ * | 密码库与安全 | 密码库管理 · 锁与安全 · 自动填充 · 权限管理 |
  * | 外观与自定义 | 主题模式 · 动态取色 · 纯黑背景 · 液态玻璃底栏 · 条目显示选项 |
  * | 数据 | 导入与导出 · 回收站清理 |
  * | 关于 | 版本与更新 · 关于 Vaultix ·（**仅 debug**）日志 · 保持不锁 |
+ *
+ * ★ 2026-12-23 用户拍板（第七轮）：**「防截屏」「备注默认遮罩」「剪贴板自动清除」三行下沉进
+ *   「锁与安全」页**的独立「隐私」组。首页本组只剩四个入口，三条隐私开关集中到「锁与安全」
+ *   页（该页本来就是"锁 + 安全"两层语义，隐私三行正是「安全」那一半）。
+ *   ⚠️ 这**推翻了** 2026-11-10 第六轮「不下沉、放首页当可见证据」的决定（见下方那段）；
  *
  * 组内顺序原则：入口类在前、开关类居中、**破坏性动作置底**。
  * 结构与文案的来龙去脉见 `.ai/decisions/设置页信息架构-定稿.md`
@@ -110,11 +113,11 @@ import io.vaultix.vaultix.util.UpdateChecker
  * | 「开发者」组并入「关于」卡 | 两组都只剩 2 行、又都答"这个 App 是什么 / 出问题怎么办"，两个组标题只是把页尾切碎 |
  * | 「版本」→「**版本与更新**」 | 点击这一行**就是**检查更新，旧标题让人以为只是看版本号（可发现性） |
  *
- * ⚠️ **没有**做的两件事（不是漏掉）：
- * - 「防截屏」「剪贴板」**不**下沉进「锁与安全」页：它们是隐私承诺的**可见证据**，
- *   放在首页比藏一层更能让人放心；
+ * ⚠️ **没有**做的一件事（不是漏掉）：
  * - 「条目显示」「回收站清理」在条目页 / 回收站页**各有一个入口**：那是同一份偏好的
  *   就地快捷方式（同一个弹层 / 同一个对话框），不是第二套实装。
+ * - （2026-11-10 的旧决定「防截屏 / 剪贴板不下沉进锁与安全页」已被 2026-12-23 用户拍板推翻，
+ *    见上方第七轮说明。）
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,7 +179,8 @@ fun SettingsScreen(
     // ★ 2026-09-30 晚：「自动锁定」（全局默认档位）**已搬进「锁与安全」页**
     //   （[UnlockMethodScreen]）—— 它本就是"锁的超时"，与锁的方式同屏更合适
     //   （Android「设置 → 安全 → 屏幕锁定」亦如此）。本页不再持有它的状态与对话框。
-    var showClipboardDialog by rememberSaveable { mutableStateOf(false) }
+    // ★ 2026-12-23：剪贴板自动清除与对话框也随之搬进「锁与安全」页（隐私组），
+    //   本页不再需要 `showClipboardDialog` 状态与宿主。
     // ⚠️ 原本这里还有一个 `showAboutDialog`（开源许可对话框）。2026-09-28 随「关于」组
     //    精简，许可内容搬进 [AboutAppScreen]，本页那个对话框**再也无人触发** ——
     //    留着它就是一段不可达代码（detekt 的 `UnusedParameter` 顺着 `onShowLicense`
@@ -228,17 +232,16 @@ fun SettingsScreen(
             // 顶栏下方留一条死区（「不沉浸」）；Spacer 会随内容一起滚走。
             Spacer(modifier = Modifier.height(barPadding))
             // ---- 密码库与安全（活跃库 = 全局单一真源，详见 VaultUnlockSection 的 KDoc）----
-            // 本组现在是**入口区**：库管理 / 锁与安全 / 防截屏 / 剪贴板 / 自动填充 / 权限。
+            // 本组现在是**入口区**：库管理 / 锁与安全 / 自动填充 / 权限。
+            // 2026-12-23 第七轮：防截屏 / 备注默认遮罩 / 剪贴板自动清除 已下沉进「锁与安全」页。
             // ⚠️ 2026-09-30 晚：「自动锁定」**搬进「锁与安全」页**（它是锁的超时），
             //    本页相应少一行 —— 见 [UnlockMethodScreen] 的 KDoc。
             // ⚠️ 组内顺序以 [VaultUnlockSection] 的 KDoc 为准，这里**不再复述一遍**：
             //    同一份清单存两处，2026-11-10 移入自动填充时这两行就差点没跟上。
             VaultUnlockSection(
                 viewModel = viewModel,
-                state = state,
                 onOpenVaultManagement = onOpenVaultManagement,
                 onOpenUnlockMethod = onOpenUnlockMethod,
-                onClipboardClear = { showClipboardDialog = true },
                 // ★ 2026-11-10：自动填充从「外观与填充」移入本组（见类 KDoc 的改动表）。
                 onOpenAutofillSettings = onOpenAutofillSettings,
                 // ★ 2026-09-28：权限管理从「关于」移入本组（见 VaultUnlockSection 的注释）。
@@ -300,16 +303,6 @@ fun SettingsScreen(
         }
     }
 
-    if (showClipboardDialog) {
-        ClipboardClearDialog(
-            currentMs = state.clipboardClearMs,
-            onSelect = {
-                viewModel.setClipboardClearMs(it)
-                showClipboardDialog = false
-            },
-            onDismiss = { showClipboardDialog = false },
-        )
-    }
     if (showDeveloperLogs) {
         DeveloperLogsDialog(onDismiss = { showDeveloperLogs = false })
     }
@@ -653,10 +646,12 @@ private fun BoxScope.SettingsTopBar(
  * **库怎么打开、打开后怎么锁**。拆成两组唯一的后果是屏幕顶上多了一条标题和一段留白，
  * 用户扫读时反而要判断「我现在看的到底是库还是隐私」。
  *
- * 组内顺序：**入口在前、开关在后** ——
- * 密码库管理 → 锁与安全 → 防截屏（开关）→ 剪贴板清除（档位）→ 自动填充 → 权限管理。
- * ⚠️ 2026-11-10：自动填充移入本组，刻意排在剪贴板之后 —— 两者都是"数据离开 App 的方式"
- * （复制 / 填写），与主题 / 取色不是一类（原先它在外观组，见 [SettingsScreen] 类 KDoc）。
+ * 组内顺序：**入口在前** ——
+ * 密码库管理 → 锁与安全 → 自动填充 → 权限管理。
+ * ⚠️ 2026-11-10：自动填充移入本组（原先在外观组，见 [SettingsScreen] 类 KDoc）。
+ * ★ 2026-12-23 用户拍板（第七轮）：防截屏 / 备注默认遮罩 / 剪贴板自动清除三行下沉到
+ *   [UnlockMethodScreen] 的「隐私」组 —— 本组只剩四个入口行
+ *   （库管理 / 门锁 / 自动填充 / 权限）。
  *
  * ## 保住的既有告诫（2026-09-15 的三次调整，别退回去）
  *
@@ -671,11 +666,9 @@ private fun BoxScope.SettingsTopBar(
 @Composable
 private fun VaultUnlockSection(
     viewModel: SettingsViewModel,
-    state: SettingsViewModel.UiState,
     onOpenVaultManagement: () -> Unit,
     /** ★ 2026-09-30 晚：「锁与安全」已是**独立页**（此前与库管理页同址）。 */
     onOpenUnlockMethod: () -> Unit,
-    onClipboardClear: () -> Unit,
     /** ★ 2026-11-10：自动填充入口移入本组（原先在外观组，见 [SettingsScreen] 类 KDoc）。 */
     onOpenAutofillSettings: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -709,41 +702,9 @@ private fun VaultUnlockSection(
             onClick = onOpenUnlockMethod,
         )
         SettingsDivider()
-        SettingsRow(
-            icon = { Icon(Icons.Filled.Shield, contentDescription = null) },
-            title = stringResource(R.string.setting_screen_security),
-            // 2026-11-05：唯一一个「降低安全性却零后果说明」的开关。
-            // 关闭态换成后果文案；null（还没读出来）不猜，仍显示常态说明。
-            subtitle = stringResource(
-                if (state.screenSecurity == false) {
-                    R.string.setting_screen_security_desc_off
-                } else {
-                    R.string.setting_screen_security_desc
-                },
-            ),
-            trailing = {
-                SettingsSwitch(
-                    value = state.screenSecurity,
-                    onCheckedChange = viewModel::setScreenSecurity,
-                )
-            },
-        )
-        SettingsDivider()
-        // A5（2026-12-23，Keepass2Android #3383 借鉴）：「备注」默认遮罩。
-        // 与防截屏同组、紧挨着：两者都是"别人瞄一眼屏幕时，细节别露出来"的隐私开关。
-        // 三态写法与防截屏一致：null（偏好未读出）不猜状态，仍显示常态说明。
-        NoteMaskRow(viewModel = viewModel)
-        SettingsDivider()
-        SettingsRow(
-            icon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
-            title = stringResource(R.string.setting_clipboard_clear),
-            subtitle = clipboardClearLabel(state.clipboardClearMs),
-            onClick = onClipboardClear,
-        )
-        SettingsDivider()
         // ★ 2026-11-10：从「外观与填充」移入本组。自动填充是**库怎么用出去**，
         //   与主题 / 取色 / 纯黑不是一类；旧组名「外观与填充」正是为了迁就它才起的。
-        //   放在剪贴板之后：两者都是"数据离开 App 的方式"（复制 / 填写）。
+        //   2026-12-23 起它前面不再有剪贴板行（已下沉「锁与安全」页），仍是本组第一个入口后的功能项。
         SettingsRow(
             icon = { Icon(Icons.Filled.Password, contentDescription = null) },
             title = stringResource(R.string.autofill_settings_entry),
@@ -775,28 +736,6 @@ private fun VaultUnlockSection(
  * 那个带 `readyCount`（数字随库表波动），首页行不需要那么细，复用反而把两处
  * 文案耦合在一起。
  */
-@Composable
-private fun NoteMaskRow(viewModel: SettingsViewModel) {
-    val maskNotes by viewModel.maskNotes.collectAsStateWithLifecycle()
-    SettingsRow(
-        icon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
-        title = stringResource(R.string.setting_mask_notes),
-        subtitle = stringResource(
-            if (maskNotes == false) {
-                R.string.setting_mask_notes_off
-            } else {
-                R.string.setting_mask_notes_desc
-            },
-        ),
-        trailing = {
-            SettingsSwitch(
-                value = maskNotes,
-                onCheckedChange = viewModel::setMaskNotes,
-            )
-        },
-    )
-}
-
 @Composable
 private fun unlockMethodSubtitle(
     state: QuickUnlockController.UiState,
@@ -1319,45 +1258,4 @@ private fun AccentPaletteDialog(
     )
 }
 
-/** 单选列表对话框：复制后自动清除剪贴板时长。 */
-@Composable
-private fun ClipboardClearDialog(
-    currentMs: Long,
-    onSelect: (Long) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.setting_clipboard_clear)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                SettingsViewModel.CLIPBOARD_PRESETS_MS.forEach { ms ->
-                    SingleChoiceRow(
-                        label = clipboardClearLabel(ms),
-                        selected = ms == currentMs,
-                        onClick = { onSelect(ms) },
-                    )
-                }
-            }
-        },
-        // 与 [ThemeModeDialog] 同一条 #282 规范：即选即存 ⇒ 有边框的「取消」按钮。
-        confirmButton = {
-            DialogOutlinedActionButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-            )
-        },
-    )
-}
-
-
-/** 剪贴板清除毫秒 → 文案。 */
-@Composable
-private fun clipboardClearLabel(ms: Long): String = when (ms) {
-    0L -> stringResource(R.string.clipboard_clear_off)
-    else -> stringResource(
-        R.string.clipboard_clear_seconds_fmt,
-        ms / AutoLockPresets.MS_PER_SECOND,
-    )
-}
 
