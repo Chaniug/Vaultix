@@ -2,7 +2,16 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-23 晚 · **条目标签 + 筛选/搜索方案 A + 同步提速 + 新建/切换/退出库卡顿修复** · 工作区未提交，基于 main `01c54984`）
+## 🔄 最新状态（2026-12-24 凌晨 · **GitHub Actions 报错核查 + 安全告警收口（Guava 运行时升级，其余工具链告警带理由 dismiss）** · main `5ca8f486`）
+
+- 用户反馈「GitHub Actions 里有报错，安全里也有漏洞没处理」：
+  - **CI**：`Android CI (Debug) #675` 的 `sandbox-tests` 失败已被上游 `1b83deb1` 修复（`#676/#677` success）。
+  - **Actions 失败 job**：Dependabot 对 `org.lz4:lz4-java` / `io.opentelemetry:opentelemetry-api` / `org.bouncycastle:bcprov-jdk18on` 的安全更新反复失败 —— 它们都是**构建工具链的传递依赖**，Dependabot 改不了。
+  - **真实运行时漏洞（`5ca8f486`）**：app 运行时经 `media3-common 1.9.0` + CameraX 传递解析到 Guava **33.3.1-android**（受 GHSA-xxph-c9ww-hj94 high 影响）。`libs.versions.toml` 新增 `guava = "33.7.2-android"`，`app/build.gradle.kts` constraints 顶版本；`dependencyInsight` 确认解析为 33.7.2-android，编译通过、`:app:testFullDebugUnitTest` 954 例全绿；push 后 Dependency Submission（新 SBOM 含 33.7.2-android）与 Android CI 均 success。
+  - **GitHub 安全告警清零**：12 条 Dependabot 告警全部 `dismissed / not_used` + 注释（guava 运行时已修、旧版仅构建/测试工具链；bcprov/otel 运行时已修、旧版仅 AGP/Kotlin 工具链；lz4 仅 Kotlin 编译器 analysis-api 构建期且上游无修复版）；Code Scanning `#17`（`BitwardenAttachmentCrypto` 的 AES/CBC/PKCS5Padding）`dismissed / won't fix`（Bitwarden 附件协议规定 + 解密先验 HMAC，padding oracle 不成立）。复核 open：Dependabot 0 / Code Scanning 0 / Secret Scanning 0。
+  - 未强改 AGP/Kotlin 插件 classpath 上的工具链依赖（不随 APK，强改风险高）。只推 `main`，不推 `rele`、未发版。真源：[SESSION-2026-12-24-github-security.md](./SESSION-2026-12-24-github-security.md)
+
+## 📦 前序状态（2026-12-23 晚 · **条目标签 + 筛选/搜索方案 A + 同步提速 + 新建/切换/退出库卡顿修复** · 工作区未提交，基于 main `01c54984`）
 
 - **条目标签（KDBX 原生）**：`VaultItem.tags` + `ItemTags`（`,`/`;`/`:`/全角逗号分号/制表/换行归一化、去空、去重、排序），读写 KDBX `<Entry><Tags>` 与 KeePassXC 互通；内容指纹/往返自检补 `tags`（修「新标签不显示/不上传」）；详情 `TagsSection`、表单 `TagsEditor`（全库已有标签候选/折叠/显式「+」/失焦提交/草稿进快照）、搜索命中；`VPX_FAVORITE` 不动。Bitwarden 官方 tags 上线后再接 mapper。
 - **筛选/搜索方案 A**：解除快捷/组织筛选互斥，顶栏回显 `快捷筛选 · 组织 · #标签`；搜索态显示已选筛选 + 5 枚结构化建议；空态三分（锁定 / 搜索无果 / 筛选无果）；chip 计数；`ItemFilter` 支持 `is:/has:/type:/tag:`；新增 `TagFilterSheet` 标签面板（Phase 4）与「KDBX→Bitwarden 标签丢失」转换提示。
