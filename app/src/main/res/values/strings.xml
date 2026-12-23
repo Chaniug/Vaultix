@@ -1879,6 +1879,14 @@
         ================================================================
     -->
     <string name="vault_management_group_all">全部密码库</string>
+    <!-- B1（2026-12-23）：「库统计」卡片（库管理页，仅已解锁的活跃库显示）。
+         借鉴 KeePassXC 2.8 数据库统计，补上 Vaultix 的验证码 / 通行密钥计数。 -->
+    <string name="vault_stats_title">库统计</string>
+    <string name="vault_stats_entries">条目</string>
+    <string name="vault_stats_totp">验证码</string>
+    <string name="vault_stats_passkeys">通行密钥</string>
+    <string name="vault_stats_folders">文件夹</string>
+    <string name="vault_stats_breakdown">登录 %1$d · 银行卡 %2$d · 身份 %3$d · 笔记 %4$d · SSH %5$d</string>
     <string name="vault_action_lock">锁定</string>
     <string name="vault_action_sync">同步</string>
     <string name="vault_action_signout">退出</string>

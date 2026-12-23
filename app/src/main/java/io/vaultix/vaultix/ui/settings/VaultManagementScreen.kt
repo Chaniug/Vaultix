@@ -8,9 +8,12 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,6 +35,9 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,6 +76,7 @@ import io.vaultix.vaultix.ui.vaultlist.kdbxSyncLineText
 import io.vaultix.vaultix.ui.common.KdbxConflictDialog
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
+import io.vaultix.vaultix.ui.theme.VaultixCorner
 
 /**
  * 「密码库管理」二级页（设置首页「密码库管理」一行进入）。
@@ -124,6 +131,8 @@ fun VaultManagementScreen(
     /** 点一个**未解锁**的库时，去它的解锁页输主密码。 */
     onOpenLockedVault: (String) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    /** ★ 2026-12-23（B1）：「库统计」卡片的数据源（只读；未解锁时为 null ⇒ 整组不画）。 */
+    statsViewModel: VaultStatsViewModel = hiltViewModel(),
 ) {
     val active by viewModel.activeVault.collectAsStateWithLifecycle()
     val default by viewModel.defaultVault.collectAsStateWithLifecycle()
@@ -131,6 +140,7 @@ fun VaultManagementScreen(
     val vaultActions = viewModel.vaultActions
     val actionDialog by vaultActions.dialog.collectAsStateWithLifecycle()
     val busyVaultId by vaultActions.busyVaultId.collectAsStateWithLifecycle()
+    val vaultStats by statsViewModel.stats.collectAsStateWithLifecycle()
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -204,6 +214,11 @@ fun VaultManagementScreen(
                 }
             }
 
+            // ---- 库统计（B1，2026-12-23，借鉴 KeePassXC 2.8 数据库统计）----
+            // ⚠️ 只画**已解锁**的活跃库：`vaultStats == null` 时整组不出现
+            //   （锁态条目流故意发空列表，不能拿"不知道"冒充"0 条目"）。
+            vaultStats?.let { VaultStatsGroup(stats = it) }
+
             // ---- 库的来源（★ 2026-09-30 批次 C：原「当前库」组去掉「当前密码库」行后
             //      组名不再贴切 —— 选库已上提到上面每行的行内，这里只剩来源类入口）----
             SettingsGroupTitle(stringResource(R.string.vault_management_group_sources))
@@ -269,6 +284,102 @@ fun VaultManagementScreen(
 
     // ---- 逐库动作：确认 / 冲突拍板 / 结果 ----
     VaultActionDialogs(dialog = actionDialog, controller = vaultActions)
+}
+
+/**
+ * 「库统计」卡片（B1，2026-12-23）：四个指标块（条目 / 验证码 / 通行密钥 / 文件夹）+ 一行类型明细。
+ *
+ * 为什么四个大块而不是四行设置行：统计是**只读数字**，设置行的 48dp 行高 + 图标槽是为
+ * "可点击的设置项"设计的；数字用 [SettingsRow] 会显得像能点进去。`SettingsGroupCard` 同样
+ * 不用于此（它是行的容器），这里用一张独立的 `Card` + 2×2 指标块，视觉上与分组卡同圆角同色。
+ */
+@Composable
+private fun VaultStatsGroup(stats: VaultStatsViewModel.VaultStats) {
+    SettingsGroupTitle(stringResource(R.string.vault_stats_title))
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        shape = VaultixCorner.Panel,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.lg),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                StatTile(
+                    value = stats.total,
+                    label = stringResource(R.string.vault_stats_entries),
+                    modifier = Modifier.weight(1f),
+                )
+                StatTile(
+                    value = stats.withTotp,
+                    label = stringResource(R.string.vault_stats_totp),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                StatTile(
+                    value = stats.passkeys,
+                    label = stringResource(R.string.vault_stats_passkeys),
+                    modifier = Modifier.weight(1f),
+                )
+                StatTile(
+                    value = stats.folders,
+                    label = stringResource(R.string.vault_stats_folders),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(Spacing.md))
+            // 类型明细：一行小字（与上方指标块同一口径的"只读信息"层级）。
+            Text(
+                text = stringResource(
+                    R.string.vault_stats_breakdown,
+                    stats.logins,
+                    stats.cards,
+                    stats.identities,
+                    stats.notes,
+                    stats.sshKeys,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** 「库统计」里的一个指标块：大数字 + 小标签。 */
+@Composable
+private fun StatTile(value: Int, label: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = VaultixCorner.Small,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(modifier = Modifier.padding(Spacing.md)) {
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /**
