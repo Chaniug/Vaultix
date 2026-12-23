@@ -2,7 +2,15 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-23 · **A1–A5 + 设置隐私组搬迁 + B1 库统计，推 main，未发版** · main `dcdf9e05`）
+## 🔄 最新状态（2026-12-23 · **设置 UI 打磨（导入导出页选择器溢出修复 + 表单统一），推 main，未发版** · main `b71cea2f`）
+
+- 用户反馈「设置里面好多UI做的不好看」+ 导入导出页截图 → `b71cea2f`：
+  - 根因修复：导出格式三段选择器弃用 M3 `SegmentedButton`（长标签折行致选中块溢出胶囊），改自绘等宽胶囊（`weight(1f)`、单行、瞬切、48dp）；标签缩短为「加密 / 兼容模式 / 明文 JSON」，完整名称进说明。
+  - 明文警告改 `errorContainer` 提示卡 + 图标；`export_subtitle` 改形态无关说明，新增 `export_encrypted_hint`。
+  - `FormComponents`：新增 `FormTextField`（填充 + 细边 + 12dp 圆角）、`ActionButton` 委托 `PrimaryActionButton`；`SettingsSectionDesc` 统一说明段；次要按钮补 48dp。
+  - 新增 `ImportExportUiRulesTest` 4 例；验证 detekt + `:app:testFullDebugUnitTest` 936 例 + 静态门禁全绿。真源：[SESSION-2026-12-23-part2.md](./SESSION-2026-12-23-part2.md)
+
+## 📦 前序状态（2026-12-23 下午 · **A1–A5 + 设置隐私组搬迁 + B1 库统计** · main `dcdf9e05`）
 
 - 用户「下一步也可以接着做」+ 问「备注遮罩/剪贴板/防截屏是否放锁与安全」→ 两轮续做（只推 main，未发版）：
   - **第七轮设置页搬迁** `40bf79a8`：防截屏 / 备注默认遮罩 / 剪贴板自动清除三行下沉 `UnlockMethodScreen` 新增的「隐私」（`group_privacy`）组，首页「密码库与安全」只剩 4 个入口行；`ClipboardClearDialog` 随之搬走；`SettingsPrivacyGroupRulesTest` 2 例静态钉住；推翻 2026-11-10「不下沉」旧决定（KDoc 已记录）。

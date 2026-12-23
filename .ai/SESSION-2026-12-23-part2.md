@@ -82,3 +82,19 @@
 - UI：2×2 指标块（条目 / 验证码 / 通行密钥 / 文件夹）+ 一行类型明细；strings 6 条（`vault_stats_*`）。
 - 测试：`VaultStatsViewModelTest` 5 例（口径 / 空库 / 未解锁 null / 已解锁真实计数 / 锁定回 null）。
 - 验证：`:app:compileFullDebugKotlin`、`:app:detekt`、`:app:testFullDebugUnitTest` 932 例全绿；`check_ui_hardcoded_text` / `check_production_safety` / `check_md_links` / `check_orphan_state` / `check_orphan_strings`（116 基线，无新增）/ `check_issues_index` 全绿。只推 main，未发版。
+
+## 续：设置 UI 打磨（`b71cea2f`，同日 13:00 用户反馈「设置里面好多UI做的不好看」）
+
+用户真机截图（导入与导出页）：三段导出格式选择器里「Bitwarden 兼容模式」被压成两行，选中块撑出胶囊轨道。逐项修复：
+
+- **导出格式选择器重写**（`ImportExportScreen.ExportFormatPicker`）：弃用 M3 `SingleChoiceSegmentedButtonRow`（三等分放不下长标签 ⇒ 折行 + 选中块溢出轨道的根因），改自绘等宽胶囊分段：`weight(1f)` 等分、`labelLarge` 单行（`softWrap = false` + 省略兜底）、轨道 `surfaceContainerHigh` + 选中段 `primary` 瞬切（不渐变，同底栏 pill 教训）、`selectableGroup` + `Role.RadioButton`；轨道净高 42dp + 上下 3dp = 48dp 触摸高度。
+- **短标签 + 完整名称下沉**：`export_format_encrypted`「加密（推荐）」→「加密」，`export_format_compat`「Bitwarden 兼容模式」→「兼容模式」，`export_format_plain` 保持「明文 JSON」；完整名称进 `export_compat_hint`；新增 `export_encrypted_hint`；`export_subtitle` 改为形态无关的通用说明（之前明文模式下仍写"密码加锁"是错的）。
+- **明文警告升级**：`ExportFormatHint(emphasize = true)` 由"染色红字"改成 `errorContainer` 圆角提示卡 + `Warning` 图标（与 `AutoLockHintCard` 同语言）。
+- **表单控件统一**（`FormComponents.kt`）：
+  - 新增 `FormTextField`（`surfaceContainerLow` 填充 + 细边 + `VaultixCorner.Small` 12dp 圆角 + 聚焦主色边），`PasswordField` 委托它；格式转换页的输出库名裸 `OutlinedTextField` 也改走它；
+  - `ActionButton` 改为委托 `PrimaryActionButton`（主色实心 / 48dp / 忙碌转圈语义统一），不再自拼 40dp `FilledTonalButton`；
+  - 次要 `OutlinedButton`（取消预览 / 换一个文件）补 `heightIn(min = PRIMARY_ACTION_HEIGHT)`。
+- **说明段统一**：`SettingsComponents` 新增 `SettingsSectionDesc`（bodyMedium / onSurfaceVariant / 标题后 8dp、控件前 8dp），导入导出与格式转换四段说明改走它。
+- **小修**：锁与安全页「剪贴板自动清除」行图标由重复的 `VisibilityOff` 改为 `ContentCopy`。
+- 回归测试：新增 `ImportExportUiRulesTest` 4 例（选择器不得再 import M3 `SegmentedButton` 且必须有等宽/单行/单选语义；三个标签 ≤7 字符且完整名称在说明里；`FormComponents` 走 `PrimaryActionButton` + `FormTextField` + 12dp 圆角；明文警告卡 + `SettingsSectionDesc`）。
+- 验证：`:app:compileFullDebugKotlin`、`:app:detekt`、`:app:testFullDebugUnitTest` **936 例全绿**；`check_ui_hardcoded_text` / `check_production_safety` / `check_md_links` / `check_orphan_state` / `check_orphan_strings`（116 基线，无新增）/ `check_issues_index` 全绿。只推 main，未发版。
