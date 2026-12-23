@@ -325,6 +325,9 @@ dependencies {
     // 不改成 `exclude` + 手写依赖树：那等于接管上游的依赖决议，下次升 MSAL 必炸。
     constraints {
         implementation("io.opentelemetry:opentelemetry-api:${libs.versions.opentelemetry.get()}")
+        // Guava：运行时由 CameraX / Media3 传递带入 33.3.1-android，受
+        // GHSA-xxph-c9ww-hj94（反序列化触发无界内存分配）影响 ⇒ 顶到修复版 33.7.2-android。
+        implementation("com.google.guava:guava:${libs.versions.guava.get()}")
     }
 
     // 平台能力

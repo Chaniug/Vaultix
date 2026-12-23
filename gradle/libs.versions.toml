@@ -128,6 +128,11 @@ msal = "8.7.1"
 # 不去改 MSAL 的传递树（改传递树等于接管上游的依赖决议，下次升级必炸）。
 opentelemetry = "1.69.1"
 
+# Guava：运行时由 CameraX / Media3（media3-common）传递带入 33.3.1-android，
+# 落在 GHSA-xxph-c9ww-hj94 受影响区间（<= 33.7.1-jre）⇒ 用 constraints 顶到修复版。
+# 取 -android 变体（与运行时一致），避免把 JRE 专属依赖带进 APK。
+guava = "33.7.2-android"
+
 # ---- 扫码（TOTP 相机扫码，app 模块）----
 # 相机层用 CameraX（Google 现行推荐，生命周期感知）；解码用 ZXing core。
 # 选 ZXing 而非 ML Kit 的理由：① 轻量（core ~500KB，ML Kit unbundled 需 2-3MB）；
