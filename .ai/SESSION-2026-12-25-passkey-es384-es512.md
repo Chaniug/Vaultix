@@ -45,4 +45,4 @@
 ## 4. CI & preview
 
 - `Android CI (Debug)` run `51681339076` **success**（06:50–06:59 GMT+8）；`preview` prerelease 更新为
-  `Vaultix-fb54852.apk`（7.5x MB，target `fb548525`），同签名可覆盖安装。
+  `Vaultix-fb54852.apk`（7.53 MB，target `fb548525`），同签名可覆盖安装。
