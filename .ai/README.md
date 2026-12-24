@@ -2,7 +2,14 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-24 凌晨 · **GitHub Actions 报错核查 + 安全告警收口（Guava 运行时升级，其余工具链告警带理由 dismiss）** · main `5ca8f486`）
+## 🔄 最新状态（2026-12-24 上午 · **已发布稳定版 v0.15.1 安全热修** · tag / main（发版点）/ rele = `7bdd20f5`）
+
+- 用户「安全性的修复做完了，合入 rele 再发稳定版」：
+  - `VERSION` → `0.15.1`，手写 `Docs/release-notes/v0.15.1.md`（`7bdd20f5`），推 `main` 后**快进推入 `rele`**（`bd246e88..7bdd20f5`）触发发布；未额外推 tag 防双跑。
+  - **Release `v0.15.1` 已发布且为 Latest**（非 draft/prerelease）：`Android Stable Release` run `51479132887` **success**；附件 `Vaultix-v0.15.1.apk`（7.3 MB）+ `checksums-sha256.txt`。
+  - 签名指纹 `7e6c8c07…c1fd8` 与 v0.15.0 / v0.14.2 一致（可覆盖安装）；APK 下载到本地实测 SHA-256 `a21b0e86…95608` 与 Release 页校验和一致；正文为手写说明。真源：[SESSION-2026-12-24-github-security.md](./SESSION-2026-12-24-github-security.md) §4。
+
+## 📦 前序状态（2026-12-24 凌晨 · **GitHub Actions 报错核查 + 安全告警收口（Guava 运行时升级，其余工具链告警带理由 dismiss）** · main `5ca8f486`）
 
 - 用户反馈「GitHub Actions 里有报错，安全里也有漏洞没处理」：
   - **CI**：`Android CI (Debug) #675` 的 `sandbox-tests` 失败已被上游 `1b83deb1` 修复（`#676/#677` success）。
