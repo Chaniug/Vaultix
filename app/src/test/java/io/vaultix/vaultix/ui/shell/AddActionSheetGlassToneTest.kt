@@ -17,6 +17,7 @@ import io.vaultix.vaultix.ui.common.FormTypeChoice
 import io.vaultix.vaultix.ui.common.labelRes
 import io.vaultix.vaultix.ui.glass.GlassButtonInkDark
 import io.vaultix.vaultix.ui.glass.GlassButtonInkLight
+import io.vaultix.vaultix.ui.glass.nightGlassTint
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
@@ -54,6 +55,46 @@ class AddActionSheetGlassToneTest {
             assertWithMessage("$choice 的明度应 ≥ 0.88").that(value(tint)).isAtLeast(0.88f)
             assertWithMessage("$choice 的饱和度应 ≤ 0.22").that(saturation(tint)).isAtMost(0.22f)
         }
+    }
+
+    @Test
+    fun `夜间玻璃色不再同色系且亮度提亮`() {
+        // 2026-12-24 晚（用户「深色模式脏、不够亮；同一色系太接近」）：
+        // 夜间变换保留各种类别之间的饱和度差异（不再全部 coerceIn(0.34) 塌成同一块），
+        // 亮度上限从 0.46 提到 0.58。
+        val choices = listOf(
+            FormTypeChoice.Real(VaultItemType.Login),
+            FormTypeChoice.Real(VaultItemType.SecureNote),
+            FormTypeChoice.Real(VaultItemType.Card),
+            FormTypeChoice.Real(VaultItemType.Identity),
+            FormTypeChoice.Real(VaultItemType.SshKey),
+            FormTypeChoice.Wifi,
+            FormTypeChoice.Barcode,
+        )
+        val nightSats = choices.map { nightGlassTint(glassTintFor(it)) }.map { saturation(it) }
+        assertWithMessage("夜间各类别饱和度不应全部相同（否则塌成同色系）")
+            .that(nightSats.distinct().size).isAtLeast(3)
+        val nightVals = choices.map { nightGlassTint(glassTintFor(it)) }.map { value(it) }
+        assertWithMessage("夜间玻璃亮度应被抬到 ≥ 0.5（原 0.46 偏暗）")
+            .that(nightVals.max()).isAtLeast(0.5f)
+        // 色相：Identity 不再与 Login 同色相（原都 ~226°）
+        val hueLogin = hueOf(glassTintFor(FormTypeChoice.Real(VaultItemType.Login)))
+        val hueId = hueOf(glassTintFor(FormTypeChoice.Real(VaultItemType.Identity)))
+        assertWithMessage("身份信息与登录的色相必须拉差 ≥ 90°（原两者撞色）")
+            .that(Math.abs(hueLogin - hueId)).isAtLeast(90f)
+    }
+
+    private fun hueOf(c: Color): Float {
+        val max = maxOf(c.red, c.green, c.blue)
+        val min = minOf(c.red, c.green, c.blue)
+        val d = max - min
+        if (d == 0f) return 0f
+        val h = when (max) {
+            c.red -> 60f * (((c.green - c.blue) / d) % 6f)
+            c.green -> 60f * (((c.blue - c.red) / d) + 2f)
+            else -> 60f * (((c.red - c.green) / d) + 4f)
+        }
+        return if (h < 0f) h + 360f else h
     }
 
     @Test

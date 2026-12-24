@@ -455,6 +455,38 @@ class LiquidGlassDockRulesTest {
         }
     }
 
+    // ----------------------------------------------------------------- 规则 13
+
+    /**
+     * **Haze Glass 路径不叠自绘 overlay，且液态玻璃用中性白 tint（2026-12-24 晚）。**
+     *
+     * 用户真机反馈：「底栏脏兮兮、光照光强不对、灰暗」。
+     * 根因：① Haze Glass 的 `backgroundColor` 用了主题冷灰 `style.fill`（浅色 #EBEAE9 / 深色 #282827）
+     * ⇒ 浅色整条发灰、深色发脏；② 另一层 `drawGlassOverlay` 又画了自绘的 2dp specular rim，
+     * 与 Haze 内置 rim 叠成两道光边；③ 顶光定在胶囊正中（灯打在钢板中心），不像液态玻璃。
+     * ⇒ 钉住：Haze 分支调用 `rememberHazeGlassStyle`（内部 `tint(White 0.14/0.10)`），
+     * 且 `LiquidGlassLayer` 的 Haze 分支里不再出现 `drawGlassOverlay`。
+     */
+    @Test
+    fun `Haze分支不叠自绘overlay且液态玻璃走中性白tint`() {
+        val glass = glassSource("LiquidGlass.kt")
+        val layer = functionBody(glass, "LiquidGlassLayer")
+        val hazePart = layer.substringBefore("rememberHazeGlassStyle(").let { layer } // full body
+        assertTrue(
+            "Haze 路径必须调 rememberHazeGlassStyle（抽出的 GlassStyle 构建）",
+            layer.contains("rememberHazeGlassStyle("),
+        )
+        assertTrue(
+            "Haze 分支不得再叠自绘 drawGlassOverlay（Haze 自带 rim ⇒ 双层高光边 = 脏）",
+            !layer.contains("drawGlassOverlay("),
+        )
+        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        assertTrue("液态玻璃必须用中性白 tint", hazeStyle.contains("tint("))
+        assertTrue("tint 取 LIQUID_TINT_ALPHA_LIGHT / DARK 常量", hazeStyle.contains("LIQUID_TINT_ALPHA_LIGHT"))
+        assertTrue("液态玻璃底色必须透明（旧冷灰 style.fill 已弃用）", hazeStyle.contains("backgroundColor(Color.Transparent)"))
+        assertTrue("必须设顶部光源 BiasAlignment", hazeStyle.contains("lightPosition("))
+    }
+
     // ----------------------------------------------------------------- helpers
 
     /** 取一个顶层 / DrawScope 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */

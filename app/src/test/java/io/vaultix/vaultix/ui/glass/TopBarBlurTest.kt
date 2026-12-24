@@ -162,6 +162,33 @@ class TopBarBlurTest {
         assertTrue(app.contains("LocalTopBarBlurPreference provides topBarBlur"))
     }
 
+    @Test
+    fun `通行密钥页与条目详情页接入局部顶部模糊且源挂内容层兄弟`() {
+        // 2026-12-24 晚（用户「通行密钥界面上方的模糊感没有做出来，具体条目里也没有」）：
+        // 这两页不在 MainShell 的 Haze Provider 内 ⇒ 每页自持 rememberSubpageTopBlur()，
+        // 源挂在内容层（顶栏兄弟层）上，顶栏只通过 CompositionLocalProvider 拿到 hazeState。
+        for (rel in listOf(
+            "io/vaultix/vaultix/ui/passkeys/PasskeysScreen.kt",
+            "io/vaultix/vaultix/ui/detail/ItemDetailScreen.kt",
+            "io/vaultix/vaultix/ui/folders/FoldersScreen.kt",
+        )) {
+            val text = readCode(rel)
+            assertTrue("$rel 必须自持 rememberSubpageTopBlur()", text.contains("rememberSubpageTopBlur()"))
+            assertTrue("$rel 内容层必须挂 subpageTopBlurSource", text.contains("subpageTopBlurSource(subpageBlur)"))
+            assertTrue(
+                "$rel 顶栏必须走 LocalVaultixHazeState providers",
+                text.contains("LocalVaultixHazeState provides subpageBlur.hazeState"),
+            )
+            assertTrue(
+                "$rel 顶栏必须走 LocalTopBarBlurEnabled providers",
+                text.contains("LocalTopBarBlurEnabled provides subpageBlur.active"),
+            )
+            val srcIdx = text.indexOf("subpageTopBlurSource(subpageBlur)")
+            val topBarIdx = text.indexOf("VaultixExpressiveTopBar(")
+            assertTrue("$rel 顶栏必须在源之后（兄弟层，非源内）", topBarIdx > srcIdx)
+        }
+    }
+
     private fun rgbOf(color: Color): Long =
         (((color.red * 255).toInt() and 0xFF).toLong() shl 16) or
             (((color.green * 255).toInt() and 0xFF).toLong() shl 8) or

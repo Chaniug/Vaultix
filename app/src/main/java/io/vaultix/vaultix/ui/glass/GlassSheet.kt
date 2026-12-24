@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -95,6 +96,9 @@ fun LiquidGlassSheet(
     // 旧自研 `source` 在四 Tab 页移除录源后已没有内容 ⇒ 只剩半透明填充、背景文字全透出来。
     val hazeState = LocalVaultixHazeState.current
     if (blurAvailable && hazeState != null) {
+        // 2026-12-24 晚：不再叠 drawGlassOverlay —— Haze Glass 已自带 specular rim /
+        // edgeShadow / 环境光，再叠一层自绘 rim 就是双高光边（用户在底栏看到「两层圈」的同源）。
+        // 深色只给很淡的 rim，浅色给稍亮一点的 rim，避免白边发灰。
         val hazeStyle = remember(style, shape) {
             GlassStyle.regular.then {
                 optics {
@@ -108,7 +112,9 @@ fun LiquidGlassSheet(
                 backgroundColor(style.fill)
                 shape(shape)
                 chromaticAberrationStrength(0f)
-                specularIntensity(0.5f)
+                specularIntensity(if (darkTheme) 0.38f else 0.5f)
+                edgeShadow(Color.Black.copy(alpha = if (darkTheme) 0.20f else 0.12f))
+                ambientResponse(if (darkTheme) 0.10f else 0.18f)
             }
         }
         Box(
@@ -120,19 +126,6 @@ fun LiquidGlassSheet(
                     performanceMode = HazePerformanceMode.Balanced,
                 ),
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawBehind {
-                        drawGlassOverlay(
-                            style = style,
-                            density = density,
-                            shape = shape,
-                            press = NoGlassPress.value,
-                            material = DockMaterial.Frosted,
-                        )
-                    },
-            )
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                 content()
             }

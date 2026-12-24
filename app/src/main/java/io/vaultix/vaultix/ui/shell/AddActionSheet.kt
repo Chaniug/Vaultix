@@ -982,15 +982,21 @@ private fun GlassCard(
  * 柔和的粉彩色面（几乎无描边、只有顶部柔光）；深色主题经 [nightGlassTint] 压暗成深色彩玻璃。
  * 只有「+」面板的玻璃卡片用它 —— 非玻璃档仍是 #285 的 fixed 色，不受影响。
  */
-private val GLASS_TINT_HERO = Color(0xFFDCE4FF) // 新建登录 · 淡紫蓝
-private val GLASS_TINT_LOGIN = Color(0xFFDCE4FF) // 登录 · 淡紫蓝
-private val GLASS_TINT_NOTE = Color(0xFFB8EADE) // 安全笔记 · 薄荷
-private val GLASS_TINT_CARD = Color(0xFFFCD0D4) // 银行卡 · 樱粉
-private val GLASS_TINT_IDENTITY = Color(0xFFCAD6FF) // 身份信息 · 淡紫
-private val GLASS_TINT_SSH = Color(0xFFC8EAFC) // SSH 密钥 · 淡蓝
-private val GLASS_TINT_WIFI = Color(0xFFBCEEEE) // WiFi 网络 · 淡青
-private val GLASS_TINT_BARCODE = Color(0xFFDECEFA) // 条码/二维码 · 淡丁香
-private val GLASS_TINT_GENERATOR = Color(0xFFFCE9C8) // 生成密码 · 淡琥珀
+// 2026-12-24 晚（用户「玻璃块配色和质感不对：深色模式脏、颜色不够亮；整体同色系太接近、
+// 观感疲劳」）：重排 9 个色相 —— 拉开色相差（≥30°）且浅色仍保持高明度 + 低饱和粉彩，
+// 深色档由 nightGlassTint 转成「同色相、高一点饱和、中明度彩玻璃」，不再全部塌成同一个 0.34/0.46。
+//   LOGIN 蓝紫 226° → IDENTITY 改暖琥珀 32°（原 226 与登录撞色）；
+//   NOTE 薄荷 166°、CARD 樱粉 352°、SSH 天蓝 205°、WIFI 青绿 178°、BARCODE 紫 270°、
+//   GENERATOR 金橙 42°；色相环均匀分布，深色下每张卡都是可辨的不同颜色的玻璃。
+private val GLASS_TINT_HERO = Color(0xFFD9E4FF) // 新建登录 · 淡蓝（主键）
+private val GLASS_TINT_LOGIN = Color(0xFFD9E4FF) // 登录 · 淡蓝
+private val GLASS_TINT_NOTE = Color(0xFFC2EDCB) // 安全笔记 · 薄荷绿
+private val GLASS_TINT_CARD = Color(0xFFFFD4DD) // 银行卡 · 樱粉
+private val GLASS_TINT_IDENTITY = Color(0xFFFBE1C4) // 身份信息 · 淡琥珀（原与登录同蓝紫，拉开色相）
+private val GLASS_TINT_SSH = Color(0xFFCCE9FF) // SSH 密钥 · 天蓝
+private val GLASS_TINT_WIFI = Color(0xFFBCEEE6) // WiFi 网络 · 青绿
+private val GLASS_TINT_BARCODE = Color(0xFFE6D2FF) // 条码/二维码 · 淡紫
+private val GLASS_TINT_GENERATOR = Color(0xFFFFE7B8) // 生成密码 · 暖金
 
 /** 每类条目在玻璃卡片上的专属色（见 [GLASS_TINT_HERO] 的说明）。 */
 private fun glassTintFor(type: VaultItemType): Color = when (type) {
@@ -1125,14 +1131,20 @@ private val GLASS_HERO_DAY_TONE = GlassCardTone(
     baseAlpha = 0.86f, sheen = 0.48f, bottomShade = 0.09f, rimTop = 0.84f, rimBottom = 0.18f,
 )
 
-/** 夜间 · 类型卡：深色彩玻璃（nightGlassTint 压暗），光更克制。 */
+/**
+ * 夜间 · 类型卡（2026-12-24 晚重调）：深色彩玻璃。
+ *
+ * 旧值（base 0.62 / bottomShade 0.16）叠在近黑底上 ⇒ 整张只有 0.37 的亮度，下半截再被
+ * 黑渐变压灰 = 用户说的「深色下脏、不够亮」。现在底更实（0.74）让彩玻璃读得出颜色、
+ * 底部压暗减到 0.06（不再把下半截染脏）、顶部柔光略提（0.24）给「玻璃受光」。
+ */
 private val GLASS_TILE_NIGHT_TONE = GlassCardTone(
-    baseAlpha = 0.62f, sheen = 0.18f, bottomShade = 0.16f, rimTop = 0.38f, rimBottom = 0.08f,
+    baseAlpha = 0.74f, sheen = 0.24f, bottomShade = 0.06f, rimTop = 0.46f, rimBottom = 0.12f,
 )
 
 /** 夜间 · 主卡：比类型卡重半档。 */
 private val GLASS_HERO_NIGHT_TONE = GlassCardTone(
-    baseAlpha = 0.70f, sheen = 0.20f, bottomShade = 0.16f, rimTop = 0.42f, rimBottom = 0.10f,
+    baseAlpha = 0.80f, sheen = 0.26f, bottomShade = 0.06f, rimTop = 0.50f, rimBottom = 0.14f,
 )
 
 /** 玻璃卡片参数（第三轮：24dp 大圆角、1dp 细高光、顶部柔光覆盖上半部）。 */

@@ -42,6 +42,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,10 @@ import io.vaultix.vaultix.ui.common.EmptyState
 import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixWavyProgress
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
+import io.vaultix.vaultix.ui.glass.LocalTopBarBlurEnabled
+import io.vaultix.vaultix.ui.glass.LocalVaultixHazeState
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
 import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -123,6 +128,8 @@ fun FoldersScreen(
     }
 
     val topPadding = TopBarState.rememberFor(0f).barPadding
+    // 2026-12-24 晚：与通行密钥 / 详情页同一套局部顶部模糊（源挂内容层，顶栏是兄弟）。
+    val subpageBlur = rememberSubpageTopBlur()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -140,62 +147,69 @@ fun FoldersScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            when {
-                state.loading -> VaultixWavyProgress(modifier = Modifier.align(Alignment.Center))
+            Box(modifier = Modifier.fillMaxSize().subpageTopBlurSource(subpageBlur)) {
+                when {
+                    state.loading -> VaultixWavyProgress(modifier = Modifier.align(Alignment.Center))
 
-                state.rows.isEmpty() -> EmptyState(
-                    title = stringResource(R.string.folders_empty_title),
-                    body = emptyBodyFor(state.kind),
-                    icon = Icons.Filled.Folder,
-                    topInset = topPadding,
-                )
+                    state.rows.isEmpty() -> EmptyState(
+                        title = stringResource(R.string.folders_empty_title),
+                        body = emptyBodyFor(state.kind),
+                        icon = Icons.Filled.Folder,
+                        topInset = topPadding,
+                    )
 
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = Spacing.lg,
-                        end = Spacing.lg,
-                        top = topPadding + Spacing.sm,
-                        // 底部给 FAB 让位，否则最后一行被按钮盖住（列表页的老问题）。
-                        bottom = FAB_CLEARANCE,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    // ★ 11-07：KDBX 的回收站是真实分组，但 mapper 有意不把它放进
-                    //    folders（对齐 Bitwarden 软删语义），且 writer 禁止删/改名它。
-                    //    ⇒ 画一条只读行：用户在 XC 里看到的「回收站」在这里也可见，
-                    //      但不给菜单，避免"能点删除、点了却静默不生效"。
-                    state.recycleBinCount?.let { count ->
-                        item(key = "recycle-bin") {
-                            recycleBinRow(count = count)
+                    else -> LazyColumn(
+                        contentPadding = PaddingValues(
+                            start = Spacing.lg,
+                            end = Spacing.lg,
+                            top = topPadding + Spacing.sm,
+                            // 底部给 FAB 让位，否则最后一行被按钮盖住（列表页的老问题）。
+                            bottom = FAB_CLEARANCE,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        // ★ 11-07：KDBX 的回收站是真实分组，但 mapper 有意不把它放进
+                        //    folders（对齐 Bitwarden 软删语义），且 writer 禁止删/改名它。
+                        //    ⇒ 画一条只读行：用户在 XC 里看到的「回收站」在这里也可见，
+                        //      但不给菜单，避免"能点删除、点了却静默不生效"。
+                        state.recycleBinCount?.let { count ->
+                            item(key = "recycle-bin") {
+                                recycleBinRow(count = count)
+                            }
                         }
-                    }
-                    items(state.rows, key = { it.folder.id }) { row ->
-                        FolderRow(
-                            row = row,
-                            busy = state.busy,
-                            onRename = {
-                                dialog = FolderDialogState.Rename(row.folder.id, row.folder.name)
-                            },
-                            onDelete = { pendingDelete = row.folder.id },
-                        )
+                        items(state.rows, key = { it.folder.id }) { row ->
+                            FolderRow(
+                                row = row,
+                                busy = state.busy,
+                                onRename = {
+                                    dialog = FolderDialogState.Rename(row.folder.id, row.folder.name)
+                                },
+                                onDelete = { pendingDelete = row.folder.id },
+                            )
+                        }
                     }
                 }
             }
 
-            VaultixExpressiveTopBar(
-                title = TopBarTitle(text = stringResource(R.string.folders_title)),
-                collapseFraction = 0f,
-                modifier = Modifier.align(Alignment.TopCenter),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
+            CompositionLocalProvider(
+                LocalVaultixHazeState provides subpageBlur.hazeState,
+                LocalTopBarBlurEnabled provides subpageBlur.active,
+            ) {
+                VaultixExpressiveTopBar(
+                    title = TopBarTitle(text = stringResource(R.string.folders_title)),
+                    collapseFraction = 0f,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 
