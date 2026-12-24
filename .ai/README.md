@@ -2,7 +2,16 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-24 上午 · **已发布稳定版 v0.15.1 安全热修** · tag / main（发版点）/ rele = `7bdd20f5`）
+## 🔄 最新状态（2026-12-24 上午 · **顶部模糊第一期（独立开关默认开启）已推 main，preview 可装** · main `f09db443`）
+
+- 用户参考他款 App「全局模糊」问能否加入 → 拍板第一期只做顶部模糊、独立开关默认开启（提交 `f09db443`，未发正式版）：
+  - 录源下沉：壳层不再包顶栏录源，改由 4 个主 Tab（密码/验证码/卡包/设置）在 `Scaffold` 内容层 Box 挂 `liquidGlassContentSourceFromLocal()`（在 `.padding(padding)` 外），与底栏共用 `glassSource.contentLayer`（不重复录源）；顶栏在源外采样 ⇒ 不糊字、不重影。
+  - 新增 `ui/glass/TopBarBlur.kt`：自备 `scratch` layer + `frostedRenderEffect(20dp)` + 纵向渐变遮罩（0.95→0.88→0.45→0），`drawBehind` 只画背景，标题按钮画在其后；非主壳页、API<31、OLED 纯黑全部回退原实色逻辑。`VaultixExpressiveTopBar` 一处接入覆盖 7 处调用。
+  - 偏好独立成 `GlassPreferences`（键 `top_bar_blur` 默认 true，遵守 `VaultixPreferences` 40 函数上限约定）；开关在「外观设计」背景与材质组（`TopBarBlurRow`）。
+  - 顺手删上游遗留孤儿字符串 `vault_stats_breakdown`（孤儿回 116，未改基线）。
+  - 验证：detekt + app/datastore 995 例单测 + 静态门禁全绿；CI run `51494412401` success；`preview` prerelease 已更新（`Vaultix-f09db44.apk`，签名与正式版一致可覆盖安装）。真源：[SESSION-2026-12-24-top-bar-blur.md](./SESSION-2026-12-24-top-bar-blur.md)
+
+## 📦 前序状态（2026-12-24 上午 · **已发布稳定版 v0.15.1 安全热修** · tag / main（发版点）/ rele = `7bdd20f5`）
 
 - 用户「安全性的修复做完了，合入 rele 再发稳定版」：
   - `VERSION` → `0.15.1`，手写 `Docs/release-notes/v0.15.1.md`（`7bdd20f5`），推 `main` 后**快进推入 `rele`**（`bd246e88..7bdd20f5`）触发发布；未额外推 tag 防双跑。
