@@ -2,7 +2,24 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 凌晨（三） · **Passkey 曲线参数化：ES384/ES512** · main `fb548525`）
+## 🔄 最新状态（2026-12-25 凌晨（四） · **装饰玻璃材质抽公共（顶栏圆钮 + ⋮ 菜单分组/按钮）+ dev 构建提速分析** · main `ad0a9ad6`）
+
+- 用户要「顶栏 3 个圆钮 / ⋮ 菜单里的库状态与 3 颗按钮复用液态玻璃材质，并与底栏类似不突兀」：
+  - 新增 `ui/glass/GlassDecoMaterial.kt`：`glassDecoDisc`（圆盘）与 `glassDecoPill(shape)`（任意形状），
+    数值与 `GLASS_BUTTON_*` 逐项同值、参数口径同底栏 Haze 玻璃（中性白 tint / 顶光 / rim / edge）；
+    **不叠模糊**（小面积装饰，再模糊只会加开销）⇒ 复用材质反而**不增加**开销。
+  - `GlassIconButton` 的 `GlassButtonDisc` 改调 `glassDecoDisc`；`ItemsScreen` 的 `GlassMenuGroup` /
+    `MenuActionCell(glass=true)` 改调 `glassDecoPill`（不再自绘 border）；清理旧 `MENU_GLASS_CELL_*` 常量。
+  - 测试：`GlassIconButtonRulesTest` 断言「公共材质数值 = GLASS_BUTTON_*」「菜单走 glassDecoPill」。
+  - 验证：detekt / 全量单测 / lint / 静态门禁全绿；CI run `51687765086` success；`preview` = `Vaultix-ad0a9ad.apk`。
+- **dev 包构建变慢**（实测 run 51681339076）：`Build ... 349s` 其中 `minifyFullReleaseWithR8` **196s**（R8 不缓存）；
+  变慢根源 = 上轮把 preview 从未混淆 debug 改成 release 优化档（为把 42MB→7.5MB）。
+  **GitHub 缓存已在用**（`setup-gradle@v6` + `org.gradle.caching=true`，日志有 `Cache hit` 与 136 处 `FROM-CACHE`）——
+  剩下的 R8 是缓存盲区；试过 `enableR8.fullMode=false`（本地 -50%）但不采纳（属性在 AGP8 已失效且降正式包优化）。
+  可选提速（待拍板）：拆 job 并行 / lintVital 跳过（后者会让 push 链无 lint，不建议）。
+  真源：[SESSION-2026-12-25-deco-glass-material.md](./SESSION-2026-12-25-deco-glass-material.md)
+
+## 📦 前序状态（2026-12-25 凌晨（三） · **Passkey 曲线参数化：ES384/ES512** · main `fb548525`）
 
 - 借鉴 KeePassDX 4.6.3 #2850：`WebAuthn.EcAlgorithm`（ES256/ES384/ES512 六项参数）、`WebAuthnEc`
   （`encodeCose` 按曲线写 COSE 负整数、签名按曲线选 SHA-256/384/512、`inferAlgorithm` 从私钥推断）；
