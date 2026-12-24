@@ -2,7 +2,16 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-24 中午 · **密码安全中心 + 库统计可点联动 + 设置二级页顶部模糊已推 main** · main `720b2722`）
+## 🔄 最新状态（2026-12-24 晚 · **v0.15.2 液态玻璃观感返工（底栏配色/光照 + 双层圈 + 面板配色 + 3 页顶部模糊）已推 main** · main `8adb8eda`）
+
+- 用户真机反馈 4 条，已修：
+  - **底栏脏灰**（`LiquidGlass.kt`）：Haze Glass 液态档改 `backgroundColor(Transparent)` + 中性白薄 tint（0.14/0.10，不再用主题冷灰 `style.fill`）+ 顶光 `BiasAlignment(0,-0.6)` + 深浅分档 specular/edgeShadow/ambient；折射 0.52→0.62 / 位移 34→38dp / 模糊 9→7dp；**不再叠自绘 `drawGlassOverlay`**（Haze 自带 rim，双层高光边→脏）。GlassSheet 同步去叠层。GlassStyle 构建抽 `rememberHazeGlassStyle`（复杂度过界）。
+  - **底栏按压双层圈**（`VaultixBottomDock.kt`）：删按压 1.6dp rim Stroke + 选中药丸 1.1dp 白 rim Stroke + 选中常亮透镜光斑；按下只留内部径向提亮。
+  - **顶部模糊没覆盖**：`PasskeysScreen` / `ItemDetailScreen` / `FoldersScreen` 各自 `rememberSubpageTopBlur()` + 内容容器 `subpageTopBlurSource` + 顶栏 `CompositionLocalProvider(LocalVaultixHazeState/LocalTopBarBlurEnabled)`（与 10 个设置二级页同套）。
+  - **添加面板玻璃配色**（`AddActionSheet.kt` + `GlassTint.kt`）：9 色重排色相（Identity 改 ~32° 暖琥珀不再与 Login 撞 226°）；`nightGlassTint` 改纯 Kotlin HSV，S 带 `0.24..0.62`（不再全员 0.34）、V 上限 0.46→0.58；夜间 tone baseAlpha 0.62→0.74、bottomShade 0.16→0.06。
+  - 验证：detekt / 全量单测 / lint 全绿；新增 3 条规则测试；CI run `51609383645` success，`preview` 已更新 `Vaultix-8adb8ed.apk`。真源：[SESSION-2026-12-24-glass-polish.md](./SESSION-2026-12-24-glass-polish.md)
+
+## 📦 前序状态（2026-12-24 中午 · **密码安全中心 + 库统计可点联动 + 设置二级页顶部模糊已推 main** · main `720b2722`）
 
 - 用户两个新需求（库统计更好看可点并接入安全中心含密码泄露/检测；设置二级页与状态栏间也要模糊）：
   - **密码安全中心（新页 `VaultSecurityRoute`）**：本地体检 `VaultPasswordHealth`（只统计登录条目：弱密码 `PasswordStrength.score<=40`、重复密码分组、未设密码，风险 id 并集去重；锁态 null 不谎报）+ **HIBP k-anonymity 泄露检测** `PasswordBreachChecker`（手动点击才联网、只发 SHA-1 前 5 位、`Add-Padding: true`、去重节流 250ms、内存 hex 结果不落盘；切库按 `forVaultId` 防串）。问题条目可点击直接跳 `ItemRoute` 详情改密码。
