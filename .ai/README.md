@@ -2,7 +2,21 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-24 晚 · **v0.15.2 液态玻璃观感返工（底栏配色/光照 + 双层圈 + 面板配色 + 3 页顶部模糊）已推 main** · main `8adb8eda`）
+## 🔄 最新状态（2026-12-24 深夜 · **底栏复审 2 处遗漏修复 + preview 包 42MB→7.9MB** · main `b255d4f7`）
+
+- 用户：其它问题都解决了；问底栏椭圆的参数有没有遗漏、dev 版 40MB 能不能减。
+- **底栏复审**（`VaultixBottomDock.kt` / `LiquidGlass.kt`）：
+  - 修 `rememberHazeGlassStyle` 硬编码 `RoundedCornerShape(percent=50)` → 用调用方 `shape`（胶囊碰巧等价，换形状不一致）；
+  - 修 Haze `PressInteraction.Press(Offset)` 被喂 0..1 归一化坐标（Haze 按**像素** clamp，高光会钉左上角）→ `DockRow` 新增 `onPressPx(Offset?)`。
+  - 参数清单见 SESSION（高度 60dp / Pill / 留白 16·6·20 / 阴影 8·2dp / Haze 光学全套 / 药丸 48dp / 珠 52dp / 果冻 spring 0.45·620 …）。
+  - 遗留未清：旧 `LiquidGlassSource` / `GlassOverlayHost` 回退路径（Haze 路径不消费）、`GlassPress` 在 Haze 路径不用、几处过时注释。
+- **preview 体积**：根因 = CI 用 `assembleFullDebug`（未混淆未裁剪，dex 原始 105MB）；改走
+  `assembleFullRelease -PversionName=…dev-sha -PvaultixPreview=true`；新增 `BuildConfig.PREVIEW_BUILD` + `isDevBuild`
+  保留开发者行/日志门面/预览版渠道标识（release 变体 `BuildConfig.DEBUG=false`）；`check_production_safety` 白名单 + 自测同步。
+  CI run `51624058606` success：preview 资产 **7.88MB**（原 41.98MB），`Vaultix-b255d4f.apk`。
+  真源：[SESSION-2026-12-24-dock-audit-size.md](./SESSION-2026-12-24-dock-audit-size.md)
+
+## 📦 前序状态（2026-12-24 晚 · **v0.15.2 液态玻璃观感返工（底栏配色/光照 + 双层圈 + 面板配色 + 3 页顶部模糊）已推 main** · main `8adb8eda`）
 
 - 用户真机反馈 4 条，已修：
   - **底栏脏灰**（`LiquidGlass.kt`）：Haze Glass 液态档改 `backgroundColor(Transparent)` + 中性白薄 tint（0.14/0.10，不再用主题冷灰 `style.fill`）+ 顶光 `BiasAlignment(0,-0.6)` + 深浅分档 specular/edgeShadow/ambient；折射 0.52→0.62 / 位移 34→38dp / 模糊 9→7dp；**不再叠自绘 `drawGlassOverlay`**（Haze 自带 rim，双层高光边→脏）。GlassSheet 同步去叠层。GlassStyle 构建抽 `rememberHazeGlassStyle`（复杂度过界）。
