@@ -2,7 +2,17 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 凌晨（二） · **顶栏透明+渐变色着色（去深色灰板）+ 生物识别不可用原因细分** · main `1f07c35f`）
+## 🔄 最新状态（2026-12-25 凌晨（三） · **Passkey 曲线参数化：ES384/ES512** · main `fb548525`）
+
+- 借鉴 KeePassDX 4.6.3 #2850：`WebAuthn.EcAlgorithm`（ES256/ES384/ES512 六项参数）、`WebAuthnEc`
+  （`encodeCose` 按曲线写 COSE 负整数、签名按曲线选 SHA-256/384/512、`inferAlgorithm` 从私钥推断）；
+  `generateKeyPair`/`parseEcPrivateKey`/`signAssertion*`/`fieldToBytes` 参数化（默认 ES256 零回归）；
+  `PasskeyCreateActivity` 按 RP `pubKeyCredParams` 协商（`PasskeyCreateAlgorithm.negotiate`）；
+  `PasskeyGetActivity` 按凭证算法（回退 keyCurve）签名；`KdbxPasskeyCodec` 读回按私钥推断曲线。
+- 测试：`WebAuthnEcCurveTest` + `PasskeyCreateAlgorithmTest`；全绿前后门禁一致；CI `51681339076` success，`preview` 更新 `Vaultix-fb54852.apk`。
+  真源：[SESSION-2026-12-25-passkey-es384-es512.md](./SESSION-2026-12-25-passkey-es384-es512.md)
+
+## 📦 前序状态（2026-12-25 凌晨（二） · **顶栏透明+渐变色着色（去深色灰板）+ 生物识别不可用原因细分** · main `1f07c35f`）
 
 - 用户「深色下顶栏颜色和内容差别太大、不和谐」：根因是 `topBarHazeBackdrop` 用
   `backgroundColor(实色)` 在整个顶栏高度均匀铺底（progressive 只管模糊）。改为
