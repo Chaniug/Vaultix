@@ -70,6 +70,45 @@ def main():
     failures += check(not bang_hits, f"基线不该报 !!：{bang_hits}")
     failures += check(not facade, f"门面装配在位，不该报错：{facade}")
 
+    # ①b preview 变体：isDevBuild（DEBUG || PREVIEW_BUILD）同样是 DEBUG-only 装配，应被接受。
+    put(
+        root,
+        FACADE,
+        """package io.vaultix.vaultix
+import android.util.Log
+import io.vaultix.common.logging.VaultixLog
+
+fun install() {
+    VaultixLog.install(enabled = isDevBuild) { tag, level, message, throwable ->
+        when (level) {
+            LogLevel.DEBUG -> Log.d(tag, message, throwable)
+            else -> Unit
+        }
+    }
+}
+""",
+    )
+    _, _, facade_dev = cps.scan(root)
+    failures += check(not facade_dev, f"isDevBuild 变体不该报错：{facade_dev}")
+    # 还原 ① 的门面，供后面 ②③④⑤ 复用（②不依赖门面；⑥ 会再写坏）。
+    put(
+        root,
+        FACADE,
+        """package io.vaultix.vaultix
+import android.util.Log
+import io.vaultix.common.logging.VaultixLog
+
+fun install() {
+    VaultixLog.install(enabled = BuildConfig.DEBUG) { tag, level, message, throwable ->
+        when (level) {
+            LogLevel.DEBUG -> Log.d(tag, message, throwable)
+            else -> Unit
+        }
+    }
+}
+""",
+    )
+
     # ② 正当但不「干净」的写法：KDoc 反面示例 + 字符串里的 !! + 走门面的日志。
     put(
         root,

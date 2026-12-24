@@ -334,8 +334,9 @@ fun VaultixBottomDock(
      */
     liquidGlass: Boolean = false,
     /**
-     * 液态玻璃的**背景源**（2026-10-27 第二轮）。由 [MainShellScreen] 挂在 Tab 内容区上，
-     * 这里只负责采样。
+     * 旧自研玻璃源（2026-10-27 第二轮起）—— **Haze 迁移后它只在无 `LocalVaultixHazeState`
+     * 的回退链路（`LiquidGlassLayer` 的自研分支）里用到**；主壳路径改用
+     * `LocalVaultixHazeState`（一处源、多个效果共享，见 `ui/glass/VaultixHaze.kt`）。
      *
      * ⚠️ 为 null 时退化成"一块纯色玻璃"（不糊任何东西）—— 预览 / 单测环境就是这种情况。
      * **不要**因此把模糊挂回自己身上：那正是用户截图里"图标全糊"的那个 bug。
@@ -485,8 +486,11 @@ fun VaultixBottomDock(
                         onPress = { x, y ->
                             pressedFocus = x
                             pressedFocusY = y
-                            if (x >= 0f) {
-                                val pos = Offset(x, y)
+                        },
+                        // ⚠️ Haze 的 PressInteraction 位置是**像素坐标**（clamp 到节点尺寸）——
+                        // 不再把 0..1 的归一化 x/y 直接塞进去（那会让高光钉在左上角）。
+                        onPressPx = { pos ->
+                            if (pos != null) {
                                 lastPressOffset = pos
                                 if (!pressActive) {
                                     pressActive = true
@@ -559,6 +563,11 @@ private fun DockRow(
      * **不参与本行的测量**。
      */
     onPress: (Float, Float) -> Unit = { _, _ -> },
+    /**
+     * 原始指针位置（像素）上报，供 Haze Glass 的 `PressInteraction` 用；
+     * null = 松手。与 [onPress] 的 0..1 归一化坐标区分开（Haze 按 px clamp 到位）。
+     */
+    onPressPx: (Offset?) -> Unit = {},
 ) {
     // 2026-12-24：快速双击同一 Tab（≤350ms）→ 通知宿主「回到顶部」。
     // 用数组存上次点击时间与 ordinal，避免写 State 引起整行重组；判断只在点击回调里做。
@@ -584,6 +593,7 @@ private fun DockRow(
                     var lastX = (down.position.x / size.width).coerceIn(0f, 1f)
                     var lastY = (down.position.y / size.height).coerceIn(0f, 1f)
                     onPress(lastX, lastY)
+                    onPressPx(down.position)
                     // #280：移动期间持续上报，光晕与扫光带真的跟手（#278 是钉在按下点）。
                     // ⚠️ 量化后才写 state：onPress 会触发一次组合，逐事件写会重现
                     //    #277 消掉的「按压期间每帧重组」；spring 会把量化台阶抹平。
@@ -601,8 +611,10 @@ private fun DockRow(
                             lastX = nx
                             lastY = ny
                             onPress(nx, ny)
+                            onPressPx(change.position)
                         }
                     }
+                    onPressPx(null)
                     onPress(DOCK_NO_PRESS, DOCK_SLOT_CENTER)
                 }
             },

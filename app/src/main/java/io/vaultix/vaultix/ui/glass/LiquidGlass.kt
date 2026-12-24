@@ -752,7 +752,10 @@ fun LiquidGlassLayer(
         //    再画一圈 2dp 的 drawSpecularRim 就是**两道高光边**（真机上读作「边发虚、脏」）。
         // ③ 边缘高光/暗边走 Haze 的 specularIntensity / edgeShadow / ambientResponse，
         //    深色下按 Haze legacyDarkClear 配方收敛，浅色下按 clear 配方拉亮。
-        val glassStyle = rememberHazeGlassStyle(material = material, style = style)
+        // Haze Glass 只接受 RoundedCornerShape；原先把圆角写死 percent=50（CircleShape 恰好等价，
+        // 但换别的外观就会不一致）。这里按调用方传入的 shape 取，不是 Rounded 才回退胶囊。
+        val hazeShape = shape as? RoundedCornerShape ?: RoundedCornerShape(percent = 50)
+        val glassStyle = rememberHazeGlassStyle(material = material, style = style, cornerShape = hazeShape)
         Box(
             modifier = modifier
                 .clip(shape)
@@ -983,14 +986,17 @@ internal fun DrawScope.drawGlass(
 }
 
 @Composable
-private fun rememberHazeGlassStyle(material: DockMaterial, style: LiquidGlassStyle): GlassStyle =
-    remember(material, style) {
-        val pill = RoundedCornerShape(percent = 50)
+private fun rememberHazeGlassStyle(
+    material: DockMaterial,
+    style: LiquidGlassStyle,
+    cornerShape: RoundedCornerShape,
+): GlassStyle =
+    remember(material, style, cornerShape) {
         val dark = isDarkSurface(style.fill)
         when (material) {
             DockMaterial.Frosted -> GlassStyle.regular.then {
                 backgroundColor(style.fill)
-                shape(pill)
+                shape(cornerShape)
                 chromaticAberrationStrength(0f)
                 specularIntensity(
                     if (dark) LiquidGlass.FROSTED_SPECULAR_ALPHA_DARK else LiquidGlass.FROSTED_SPECULAR_ALPHA_LIGHT,
@@ -1036,7 +1042,7 @@ private fun rememberHazeGlassStyle(material: DockMaterial, style: LiquidGlassSty
                         },
                     ),
                 )
-                shape(pill)
+                shape(cornerShape)
                 chromaticAberrationStrength(
                     if (dark) LiquidGlass.LIQUID_CHROMA_DARK else LiquidGlass.LIQUID_CHROMA_LIGHT,
                 )

@@ -487,6 +487,32 @@ class LiquidGlassDockRulesTest {
         assertTrue("必须设顶部光源 BiasAlignment", hazeStyle.contains("lightPosition("))
     }
 
+    // ----------------------------------------------------------------- 规则 14
+
+    /**
+     * **Haze Glass 的样式必须用调用方传入的 shape；按压坐标必须是像素（2026-12-24 夜）。**
+     *
+     * 两条「编译过但真机上错」的遗漏：
+     * 1. `rememberHazeGlassStyle` 里把 `shape(...)` 写死成 `RoundedCornerShape(percent = 50)`，
+     *    忽略了 `LiquidGlassLayer(shape=…)` —— 胶囊碰巧等价（圆角 50%），但换形状就不一致；
+     * 2. `PressInteraction.Press(Offset)` 被喂了 0..1 的归一化坐标，而 Haze 按**像素**
+     *    把它 clamp 到节点尺寸 ⇒ 高光钉在左上角（0..1px），不跟手。
+     */
+    @Test
+    fun `Haze样式用传入shape且按压位置用像素`() {
+        val glass = glassSource("LiquidGlass.kt")
+        val dock = dockSource()
+        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        assertTrue("rememberHazeGlassStyle 必须接收 shape 参数", glass.contains("cornerShape: RoundedCornerShape"))
+        assertTrue("rememberHazeGlassStyle 必须使用传入的 cornerShape", hazeStyle.contains("shape(cornerShape)"))
+        assertTrue("不得再写死 RoundedCornerShape(percent = 50)", !hazeStyle.contains("RoundedCornerShape(percent = 50)"))
+        assertTrue(
+            "按压位置必须走 onPressPx 像素坐标（不能用 0..1 归一化 x/y 拼 Offset 喂给 Haze）",
+            dock.contains("onPressPx = { pos ->") && dock.contains("PressInteraction.Press(pos)"),
+        )
+        assertTrue("DockRow 必须上报像素位置", dock.contains("onPressPx(down.position)"))
+    }
+
     // ----------------------------------------------------------------- helpers
 
     /** 取一个顶层 / DrawScope 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */

@@ -66,6 +66,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
+        // 2026-12-24 夜：CI 的 dev/preview 包改走 **release 优化档**（R8 + 资源收缩，约 8MB；
+        // 原先后者的 debug 包 42MB —— dex 原始 105MB 未混淆未裁剪）。
+        // 预览包与正式版同优化档也顺便能提前暴露 R8 问题；但「开发者行 / 预览版渠道标识
+        // / 日志门面」按 `BuildConfig.DEBUG` 判，release 变体会全没了 ⇒ 用本标志把
+        // dev 专属能力补回来（`BuildConfig.DEBUG || BuildConfig.PREVIEW_BUILD`）。
+        // 仅 CI 通过 `-PvaultixPreview=true` 打开；本地构建默认 false。
+        buildConfigField(
+            "boolean",
+            "PREVIEW_BUILD",
+            (providers.gradleProperty("vaultixPreview").orNull == "true").toString(),
+        )
+
         // 仅构建 arm64-v8a 安装包：Vaultix 只面向现代 64 位设备（Android 17 / API 36 为主），
         // 不再产出 armeabi-v7a / x86 / x86_64，既缩小体积又缩短构建时间。
         ndk { abiFilters += listOf("arm64-v8a") }
