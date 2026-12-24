@@ -2,7 +2,22 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-24 深夜 · **底栏复审 2 处遗漏修复 + preview 包 42MB→7.9MB** · main `b255d4f7`）
+## 🔄 最新状态（2026-12-25 凌晨 · **深色玻璃块文字/色调修正 + OLED 纯黑顶栏模糊修复** · main `c66999f8`）
+
+- 用户反馈「深色玻璃块配色不自然（像字体颜色）」「深色模式顶栏模糊看不到」：
+  - **深色玻璃块**：`glassTileIconInk` 从 `onSurface.copy(0.78)` 改按深浅分档（浅 0.78 / 深 **0.92 近白**），
+    `GlassCard` 的 `contentColor` 统一下发 `glassTileInk()`；夜景 `nightGlassTint` 压回 `V ≤ 0.48`、`S 0.34..0.72`；
+    生成器副文案 0.72。根因是深色中亮玻璃上 0.78 的白字对比度仅 2.3~3.0:1。
+  - **OLED 纯黑顶栏模糊**：`applyPureBlack` 把 `surface` 压成 `Color.Black`，而 `ExpressiveTopBar` /
+    `rememberSubpageTopBlur` 用「surface 是纯黑」直接禁用模糊 ⇒ 开了「纯黑背景」就看不到。现去掉该判定，
+    纯黑时遮罩基色换 `TOP_SCRIM_OLED_BASE`（#101012，`topBarBackdropColor`）。
+  - 验证：detekt / 全量单测 / lint / 静态门禁全绿；新增 1 条测试（纯黑主题模糊 + 反向断言）；
+    CI run `51627080798` success，`preview` = `Vaultix-c66999f.apk`（7.51MB，同签名）。
+  - 同会话还回了「release 要不要加固」（现状已 R8+签名+provenance+FLAG_SECURE，不建议第三方加固壳）
+    与三项目新改动排查（Keepass2Android v1.17 / Bitwarden 2026.12 / Keyguard v3.15）。
+  真源：[SESSION-2026-12-25-glass-dark-oled-topbar.md](./SESSION-2026-12-25-glass-dark-oled-topbar.md)
+
+## 📦 前序状态（2026-12-24 深夜 · **底栏复审 2 处遗漏修复 + preview 包 42MB→7.9MB** · main `b255d4f7`）
 
 - 用户：其它问题都解决了；问底栏椭圆的参数有没有遗漏、dev 版 40MB 能不能减。
 - **底栏复审**（`VaultixBottomDock.kt` / `LiquidGlass.kt`）：
