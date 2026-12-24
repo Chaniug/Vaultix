@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.datastore.VaultTimeout
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
+import io.vaultix.vaultix.ui.common.biometricUnavailableReason
 import io.vaultix.vaultix.ui.common.deviceCanAuthenticate
 import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
 import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
@@ -147,6 +148,7 @@ fun UnlockMethodScreen(
                 QuickUnlockSettingsRows(
                     state = quickUnlockState,
                     canAuthenticate = deviceCanAuthenticate(context),
+                    biometricUnavailableReason = biometricUnavailableReason(context),
                     legacyRemains = legacyRemains,
                     // 只有开关能拨（2026-11-05 起整行不再响应，避免误触启动一串对话框）。
                     onToggleBiometric = viewModel.quickUnlock::toggleBiometric,

@@ -140,6 +140,71 @@ fun deviceCanAuthenticate(context: android.content.Context): Boolean {
     return result == BiometricManager.BIOMETRIC_SUCCESS
 }
 
+/**
+ * 生物识别不可用的细分原因（2026-12-25 借鉴 Keepass2Android #3388「弱生物识别硬件」提示）。
+ *
+ * 此前只有一个 `deviceCanAuthenticate(): Boolean`，把「无硬件 / 未录入 / 上有弱传感器（Class 2）
+ * 但没强生物识别 / 需要系统安全更新」混成同一句「本设备未设置锁屏或生物识别」——
+ * 用户不知道去哪里修。现在按系统返回值细分，供副标题与权限页给出**对症**的文案。
+ */
+enum class BiometricUnavailableReason {
+    /** 可用（不做提示）。 */
+    None,
+
+    /** 设备无生物识别硬件。 */
+    NoHardware,
+
+    /** 有硬件但没录入（可去系统设置录入）。 */
+    NotEnrolled,
+
+    /** 只有弱生物识别（Class 2：如 2D 人脸）——强生物识别不可用，需更强的方式或设备凭据。 */
+    WeakOnly,
+
+    /** 系统安全更新后才可用（BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED）。 */
+    SecurityUpdateRequired,
+
+    /** 硬件暂时不可用（繁忙 / 其它原因）。 */
+    HardwareUnavailable,
+
+    /** 其它未知原因。 */
+    Unknown,
+}
+
+/**
+ * 设备生物识别**不可用原因**的细分探测（与 [deviceCanAuthenticate] 同口径，逐字一致）。
+ *
+ * - API 30+ 先看 `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`（成功 ⇒ [None]）；
+ * - 不成功时再看 `BIOMETRIC_WEAK`（成功 ⇒ [WeakOnly]：只有弱传感器，强生物识别/Keystore 绑定用不了）；
+ * - 否则按 [BiometricManager] 的返回码映射到「未录入 / 无硬件 / 需安全更新 / 暂时不可用」。
+ *
+ * ⚠️ API < 30 只有强生物识别（无参重载），映射同口径，不做 Weak 探测。
+ */
+fun biometricUnavailableReason(context: android.content.Context): BiometricUnavailableReason {
+    val manager = BiometricManager.from(context)
+    val strong = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        manager.canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+        )
+    } else {
+        @Suppress("DEPRECATION")
+        manager.canAuthenticate()
+    }
+    if (strong == BiometricManager.BIOMETRIC_SUCCESS) return BiometricUnavailableReason.None
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val weak = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        if (weak == BiometricManager.BIOMETRIC_SUCCESS) return BiometricUnavailableReason.WeakOnly
+    }
+    return when (strong) {
+        BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> BiometricUnavailableReason.NoHardware
+        BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> BiometricUnavailableReason.NotEnrolled
+        BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED ->
+            BiometricUnavailableReason.SecurityUpdateRequired
+        BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> BiometricUnavailableReason.HardwareUnavailable
+        else -> BiometricUnavailableReason.Unknown
+    }
+}
+
 /** 当前 Compose 宿主是否可承载 BiometricPrompt（MainActivity 已改 FragmentActivity）。 */
 @Composable
 fun rememberFragmentActivity(): FragmentActivity? =
