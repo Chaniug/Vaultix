@@ -81,6 +81,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.settings.SettingsDivider
 import io.vaultix.vaultix.ui.settings.SettingsGroupCard
 import io.vaultix.vaultix.ui.settings.SettingsGroupTitle
@@ -162,9 +167,12 @@ fun PermissionsScreen(onBack: () -> Unit) {
     val pendingCount = entries.count { it.state == PermissionState.Denied }
     val unsupportedCount = entries.count { it.state == PermissionState.Unavailable }
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.permission_management_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -180,8 +188,9 @@ fun PermissionsScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .padding(bottom = Spacing.xxl),
         ) {
             // 上下各 `Spacing.md`：与 `AutofillStatusCard` 同一份边距，卡上方不再贴顶栏。

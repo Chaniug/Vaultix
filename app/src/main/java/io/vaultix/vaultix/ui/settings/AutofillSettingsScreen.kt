@@ -86,6 +86,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.autofill.shortcut.AutofillTileService
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
@@ -124,9 +129,12 @@ fun AutofillSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.group_autofill)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -150,8 +158,9 @@ fun AutofillSettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .padding(bottom = Spacing.xxl),
         ) {
             AutofillStatusCard(

@@ -44,6 +44,11 @@ import io.vaultix.datastore.VaultTimeout
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.deviceCanAuthenticate
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 
 /**
@@ -102,9 +107,12 @@ fun UnlockMethodScreen(
     // ★ 2026-12-23：剪贴板自动清除对话框随该行从设置首页搬入本页。
     var showClipboardDialog by rememberSaveable { mutableStateOf(false) }
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.lock_and_security_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -120,8 +128,9 @@ fun UnlockMethodScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .padding(bottom = Spacing.xxl),
         ) {
             // ⚠️ 2026-11-10：这一行 `Spacing.sm` 是**必需**的，不是凑数。

@@ -90,6 +90,11 @@ import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.PRIMARY_ACTION_HEIGHT
 import io.vaultix.vaultix.ui.common.readAllBytes
 import io.vaultix.vaultix.ui.common.writeBytes
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -153,9 +158,12 @@ fun ImportExportScreen(
         onImportFileContent = { importFileContent = it },
     )
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.import_export_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -172,8 +180,9 @@ fun ImportExportScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .imePadding()
                 .padding(bottom = Spacing.xxl),
         ) {

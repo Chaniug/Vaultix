@@ -128,6 +128,11 @@ import io.vaultix.vaultix.remote.CloudAccount
 import io.vaultix.vaultix.remote.CloudAccountKind
 import io.vaultix.vaultix.ui.common.PrimaryActionButton
 import io.vaultix.vaultix.ui.common.rememberFragmentActivity
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
@@ -154,10 +159,13 @@ fun CloudAccountsScreen(
     //   这是**为 detekt 复杂度服务的**：本函数此前评 16（上限 14），挪出这段后回到 14。
     NoticeSnackbar(state.notice, snackbarHostState, viewModel::consumeNotice)
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.cloud_accounts_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -173,8 +181,9 @@ fun CloudAccountsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .imePadding()
                 .padding(horizontal = Spacing.xl),
         ) {

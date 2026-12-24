@@ -8,12 +8,16 @@
  */
 package io.vaultix.vaultix.ui.glass
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -159,3 +163,72 @@ fun Modifier.topBarGlassBackdrop(
             drawRect(brush = scrim)
         }
 }
+
+/** 顶层（NavHost 外）下发的「顶部模糊」偏好开关，供主壳之外的设置二级页读取。 */
+val LocalTopBarBlurPreference = staticCompositionLocalOf<Boolean> { false }
+
+/**
+ * 设置二级页的局部顶部模糊状态（2026-12-24 第二批：用户要求二级页与状态栏相接处也模糊）。
+ *
+ * 二级页不在主壳内，壳层 [LocalLiquidGlassSource] 为空 ⇒ 每页自持一个 `rememberLiquidGlassSource()`：
+ * - 源只挂在 `Scaffold` body 的内容容器上（`topBar` slot 在源之外）；
+ * - 顶栏 `TopAppBar` 用透明容器色 + `topBarGlassBackdrop` 画模糊与渐变；
+ * - 内容让位用 [topBarContentPadding]（放在 `verticalScroll` **之后** ⇒ 随内容一起滚走）。
+ */
+class SubpageTopBlur internal constructor(
+    val active: Boolean,
+    val source: LiquidGlassSource?,
+)
+
+/** 记住一个二级页模糊状态：开关 × API 31+ × 非 OLED 纯黑。 */
+@Composable
+fun rememberSubpageTopBlur(): SubpageTopBlur {
+    val surface = MaterialTheme.colorScheme.surface
+    val oledBlack = surface.red == 0f && surface.green == 0f && surface.blue == 0f
+    val active = LocalTopBarBlurPreference.current && isLiquidGlassBlurSupported() && !oledBlack
+    val source = rememberLiquidGlassSource()
+    return remember(active, source) { SubpageTopBlur(active, if (active) source else null) }
+}
+
+/** 把二级页滚动内容的外层容器登记为模糊源（关闭或低版本时不挂，不做离屏拷贝）。 */
+fun Modifier.subpageTopBlurSource(blur: SubpageTopBlur): Modifier =
+    if (!blur.active || blur.source == null) this else liquidGlassSource(blur.source, enabled = true)
+
+/** 二级页顶栏颜色：模糊开启时透明（露出背后的模糊层），否则 M3 默认实色。 */
+@Composable
+fun subpageTopBarColors(blur: SubpageTopBlur): TopAppBarColors =
+    if (!blur.active) {
+        TopAppBarDefaults.topAppBarColors()
+    } else {
+        TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+        )
+    }
+
+/** 二级页顶栏背景修饰符：开启时画磨砂模糊 + 渐变遮罩（在标题之下），关闭时保留原 M3 背景。 */
+@Composable
+fun Modifier.subpageTopBarBackground(blur: SubpageTopBlur, fallbackAlpha: Float = 1f): Modifier =
+    if (!blur.active) {
+        this
+    } else {
+        topBarGlassBackdrop(
+            source = blur.source,
+            fallbackColor = MaterialTheme.colorScheme.surface,
+            fallbackAlpha = fallbackAlpha,
+        )
+    }
+
+/**
+ * 内容让位的 `PaddingValues`（**只保留 top 与 bottom**，供 `verticalScroll` 之后使用）。
+ *
+ * 用法与硬约束：`.verticalScroll(...).padding(topBarContentPadding(padding))`。
+ * `padding` 必须放在 `verticalScroll` **之后**：此时它作用于滚动内容内部（等价 `contentPadding`），
+ * 顶部留白会随内容一起向上滚走 ⇒ 内容能滑进顶栏与状态栏背后被模糊层采样；
+ * 若放在 `verticalScroll` 之前就变成固定外壳下移，内容永远进不了顶栏区域。
+ */
+fun topBarContentPadding(padding: PaddingValues): PaddingValues =
+    PaddingValues(
+        top = padding.calculateTopPadding(),
+        bottom = padding.calculateBottomPadding(),
+    )

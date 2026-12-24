@@ -86,6 +86,11 @@ import io.vaultix.vaultix.ui.common.PRIMARY_ACTION_HEIGHT
 import io.vaultix.vaultix.ui.common.queryDisplayName
 import io.vaultix.vaultix.ui.common.readAllBytes
 import io.vaultix.vaultix.ui.common.writeBytes
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import kotlinx.coroutines.Dispatchers
@@ -162,9 +167,12 @@ fun ConversionScreen(
         }
     }
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.conversion_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -181,8 +189,9 @@ fun ConversionScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .imePadding()
                 .padding(bottom = Spacing.xxl),
         ) {

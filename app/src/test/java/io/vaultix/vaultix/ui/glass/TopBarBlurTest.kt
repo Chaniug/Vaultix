@@ -96,6 +96,39 @@ class TopBarBlurTest {
         assertTrue(appearance.contains("onCheckedChange = viewModel::setTopBarBlur,"))
     }
 
+    @Test
+    fun `十个设置二级页与权限页全部接入顶部模糊且让位随滚动滚走`() {
+        val pages = listOf(
+            "settings/AboutAppScreen.kt",
+            "settings/AppearanceScreen.kt",
+            "settings/AutofillSettingsScreen.kt",
+            "settings/CloudAccountsScreen.kt",
+            "settings/ConversionScreen.kt",
+            "settings/ImportExportScreen.kt",
+            "settings/KdbxCloudGuideScreen.kt",
+            "settings/UnlockMethodScreen.kt",
+            "settings/VaultManagementScreen.kt",
+            "permissions/PermissionsScreen.kt",
+        )
+        for (rel in pages) {
+            val text = readCode("io/vaultix/vaultix/ui/$rel")
+            assertTrue("$rel 缺少 rememberSubpageTopBlur", text.contains("rememberSubpageTopBlur()"))
+            assertTrue("$rel 顶栏缺模糊背景", text.contains("subpageTopBarBackground(topBlur)"))
+            assertTrue("$rel 顶栏缺透明色", text.contains("subpageTopBarColors(topBlur)"))
+            val sourceIdx = text.indexOf(".subpageTopBlurSource(topBlur)")
+            val scrollIdx = text.indexOf(".verticalScroll(rememberScrollState())", sourceIdx)
+            val padIdx = text.indexOf(".padding(topBarContentPadding(padding))", scrollIdx)
+            assertTrue("$rel 源必须在内容容器上", sourceIdx >= 0)
+            assertTrue("$rel 源必须在 verticalScroll 外（固定视口）", scrollIdx > sourceIdx)
+            assertTrue("$rel 让位 padding 必须在 verticalScroll 内（随滚动滚走）", padIdx > scrollIdx)
+        }
+
+        val glass = read("io/vaultix/vaultix/ui/glass/TopBarBlur.kt")
+        assertTrue(glass.contains("topBarContentPadding(padding: PaddingValues)"))
+        val app = read("io/vaultix/vaultix/ui/VaultixApp.kt")
+        assertTrue(app.contains("LocalTopBarBlurPreference provides topBarBlur"))
+    }
+
     private fun rgbOf(color: Color): Long =
         (((color.red * 255).toInt() and 0xFF).toLong() shl 16) or
             (((color.green * 255).toInt() and 0xFF).toLong() shl 8) or

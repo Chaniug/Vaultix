@@ -32,6 +32,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 
 /**
@@ -71,9 +76,12 @@ fun KdbxCloudGuideScreen(
     /** 「从网盘添加」：走现有的添加流程（[io.vaultix.vaultix.ui.addvault.AddCloudVaultScreen]）。 */
     onAddCloudVault: () -> Unit,
 ) {
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.kdbx_cloud_guide_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -89,8 +97,9 @@ fun KdbxCloudGuideScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .padding(bottom = Spacing.xxl),
         ) {
             // ⚠️ 2026-11-10：这一行 `Spacing.sm` 是**必需**的，不是凑数。
