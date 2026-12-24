@@ -148,6 +148,7 @@ import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultOrganization
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.glass.GlassIconButton
+import io.vaultix.vaultix.ui.glass.glassDecoPill
 import io.vaultix.vaultix.ui.glass.glassButtonInk
 import io.vaultix.vaultix.ui.glass.GlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LiquidGlassSheet
@@ -1846,19 +1847,14 @@ private fun GlassMenuGroup(
     tinted: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val fill = Color.White.copy(
-        alpha = if (tinted) MENU_GLASS_GROUP_TINTED else MENU_GLASS_GROUP_PLAIN,
-    )
+    // 2026-12-25：跟顶栏圆钮共用同一套装饰玻璃（glassDecoPill，参数与底栏 Haze 同源口径）——
+    // 不再自己写一套半透明白 + 1dp border（两套配方并排看着突兀；且 layered border 会露硬边）。
+    // 分组玻璃比按钮更淡（alphaScale 0.55），保持「身份带 > 动作区」的层次。
+    val alpha = if (tinted) MENU_GLASS_GROUP_TINTED else MENU_GLASS_GROUP_PLAIN
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(VaultixCorner.Panel)
-            .background(fill)
-            .border(
-                width = GROUP_BORDER_WIDTH,
-                color = Color.White.copy(alpha = MENU_GLASS_GROUP_BORDER),
-                shape = VaultixCorner.Panel,
-            ),
+            .glassDecoPill(shape = VaultixCorner.Panel, alphaScale = alpha),
         content = content,
     )
 }
@@ -1868,15 +1864,9 @@ private val MENU_GLASS_CORNER = 24.dp
 private val MENU_GLASS_ANCHOR_GAP = 6.dp
 private const val MENU_GLASS_SCRIM_ALPHA = 0.32f
 
-/** 玻璃菜单分组的半透明填充：身份带更亮一档（0.14）；描边白色 14%。 */
+/** 玻璃菜单分组的透明度缩放（2026-12-25：底色/柔光/描边改由公共装饰玻璃 glassDecoPill 画）。 */
 private const val MENU_GLASS_GROUP_TINTED = 0.14f
 private const val MENU_GLASS_GROUP_PLAIN = 0.07f
-private const val MENU_GLASS_GROUP_BORDER = 0.14f
-
-/** 玻璃菜单两侧幽灵按钮（同步 / 锁定）的玻璃底与高光边（2026-12-21 晚：用户反馈「玻璃效果不明显」）。 */
-private const val MENU_GLASS_CELL_FILL_DARK = 0.09f
-private const val MENU_GLASS_CELL_FILL_LIGHT = 0.55f
-private const val MENU_GLASS_CELL_BORDER = 0.18f
 
 /**
  * 菜单锚点：⋮ 按钮 + 状态角标。
@@ -2350,12 +2340,9 @@ private fun MenuActionCell(
     val dark = isDarkSurface(scheme.surface)
     val container = when {
         highlighted -> MaterialTheme.colorScheme.primaryContainer
-        // 2026-12-21 晚（用户反馈「切换密码库的同步按钮和锁定按钮玻璃效果不太明显」）：
-        // 玻璃菜单里两侧幽灵按钮给一层半透明白玻璃底 + 1dp 浅高光边，
-        // 与中间的 tonal 主按钮形成「玻璃侧翼 + 实色主键」的层次。
-        glass -> Color.White.copy(
-            alpha = if (dark) MENU_GLASS_CELL_FILL_DARK else MENU_GLASS_CELL_FILL_LIGHT,
-        )
+        // 2026-12-21 晚：玻璃菜单两侧幽灵按钮要有玻璃底（与中间 tonal 主键分层）。
+        // 2026-12-25：改由 glassDecoPill 画（同一套装饰玻璃材质，与顶栏圆钮 / 底栏同参数口径）。
+        glass -> Color.Transparent
         else -> Color.Transparent
     }
     val tint = when {
@@ -2363,12 +2350,8 @@ private fun MenuActionCell(
         glass -> scheme.onSurface
         else -> scheme.onSurfaceVariant
     }
-    val glassRim = if (glass && !highlighted) {
-        Modifier.border(
-            width = GROUP_BORDER_WIDTH,
-            color = Color.White.copy(alpha = MENU_GLASS_CELL_BORDER),
-            shape = VaultixCorner.Pill,
-        )
+    val glassCoat = if (glass && !highlighted) {
+        Modifier.glassDecoPill(shape = VaultixCorner.Pill, alphaScale = 0.85f)
     } else {
         Modifier
     }
@@ -2376,7 +2359,7 @@ private fun MenuActionCell(
         modifier = modifier
             .clip(VaultixCorner.Pill)
             .background(container)
-            .then(glassRim)
+            .then(glassCoat)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .heightIn(min = MENU_ACTION_CELL_HEIGHT)

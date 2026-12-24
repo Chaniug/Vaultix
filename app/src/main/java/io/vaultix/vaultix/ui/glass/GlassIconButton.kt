@@ -181,35 +181,12 @@ private fun GlassButtonDisc(
     discSize: Dp,
     content: @Composable () -> Unit,
 ) {
-    val fill = glassButtonFill()
-    val edge = glassButtonEdge()
-    val rim = glassButtonRim()
     Box(
+        // 材质统一走 [glassDecoDisc]（2026-12-25）：与底栏 Haze 玻璃的 tint/rim/edge 同参数口径，
+        // 顶栏圆钮与 ⋮ 菜单里的玻璃块共用同一套装饰玻璃 ⇒ 放一起不突兀。
         modifier = Modifier
             .size(discSize)
-            .drawBehind {
-                // 1) 淡填充（浅 0.24 / 深 0.26）：几乎透出底色，只留一层薄雾。
-                drawCircle(color = fill)
-                val strokePx = GLASS_BUTTON_EDGE_WIDTH.toPx()
-                // 2) 顶部柔光：白色竖向渐变，自盘顶淡到 72% 高度处透明（2026-12-22 第七轮，
-                //    用户 17:37 截图「顶部 3 个按钮的外观还有瑕疵」：上一轮在描边内侧再画一条
-                //    0.8dp 白弧，弧与描边错位半像素 → 圆环上半截粗亮、下半截细暗，像双线/破圈）。
-                //    改用像玻璃卡同款「顶部柔光」：只有一层均匀描边 + 盘内上亮下暗的渐变。
-                drawCircle(
-                    brush = Brush.verticalGradient(
-                        0f to rim,
-                        1f to Color.Transparent,
-                        startY = 0f,
-                        endY = size.height * GLASS_BUTTON_SHEEN_EXTENT,
-                    ),
-                )
-                // 3) 0.8dp 均匀描边放在最上层：缺了它、整圆在暗底上就只剩一团雾。
-                drawCircle(
-                    color = edge,
-                    radius = (size.minDimension - strokePx) / 2f,
-                    style = Stroke(width = strokePx),
-                )
-            },
+            .glassDecoDisc(discSize = discSize),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -252,46 +229,6 @@ fun GlassFab(
 @Composable
 fun glassButtonInk(): Color =
     if (isDarkSurface(MaterialTheme.colorScheme.surface)) GlassButtonInkDark else GlassButtonInkLight
-
-/**
- * 玻璃珠的填充 / 高光 / 描边颜色（2026-12-22 第五轮：更细更透；第六轮只保留**颜色**
- * —— 几何全部由 [GlassButtonDisc] 的 `drawBehind` 画，避免 border / shadow 的多边形失真）。
- *
- * 对照 Apple HIG（26+ Liquid Glass）、liquidglassdesign 拆解与 Bitwarden：
- * 「填充 ① 半透明透底 → ② 边缘光（rim）→ ③ 镜面高光 → ④ 阴影」四层；按钮小面积，
- * 填充 0.24/0.26 已经够透，省略阴影（小圆 edge elevation 必然八边形）。
- */
-@Composable
-private fun glassButtonFill(): Color {
-    val dark = isDarkSurface(MaterialTheme.colorScheme.surface)
-    val scheme = MaterialTheme.colorScheme
-    val base = liquidGlassStyle(
-        darkTheme = dark,
-        surface = scheme.surfaceContainerHigh,
-        onSurface = scheme.onSurface,
-        blurAvailable = true,
-        material = DockMaterial.Liquid,
-    )
-    return base.fill.copy(alpha = if (dark) GLASS_BUTTON_FILL_DARK else GLASS_BUTTON_FILL_LIGHT)
-}
-
-/** 玻璃珠的细轮廓线：浅色 `onSurface` 10% / 深色白 16%（0.8dp，[GlassButtonDisc] 用 drawCircle 抗锯齿画圆）。 */
-@Composable
-private fun glassButtonEdge(): Color {
-    val dark = isDarkSurface(MaterialTheme.colorScheme.surface)
-    return if (dark) {
-        Color.White.copy(alpha = GLASS_BUTTON_EDGE_DARK)
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = GLASS_BUTTON_EDGE_LIGHT)
-    }
-}
-
-/** 玻璃盘顶部柔光（白 / 深色也白）：浅 30% / 深 20%，从盘顶向下淡出的竖向渐变。 */
-@Composable
-private fun glassButtonRim(): Color {
-    val dark = isDarkSurface(MaterialTheme.colorScheme.surface)
-    return Color.White.copy(alpha = if (dark) GLASS_BUTTON_RIM_DARK else GLASS_BUTTON_RIM_LIGHT)
-}
 
 /** 顶栏动作按钮的触控目标（与 ExpressiveTopBar 的 3×48dp 预留一致）。 */
 private val BUTTON_SIZE = 48.dp
