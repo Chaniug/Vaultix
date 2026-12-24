@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 新建条目与卡包加号面板 UI 打磨方案</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--ink:#1b2230;--muted:#5c6679;--line:#e3e7f0;
+    --brand:#2f6fed;--brand-soft:#eaf1ff;--ok:#0f9d58;--ok-soft:#e8f8ef;--warn:#b45309;--warn-soft:#fff5e6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1140px;margin:0 auto;padding:30px 24px 60px}
+  h1{font-size:24px;margin:0 0 6px}
+  h2{font-size:18px;margin:30px 0 12px;display:flex;align-items:center;gap:10px}
+  h2 .num{display:inline-flex;width:24px;height:24px;border-radius:7px;background:var(--brand);color:#fff;font-size:13px;align-items:center;justify-content:center;font-weight:600}
+  .lead{color:var(--muted);margin:0 0 22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:0 2px 10px rgba(20,35,70,.035)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+  th{background:#f0f3fa;font-weight:600}
+  code{background:#eef1f8;padding:1px 5px;border-radius:4px;font-size:12px;color:#334}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .opt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative}
+  .opt.rec{border:2px solid var(--brand);box-shadow:0 6px 22px rgba(47,111,237,.12)}
+  .tag{position:absolute;top:-11px;right:14px;background:var(--brand);color:#fff;font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px}
+  .opt h3{margin:4px 0 4px;font-size:15px}
+  .phone{border-radius:14px;border:1px solid #d9dfe9;overflow:hidden;background:#fafbfe;margin:10px 0}
+  .phone svg{display:block;width:100%;height:auto}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+  .pill.g{background:var(--ok-soft);color:var(--ok)} .pill.b{background:var(--brand-soft);color:var(--brand)} .pill.w{background:var(--warn-soft);color:var(--warn)}
+  ul{margin:8px 0 0;padding-left:18px;font-size:12.5px} li{margin:5px 0}
+  .foot{margin-top:24px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media(max-width:900px){.grid,.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>新建条目页 &amp; 卡包加号面板 · UI 打磨方案</h1>
+  <p class="lead">基于你给的两张真机截图逐项定位到具体代码。方案阶段未改这两个页面的代码，先看实物再拍板。</p>
+
+  <h2><span class="num">1</span>新建条目页：底部操作栏三方案</h2>
+  <p style="margin:-4px 0 12px;color:var(--muted)">定位：<code>FullScreenDialogShell.kt:571</code> 的 <code>ActionBar</code> 用 <code>.background(surface.copy(alpha = backgroundAlpha))</code> 画满宽实底、覆盖手势条区，浅色纯白、深色纯黑，与正文硬切。</p>
+  <div class="grid">
+    <div class="opt">
+      <h3>A · 悬浮磨砂玻璃胶囊</h3>
+      <div class="phone"><svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+        <rect width="200" height="300" fill="#fafbfe"/>
+        <text x="14" y="26" font-size="10" font-weight="700" fill="#1b2230">新建条目</text>
+        <rect x="14" y="46" width="172" height="150" rx="12" fill="#eef1f8"/>
+        <rect x="24" y="60" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+        <rect x="24" y="98" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+        <rect x="14" y="222" width="172" height="56" rx="18" fill="#c9d8f5" opacity="0.5"/>
+        <rect x="14" y="222" width="172" height="56" rx="18" fill="#fff" opacity="0.55" stroke="#fff"/>
+        <text x="30" y="255" font-size="9" font-weight="600" fill="#334">取消</text>
+        <rect x="118" y="234" width="56" height="32" rx="16" fill="#4f5bd5"/>
+        <text x="135" y="254" font-size="9" font-weight="600" fill="#fff">保存</text>
+      </svg></div>
+      <p style="font-size:12.5px;margin:4px 0"><span class="pill w">中等开销</span></p>
+      <ul><li>与顶栏/底栏玻璃语言统一（真模糊）</li><li>⚠️ <code>Dialog</code> 是独立窗口，Haze 不能跨窗口 ⇒ 需在对话框自建 <code>HazeState</code> + 正文 <code>hazeSource</code></li></ul>
+    </div>
+    <div class="opt rec">
+      <span class="tag">推荐</span>
+      <h3>B · 悬浮圆角半透明条</h3>
+      <div class="phone"><svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+        <rect width="200" height="300" fill="#fafbfe"/>
+        <text x="14" y="26" font-size="10" font-weight="700" fill="#1b2230">新建条目</text>
+        <rect x="14" y="46" width="172" height="150" rx="12" fill="#eef1f8"/>
+        <rect x="24" y="60" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+        <rect x="24" y="98" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+        <rect x="14" y="228" width="172" height="52" rx="20" fill="#e8ecf5" stroke="#ffffff"/>
+        <text x="30" y="259" font-size="9" font-weight="600" fill="#334">取消</text>
+        <rect x="118" y="238" width="56" height="32" rx="16" fill="#4f5bd5"/>
+        <text x="135" y="258" font-size="9" font-weight="600" fill="#fff">保存</text>
+      </svg></div>
+      <p style="font-size:12.5px;margin:4px 0"><span class="pill g">零新增开销</span></p>
+      <ul><li>左右 16dp + 底部留白，<code>RoundedCornerShape(20.dp)</code> 悬浮条</li><li><code>surfaceContainerHigh.copy(alpha=.92f)</code> + 轻阴影 + 1dp 亮边，与主界面 Pill 底栏同语言</li><li>仅改 <code>FullScreenDialogShell.kt</code></li></ul>
+    </div>
+    <div class="opt">
+      <h3>C · 满宽渐隐过渡</h3>
+      <div class="phone"><svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+        <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fafbfe" stop-opacity="0"/><stop offset="35%" stop-color="#f1f3fa" stop-opacity=".9"/><stop offset="100%" stop-color="#f1f3fa" stop-opacity=".96"/></linearGradient></defs>
+        <rect width="200" height="300" fill="#fafbfe"/>
+        <text x="14" y="26" font-size="10" font-weight="700" fill="#1b2230">新建条目</text>
+        <rect x="14" y="46" width="172" height="150" rx="12" fill="#eef1f8"/>
+        <rect x="24" y="60" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+        <rect x="24" y="98" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+        <rect x="0" y="218" width="200" height="82" fill="url(#fade)"/>
+        <line x1="0" y1="244" x2="200" y2="244" stroke="#d9e0ee" stroke-width=".6"/>
+        <text x="24" y="268" font-size="9" font-weight="600" fill="#334">取消</text>
+        <rect x="118" y="249" width="56" height="32" rx="16" fill="#4f5bd5"/>
+        <text x="135" y="269" font-size="9" font-weight="600" fill="#fff">保存</text>
+      </svg></div>
+      <p style="font-size:12.5px;margin:4px 0"><span class="pill g">零新增开销</span></p>
+      <ul><li>保留满宽，实底 <code>surface</code> → <code>surfaceContainerLow</code> + 上缘 16dp 渐隐 + hairline</li><li>滚动后 <code>barAlpha</code> 隐身语义不变，改动最少</li></ul>
+    </div>
+  </div>
+
+  <h2><span class="num">2</span>新建条目页：其余可打磨的细节</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>位置（对照截图）</th><th>现状问题</th><th>建议</th><th>开销</th></tr></thead>
+      <tbody>
+        <tr><td>标题「新建条目」+ 名称占位「条目名称，例如 GitHub」</td><td>两处大字号上下相邻，视觉重心分散、略显空</td><td>标题收紧到 22sp Medium；名称占位降到 20sp、颜色降一档，让「填写名称」成为唯一焦点；星号保留</td><td>零</td></tr>
+        <tr><td>三个筛选胶囊（类型 / 保存到库 / 文件夹）</td><td>信息密度好，但标签与下值两行略松</td><td>统一胶囊高度 56dp，标签 11sp、值 14sp Medium，图标与文字间距统一；点击热区保持整块</td><td>零</td></tr>
+        <tr><td>字段图标圆底（用户名 / 密码 / 2FA 的粉色圆）</td><td>粉色与当前蓝色主题不协调、略突兀</td><td>圆底改 <code>primaryContainer</code> 低饱和 tint，图标用 <code>onPrimaryContainer</code>；与主壳图标颜色体系统一</td><td>零</td></tr>
+        <tr><td>「添加网址 / 关联应用」操作行</td><td>与输入框间距偏大，位置略飘</td><td>收进网址分区、与输入框保持同一左对齐基线，加轻微 icon 尺寸对齐</td><td>零</td></tr>
+        <tr><td>操作便利性</td><td>保存按钮在右下拇指区已经合理；但「取消」无确认时容易误触丢失已填内容</td><td>① 有内容时「取消」先弹轻量确认（现有编辑态已有判脏，新建态可补）；② 保存成功键盘自动收起、返回列表；③ 长表单滚动时底部条常驻（现状已做到）</td><td>零</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="num">3</span>卡包「+」面板：图标与背景透明度</h2>
+  <div class="grid2">
+    <div class="opt">
+      <h3>① 「登录」图标难看</h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">定位：<code>AddActionSheet.kt:687 drawKeyGlyph</code> 自绘斜齿钥匙，24 单位网格里斜杆+双齿组合容易被看成「剪刀」。</p>
+      <table>
+        <tr><th>方案</th><th>说明</th></tr>
+        <tr><td><b>换实心锁剪影（推荐）</b></td><td>把 <code>drawKeyGlyph</code> 改成「锁体 + 锁梁」实心剪影，语义直观（登录=凭据/安全），与「身份信息」的头像剪影区分清晰，仍与其余 6 个自绘剪影保持同一墨色语言</td></tr>
+        <tr><td>换 Material 图标</td><td><code>Icons.Filled.Lock</code> 一行替换，最省；但线条粗细与其他自绘实心剪影可能略不一致</td></tr>
+      </table>
+    </div>
+    <div class="opt">
+      <h3>② 背景太透（含卡号可读性）</h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">定位：<code>GlassSheet.kt</code> 的 <code>LiquidGlassSheet</code> 用 <code>DockMaterial.Liquid</code> ⇒ 浅色填充仅 <code>FILL_ALPHA_LIGHT = 0.34f</code>，加 24dp 模糊，银行卡号 <code>6225…</code> 仍隐约可读（既是观感问题也是隐私问题）。</p>
+      <table>
+        <tr><th>方案</th><th>说明</th></tr>
+        <tr><td><b>面板改用 Frosted 填充档（推荐）</b></td><td>填充不透明度从 0.34/0.46 提到 <code>0.74/0.80</code>（与底栏磨砂档一致），模糊色块仍在，但卡号不再可读；零额外图层</td></tr>
+        <tr><td>层 A 加不透明托底</td><td>在模糊层上叠 <code>surface.copy(alpha = 0.55f)</code>，保留更通透的模糊对比，多一次 drawRect（仍无录源）</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2><span class="num">4</span>建议与代价总览</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>项</th><th>建议</th><th>改动文件</th><th>开销</th></tr></thead>
+      <tbody>
+        <tr><td>底部操作栏</td><td><b>B 悬浮圆角半透明条</b>（想要真模糊再叠 A）</td><td><code>FullScreenDialogShell.kt</code></td><td>零</td></tr>
+        <tr><td>新建页细节</td><td>标题/名称层级、胶囊间距、图标圆底统一主题色、取消保护</td><td><code>ItemFormDialog.kt</code> 等</td><td>零</td></tr>
+        <tr><td>登录图标</td><td><code>drawKeyGlyph</code> → 实心锁剪影</td><td><code>AddActionSheet.kt</code></td><td>零</td></tr>
+        <tr><td>加号面板太透</td><td><code>LiquidGlassSheet</code> 填充改 Frosted 档（0.74/0.80）</td><td><code>GlassSheet.kt</code></td><td>零</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:12px 0 0"><b>全部建议都是零新增渲染开销</b>——只调颜色、形状、层级和图标路径，不动离屏图层，不改变刚验证通过的三关与真机稳定性。</p>
+  </div>
+  <p class="foot">已完成并装机：二级页顶栏 Haze 模糊 + 底栏 Haze Glass（三关全绿、真机 0 崩溃）· 本页方案待逐项拍板后施工</p>
+</div>
+</body>
+</html>

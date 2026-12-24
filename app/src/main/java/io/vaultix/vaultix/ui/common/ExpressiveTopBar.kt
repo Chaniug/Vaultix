@@ -58,10 +58,10 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import io.vaultix.vaultix.ui.glass.LocalLiquidGlassSource
 import io.vaultix.vaultix.ui.glass.LocalTopBarBlurEnabled
+import io.vaultix.vaultix.ui.glass.LocalVaultixHazeState
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
-import io.vaultix.vaultix.ui.glass.topBarGlassBackdrop
+import io.vaultix.vaultix.ui.glass.topBarHazeBackdrop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -605,7 +605,7 @@ fun VaultixExpressiveTopBar(
     // 顶部模糊（2026-12-24）：源非空 + 壳层开关开 + API 31+ 时，顶栏底色改由磨砂模糊层
     // 与渐变遮罩绘制（滚动内容从模糊层后穿过，标题按钮画在它之后永远清晰）。
     // 源挂在各 Tab 内容层容器（顶栏是源外兄弟），所以此处采样不会把标题糊进去。
-    val blurSource = LocalLiquidGlassSource.current
+    val blurSource = LocalVaultixHazeState.current
     val blurSurface = MaterialTheme.colorScheme.surface
     val oledBlack = blurSurface.red == 0f && blurSurface.green == 0f && blurSurface.blue == 0f
     val useTopBlur = LocalTopBarBlurEnabled.current &&
@@ -613,8 +613,8 @@ fun VaultixExpressiveTopBar(
         blurSource != null &&
         !oledBlack
     val barBgModifier = if (useTopBlur) {
-        Modifier.topBarGlassBackdrop(
-            source = blurSource,
+        Modifier.topBarHazeBackdrop(
+            state = blurSource,
             fallbackColor = blurSurface,
             fallbackAlpha = barBackgroundAlpha,
         )

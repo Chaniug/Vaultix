@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 底栏液态玻璃与二级页顶栏模糊方案</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--ink:#1b2230;--muted:#5c6679;--line:#e3e7f0;
+    --brand:#2f6fed;--brand-soft:#eaf1ff;--ok:#0f9d58;--ok-soft:#e8f8ef;--warn:#b45309;--warn-soft:#fff5e6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1120px;margin:0 auto;padding:30px 24px 60px}
+  h1{font-size:24px;margin:0 0 6px}
+  h2{font-size:18px;margin:30px 0 12px;display:flex;align-items:center;gap:10px}
+  h2 .num{display:inline-flex;width:24px;height:24px;border-radius:7px;background:var(--brand);color:#fff;font-size:13px;align-items:center;justify-content:center;font-weight:600}
+  .lead{color:var(--muted);margin:0 0 22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:0 2px 10px rgba(20,35,70,.035)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+  th{background:#f0f3fa;font-weight:600}
+  code{background:#eef1f8;padding:1px 5px;border-radius:4px;font-size:12px;color:#334}
+  pre{background:#1e2433;color:#e6edf7;border-radius:10px;padding:14px 16px;overflow:auto;font:12.5px/1.6 Consolas,monospace;margin:12px 0}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+  .pill.g{background:var(--ok-soft);color:var(--ok)} .pill.b{background:var(--brand-soft);color:var(--brand)}
+  .pill.w{background:var(--warn-soft);color:var(--warn)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fafbfe}
+  .box h3{margin:0 0 8px;font-size:14px}
+  .cost{display:inline-flex;align-items:center;gap:6px;background:var(--ok-soft);color:var(--ok);padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:600}
+  .foot{margin-top:24px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix · 底栏液态玻璃 &amp; 二级页顶栏模糊方案</h1>
+  <p class="lead">基于 Haze 2.1.0 官方文档与源码、以及与现有自研管线的逐项对照。方案阶段未改业务代码。</p>
+
+  <h2><span class="num">1</span>底栏：为什么现在「质感和点击」差一截</h2>
+  <div class="card">
+    <p style="margin:0 0 12px">现状底栏是 <b>自研手绘 + AGSL 光学</b>：层 A 用 <code>liquidGlassBackdrop</code> 采样自研 <code>contentLayer</code> 做模糊/色散，层 B 用 <code>drawGlass</code> 手绘填充、上沿高光带、内描边、跟手流光；按压状态靠 <code>GlassPress</code> 自己算 uniform 再喂给 shader。</p>
+    <table>
+      <thead><tr><th>维度</th><th>当前自研（LiquidGlass.kt）</th><th>Haze 2.1.0 Glass（haze-glass）</th></tr></thead>
+      <tbody>
+        <tr><td>折射</td><td>AGSL 单层位移 + 分色，需手写 shader 与坐标换算</td><td><code>GlassOptics.regular</code> / <code>clear</code>：边缘折射带、fold、深度、secondary detail，原生渲染器自动处理</td></tr>
+        <tr><td>光照 / 边缘</td><td>手绘上沿渐变高光 + 内描边 + 流光</td><td><b>Fresnel / ambient lift</b> + <b>specular highlight</b> + <b>edgeShadow</b> + <code>edgeSoftness</code> + <code>surfaceProfile</code>（Circle/Squircle/Lip/Concave）</td></tr>
+        <tr><td>点击 / 按压</td><td>自算 <code>GlassPress</code> 强度与焦点，手改 shader uniform</td><td><code>pressed { lightingIntensity(1f); refractionMultiplier(1.08f); whitePointDelta(.04f); scale(.98f) }</code>，共享 <code>MutableInteractionSource</code>，<code>GlassTransformPivot.Pointer</code> 光源跟手，spring 动画进出场</td></tr>
+        <tr><td>质感一致性</td><td>与主壳顶栏 Haze 模糊是两套引擎，色温/高光不统一</td><td>顶栏 <code>hazeBlur</code> + 底栏 <code>hazeGlass</code> <b>共用同一个 HazeState 与光学体系</b></td></tr>
+        <tr><td>维护成本</td><td>~2000 行自研管线，已暴露 HWUI 父链成环风险</td><td>声明式 Style，官方维护；自研管线可逐步下线</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:12px 0 0"><b>结论：</b>你感觉到的「质感与光照差别」不是错觉——自研手绘高光与 Haze 的物理化 Fresnel/specular/折射模型本来就不是一个量级。推荐把底栏迁到 <code>hazeGlass</code>。</p>
+  </div>
+
+  <h2><span class="num">2</span>底栏迁移方案（含两档材质与点击映射）</h2>
+  <div class="card">
+    <p style="margin:0 0 8px">新增依赖 <code>dev.chrisbanes.haze:haze-glass:2.1.0</code>（Apache-2.0，与现有 <code>haze</code> / <code>haze-blur</code> 同版本），把 <code>LiquidGlassLayer</code> 的两层合并为一个 <code>hazeGlass</code> 节点：</p>
+<pre>Modifier.hazeGlass(
+    input = HazeInput.Sources(hazeState),   // 复用主壳同一个 HazeState，不新增录源
+    style = glassStyle,                      // 两档材质映射 + 交互样式
+    performanceMode = HazePerformanceMode.Balanced,
+    interactionSource = interactionSource,   // 与 clickable 共享
+    interactionTransformPivot = GlassTransformPivot.Pointer,
+)</pre>
+    <table>
+      <thead><tr><th>现有语义</th><th>Haze Glass 映射</th></tr></thead>
+      <tbody>
+        <tr><td><code>DockMaterial.Frosted</code>（常态磨砂）</td><td><code>GlassStyle.regular</code> + 较高 <code>backgroundColor</code> 不透明度、<code>chromaticAberrationStrength = 0</code></td></tr>
+        <tr><td><code>DockMaterial.Liquid</code>（液态玻璃）</td><td><code>GlassStyle.clear</code> + <code>chromaticAberrationStrength = 0.15f</code>（Simple 模式）+ <code>specularIntensity = 0.65f</code></td></tr>
+        <tr><td>按压跟手光晕 / 变厚</td><td><code>pressed { lightingIntensity(1f); refractionMultiplier(1.08f); scale(0.98f) }</code> + <code>interactionLightRadiusFraction</code></td></tr>
+        <tr><td>深浅主题 / OLED 纯黑回退</td><td>仍由现有 <code>shouldApplyBlur</code> 与 <code>DockMaterial</code> 判定，API&lt;31 走原实色，不依赖 Haze 自动探测</td></tr>
+        <tr><td>浮层菜单 / 加号面板</td><td>第二批可选：同 <code>hazeGlass</code> 或 <code>hazeBlur</code> 复用同一 HazeState</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:12px 0 0"><span class="cost">开销：净下降</span> 现在底栏自研管线每帧<b>额外录一次整屏 <code>contentLayer</code></b>；切到 Haze Glass 后与顶栏共享主壳唯一一次 <code>hazeSource</code> 录源（<code>HazeInputSharing.Auto</code> 在两个消费者时复用源渲染），<b>少一次全屏离屏拷贝</b>。底栏玻璃只处理胶囊自身约 500×120 像素；Regular 默认 <code>refractionDetailIntensity = 0</code>、色散用 Simple 档，不额外开启昂贵选项。需注意 Haze 官方实测全屏共享源约 25–33 MiB 峰值显存（单源，不随消费者线性增长）。</p>
+  </div>
+
+  <h2><span class="num">3</span>二级页顶栏模糊：能做，且只改 4 个函数</h2>
+  <div class="card">
+    <p style="margin:0 0 10px">10 个设置二级页 + 权限页都已经统一接入 <code>TopBarBlur.kt</code> 的 4 个门面函数，且结构天然符合 Haze 约束：</p>
+    <pre>Scaffold(
+  topBar = { ... .subpageTopBarBackground(topBlur) ... },   // 效果节点（topBar slot）
+  content = { padding -&gt;
+    Column(Modifier.subpageTopBlurSource(topBlur)          // 源节点（content slot，兄弟！）
+        .verticalScroll(...).padding(topBarContentPadding(padding))) { ... }
+  }
+)</pre>
+    <p style="margin:0 0 10px"><b>改动集中在 <code>TopBarBlur.kt</code>，10 个页面零改动：</b></p>
+    <table>
+      <thead><tr><th>函数</th><th>现状（安全降级）</th><th>改为 Haze</th></tr></thead>
+      <tbody>
+        <tr><td><code>rememberSubpageTopBlur()</code></td><td><code>rememberLiquidGlassSource()</code> 自持源</td><td><code>rememberHazeState()</code> 作为该页独立 Haze 状态</td></tr>
+        <tr><td><code>subpageTopBlurSource()</code></td><td><code>liquidGlassSource()</code> 每帧录源但不糊</td><td><code>hazeSource(state)</code> —— 一次录源，供顶栏消费</td></tr>
+        <tr><td><code>subpageTopBarBackground()</code></td><td><code>topBarGlassBackdrop()</code> 只画渐变实色</td><td><code>topBarHazeBackdrop(state)</code> —— 复用主壳同款渐进模糊</td></tr>
+        <tr><td><code>subpageTopBarColors()</code></td><td>透明容器色</td><td>不变（顶栏文字/按钮继续清晰）</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:12px 0 0"><span class="cost">开销：几乎零净增</span> 二级页现在<b>已经在每帧录一份自研源</b>（<code>subpageTopBlurSource</code> → <code>liquidGlassSource</code>），只是没拿来模糊。改成 Haze 后录制次数不变，仅多出顶栏约 1080×295 的小块模糊（≈整屏 12%，与主壳顶栏同款）；滚动停止时 Compose 不重绘，无离屏拷贝。同时 <code>TopBarBlurTest</code> 的「十个二级页接入」断言继续有效。</p>
+  </div>
+
+  <h2><span class="num">4</span>建议的施工顺序</h2>
+  <div class="grid">
+    <div class="box"><h3>① 二级页顶栏模糊（先做，低风险）</h3><span class="pill g">只改 1 个文件</span> 改 <code>TopBarBlur.kt</code> 4 个函数 + 单测，10 个页面零改动；增量编译 ~30s，真机验证二级页顶栏模糊与 0 崩溃。</div>
+    <div class="box"><h3>② 底栏 Haze Glass（再做，质感升级）</h3><span class="pill b">新增 1 个依赖</span> 加 <code>haze-glass</code>，改 <code>LiquidGlassLayer</code> 两档样式与交互映射；真机对比点击光晕/折射/高光，确认后逐步下线自研 AGSL 管线。</div>
+  </div>
+  <p class="foot">参考：Haze 2.1.0 官方文档（Glass / Blur / Performance）与 2.1.0 sources jar · 当前主壳已上线 Haze 顶栏模糊、三关全绿、真机 0 崩溃</p>
+</div>
+</body>
+</html>

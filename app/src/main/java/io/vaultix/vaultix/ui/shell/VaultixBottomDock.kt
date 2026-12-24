@@ -27,6 +27,7 @@ package io.vaultix.vaultix.ui.shell
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -37,8 +38,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,10 +68,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,8 +81,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -134,19 +144,57 @@ internal fun dockSlotFocus(slot: Int): Float = (slot + DOCK_SLOT_CENTER) / DOCK_
 internal fun dockIdleFocus(): Float = dockSlotFocus(DOCK_ADD_SLOT)
 
 /**
- * 按压时整项的缩放（2026-11-09 方案 ③）：比旧值 0.94 更深一点，
- * 配合 spring 做出「吸入 → 松手回弹」。只作用于被按的那一个 item。
+ * 按压时整项的缩放（2026-12-24）：轻微放大 → 松手 spring 回弹恢复。
+ * 1.04 足够可感，又不会让整条底栏看起来在晃。
  */
-private const val DOCK_PRESS_SCALE = 0.88f
+private const val DOCK_PRESS_SCALE = 1.06f
 
-/** 加号的按压缩放：比 tab 更克制，且绝不改变「+」符号本身。 */
-private const val ADD_PRESS_SCALE = 0.90f
+/** 加号的按压缩放：同样先略微放大，松手回弹恢复。 */
+private const val ADD_PRESS_SCALE = 1.08f
+
+/** 切换 Tab 时新选中项的「落位」弹入起点（0.90 → 1.0）。 */
+private const val SELECT_POP_START = 0.86f
+
+/** 底栏 Tab 双击判定窗口（ms）：与系统双击超时对齐，避免误触。 */
+private const val DOCK_DOUBLE_TAP_MS = 350L
+
+/**
+ * 2026-12-24 果冻弹性（对照 kizaki-R/compose-liquid-glass 的 LiquidGlassPillSwitcher）：
+ * 按钮按压用低阻尼高刚度 spring（damping 0.45 / stiffness 620），按下略放大、松手过冲回弹；
+ * 底栏胶囊按压时整体轻微压扁 + 横向微胀（体积守恒的果冻感），松手 spring 过冲恢复。
+ */
+private val DockJellySpring = spring<Float>(
+    dampingRatio = 0.45f,
+    stiffness = 620f,
+)
+private const val DOCK_SQUASH_X = 0.014f
+private const val DOCK_SQUASH_Y = -0.038f
+
+/** 2026-12-24：选中态滑动玻璃药丸（透明填充 + 白 rim + 顶光，双弹簧滑动）。 */
+private val DockSlideSpring = spring<Dp>(dampingRatio = 0.58f, stiffness = 420f)
+private val DOCK_PILL_INSET = 4.dp
+private val DOCK_PILL_HEIGHT = 48.dp
+private val DOCK_PILL_RIM_WIDTH = 1.1.dp
+private const val DOCK_GLASS_PRESSED_ALPHA = 0.22f
+private const val SELECTED_LENS_INTENSITY = 0.55f
+
+/** 按钮按压时的「外圈液态玻璃」透镜参数（2026-12-24）。 */
+private const val LENS_BODY_ALPHA = 0.26f
+private const val LENS_DARK_BODY_ALPHA = 0.22f
+private const val LENS_GLOW_FALLOFF_FACTOR = 0.24f
+private const val LENS_TOP_RIM_ALPHA = 0.60f
+private const val LENS_DARK_TOP_RIM_ALPHA = 0.42f
+private const val LENS_SIDE_RIM_ALPHA = 0.18f
+private const val LENS_BOTTOM_SHADE_ALPHA = 0.16f
+private const val LENS_RIM_WIDTH_DP = 1.6f
+private const val LENS_GLOW_CENTER_Y = 0.34f
+private const val LENS_GLOW_RADIUS_FACTOR = 0.72f
 
 /** 液态玻璃档的玻璃珠尺寸（52dp 圆，嵌在 60dp 的 DockBarHeight 正中 ⇒ 上下各留 4dp）。 */
 private val DOCK_BUBBLE_SIZE = 52.dp
 
-/** 图标 one-shot 弹跳的起点：0.76 → 1.0，spring 过冲后停在 1.0。 */
-private const val ICON_BOUNCE_START = 0.76f
+/** 图标 one-shot 弹跳的起点：松手时 1.12 → 1.0，spring 过冲后停在 1.0（配合整体按压变大）。 */
+private const val ICON_BOUNCE_START = 1.12f
 
 /**
  * 是否叠加 M3 pressed state layer（10%，官方 StateTokens.PressedStateLayerOpacity）。
@@ -163,7 +211,9 @@ private const val M3_PRESSED_LAYER_ALPHA = 0.10f
  * 像贴了一块塑料。带 alpha 后读作「玻璃里一块更浓的玻璃」，材质才贯通。
  * ⚠️ 只改 alpha，**颜色仍瞬切**（[DockTabItem] KDoc 的老 bug 不复发）。
  */
-private const val DOCK_GLASS_PILL_ALPHA = 0.55f
+// 2026-12-24：0.55 在下层折射内容上几乎看不见「停在哪一页」；提到 0.82，
+// 既保留玻璃下的通透，又让选中 / 按压 pill 明确可辨。
+private const val DOCK_GLASS_PILL_ALPHA = 0.82f
 
 /**
  * 玻璃态下给 pill 叠 alpha；透明色保持透明。
@@ -275,6 +325,8 @@ fun VaultixBottomDock(
     selected: VaultixNavItem,
     onSelect: (VaultixNavItem) -> Unit,
     onAdd: (VaultixNavItem) -> Unit,
+    /** 快速双击某个 Tab（含已选中 Tab）：宿主动作（回到列表顶部）。 */
+    onTabReselect: (VaultixNavItem) -> Unit = {},
     modifier: Modifier = Modifier,
     /**
      * 液态玻璃底栏（设置页「主题模式 → 液态玻璃底栏」，默认关）。
@@ -310,10 +362,20 @@ fun VaultixBottomDock(
     //    底栏的边界与大小在按压全程恒定（#205「高度塌 0」之后定下的硬边界）。
     var pressedFocus by remember { mutableFloatStateOf(DOCK_NO_PRESS) }
     var pressedFocusY by remember { mutableFloatStateOf(DOCK_SLOT_CENTER) }
+    // 2026-12-24：Haze Glass 胶囊的整体按压反馈由此 interactionSource 驱动
+    // （跟手光照 / 折射倍率 / 轻微缩放），与 DockRow 的指针位置同步。
+    val dockInteractionSource = remember { MutableInteractionSource() }
+    var pressActive by remember { mutableStateOf(false) }
+    var lastPressOffset by remember { mutableStateOf(Offset.Zero) }
     // ⚠️ 刻意**不用 `by`**：动画值一旦在组合期读，spring 每帧都会重组整条底栏。
     //   收成 State 再交给玻璃层，由 `drawBehind` / `drawWithContent` 在绘制阶段读
     //   ⇒ 动画期间零重组，手感才稳（见 [NoGlassPress] 的说明）。
     val pressing = pressedFocus >= 0f
+    // 整条胶囊的果冻形变：按下 1→1 目标值，低阻尼 spring 让松手时过冲回弹。
+    val dockSquash = animateFloatAsState(
+        targetValue = if (pressing) 1f else 0f,
+        animationSpec = DockJellySpring,
+    )
     val pressIntensity = animateFloatAsState(
         targetValue = if (pressing) 1f else 0f,
         // #280：按方向切亮 120 / 灭 360，兑现 #279 写了却没做的非对称时序。
@@ -382,6 +444,11 @@ fun VaultixBottomDock(
         // elevation 应靠表面色阶表达，本项目已用 surfaceContainerHigh。别在这里写死常量。
         val glassModifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                val q = dockSquash.value
+                scaleX = 1f + DOCK_SQUASH_X * q
+                scaleY = 1f + DOCK_SQUASH_Y * q
+            }
             .shadow(elevation = glassStyle.shadowElevation, shape = VaultixCorner.Pill)
 
         when {
@@ -399,6 +466,7 @@ fun VaultixBottomDock(
                         selected = selected,
                         onSelect = handleSelect,
                         onAdd = handleAdd,
+                        onTabReselect = onTabReselect,
                     )
                 }
             }
@@ -411,6 +479,7 @@ fun VaultixBottomDock(
                     style = glassStyle,
                     material = DockMaterial.Liquid,
                     press = glassPress,
+                    interactionSource = dockInteractionSource,
                     modifier = glassModifier,
                 ) {
                     DockRow(
@@ -418,10 +487,24 @@ fun VaultixBottomDock(
                         selected = selected,
                         onSelect = handleSelect,
                         onAdd = handleAdd,
+                        onTabReselect = onTabReselect,
                         glass = true,
                         onPress = { x, y ->
                             pressedFocus = x
                             pressedFocusY = y
+                            if (x >= 0f) {
+                                val pos = Offset(x, y)
+                                lastPressOffset = pos
+                                if (!pressActive) {
+                                    pressActive = true
+                                    dockInteractionSource.tryEmit(PressInteraction.Press(pos))
+                                }
+                            } else if (pressActive) {
+                                pressActive = false
+                                dockInteractionSource.tryEmit(
+                                    PressInteraction.Release(PressInteraction.Press(lastPressOffset)),
+                                )
+                            }
                         },
                     )
                 }
@@ -443,6 +526,7 @@ fun VaultixBottomDock(
                         selected = selected,
                         onSelect = handleSelect,
                         onAdd = handleAdd,
+                        onTabReselect = onTabReselect,
                     )
                 }
             }
@@ -473,6 +557,7 @@ private fun DockRow(
     selected: VaultixNavItem,
     onSelect: (VaultixNavItem) -> Unit,
     onAdd: (VaultixNavItem) -> Unit,
+    onTabReselect: (VaultixNavItem) -> Unit,
     /** 玻璃态下选中 / 按压 pill 带 alpha，让材质贯通；实心态默认 false 不受影响。 */
     glass: Boolean = false,
     /**
@@ -482,9 +567,23 @@ private fun DockRow(
      */
     onPress: (Float, Float) -> Unit = { _, _ -> },
 ) {
-    Row(
+    // 2026-12-24：快速双击同一 Tab（≤350ms）→ 通知宿主「回到顶部」。
+    // 用数组存上次点击时间与 ordinal，避免写 State 引起整行重组；判断只在点击回调里做。
+    val lastTap = remember { LongArray(2) }
+    val handleTabClick: (VaultixNavItem) -> Unit = { item ->
+        val now = android.os.SystemClock.uptimeMillis()
+        val gap = now - lastTap[0]
+        val isDouble = lastTap[1] == item.ordinal.toLong() && gap in 0..DOCK_DOUBLE_TAP_MS
+        lastTap[0] = if (isDouble) 0L else now
+        lastTap[1] = if (isDouble) -1L else item.ordinal.toLong()
+        onSelect(item)
+        if (isDouble) onTabReselect(item)
+    }
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
+            // 两侧内缩 8dp：选中 pill 不会贴着胶囊两端圆角，五个按钮视觉更居中。
+            .padding(horizontal = Spacing.sm)
             .height(DockBarHeight)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -514,18 +613,26 @@ private fun DockRow(
                     onPress(DOCK_NO_PRESS, DOCK_SLOT_CENTER)
                 }
             },
-        verticalAlignment = Alignment.CenterVertically,
     ) {
+        val selectedTabIndex = tabs.indexOf(selected)
+        if (glass && selectedTabIndex >= 0) {
+            SlidingGlassPill(
+                slot = if (selectedTabIndex < 2) selectedTabIndex else selectedTabIndex + 1,
+                rowWidth = maxWidth,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+        }
         // 布局：左 2 个 + 中间「+」+ 右 2 个（不足则用 Spacer 占位保持「+」居中）。
         val leftTabs = tabs.take(2)
         val rightTabs = tabs.drop(2).take(2)
+        Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 
         leftTabs.forEachIndexed { index, item ->
             key(item) {
                 DockTabItem(
                     item = item,
                     isSelected = item == selected,
-                    onClick = { onSelect(item) },
+                    onClick = { handleTabClick(item) },
                     modifier = Modifier.weight(1f),
                     glass = glass,
                 )
@@ -552,13 +659,14 @@ private fun DockRow(
                 DockTabItem(
                     item = item,
                     isSelected = item == selected,
-                    onClick = { onSelect(item) },
+                    onClick = { handleTabClick(item) },
                     modifier = Modifier.weight(1f),
                     glass = glass,
                 )
             }
         }
         repeat(2 - rightTabs.size) { Spacer(modifier = Modifier.weight(1f)) }
+        }
     }
 }
 
@@ -598,7 +706,7 @@ private fun AddButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) ADD_PRESS_SCALE else 1f,
-        animationSpec = DockSpring,
+        animationSpec = DockJellySpring,
     )
     // 按压强度（0→1）：收成 State 交给玻璃层在绘制期读（不进组合读值、不参与尺寸/布局）。
     val pressIntensity = animateFloatAsState(
@@ -664,6 +772,7 @@ private fun AddButton(
                 style = bubbleStyle,
                 material = DockMaterial.Liquid,
                 press = bubblePress,
+                interactionSource = interactionSource,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 // 内容必须撑满 52×52：LiquidGlassLayer 的层 B 按内容量高，
@@ -678,6 +787,28 @@ private fun AddButton(
     }
 }
 
+
+/**
+ * 新选中项的弹簧落位缩放：首次组合不播（避免启动时底栏跳一下），之后每次
+ * `isSelected` 变为 true 播一次 `SELECT_POP_START → 1f`。返回 [State] 供
+ * `graphicsLayer` 在绘制阶段读，动画期间不重组 [DockTabItem]。
+ */
+@Composable
+private fun rememberSelectPopScale(isSelected: Boolean): State<Float> {
+    val pop = remember { Animatable(1f) }
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(isSelected) {
+        if (!armed) {
+            armed = true
+            return@LaunchedEffect
+        }
+        if (isSelected) {
+            pop.snapTo(SELECT_POP_START)
+            pop.animateTo(1f, DockJellySpring)
+        }
+    }
+    return remember { derivedStateOf { pop.value } }
+}
 
 /**
  * 底栏单个 tab 项（悬浮胶囊内的图标 + 文字）。
@@ -730,8 +861,10 @@ private fun DockTabItem(
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) DOCK_PRESS_SCALE else 1f,
-        animationSpec = DockSpring,
+        animationSpec = DockJellySpring,
     )
+    val pressLens = rememberPressLensIntensity(pressed)
+    val darkPill = isDarkSurface(MaterialTheme.colorScheme.surfaceContainerHigh)
 
     // 图标 one-shot：只在「松手」时播一次，spring 过冲后停在 1.0。
     // 用 Animatable 而不是 animateXxxAsState —— 后者表达的是「状态」，
@@ -758,6 +891,10 @@ private fun DockTabItem(
     )
     val pillShape = RoundedCornerShape(percent = cornerPercent.toInt())
 
+    // 2026-12-24 切换反馈：新选中的 tab 做一次弹簧「落位」缩放（0.90→1.0）。
+    // 抽成独立函数把分支挪出 DockTabItem（复杂度贴 14 上限）；颜色仍瞬切 ⇒ 不会「点一个旁边跟着闪」。
+    val selectPop = rememberSelectPopScale(isSelected)
+
     // 选中色块包住「图标+文字」整体（酷安样式，圆角矩形非细长条）。
     // ⚠️ 选中态仍**瞬切**（见 KDoc）；press 时换到相邻色档，让玻璃上也能看见按下。
     val pillColor = when {
@@ -766,9 +903,13 @@ private fun DockTabItem(
         pressed -> MaterialTheme.colorScheme.surfaceContainerHigh
         else -> Color.Transparent
     }
-    // 玻璃态：pill 带 alpha ⇒ 读作「玻璃里一块更浓的玻璃」而不是贴了一块塑料。
-    // ⚠️ 只改 alpha，颜色仍由上面的 when 瞬切（不引入任何颜色动画）。
-    val effectivePillColor = glassPillColor(pillColor, glass)
+    // 2026-12-24：玻璃态选中由滑动透明药丸承担；按下只给淡反馈。分支抽到纯函数（控复杂度）。
+    val effectivePillColor = tabPillColor(
+        glass = glass,
+        pressed = pressed,
+        baseColor = pillColor,
+        pressedColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = DOCK_GLASS_PRESSED_ALPHA),
+    )
     val contentTint = if (isSelected) {
         MaterialTheme.colorScheme.primary
     } else {
@@ -819,8 +960,20 @@ private fun DockTabItem(
                 //    代价是 60dp 的胶囊可能被撑高 —— 这是**对的**取舍：宁可底栏变高，
                 //    也不能让 tab 文字被裁成半个字（见 .ai/conventions/8.4 §字体缩放）。
                 .heightIn(min = 48.dp)
+                .graphicsLayer {
+                    scaleX = selectPop.value
+                    scaleY = selectPop.value
+                }
                 .clip(pillShape)
-                .background(effectivePillColor, pillShape),
+                .background(effectivePillColor, pillShape)
+                // 按压时只在这一个按钮的外圈画透镜高光 + rim，整条底栏不再跟着晃/扫光。
+                .drawBehind {
+                    drawPressedGlassLens(
+                        shape = pillShape,
+                        intensity = glassLensIntensity(pressLens.value, isSelected),
+                        dark = darkPill,
+                    )
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -847,4 +1000,113 @@ private fun DockTabItem(
             )
         }
     }
+}
+
+
+/** 被按按钮透镜强度（按 120ms 亮 / 松 360ms 灭）；抽出来避免 DockTabItem 超复杂度上限。 */
+@Composable
+private fun rememberPressLensIntensity(pressed: Boolean): State<Float> =
+    animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = if (pressed) GlassPressInSpec else GlassPressOutSpec,
+    )
+
+
+/** 玻璃态用透明底（选中交给滑动药丸），仅按压给淡填充；非玻璃档走原 pill 色。 */
+private fun tabPillColor(glass: Boolean, pressed: Boolean, baseColor: Color, pressedColor: Color): Color =
+    if (!glass) glassPillColor(baseColor, glass) else if (pressed) pressedColor else Color.Transparent
+
+/** 选中 / 按压共用透镜强度：选中态常亮 0.55 的玻璃 rim，按压时叠加到 1.0。 */
+private fun glassLensIntensity(press: Float, selected: Boolean): Float =
+    if (selected) maxOf(press, SELECTED_LENS_INTENSITY) else press
+
+/** 选中态滑动玻璃药丸：极低 alpha 主色 + 顶部高光 + 上亮下暗 rim（透明，不遮背景）。 */
+@Composable
+private fun SlidingGlassPill(slot: Int, rowWidth: Dp, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkSurface(scheme.surfaceContainerHigh)
+    val slotWidth = rowWidth / DOCK_SLOTS
+    val pillWidth = (slotWidth - DOCK_PILL_INSET * 2).coerceAtLeast(1.dp)
+    val targetX = slotWidth * slot + DOCK_PILL_INSET
+    val x by animateDpAsState(targetValue = targetX, animationSpec = DockSlideSpring, label = "dock-pill-x")
+    val shape = RoundedCornerShape(percent = 50)
+    Box(
+        modifier = modifier
+            .offset(x = x)
+            .width(pillWidth)
+            .height(DOCK_PILL_HEIGHT)
+            .drawBehind { drawSelectedGlassPill(shape = shape, primary = scheme.primary, dark = dark) },
+    )
+}
+
+private fun DrawScope.drawSelectedGlassPill(shape: Shape, primary: Color, dark: Boolean) {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    drawOutline(
+        outline = outline,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                primary.copy(alpha = if (dark) 0.24f else 0.17f),
+                primary.copy(alpha = if (dark) 0.14f else 0.09f),
+            ),
+        ),
+    )
+    drawOutline(
+        outline = outline,
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = if (dark) 0.20f else 0.58f), Color.Transparent),
+            startY = 0f,
+            endY = size.height * 0.58f,
+        ),
+    )
+    drawOutline(
+        outline = outline,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (dark) 0.44f else 0.88f),
+                primary.copy(alpha = if (dark) 0.26f else 0.22f),
+                Color.White.copy(alpha = if (dark) 0.20f else 0.34f),
+            ),
+        ),
+        style = Stroke(width = DOCK_PILL_RIM_WIDTH.toPx()),
+    )
+}
+
+/**
+ * 被按按钮的「外圈液态玻璃」：内部径向透镜提亮（上 1/3 处高光）+
+ * 沿胶囊轮廓一圈受光 rim（上亮 → 侧淡 → 下沿压暗）。
+ *
+ * 为什么画在按钮自己身上而不是底栏级：用户 2026-12-24 反馈底栏级跟手光斑
+ * 「让整条底栏看起来在晃」，期望的是按钮外围局部一圈液态玻璃质感。
+ * 只读 [size] 与传入的 [intensity]，不改任何测量参数；强度从 0 起动画，松手渐隐。
+ */
+private fun DrawScope.drawPressedGlassLens(shape: Shape, intensity: Float, dark: Boolean) {
+    if (intensity <= 0f) return
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val body = (if (dark) LENS_DARK_BODY_ALPHA else LENS_BODY_ALPHA) * intensity
+    drawOutline(
+        outline = outline,
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = body),
+                Color.White.copy(alpha = body * LENS_GLOW_FALLOFF_FACTOR),
+                Color.Transparent,
+            ),
+            center = Offset(size.width / 2f, size.height * LENS_GLOW_CENTER_Y),
+            radius = size.maxDimension * LENS_GLOW_RADIUS_FACTOR,
+        ),
+    )
+    val top = (if (dark) LENS_DARK_TOP_RIM_ALPHA else LENS_TOP_RIM_ALPHA) * intensity
+    drawOutline(
+        outline = outline,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = top),
+                Color.White.copy(alpha = LENS_SIDE_RIM_ALPHA * intensity),
+                Color.Black.copy(alpha = LENS_BOTTOM_SHADE_ALPHA * intensity),
+            ),
+            startY = 0f,
+            endY = size.height,
+        ),
+        style = Stroke(width = LENS_RIM_WIDTH_DP.dp.toPx()),
+    )
 }

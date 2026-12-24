@@ -34,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -134,87 +135,103 @@ fun VaultSecurityScreen(
                 vaultName = state.vaultName,
                 report = report,
                 state = state,
+                onIgnore = { viewModel.setRiskIgnored(true) },
+                onRestore = { viewModel.setRiskIgnored(false) },
             )
-            BreachCard(
-                breach = state.breach,
-                compromisedCount = state.compromisedEntries.size,
-                onStart = viewModel::checkBreaches,
-            )
-
-            if (state.compromisedEntries.isNotEmpty()) {
-                SettingsGroupTitle(stringResource(R.string.security_group_compromised))
-                SettingsGroupCard {
-                    val shown = state.compromisedEntries.take(MAX_ROWS_PER_GROUP)
-                    shown.forEachIndexed { index, entry ->
-                        if (index > 0) SettingsDivider()
-                        SecurityItemRow(
-                            item = entry.item,
-                            subtitle = stringResource(
-                                R.string.security_item_sub_compromised_fmt,
-                                displayAccount(entry.item.username),
-                                entry.occurrences,
-                            ),
-                            titleError = true,
-                            onClick = { state.vaultId?.let { id -> onOpenItem(id, entry.item.id) } },
-                        )
-                    }
-                    OverflowNote(total = state.compromisedEntries.size)
-                }
-            }
-
-            IssueGroupSection(
-                title = stringResource(R.string.security_group_weak),
-                subtitle = stringResource(R.string.security_group_weak_desc),
-                items = report.weakItems,
-                subtitleOf = { item ->
-                    stringResource(
-                        R.string.security_item_sub_weak_fmt,
-                        displayAccount(item.username),
-                        PasswordStrength.score(item.password),
-                    )
-                },
-                onOpen = { item -> state.vaultId?.let { id -> onOpenItem(id, item.id) } },
-            )
-
-            if (report.duplicateGroups.isNotEmpty()) {
-                SettingsGroupTitle(stringResource(R.string.security_group_reused))
-                Text(
-                    text = stringResource(R.string.security_group_reused_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+            if (!state.riskIgnored) {
+                SecurityRiskSections(
+                    state = state,
+                    report = report,
+                    onStartBreach = viewModel::checkBreaches,
+                    onOpenItem = onOpenItem,
                 )
-                SettingsGroupCard {
-                    val flat = report.duplicateGroups.flatMap { group -> group.map { it to group.size } }
-                    val shown = flat.take(MAX_ROWS_PER_GROUP)
-                    shown.forEachIndexed { index, (item, groupSize) ->
-                        if (index > 0) SettingsDivider()
-                        SecurityItemRow(
-                            item = item,
-                            subtitle = stringResource(
-                                R.string.security_item_sub_reused_fmt,
-                                displayAccount(item.username),
-                                groupSize,
-                            ),
-                            titleError = false,
-                            onClick = { state.vaultId?.let { id -> onOpenItem(id, item.id) } },
-                        )
-                    }
-                    OverflowNote(total = flat.size)
-                }
             }
-
-            IssueGroupSection(
-                title = stringResource(R.string.security_group_missing),
-                subtitle = null,
-                items = report.missingPasswordItems,
-                subtitleOf = { item ->
-                    stringResource(R.string.security_item_sub_plain, displayAccount(item.username))
-                },
-                onOpen = { item -> state.vaultId?.let { id -> onOpenItem(id, item.id) } },
-            )
         }
     }
+}
+
+/** 未忽略风险时的全部风险区块；忽略后整块不渲染，避免继续提示弱密码 / 复用 / 泄露。 */
+@Composable
+private fun SecurityRiskSections(
+    state: VaultSecurityViewModel.UiState,
+    report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
+    onStartBreach: () -> Unit,
+    onOpenItem: (vaultId: String, itemId: String) -> Unit,
+) {
+    BreachCard(
+        breach = state.breach,
+        compromisedCount = state.compromisedEntries.size,
+        onStart = onStartBreach,
+    )
+    if (state.compromisedEntries.isNotEmpty()) {
+        SettingsGroupTitle(stringResource(R.string.security_group_compromised))
+        SettingsGroupCard {
+            val shown = state.compromisedEntries.take(MAX_ROWS_PER_GROUP)
+            shown.forEachIndexed { index, entry ->
+                if (index > 0) SettingsDivider()
+                SecurityItemRow(
+                    item = entry.item,
+                    subtitle = stringResource(
+                        R.string.security_item_sub_compromised_fmt,
+                        displayAccount(entry.item.username),
+                        entry.occurrences,
+                    ),
+                    titleError = true,
+                    onClick = { state.vaultId?.let { id -> onOpenItem(id, entry.item.id) } },
+                )
+            }
+            OverflowNote(total = state.compromisedEntries.size)
+        }
+    }
+    IssueGroupSection(
+        title = stringResource(R.string.security_group_weak),
+        subtitle = stringResource(R.string.security_group_weak_desc),
+        items = report.weakItems,
+        subtitleOf = { item ->
+            stringResource(
+                R.string.security_item_sub_weak_fmt,
+                displayAccount(item.username),
+                PasswordStrength.score(item.password),
+            )
+        },
+        onOpen = { item -> state.vaultId?.let { id -> onOpenItem(id, item.id) } },
+    )
+    if (report.duplicateGroups.isNotEmpty()) {
+        SettingsGroupTitle(stringResource(R.string.security_group_reused))
+        Text(
+            text = stringResource(R.string.security_group_reused_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+        )
+        SettingsGroupCard {
+            val flat = report.duplicateGroups.flatMap { group -> group.map { it to group.size } }
+            val shown = flat.take(MAX_ROWS_PER_GROUP)
+            shown.forEachIndexed { index, (item, groupSize) ->
+                if (index > 0) SettingsDivider()
+                SecurityItemRow(
+                    item = item,
+                    subtitle = stringResource(
+                        R.string.security_item_sub_reused_fmt,
+                        displayAccount(item.username),
+                        groupSize,
+                    ),
+                    titleError = false,
+                    onClick = { state.vaultId?.let { id -> onOpenItem(id, item.id) } },
+                )
+            }
+            OverflowNote(total = flat.size)
+        }
+    }
+    IssueGroupSection(
+        title = stringResource(R.string.security_group_missing),
+        subtitle = null,
+        items = report.missingPasswordItems,
+        subtitleOf = { item ->
+            stringResource(R.string.security_item_sub_plain, displayAccount(item.username))
+        },
+        onOpen = { item -> state.vaultId?.let { id -> onOpenItem(id, item.id) } },
+    )
 }
 
 @Composable
@@ -222,14 +239,18 @@ private fun SecurityHeroCard(
     vaultName: String,
     report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
     state: VaultSecurityViewModel.UiState,
+    onIgnore: () -> Unit,
+    onRestore: () -> Unit,
 ) {
+    // 忽略态一律转绿（primaryContainer），不再用 errorContainer 提醒风险。
+    val clean = report.isLocalClean || state.riskIgnored
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.lg, vertical = Spacing.md),
         shape = VaultixCorner.Panel,
         colors = CardDefaults.cardColors(
-            containerColor = if (report.isLocalClean) {
+            containerColor = if (clean) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
             } else {
                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
@@ -242,19 +263,19 @@ private fun SecurityHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 Icon(
-                    imageVector = if (report.isLocalClean) Icons.Filled.CheckCircle else Icons.Filled.Shield,
+                    imageVector = if (clean) Icons.Filled.CheckCircle else Icons.Filled.Shield,
                     contentDescription = null,
-                    tint = if (report.isLocalClean) {
+                    tint = if (clean) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.error
                     },
                 )
                 Text(
-                    text = if (report.isLocalClean) {
-                        stringResource(R.string.security_hero_title_clean)
-                    } else {
-                        stringResource(R.string.security_hero_title_issues_fmt, report.riskItemCount)
+                    text = when {
+                        state.riskIgnored -> stringResource(R.string.security_ignored_title)
+                        report.isLocalClean -> stringResource(R.string.security_hero_title_clean)
+                        else -> stringResource(R.string.security_hero_title_issues_fmt, report.riskItemCount)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -267,11 +288,22 @@ private fun SecurityHeroCard(
                 modifier = Modifier.padding(top = Spacing.xs),
             )
             Text(
-                text = stringResource(R.string.security_center_local_note),
+                text = if (state.riskIgnored) {
+                    stringResource(R.string.security_ignored_desc)
+                } else {
+                    stringResource(R.string.security_center_local_note)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.xs),
             )
+            if (state.riskIgnored) {
+                SpacerGap()
+                OutlinedButton(onClick = onRestore) {
+                    Text(stringResource(R.string.security_ignore_restore))
+                }
+                return@Column
+            }
             SpacerGap()
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -296,6 +328,9 @@ private fun SecurityHeroCard(
                     },
                     modifier = Modifier.weight(1f),
                 )
+            }
+            OutlinedButton(onClick = onIgnore) {
+                Text(stringResource(R.string.security_ignore_action))
             }
         }
     }

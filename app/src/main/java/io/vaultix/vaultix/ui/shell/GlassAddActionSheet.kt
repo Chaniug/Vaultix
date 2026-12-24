@@ -198,7 +198,7 @@ private fun GlassAddActionSheetPanel(
 }
 
 /** 面板遮罩透明度（与 BottomSheet 遮罩同级）。 */
-private const val GLASS_SHEET_SCRIM_ALPHA = 0.32f
+private const val GLASS_SHEET_SCRIM_ALPHA = 0.46f
 private const val GLASS_SHEET_HANDLE_ALPHA = 0.38f
 private val GLASS_SHEET_CORNER = 28.dp
 private val GLASS_SHEET_HANDLE_WIDTH = 32.dp

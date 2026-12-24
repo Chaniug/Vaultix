@@ -17,6 +17,7 @@ import android.view.WindowInsetsController
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,6 +55,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -456,7 +461,6 @@ fun FullScreenDialogShell(
                     onConfirm = onConfirm,
                     destructive = destructive,
                     navBarInset = navBar,
-                    backgroundAlpha = barAlpha,
                 )
             }
         }
@@ -555,27 +559,29 @@ private fun BoxScope.ActionBar(
     onConfirm: () -> Unit,
     destructive: (@Composable () -> Unit)?,
     navBarInset: Dp,
-    backgroundAlpha: Float,
 ) {
-    // ⚠️ 用 `MaterialTheme.colorScheme.surface` 而**不是** `LocalContentColor`：
-    // 壳里包着一层 `Surface`，本栏是其内容，画出来的底色才是栏该匹配的东西。
-    val surface = MaterialTheme.colorScheme.surface
-    // 栏高 = 手势条 inset + 栏体，与正文让位 [contentClearance] 同源（见 [TitleBar]）。
+    // 2026-12-24 UI 打磨（方案 B）：满宽纯 surface 实底（浅白/深黑硬切）改为
+    // 与主界面底栏同语言的悬浮圆角半透明胶囊；常驻不随滚动淡出，保存始终在拇指区。
+    // 栏高与正文让位 [contentClearance] 保持同源不变，正文不会压到胶囊。
     val barHeight = contentClearance(navBarInset, ACTION_BAR_HEIGHT)
+    val shape = RoundedCornerShape(20.dp)
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .height(barHeight)
-            // ⚠️ 背景在 nav-bar padding **之前**绘制 → 覆盖到手势条区域。
-            .background(surface.copy(alpha = backgroundAlpha))
             .padding(bottom = navBarInset)
             .padding(horizontal = Spacing.xl, vertical = BAR_VERTICAL_PADDING),
     ) {
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .shadow(elevation = 8.dp, shape = shape, clip = false)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+                .padding(horizontal = Spacing.md, vertical = Spacing.xs),
             // 11-07：改前三个按钮全挤在 Arrangement.End 右侧，左半条栏空着，
             // 且左右边距 16dp 与正文 24dp 不同 ⇒ 按钮与表单永远对不齐。
             // 现在「移除 / 取消」成组靠左、「保存」独自靠右，主次与位置都稳定。

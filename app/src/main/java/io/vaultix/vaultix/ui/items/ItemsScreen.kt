@@ -138,7 +138,9 @@ import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.vaultix.vaultix.ui.glass.liquidGlassContentSourceFromLocal
+import io.vaultix.vaultix.ui.common.LocalScrollTopTick
+import io.vaultix.vaultix.ui.common.ScrollToTopEffect
+import io.vaultix.vaultix.ui.glass.vaultixHazeSourceFromLocal
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
@@ -651,6 +653,7 @@ fun ItemsScreen(
     // 走 rememberSaveable：切 Tab 回来仍保持展开（用户刚点开就切走再回来，不该又收起来）。
     var quickFiltersExpanded by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    ScrollToTopEffect(LocalScrollTopTick.current) { listState.animateScrollToItem(0) }
     val collapse = rememberFilterBarCollapse(
         listState,
         quickFiltersExpanded,
@@ -722,8 +725,8 @@ fun ItemsScreen(
         },
     ) { padding ->
         val syncing by viewModel.isSyncing.collectAsStateWithLifecycle()
-        Box(modifier = Modifier.fillMaxSize().liquidGlassContentSourceFromLocal().padding(padding)) {
-            Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(modifier = Modifier.fillMaxSize().vaultixHazeSourceFromLocal()) {
                 // 沉浸式状态栏让位**只走列表的 contentPadding**（见 [itemsTopInset]），
                 // 这里**不再**放固定 Spacer —— 放了列表就永远滑不到顶栏之下，顶栏再半透明
                 // 也透不出内容（用户反馈的「上方不能透明、不够沉浸」）。

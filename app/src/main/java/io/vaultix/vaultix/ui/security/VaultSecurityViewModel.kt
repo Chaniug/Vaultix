@@ -11,6 +11,7 @@ package io.vaultix.vaultix.ui.security
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.vaultix.datastore.SecurityCenterPreferences
 import io.vaultix.domain.ItemRepository
 import io.vaultix.domain.VaultRepository
 import io.vaultix.model.VaultItem
@@ -56,6 +57,7 @@ class VaultSecurityViewModel @Inject constructor(
     vaultRepository: VaultRepository,
     itemRepository: ItemRepository,
     private val breachChecker: PasswordBreachChecker,
+    private val securityPreferences: SecurityCenterPreferences,
 ) : ViewModel() {
 
     enum class BreachStatus { IDLE, RUNNING, DONE, FAILED }
@@ -80,6 +82,8 @@ class VaultSecurityViewModel @Inject constructor(
         val report: VaultPasswordHealth.Report? = null,
         val breach: BreachState = BreachState(),
         val compromisedEntries: List<CompromisedItem> = emptyList(),
+        /** 当前库是否已被用户「忽略检查」：隐藏风险与泄露提示、总览转绿。 */
+        val riskIgnored: Boolean = false,
     ) {
         val hasLocalIssues: Boolean get() = (report?.riskItemCount ?: 0) > 0
         val hasCompromised: Boolean get() = compromisedEntries.isNotEmpty()
@@ -123,7 +127,8 @@ class VaultSecurityViewModel @Inject constructor(
     val state: StateFlow<UiState> = combine(
         analysisFlow.onEach { latestAnalysis.value = it },
         _breach,
-    ) { analysis, rawBreach ->
+        securityPreferences.ignoredVaultIds,
+    ) { analysis, rawBreach, ignoredIds ->
         val effectiveBreach =
             if (rawBreach.forVaultId == analysis.key.vaultId) rawBreach else BreachState()
         val compromised = buildCompromisedList(
@@ -138,6 +143,7 @@ class VaultSecurityViewModel @Inject constructor(
             report = analysis.report,
             breach = effectiveBreach,
             compromisedEntries = compromised,
+            riskIgnored = analysis.key.vaultId != null && analysis.key.vaultId in ignoredIds,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -186,6 +192,14 @@ class VaultSecurityViewModel @Inject constructor(
                     forVaultId = vaultId,
                 )
             }
+        }
+    }
+
+    /** 忽略 / 恢复当前活跃库的风险提示；按库存持久化，切库不影响。 */
+    fun setRiskIgnored(ignored: Boolean) {
+        val vaultId = latestAnalysis.value?.key?.vaultId ?: return
+        viewModelScope.launch {
+            securityPreferences.setIgnored(vaultId, ignored)
         }
     }
 

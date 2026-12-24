@@ -59,7 +59,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.vaultix.vaultix.ui.glass.liquidGlassContentSourceFromLocal
+import io.vaultix.vaultix.ui.common.LocalScrollTopTick
+import io.vaultix.vaultix.ui.common.ScrollToTopEffect
+import io.vaultix.vaultix.ui.glass.vaultixHazeSourceFromLocal
 import com.mikepenz.markdown.m3.Markdown
 import io.vaultix.vaultix.BuildConfig
 import io.vaultix.vaultix.R
@@ -218,16 +220,18 @@ fun SettingsScreen(
 
     // 沉浸式顶栏：大标题随滚动缩小、状态栏区域由顶栏背景覆盖（对齐 Bastion）。
     val scrollState = rememberScrollState()
+    ScrollToTopEffect(LocalScrollTopTick.current) { scrollState.animateScrollTo(0) }
     val (collapse, barPadding) = TopBarState.rememberFor(scrollState)
 
     Scaffold(
         // 顶栏浮在内容之上：Scaffold 不再为它预留高度。
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().liquidGlassContentSourceFromLocal().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .vaultixHazeSourceFromLocal()
                 .verticalScroll(scrollState),
         ) {
             // 顶部让位用**可滚动的 Spacer**，不用外层 `padding(top = barPadding)`：

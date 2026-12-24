@@ -10,26 +10,19 @@ package io.vaultix.vaultix.ui.glass
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.unit.dp
 
 /**
@@ -105,8 +98,14 @@ internal fun topBarBlurActive(requested: Boolean, blurSupported: Boolean): Boole
  */
 @Composable
 fun Modifier.liquidGlassContentSourceFromLocal(): Modifier {
-    val source = LocalLiquidGlassSource.current ?: return this
-    return this.liquidGlassSource(source = source, enabled = isLiquidGlassBlurSupported())
+    val supported = isLiquidGlassBlurSupported()
+    var modifier = this
+    LocalLiquidGlassSource.current?.let { source ->
+        modifier = modifier.liquidGlassSource(source = source, enabled = supported)
+    }
+    // Haze 源不在本 Box 登记：顶栏是本 Box 的子节点，若源挂在 Box 上，
+    // Haze 会判顶层栏 Effect 为祖先 Source 的后代而抛异常（见 vaultixHazeSourceFromLocal）。
+    return modifier
 }
 
 /**
@@ -127,41 +126,19 @@ fun Modifier.topBarGlassBackdrop(
     val scrim = remember(fallbackColor) {
         Brush.verticalGradient(colorStops = topBarScrimColorStops(fallbackColor))
     }
-    val scratch = rememberGraphicsLayer()
-    var offset by remember { mutableStateOf(Offset.Zero) }
-
     if (source == null || effect == null) {
         return this.drawBehind {
             drawRect(color = fallbackColor, alpha = fallbackAlpha)
         }
     }
-    return this
-        .onGloballyPositioned { coords ->
-            val next = backdropOffset(source.bounds, coords.boundsInRoot())
-            if (next != offset) offset = next
-        }
-        .drawBehind {
-            val srcSize = source.size
-            val hasSource = srcSize.width > 0 && srcSize.height > 0
-            if (!hasSource) {
-                drawRect(color = fallbackColor, alpha = fallbackAlpha)
-                return@drawBehind
-            }
-            // 先铺一层不透明底色：源里列表之间的透明空隙才不会透出窗口底色发黑。
-            drawRect(color = fallbackColor)
-            clipRect(0f, 0f, size.width, size.height) {
-                drawIntoCanvas { canvas ->
-                    canvas.save()
-                    canvas.translate(offset.x, offset.y)
-                    scratch.record(size = srcSize) { drawLayer(source.contentLayer) }
-                    scratch.renderEffect = effect
-                    scratch.alpha = 1f
-                    drawLayer(scratch)
-                    canvas.restore()
-                }
-            }
-            drawRect(brush = scrim)
-        }
+    return this.drawBehind {
+        // 安全降级（2026-12-24 真机取证）：不新建/不绘制采样 contentLayer 的 GraphicsLayer。
+        // 与底栏共用同一源会在 Android 17 HWUI 上让 RenderNode 父链成环，
+        // computeTransformImpl 在 RenderThread 无限递归直到栈溢出（冷启动 2s 必崩）。
+        // 保留主题底色 + 纵向渐变遮罩；真模糊需按 GlassHost 架构重构后恢复。
+        drawRect(color = fallbackColor)
+        drawRect(brush = scrim)
+    }
 }
 
 /** 顶层（NavHost 外）下发的「顶部模糊」偏好开关，供主壳之外的设置二级页读取。 */
@@ -177,7 +154,7 @@ val LocalTopBarBlurPreference = staticCompositionLocalOf<Boolean> { false }
  */
 class SubpageTopBlur internal constructor(
     val active: Boolean,
-    val source: LiquidGlassSource?,
+    val hazeState: HazeState?,
 )
 
 /** 记住一个二级页模糊状态：开关 × API 31+ × 非 OLED 纯黑。 */
@@ -186,13 +163,13 @@ fun rememberSubpageTopBlur(): SubpageTopBlur {
     val surface = MaterialTheme.colorScheme.surface
     val oledBlack = surface.red == 0f && surface.green == 0f && surface.blue == 0f
     val active = LocalTopBarBlurPreference.current && isLiquidGlassBlurSupported() && !oledBlack
-    val source = rememberLiquidGlassSource()
-    return remember(active, source) { SubpageTopBlur(active, if (active) source else null) }
+    val hazeState = rememberHazeState()
+    return remember(active, hazeState) { SubpageTopBlur(active, if (active) hazeState else null) }
 }
 
-/** 把二级页滚动内容的外层容器登记为模糊源（关闭或低版本时不挂，不做离屏拷贝）。 */
+/** 把二级页滚动内容的外层容器登记为 Haze 模糊源（关闭或低版本时不挂，不做离屏拷贝）。 */
 fun Modifier.subpageTopBlurSource(blur: SubpageTopBlur): Modifier =
-    if (!blur.active || blur.source == null) this else liquidGlassSource(blur.source, enabled = true)
+    if (!blur.active || blur.hazeState == null) this else hazeSource(blur.hazeState)
 
 /** 二级页顶栏颜色：模糊开启时透明（露出背后的模糊层），否则 M3 默认实色。 */
 @Composable
@@ -212,8 +189,8 @@ fun Modifier.subpageTopBarBackground(blur: SubpageTopBlur, fallbackAlpha: Float 
     if (!blur.active) {
         this
     } else {
-        topBarGlassBackdrop(
-            source = blur.source,
+        topBarHazeBackdrop(
+            state = blur.hazeState,
             fallbackColor = MaterialTheme.colorScheme.surface,
             fallbackAlpha = fallbackAlpha,
         )

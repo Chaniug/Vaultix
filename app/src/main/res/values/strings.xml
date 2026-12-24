@@ -1945,6 +1945,10 @@
     <string name="security_center_locked_title">暂无可检查的已解锁密码库</string>
     <string name="security_center_locked_desc">请先解锁要检查的密码库，再回来查看密码健康报告。</string>
     <string name="security_center_action_unlock">去解锁密码库</string>
+    <string name="security_ignore_action">忽略检查</string>
+    <string name="security_ignore_restore">恢复检查</string>
+    <string name="security_ignored_title">已忽略风险提示</string>
+    <string name="security_ignored_desc">已忽略当前密码库的弱密码、重复密码与泄露提醒；条目并未改动，随时可点「恢复检查」重新显示。</string>
     <string name="security_hero_title_clean">本机体检未发现风险</string>
     <string name="security_hero_title_issues_fmt">发现 %1$d 个条目存在密码风险</string>
     <string name="security_hero_metric_weak">弱密码</string>
@@ -2087,6 +2091,10 @@
     <string name="dock_add_other_types">其他类型</string>
     <string name="dock_add_tools">工具</string>
     <string name="dock_add_generate_password">生成密码</string>
+    <string name="glass_tile_private_note">私密笔记</string>
+    <string name="glass_tile_wifi">Wi-Fi 网络</string>
+    <string name="glass_gen_title">生成强密码</string>
+    <string name="glass_gen_desc">随机高强度 · 一键保存</string>
     <string name="dock_add_wifi">WiFi 网络</string>
     <string name="dock_add_barcode">二维码</string>
 </resources>

@@ -281,6 +281,20 @@ android {
     }
 }
 
+// ⚠️ 2026-12-24（#239 回归）：haze-glass 2.1.0 传递 `org.jetbrains.compose.foundation:1.12.2`
+// 会把 AndroidX foundation 从 BOM 的 1.11.4 顶到 1.12.1；material3 1.5.0-alpha16 按
+// 1.11.x 编译，运行到 OutlinedTextField 时抛
+//   AbstractMethodError: CustomStyle.applyStyle(CustomStyleScope)
+// （新建条目页必崩）。haze-glass 只用 foundation 的基础 API（Shape / Interaction / ScrollableState），
+// 允许固定回 BOM 版本；升级 material3 时再一起解除这条 pin。
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "androidx.compose.foundation") {
+            useVersion("1.11.4")
+        }
+    }
+}
+
 dependencies {
     // Compose（版本由 Compose BOM 统一管理）
     implementation(platform(libs.androidx.compose.bom))
@@ -340,6 +354,11 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+
+    // 玻璃模糊（Haze）：顶栏 / 底栏共用同一 HazeState，各效果节点由库管理临时图层。
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+    implementation(libs.haze.glass)
 
     // Markdown 渲染（**唯一用途**：设置 →「版本」→ 检查更新对话框展示 Release notes）。
     // core 与 -m3 必须同版本（见 libs.versions.toml 的 markdownRenderer 说明）。

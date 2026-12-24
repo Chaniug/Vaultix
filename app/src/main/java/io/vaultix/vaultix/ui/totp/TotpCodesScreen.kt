@@ -103,7 +103,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import io.vaultix.vaultix.ui.glass.liquidGlassContentSourceFromLocal
+import io.vaultix.vaultix.ui.common.LocalScrollTopTick
+import io.vaultix.vaultix.ui.common.ScrollToTopEffect
+import io.vaultix.vaultix.ui.glass.vaultixHazeSourceFromLocal
 import io.vaultix.common.OtpType
 import io.vaultix.common.TotpConfig
 import io.vaultix.common.TotpGenerator
@@ -270,8 +272,9 @@ fun TotpCodesScreen(
         },
     ) { padding ->
         val listState = rememberLazyListState()
+        ScrollToTopEffect(LocalScrollTopTick.current) { listState.animateScrollToItem(0) }
         val (collapse, barPadding) = TopBarState.rememberFor(listState)
-        Box(modifier = Modifier.fillMaxSize().liquidGlassContentSourceFromLocal().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             // ⚠️ 搜索态必须归零：此时 Scaffold 已按 `ScaffoldDefaults.contentWindowInsets`
             // 为搜索顶栏预留了高度，这里再叠一次就是「双重留白」= 纯黑大横幅。
             //
@@ -280,7 +283,8 @@ fun TotpCodesScreen(
             // 顶栏区域 ⇒「收起后顶栏透明、内容从下方穿过」不成立 = 用户反馈的「验证码页不沉浸」。
             // 这与密码页 [ItemsList] 的写法是同一条约束（`.ai/ISSUES.md` #67）。
             val topInset = if (searchActive) 0.dp else barPadding + Spacing.sm
-            TotpBody(
+            Box(modifier = Modifier.fillMaxSize().vaultixHazeSourceFromLocal()) {
+                TotpBody(
                 state = state,
                 entries = entries,
                 listState = listState,
@@ -310,7 +314,8 @@ fun TotpCodesScreen(
                 onCopyNext = {
                     scope.launch { snackbarHostState.showSnackbar(copiedNextHint) }
                 },
-            )
+                )
+            }
             if (!searchActive) {
                 TotpOverlayTopBar(
                     collapseFraction = collapse,

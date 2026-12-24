@@ -64,26 +64,59 @@ class TopBarBlurTest {
         )
         for (rel in tabs) {
             val text = read(rel)
-            val hookIdx = text.indexOf(".liquidGlassContentSourceFromLocal()")
-            assertTrue("$rel 内容层必须挂顶部模糊源", hookIdx >= 0)
-            val paddingIdx = text.indexOf(".padding(padding)", hookIdx)
-            assertTrue("$rel 挂源必须放在 .padding(padding) 外侧，否则源下沿被选择栏抬走", paddingIdx > hookIdx)
+            // 2026-12-24：底栏与顶栏统一走 Haze 后，旧的自研全屏录源已移除
+            // （每帧多录一块整屏图层却无人消费）；现在唯一源是内容层的 Haze 源。
+            assertFalse(
+                "$rel 不再挂已废弃的自研全屏源（底栏已改 Haze Glass）",
+                text.contains(".liquidGlassContentSourceFromLocal()"),
+            )
+            assertTrue("$rel 内容层必须挂 Haze 源", text.contains(".vaultixHazeSourceFromLocal()"))
         }
     }
 
     @Test
-    fun `顶栏模糊自备中转层且裁剪绘制并保留关闭回退`() {
+    fun `顶栏模糊安全降级不建第二块源采样图层并保留关闭回退`() {
         val glass = readCode("io/vaultix/vaultix/ui/glass/TopBarBlur.kt")
-        assertTrue("顶栏必须自备 scratch 中转层", glass.contains("rememberGraphicsLayer()"))
+        assertFalse(
+            "顶栏不得新建 GraphicsLayer 采样 contentLayer（Android 17 HWUI 父链成环 ⇒ 冷启动栈溢出）",
+            glass.contains("rememberGraphicsLayer()"),
+        )
         assertFalse("不能借底栏的 effectLayer（两个消费者会互相覆盖）", glass.contains("source.effectLayer"))
-        assertTrue(glass.contains("clipRect("))
+        assertFalse("不得 drawLayer 引入第二处源图层引用", glass.contains("drawLayer("))
+        assertTrue(glass.contains("drawRect(brush = scrim)"))
         assertTrue(glass.contains(".drawBehind"))
 
         val bar = readCode("io/vaultix/vaultix/ui/common/ExpressiveTopBar.kt")
-        assertTrue(bar.contains("topBarGlassBackdrop("))
+        assertTrue("主壳顶栏必须走 Haze 模糊", bar.contains("topBarHazeBackdrop("))
         assertTrue(bar.contains("Modifier.background(blurSurface.copy(alpha = barBackgroundAlpha))"))
         assertTrue(bar.contains("isLiquidGlassBlurSupported()"))
         assertTrue("顶栏模糊开启时背景仍需在 statusBarsPadding 前", bar.contains(".then(barBgModifier)"))
+    }
+
+    @Test
+    fun `主壳顶栏走Haze且源下沉到顶栏兄弟容器避免祖先Source嵌套`() {
+        val haze = readCode("io/vaultix/vaultix/ui/glass/VaultixHaze.kt")
+        assertTrue("顶栏模糊必须走 Haze 官方 blur 节点", haze.contains(".hazeBlur("))
+        assertTrue("必须显式使用 Sources 输入（非更贵的 Backdrop）", haze.contains("HazeInput.Sources("))
+        assertTrue("顶栏需渐进模糊渐隐", haze.contains("HazeProgressive.verticalGradient("))
+        assertTrue("需指定性能档位", haze.contains("HazePerformanceMode.Balanced"))
+
+        // Haze 2.1.0 禁止 hazeEffect 在祖先 hazeSource 录制期间绘制（IllegalArgumentException），
+        // 因此源必须挂在内容容器（顶栏兄弟）而非包住顶栏的外层 Box。
+        val contentSource = readCode("io/vaultix/vaultix/ui/glass/TopBarBlur.kt")
+        assertFalse("外层 Box 不能再登记 Haze 源", contentSource.contains("vaultixHazeSource("))
+        for (rel in listOf(
+            "io/vaultix/vaultix/ui/items/ItemsScreen.kt",
+            "io/vaultix/vaultix/ui/totp/TotpCodesScreen.kt",
+            "io/vaultix/vaultix/ui/cardwallet/CardWalletScreen.kt",
+            "io/vaultix/vaultix/ui/settings/SettingsScreen.kt",
+        )) {
+            val text = readCode(rel)
+            assertTrue(
+                "$rel 内容容器必须挂 Haze 源（顶栏与底栏共同采样）",
+                text.contains(".vaultixHazeSourceFromLocal()"),
+            )
+        }
     }
 
     @Test
