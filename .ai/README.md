@@ -2,7 +2,19 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 凌晨 · **深色玻璃块文字/色调修正 + OLED 纯黑顶栏模糊修复** · main `c66999f8`）
+## 🔄 最新状态（2026-12-25 凌晨（二） · **顶栏透明+渐变色着色（去深色灰板）+ 生物识别不可用原因细分** · main `1f07c35f`）
+
+- 用户「深色下顶栏颜色和内容差别太大、不和谐」：根因是 `topBarHazeBackdrop` 用
+  `backgroundColor(实色)` 在整个顶栏高度均匀铺底（progressive 只管模糊）。改为
+  `backgroundColor(Color.Transparent)` + `colorEffects(listOf(HazeColorEffect.tint(verticalGradient)))`
+  上浓下淡（0.92→0.55→0），与内容自然衔接；未挂模糊仍退回实色兜底。
+- 借鉴 Keepass2Android #3388：新增 `BiometricUnavailableReason` 枚举 + `biometricUnavailableReason()`
+  （先 STRONG 后 WEAK 判弱硬件，映射 NoHardware/NotEnrolled/WeakOnly/SecurityUpdateRequired/HW_UNavailable），
+  `biometricSummary` 按原因给 5 条对症文案；`QuickUnlockSettingsRows` 默认参数保持兼容。
+- 新增 `BiometricUnavailableReasonTest`；detekt / 全量单测 / lint / 静态门禁全绿；CI run `51631288167` success，`preview` 更新为 `Vaultix-1f07c35.apk`。
+  真源：[SESSION-2026-12-25-topbar-gradient-biometric.md](./SESSION-2026-12-25-topbar-gradient-biometric.md)
+
+## 📦 前序状态（2026-12-25 凌晨 · **深色玻璃块文字/色调修正 + OLED 纯黑顶栏模糊修复** · main `c66999f8`）
 
 - 用户反馈「深色玻璃块配色不自然（像字体颜色）」「深色模式顶栏模糊看不到」：
   - **深色玻璃块**：`glassTileIconInk` 从 `onSurface.copy(0.78)` 改按深浅分档（浅 0.78 / 深 **0.92 近白**），
