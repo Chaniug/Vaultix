@@ -205,6 +205,8 @@ internal fun SettingsRow(
     subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     titleColor: Color? = null,
+    /** 副标题最大行数（默认 2；库列表这类右槽挤的行可传 1 防「已同 / 步」断词）。 */
+    subtitleMaxLines: Int = SETTINGS_SUBTITLE_MAX_LINES,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
@@ -264,7 +266,7 @@ internal fun SettingsRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = SETTINGS_SUBTITLE_MAX_LINES,
+                    maxLines = subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
                         alpha = if (enabled) 1f else DISABLED_CONTENT_ALPHA,

@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -32,6 +31,12 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.OpticalSizeValue
+import dev.chrisbanes.haze.glass.hazeGlass
 
 /** 大面板（底部面板 / 菜单）的背景模糊半径：比底栏液态档的 5dp 更厚，读作「一整块玻璃」。 */
 private val SHEET_BLUR_RADIUS = 24.dp
@@ -68,7 +73,7 @@ fun rememberGlassDarkTone(): Boolean = isDarkSurface(MaterialTheme.colorScheme.s
 @Composable
 fun LiquidGlassSheet(
     source: LiquidGlassSource?,
-    shape: Shape,
+    shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -81,9 +86,59 @@ fun LiquidGlassSheet(
         surface = scheme.surface,
         onSurface = scheme.onSurface,
         blurAvailable = blurAvailable,
-        material = DockMaterial.Liquid,
+        // 面板承载银行卡 / 凭据等敏感内容，浅色 0.34 的 Liquid 档会让卡号透出（观感与隐私问题）；
+        // 改用 Frosted 档（0.74 / 0.80），保留模糊色块但读不出底下的具体数字。
+        material = DockMaterial.Frosted,
     )
     val radiusPx = with(density) { SHEET_BLUR_RADIUS.toPx() }
+    // 2026-12-24：面版改走 Haze Glass（与顶栏 / 底栏共用主壳唯一源）。
+    // 旧自研 `source` 在四 Tab 页移除录源后已没有内容 ⇒ 只剩半透明填充、背景文字全透出来。
+    val hazeState = LocalVaultixHazeState.current
+    if (blurAvailable && hazeState != null) {
+        val hazeStyle = remember(style, shape) {
+            GlassStyle.regular.then {
+                optics {
+                    copy(
+                        blurRadius = OpticalSizeValue.Fixed(SHEET_BLUR_RADIUS),
+                        refractionStrength = 0.35f,
+                        refractionDisplacement = 24.dp,
+                        refractionDetailIntensity = 0f,
+                    )
+                }
+                backgroundColor(style.fill)
+                shape(shape)
+                chromaticAberrationStrength(0f)
+                specularIntensity(0.5f)
+            }
+        }
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .hazeGlass(
+                    input = HazeInput.Sources(hazeState),
+                    style = hazeStyle,
+                    performanceMode = HazePerformanceMode.Balanced,
+                ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        drawGlassOverlay(
+                            style = style,
+                            density = density,
+                            shape = shape,
+                            press = NoGlassPress.value,
+                            material = DockMaterial.Frosted,
+                        )
+                    },
+            )
+            CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+                content()
+            }
+        }
+        return
+    }
     // 层 A 的专属中转层（见上面 KDoc 第 1 条）。
     val scratch = rememberGraphicsLayer()
     // 浮层相对源的偏移（根坐标系），必须是 state：坐标每帧都可能变。
@@ -133,7 +188,7 @@ fun LiquidGlassSheet(
                         shape = shape,
                         press = GlassPress(),
                         blurAvailable = blurAvailable,
-                        material = DockMaterial.Liquid,
+                        material = DockMaterial.Frosted,
                     )
                 },
         ) {

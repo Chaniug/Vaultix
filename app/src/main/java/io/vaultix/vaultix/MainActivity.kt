@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.vaultix.datastore.GlassPreferences
 import dagger.hilt.android.AndroidEntryPoint
 import io.vaultix.datastore.VaultixPreferencesDefaults
 import io.vaultix.datastore.VaultixPreferences
@@ -31,6 +32,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var preferences: VaultixPreferences
+
+    @Inject
+    lateinit var glassPreferences: GlassPreferences
 
     @Inject
     lateinit var vaultRepository: VaultRepository
@@ -90,6 +94,9 @@ class MainActivity : FragmentActivity() {
             //    首帧仍走实色分支，与随后降级档的实色观感一致，也不会闪。
             val liquidGlassDock by preferences.liquidGlassDock
                 .collectAsStateWithLifecycle(initialValue = isLiquidGlassBlurSupported())
+            // 顶部模糊独立开关：默认开（首帧与真值一致，不闪实色），API < 31 在主壳内回退。
+            val topBarBlur by glassPreferences.topBarBlur
+                .collectAsStateWithLifecycle(initialValue = isLiquidGlassBlurSupported())
             val screenSecure by preferences.screenSecurity
                 .collectAsStateWithLifecycle(initialValue = true)
 
@@ -113,6 +120,7 @@ class MainActivity : FragmentActivity() {
                 val externalUri by externalKdbxUri
                 VaultixApp(
                     liquidGlassDock = liquidGlassDock,
+                    topBarBlur = topBarBlur,
                     externalKdbxUri = externalUri,
                     // ★ 消费即清：否则用户从添加页返回、或导航到别处之后再返回，
                     //   这条 URI 会**反复**把人拽回添加页（一个自己打不开的循环）。

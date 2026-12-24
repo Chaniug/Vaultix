@@ -54,3 +54,17 @@ Code Scanning `#17`（`java/weak-cryptographic-algorithm`，warning）：
 - 未在 Gradle 里强改 AGP/Kotlin 插件类路径上的工具链依赖版本（如 lz4 1.7.1 → 1.8.1、bcprov 1.80.2 → 1.87）：它们不随 APK 分发，强改插件 classpath 有破坏 AGP/编译器的风险，收益只是让机器人面板少几条。以后若出现**运行时**依赖告警，沿用 `app/build.gradle.kts` 的 `constraints` 顶版本这一模式并跑 `dependencyInsight` 复核。
 - 本机沙箱 `services.gradle.org` 超时：从腾讯镜像下载 `gradle-9.9.4-bin.zip` 装进 `~/.gradle/wrapper/dists/...`（仅本地环境，未入仓）。
 - 只推 `main`（`5ca8f486`），未推 `rele`、未发版。
+
+## 4. v0.15.1 安全热修发布（2026-12-24 上午，用户拍板「合入 rele 再发稳定版」）
+
+- **版本与合入**：`VERSION` `0.15.0` → `0.15.1` + 手写 `Docs/release-notes/v0.15.1.md`（只讲用户关心的 Guava 安全修复、无数据格式变更与验证结果），提交 `7bdd20f5 chore(release): v0.15.1 版本号与发布说明`。
+  先推 `main`，再把 `main` **快进**推入 `rele`（`bd246e88..7bdd20f5`），触发 `release.yml`（未另推 tag，避免双触发重复构建）。
+- **流水线**：`Android Stable Release` run `51479132887` **success**（2026-12-24 09:05–09:15 GMT+8，约 9 分钟）；R8 混淆 + 固定密钥签名 + 构建来源证明（attest-build-provenance）+ SHA-256 校验和全部完成。
+- **发布实证（GitHub API + 本地下载核对）**：
+  - Release `v0.15.1` / 名称 `Vaultix v0.15.1`，非 draft、非 prerelease，`releases/latest` 指向它（Latest）；
+  - `main`、`rele`、tag `v0.15.1` 三者同指 `7bdd20f57eabae6904f3dbe3bf371becad747349`；
+  - 附件 `Vaultix-v0.15.1.apk`（7,663,298 字节 ≈ 7.3 MB）+ `checksums-sha256.txt`（86 B）；
+  - 签名：`CN=Vaultix, O=Vaultix`，SHA-256 `7e6c8c073d0c1a3b8fd8acf6e5d070acd73fdaf2986ca717de27183f395c1fd8`，**与 v0.15.0 / v0.14.2 完全一致**，可覆盖安装；
+  - Release 正文采用了手写 `Docs/release-notes/v0.15.1.md`（非自动提交列表）；
+  - 从 GitHub 下载 APK 到本地实测：`sha256sum` = `a21b0e86ce8a2032b1dd9937c3add6c33f43c9d03c8c5cd71b38bf4eb6985608`，与 API asset digest 及 Release 页校验和**逐位一致**。
+- **分支状态**：只发 `v0.15.1` 这一个 Release；文档回填提交在 `main` 上（纯 `.ai` 改动，不触发 release）。

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -137,11 +138,17 @@ private fun GlassButtonShell(
     }
     // 触控盒 = buttonSize（48dp / 56dp 透明外框）：点按区与无障碍尺寸不变，只画一块玻璃盘。
     // ⚠️ 不要 Modifier.clickable 放在盘面内部：那样 48dp 外框的四周会点不到。
+    val pressSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val jelly = rememberJellyPressProgress(pressSource)
     Box(
         modifier = modifier
             .size(buttonSize)
+            .graphicsLayer {
+                scaleX = 1f + GLASS_BUTTON_PRESS_GROW * jelly.value
+                scaleY = 1f + GLASS_BUTTON_PRESS_GROW * jelly.value
+            }
             .clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                interactionSource = pressSource,
                 indication = null,
                 role = Role.Button,
                 enabled = enabled,
@@ -311,3 +318,6 @@ private const val GLASS_BUTTON_EDGE_DARK = 0.16f
 
 /** 顶部柔光竖向渐变的范围：从盘顶到 72% 高度处淡到透明（`size.height × 该系数`）。 */
 private const val GLASS_BUTTON_SHEEN_EXTENT = 0.72f
+
+/** 顶栏玻璃钮 / FAB 的果冻按压放大幅度（按下 1.10 倍，松手 spring 回弹）。 */
+private const val GLASS_BUTTON_PRESS_GROW = 0.10f

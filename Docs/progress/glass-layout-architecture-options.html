@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 玻璃与页面布局架构方案对比</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1b2230; --muted:#5c6679;
+    --line:#e3e7f0; --brand:#2f6fed; --brand-soft:#eaf1ff;
+    --warn:#d97706; --warn-soft:#fff5e6; --ok:#0f9d58; --ok-soft:#e8f8ef;
+    --danger:#d93025; --danger-soft:#fdeceb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:25px;margin:0 0 6px;letter-spacing:-.02em}
+  h2{font-size:18px;margin:34px 0 14px;display:flex;align-items:center;gap:10px}
+  h2 .num{display:inline-flex;width:24px;height:24px;border-radius:7px;background:var(--brand);
+    color:#fff;font-size:13px;align-items:center;justify-content:center;font-weight:600}
+  .lead{color:var(--muted);margin:0 0 24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:20px 22px;box-shadow:0 2px 10px rgba(20,35,70,.035)}
+  .banner{border-left:4px solid var(--danger);background:var(--danger-soft);
+    padding:14px 18px;border-radius:10px;margin-bottom:26px}
+  .banner strong{color:var(--danger)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .opt{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:20px;display:flex;flex-direction:column;gap:12px;position:relative}
+  .opt.rec{border:2px solid var(--brand);box-shadow:0 6px 22px rgba(47,111,237,.12)}
+  .tag{position:absolute;top:-11px;right:16px;background:var(--brand);color:#fff;
+    font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px}
+  .opt h3{margin:0;font-size:16px}
+  .opt .sub{color:var(--muted);font-size:12.5px;margin-top:-8px}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+  .pill.g{background:var(--ok-soft);color:var(--ok)}
+  .pill.w{background:var(--warn-soft);color:var(--warn)}
+  .pill.b{background:var(--brand-soft);color:var(--brand)}
+  .mini{background:#fafbfe;border:1px solid var(--line);border-radius:10px;padding:12px}
+  .mini svg{display:block;width:100%;height:auto}
+  ul{margin:0;padding-left:18px}
+  li{margin:5px 0}
+  .kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;
+    border-top:1px dashed var(--line);padding-top:8px;color:var(--muted)}
+  .kv b{color:var(--ink)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+  th{background:#f0f3fa;font-weight:600}
+  code{background:#eef1f8;padding:1px 5px;border-radius:4px;font-size:12px;color:#334}
+  .contract{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .rule{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .rule b{display:block;margin-bottom:3px}
+  .rule span{color:var(--muted);font-size:12.5px}
+  .foot{margin-top:28px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media(max-width:900px){.grid,.contract{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix · 玻璃与页面布局架构方案</h1>
+  <p class="lead">目标：让「改顶栏 / 改底栏 / 改某个页面」互不影响，绘制顺序与图层生命周期不再靠隐式约定。</p>
+
+  <div class="banner">
+    <strong>今天为什么动一处就崩：</strong>模糊管线被拆散在 5 个位置（源创建、4 个 Tab 与 10 个二级页各挂源、
+    顶栏 / 底栏 / 浮层各自直接操作 <code>contentLayer</code>），且自研管线用 <code>drawWithContent</code> /
+    <code>drawBehind</code> 自行 hand-roll <code>GraphicsLayer</code> 与自动失效。Android 17 的 HWUI 下，
+    同一 RenderNode 被两个浮层同时采样会让 <code>computeTransformImpl</code> 无限递归，RenderThread 栈溢出。
+    12 轮真机实验排除了模糊算法、图层大小、常驻/临时、AGSL、独占源等单点变量；对照 Haze 官方同款 Scaffold 示例后
+    也排除了「布局顺序」⇒ <b>根因是自研渲染管线缺少统一的图层所有权与失效策略，而非页面布局</b>。
+  </div>
+
+  <h2><span class="num">1</span>现状：隐式连线，四处耦合</h2>
+  <div class="card">
+    <svg viewBox="0 0 1060 260" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 Z" fill="#9aa6bd"/>
+        </marker>
+        <marker id="arrR" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 Z" fill="#d93025"/>
+        </marker>
+      </defs>
+      <rect x="16" y="16" width="230" height="228" rx="12" fill="#fafbfe" stroke="#e3e7f0"/>
+      <text x="32" y="40" font-size="13" font-weight="700" fill="#1b2230">MainShellScreen</text>
+      <rect x="32" y="54" width="198" height="44" rx="8" fill="#eaf1ff" stroke="#9dbcf7"/>
+      <text x="44" y="73" font-size="12" font-weight="600" fill="#2f6fed">glassSource（唯一源）</text>
+      <text x="44" y="90" font-size="10.5" fill="#5c6679">contentLayer / effectLayer</text>
+      <rect x="32" y="112" width="198" height="52" rx="8" fill="#fff5e6" stroke="#f3c98b"/>
+      <text x="44" y="132" font-size="11.5" font-weight="600" fill="#b45309">CompositionLocal × 4</text>
+      <text x="44" y="150" font-size="10.5" fill="#7c5a2b">Source / Enabled / Host / Pref</text>
+      <text x="32" y="196" font-size="10.5" fill="#5c6679">绘制顺序由 Scaffold /</text>
+      <text x="32" y="212" font-size="10.5" fill="#5c6679">AnimatedContent 隐式决定</text>
+
+      <rect x="310" y="16" width="225" height="90" rx="10" fill="#fff" stroke="#e3e7f0"/>
+      <text x="326" y="39" font-size="12.5" font-weight="600">4 个主 Tab + 10 个二级页</text>
+      <text x="326" y="59" font-size="11" fill="#5c6679">各自挂 liquidGlassSource</text>
+      <text x="326" y="77" font-size="11" fill="#5c6679">或 subpageTopBlurSource</text>
+      <text x="326" y="95" font-size="10.5" fill="#d93025">改一处入口 = 全页录制变化</text>
+
+      <rect x="310" y="132" width="225" height="112" rx="10" fill="#fff" stroke="#e3e7f0"/>
+      <text x="326" y="155" font-size="12.5" font-weight="600">3 个模糊消费者</text>
+      <text x="326" y="177" font-size="11" fill="#5c6679">① 顶栏 topBarGlassBackdrop</text>
+      <text x="326" y="197" font-size="11" fill="#5c6679">② 底栏 liquidGlassBackdrop</text>
+      <text x="326" y="217" font-size="11" fill="#5c6679">③ 浮层菜单 / 加号面板</text>
+      <text x="326" y="236" font-size="10.5" fill="#d93025">直接碰同一块 contentLayer</text>
+
+      <rect x="610" y="50" width="190" height="160" rx="12" fill="#fdeceb" stroke="#f3b0aa"/>
+      <text x="628" y="78" font-size="13" font-weight="700" fill="#d93025">HWUI RenderNode 环</text>
+      <text x="628" y="104" font-size="11.5" fill="#7a2b25">顶栏与底栏同时引用</text>
+      <text x="628" y="122" font-size="11.5" fill="#7a2b25">同一个 contentLayer</text>
+      <text x="628" y="150" font-size="11" fill="#7a2b25">computeTransformImpl</text>
+      <text x="628" y="168" font-size="11" fill="#7a2b25">无限递归 512 帧</text>
+      <text x="628" y="192" font-size="11.5" font-weight="700" fill="#d93025">RenderThread 栈溢出</text>
+
+      <rect x="850" y="50" width="194" height="160" rx="12" fill="#e8f8ef" stroke="#9adcb9"/>
+      <text x="868" y="78" font-size="13" font-weight="700" fill="#0f9d58">Haze 的约束</text>
+      <text x="868" y="104" font-size="11" fill="#276749">① 绘制顺序：源 → 效果</text>
+      <text x="868" y="124" font-size="11" fill="#276749">② 每个效果独立临时层</text>
+      <text x="868" y="144" font-size="11" fill="#276749">③ 画完立即 release</text>
+      <text x="868" y="164" font-size="11" fill="#276749">④ Modifier.Node 手动失效</text>
+      <text x="868" y="192" font-size="11" fill="#276749">⑤ 业务页面不碰 GraphicsLayer</text>
+
+      <path d="M246,78 L306,58" stroke="#9aa6bd" stroke-width="1.6" marker-end="url(#arr)"/>
+      <path d="M246,90 L306,180" stroke="#9aa6bd" stroke-width="1.6" marker-end="url(#arr)"/>
+      <path d="M535,60 L606,105" stroke="#d93025" stroke-width="2" marker-end="url(#arrR)"/>
+      <path d="M535,190 L606,155" stroke="#d93025" stroke-width="2" marker-end="url(#arrR)"/>
+      <path d="M800,130 L846,130" stroke="#0f9d58" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+    </svg>
+  </div>
+
+  <h2><span class="num">2</span>性能账：每帧到底画了多少像素</h2>
+  <div class="card">
+    <p style="margin:0 0 12px;color:var(--muted)">以 1080×2400 屏幕、顶栏 ~200px、底栏胶囊 ~120px 为例。模糊是逐像素开销，<b>图层面积决定帧率</b>：</p>
+    <table>
+      <thead><tr><th>做法</th><th>每帧离屏录源</th><th>每帧模糊面积</th><th>观感</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>当前安全降级版</b>（手机上的包）</td>
+          <td>1 次整屏录源 + 1 次整屏 <code>effectLayer</code> 拷贝</td>
+          <td>底栏仍对<b>整屏 1080×2400</b> 做模糊（历史浪费）</td>
+          <td>顶栏只有渐变遮罩，无真模糊</td>
+          <td><span class="pill w">不崩，但没达到目标</span></td>
+        </tr>
+        <tr>
+          <td><b>顶栏独占源</b>（双 <code>contentLayer</code>）</td>
+          <td><b>2 次整屏录源</b>（顶栏、底栏各一份）</td>
+          <td>2 次整屏模糊</td>
+          <td>真模糊</td>
+          <td><span class="pill" style="background:#fdeceb;color:#d93025">性能翻倍 + 仍崩，排除</span></td>
+        </tr>
+        <tr>
+          <td><b>一次录源 + 小块效果层</b>（Haze 模型）</td>
+          <td><b>1 次整屏录源</b>（共享）</td>
+          <td>顶栏 ~1080×240 + 底栏 ~500×120 ≈ <b>整屏的 12%</b></td>
+          <td>真模糊 + 渐进渐隐，标题清晰</td>
+          <td><span class="pill g">性能最优 + 观感最好</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin:12px 0 0"><b>结论：</b>「既要又要」不是折中，而是同一条路——<b>共享唯一一次录源，每个效果只开自己尺寸的小图层，画完立即释放</b>。
+    顺带还能把现有底栏「整屏模糊」的历史浪费一并修掉：像素量从 2,592,000 降到约 320,000，<b>约 8 倍降幅</b>。</p>
+    <p style="margin:10px 0 0;color:var(--muted)"><b>性能旋钮（Haze 官方文档实测）：</b>
+      <code>HazeInputScale.Auto</code> 先把内容缩小再模糊、再放大回屏（直接减少模糊像素）；
+      <code>HazePerformanceMode.Performance / Balanced / Quality</code> 按机型分档（Pixel 8a 实测 Performance 比 Quality 峰值显存低约 9%）。
+      ⚠️ 不要为了性能去开 <code>HazeInput.Backdrop</code> 原生路径：它需 Android 37.2 且默认关闭，Pixel 8a 实测 CPU P90 反而比 <code>Sources</code> 高 23–46%。
+    </p>
+  </div>
+
+  <h2><span class="num">3</span>GitHub 主流项目实证（先看别人怎么做）</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>项目</th><th>做法</th><th>关键结论</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>chrisbanes/haze</b><br><span style="color:var(--muted);font-size:12px">官方 ScaffoldSample.kt</span></td>
+          <td><code>rememberHazeState()</code> → <code>Scaffold</code> 的 <code>topBar</code> 与 <code>bottomBar</code> 各挂 <code>.hazeEffect(state)</code>，<code>content</code> 挂 <code>.hazeSource(state)</code>；顶栏 <code>HazeProgressive.verticalGradient(1f→0f)</code></td>
+          <td><b>与我们完全相同的 Scaffold 布局</b> ⇒ 证伪「slot 顺序导致崩溃」的猜想；差在自研管线本身，不在页面布局</td>
+        </tr>
+        <tr>
+          <td><b>kibotu/trail</b><br><span style="color:var(--muted);font-size:12px">Google Play 上架 App · Haze 2.1.0</span></td>
+          <td>三个接线点：<code>rememberHazeState()</code>、滚动列表 <code>.hazeSource(state)</code>、悬浮胶囊 <code>.hazeBlur(input = HazeInput.Sources(state))</code>，配 60% tint 与圆角裁剪</td>
+          <td>作者原话：<b>“No custom shader, no RenderNode hand-rolling”</b> —— 不自己抡 RenderNode，正是稳健与性能的来源</td>
+        </tr>
+        <tr>
+          <td><b>adam-adrian/ArchiveTune</b><br><span style="color:var(--muted);font-size:12px">PR #17 · GlassEffect.kt</span></td>
+          <td>把玻璃逻辑封装成单一 <code>GlassEffect.kt</code>，用标准 <code>clip / background / border</code> 组合替代 <code>drawWithContent</code>，源放 MainActivity 根部</td>
+          <td>提交说明明确指出：标准 Modifier 组合比 <code>drawWithContent</code> <b>更稳健、性能更好</b>（与我们自研管线的痛点一致）</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin:12px 0 0"><b>共同模式：</b>一个 <code>HazeState</code> + 一处 <code>hazeSource</code> + 任意多个 <code>hazeEffect</code>；每个效果节点由库持有独立临时图层和失效策略，业务代码<b>零 GraphicsLayer</b>。这正是今天缺的那一层。</p>
+  </div>
+
+  <h2><span class="num">4</span>三个可选架构</h2>
+  <div class="grid">
+
+    <div class="opt rec">
+      <span class="tag">推荐</span>
+      <h3>A · GlassHost 单一渲染宿主</h3>
+      <div class="sub">自研 · 不引入新依赖 · 一次解决耦合根因</div>
+      <div class="mini">
+        <svg viewBox="0 0 300 126" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="8" width="284" height="110" rx="10" fill="#f0f5ff" stroke="#9dbcf7"/>
+          <text x="20" y="27" font-size="11" font-weight="700" fill="#2f6fed">GlassHost（唯一负责 GraphicsLayer）</text>
+          <rect x="20" y="36" width="260" height="20" rx="5" fill="#fff" stroke="#c7d6f5"/>
+          <text x="30" y="50" font-size="10.5" fill="#334">① 内容层：由页面填入，每帧录一次源</text>
+          <rect x="20" y="62" width="260" height="20" rx="5" fill="#eaf1ff" stroke="#9dbcf7"/>
+          <text x="30" y="76" font-size="10.5" fill="#2f6fed">② 效果通道：顶栏 / 底栏 / 菜单各领临时层</text>
+          <rect x="20" y="88" width="260" height="20" rx="5" fill="#fff" stroke="#c7d6f5"/>
+          <text x="30" y="102" font-size="10.5" fill="#334">③ 前景层：标题 / 按钮 / 图标（永不模糊）</text>
+        </svg>
+      </div>
+      <ul>
+        <li><b>单一 Owner</b>：图层创建、录制、释放、绘制顺序全部收进宿主，业务页面只声明「我是内容 / 我是顶栏效果 / 我是底栏效果」</li>
+        <li><b>显式三层顺序</b>：源 → 效果 → 前景，不依赖 <code>Scaffold</code> 的 slot 顺序</li>
+        <li><b>效果隔离</b>：每个效果区域一块临时小图层，画完即释放；改顶栏不碰底栏</li>
+        <li><b>可测</b>：宿主单测钉住绘制顺序与层数，类型系统禁止页面直接 import <code>GraphicsLayer</code></li>
+      </ul>
+      <div class="kv"><span>每帧开销</span><b><span class="pill g">优</span> 1 次录源 + 小块模糊</b></div>
+      <div class="kv"><span>改动范围</span><b>壳层 + 4 Tab + 10 二级页</b></div>
+      <div class="kv"><span>隔离性 / 风险</span><b><span class="pill g">高</span> 中（需回归各页）</b></div>
+    </div>
+
+    <div class="opt">
+      <h3>B · 引入 Haze 官方库</h3>
+      <div class="sub">Apache-2.0 · 2.7k stars · 成熟多消费者实现</div>
+      <div class="mini">
+        <svg viewBox="0 0 300 126" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="8" width="284" height="110" rx="10" fill="#eefaf3" stroke="#9adcb9"/>
+          <text x="20" y="27" font-size="11" font-weight="700" fill="#0f9d58">Haze（外部库负责生命周期）</text>
+          <rect x="20" y="36" width="260" height="20" rx="5" fill="#fff" stroke="#b7e4cd"/>
+          <text x="30" y="50" font-size="10.5" fill="#334">LazyColumn(.hazeSource(state))</text>
+          <rect x="20" y="62" width="260" height="20" rx="5" fill="#e8f8ef" stroke="#9adcb9"/>
+          <text x="30" y="76" font-size="10.5" fill="#0f9d58">TopBar + BottomBar(.hazeEffect(state))</text>
+          <rect x="20" y="88" width="260" height="20" rx="5" fill="#fff" stroke="#b7e4cd"/>
+          <text x="30" y="102" font-size="10.5" fill="#334">库内 node-owned 临时层 + 手动失效</text>
+        </svg>
+      </div>
+      <ul>
+        <li><b>拿现成实现</b>：顶栏、底栏、渐进模糊、多消费者都由库保证；neko 那类沉浸模糊就是这一路</li>
+        <li>可直接替换 <code>LiquidGlassSource</code> / 顶栏模糊，不必再自研 HWUI 绕过方案</li>
+        <li><b>代价</b>：新增 <code>haze</code> + <code>haze-blur</code> 依赖；项目既有「不引第三方库」决策需改；自研 AGSL 液态玻璃光学要决定保留还是让位</li>
+      </ul>
+      <div class="kv"><span>每帧开销</span><b><span class="pill g">优</span> 同上 + 降采样 / 性能档可调</b></div>
+      <div class="kv"><span>改动范围</span><b>依赖 + 玻璃层整体替换</b></div>
+      <div class="kv"><span>隔离性 / 风险</span><b><span class="pill g">高</span> 低~中（生态验证充分）</b></div>
+    </div>
+
+    <div class="opt">
+      <h3>C · 显式分层页面骨架</h3>
+      <div class="sub">只修绘制顺序 · 保留现有自研管线</div>
+      <div class="mini">
+        <svg viewBox="0 0 300 126" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="8" width="284" height="110" rx="10" fill="#fff8ec" stroke="#f3c98b"/>
+          <text x="20" y="27" font-size="11" font-weight="700" fill="#b45309">LayeredShell（显式 Box 顺序）</text>
+          <rect x="20" y="36" width="260" height="20" rx="5" fill="#fff" stroke="#edd4ac"/>
+          <text x="30" y="50" font-size="10.5" fill="#334">① 内容（源）先绘制</text>
+          <rect x="20" y="62" width="260" height="20" rx="5" fill="#fff5e6" stroke="#f3c98b"/>
+          <text x="30" y="76" font-size="10.5" fill="#b45309">② 顶栏模糊 + 标题后绘制</text>
+          <rect x="20" y="88" width="260" height="20" rx="5" fill="#fff" stroke="#edd4ac"/>
+          <text x="30" y="102" font-size="10.5" fill="#334">③ 底栏最后绘制</text>
+        </svg>
+      </div>
+      <ul>
+        <li>把 <code>Scaffold</code> 的隐式 slot 顺序改为显式 <code>Box</code> 分层，源永远在效果之前绘制</li>
+        <li><b>最小改动</b>，不动依赖与现有玻璃管线</li>
+        <li><b>局限</b>：只修顺序，不解决「多个页面各自挂源 / 各自碰 GraphicsLayer」的耦合；<code>Scaffold</code> 的 insets / padding 计算要重做</li>
+      </ul>
+      <div class="kv"><span>每帧开销</span><b><span class="pill w">差</span> 沿用整屏管线 = 2 次整屏录源 + 模糊</b></div>
+      <div class="kv"><span>改动范围</span><b>主壳 + 4 Tab 骨架</b></div>
+      <div class="kv"><span>隔离性 / 风险</span><b><span class="pill w">中</span> 低~中</b></div>
+    </div>
+  </div>
+
+  <h2><span class="num">5</span>无论选哪个，都建议同时落地的维护契约</h2>
+  <div class="contract">
+    <div class="rule"><b>① 业务页面零 GraphicsLayer</b><span>页面只允许声明 source / effect 槽位，禁止直接 <code>record</code> / <code>drawLayer</code> / 自建 <code>GraphicsLayer</code>；可用 detekt 规则或源码测试钉死。</span></div>
+    <div class="rule"><b>② 绘制顺序写在一处</b><span>源 → 效果 → 前景的排序集中在宿主，不依赖 <code>Scaffold</code> 或 <code>AnimatedContent</code> 的隐式行为。</span></div>
+    <div class="rule"><b>③ 效果层「小、短、独」</b><span>尺寸=效果区+模糊边缘（非整屏），每帧分配立即释放，每个效果独占一块，绝不跨消费者复用同一 RenderNode。</span></div>
+    <div class="rule"><b>④ 架构防退化单测</b><span>像 <code>TopBarBlurTest</code> 那样钉住关键不变量；以后任何人加新效果，先过单测再上真机。</span></div>
+    <div class="rule"><b>⑤ 一张层级图入 .ai/</b><span>把「源在哪、谁消费、绘制顺序」画成一页约定，接力的 AI / 人不用再翻 6 个文件反推。</span></div>
+    <div class="rule"><b>⑥ 真机栈溢出回归用例</b><span>荣耀 BKQ-AN00 / Android 17 冷启动 + 滚动 + 切 Tab 三连测，纳入发版前验收。</span></div>
+  </div>
+
+  <h2><span class="num">6</span>「既要又要」的最终建议</h2>
+  <div class="card">
+    <p style="margin:0 0 10px"><span class="pill g">定稿首选 B · Haze 2.1.0（Sources 模式）</span>
+      三个主流项目给出的同一个答案：<b>一个 <code>HazeState</code> + 一处 <code>hazeSource</code> + 多个 <code>hazeEffect</code></b>，
+      业务零 <code>GraphicsLayer</code>。按 <code>HazeInput.Sources</code> + <code>HazeInputScale.Auto</code> + 顶栏
+      <code>HazeProgressive.verticalGradient</code> + <code>HazePerformanceMode.Balanced</code>（低端机可降 <code>Performance</code>）接入，
+      既拿回真模糊与渐进渐隐，又把底栏「整屏模糊」的历史浪费一并修掉——<b>帧开销不升反降，且不需再自研 HWUI 绕过方案</b>。</p>
+    <p style="margin:0 0 10px"><span class="pill b">次选 A · 零新依赖自研等价版</span>
+      仅当「不引第三方库」是硬约束时采用：按 Haze 的同一成本模型重写 <code>Modifier.Node</code>（一次录源 +
+      效果小块临时层 + 手动失效）。性能与 B 同级，但需自研并自行承担 Android 17 HWUI 验证成本，成熟度不如 B。</p>
+    <p style="margin:0"><span class="pill" style="background:#fdeceb;color:#d93025">明确排除</span>
+      方案 C（沿用整屏管线）、「顶栏独占源」双份录源、以及 <code>HazeInput.Backdrop</code> 原生路径（更贵且门槛高）。</p>
+  </div>
+
+  <p class="foot">方案阶段未改业务代码 · 手机当前为不崩的安全降级版（渐变遮罩，无真模糊）· 待拍板后落施工单并真机验证帧率与观感</p>
+</div>
+</body>
+</html>

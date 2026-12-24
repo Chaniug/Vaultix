@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A1 彩色玻璃块 · 三套配色</title>
+<style>
+:root { --ink:#1b1f2a; --ink2:#5b6270; --font:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif; }
+*{box-sizing:border-box}
+body{margin:0;background:#e9ebf2;color:var(--ink);font-family:var(--font);padding:28px 20px 60px}
+.wrap{max-width:1360px;margin:0 auto}
+.hero{background:radial-gradient(1100px 280px at 8% -20%,rgba(116,130,255,.25),transparent 60%),radial-gradient(800px 240px at 92% -10%,rgba(80,200,255,.16),transparent 60%),#fff;border:1px solid #fff;border-radius:24px;padding:24px 28px 20px;box-shadow:0 18px 50px rgba(40,50,90,.10)}
+.hero h1{margin:0 0 8px;font-size:23px}
+.hero p{margin:0;color:var(--ink2);font-size:13.5px;line-height:1.8}
+.hero .tips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tag{font-size:12px;padding:5px 10px;border-radius:999px;background:#f1f3fb;color:#40507a;border:1px solid rgba(255,255,255,.9)}
+.options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:22px;align-items:start}
+@media(max-width:1180px){.options{grid-template-columns:1fr}}
+.opt{background:#fff;border-radius:26px;padding:18px;border:1px solid #fff;box-shadow:0 18px 44px rgba(40,50,90,.10)}
+.opt.recommended{box-shadow:0 22px 60px rgba(74,91,214,.20),0 0 0 2px rgba(74,91,214,.35)}
+.opt-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.opt-badge{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:12.5px;color:#fff;background:linear-gradient(135deg,#5a6cf0,#8b7bff)}
+.opt h2{margin:0;font-size:16.5px}
+.pill-rec{font-size:11px;padding:3px 8px;border-radius:999px;background:#e8ebff;color:#4456c8;margin-left:auto}
+.opt .sub{font-size:12px;color:var(--ink2);margin:5px 0 12px;line-height:1.65;min-height:56px}
+.phone{width:100%;max-width:356px;aspect-ratio:360/760;border-radius:42px;margin:0 auto;position:relative;overflow:hidden;background:#f2f3f9;box-shadow:0 24px 50px rgba(25,32,60,.22),inset 0 0 0 6px #171a24,inset 0 0 0 7px #3a3f50;isolation:isolate}
+.statusbar{position:absolute;top:0;left:0;right:0;height:42px;display:flex;align-items:center;justify-content:space-between;padding:12px 22px 0;font-size:11px;font-weight:600;color:#1d2230;z-index:30}
+.statusbar .right{display:flex;gap:5px;align-items:center}
+.statusbar .bat{width:18px;height:9px;border-radius:3px;border:1px solid currentColor;position:relative}
+.statusbar .bat::after{content:"";position:absolute;inset:1.5px;right:5px;background:currentColor;border-radius:1px}
+.under{position:absolute;inset:0;background:linear-gradient(180deg,#f7f8fc,#eef0f7);padding:50px 16px 0;z-index:1}
+.under .bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.under .bar h3{margin:0;font-size:21px;font-weight:800;letter-spacing:-.2px}
+.under .dot-btn{width:30px;height:30px;border-radius:50%;background:rgba(30,38,60,.07);display:grid;place-items:center;color:#30384c;font-size:12px}
+.under .item{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.86);border:1px solid rgba(25,33,58,.08);margin-bottom:9px}
+.under .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.under .av.a{background:#2a3a7c}.under .av.b{background:#6d2c6f}.under .av.c{background:#217a86}
+.under .item .t{height:9px;border-radius:4px;background:rgba(24,32,56,.72);margin-bottom:6px;width:60%}
+.under .item .s{height:7px;border-radius:4px;background:rgba(24,32,56,.34);width:40%}
+.veil{position:absolute;inset:0;z-index:5;background:radial-gradient(120% 55% at 50% 112%,rgba(255,255,255,.14),transparent 60%),linear-gradient(180deg,rgba(14,18,32,.34),rgba(14,18,32,.56))}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;padding:12px 14px 16px;border-radius:32px 32px 0 0;background:radial-gradient(95% 42% at 50% 0%,rgba(255,255,255,.86),transparent 70%),radial-gradient(70% 36% at 82% 4%,rgba(190,214,255,.34),transparent 72%),linear-gradient(180deg,rgba(242,245,252,.82),rgba(236,241,250,.74));border-top:1px solid rgba(255,255,255,.92);box-shadow:0 -18px 52px rgba(16,22,44,.32),inset 0 1px 0 rgba(255,255,255,.98),inset 0 30px 44px -30px rgba(255,255,255,.85)}
+.handle{width:38px;height:4px;border-radius:99px;margin:0 auto 13px;background:rgba(70,82,110,.26)}
+.hero{display:flex;align-items:center;gap:12px;padding:14px;border-radius:22px;position:relative;overflow:hidden;background:radial-gradient(85% 160% at 10% 0%,rgba(255,255,255,.92),transparent 58%),linear-gradient(135deg,rgba(226,234,255,.86),rgba(240,244,255,.62));border:1px solid rgba(255,255,255,.92);box-shadow:inset 0 1px 0 #fff,0 10px 26px rgba(64,82,160,.14)}
+.hero::after{content:"";position:absolute;top:-32%;right:-8%;width:54%;height:150%;background:linear-gradient(112deg,transparent 34%,rgba(255,255,255,.62) 47%,transparent 60%);transform:rotate(8deg)}
+.plus-orb{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(160deg,#fff,rgba(240,244,255,.9));color:#233052;box-shadow:inset 0 1px 0 #fff,0 6px 14px rgba(60,78,160,.20),0 0 0 1px rgba(255,255,255,.9)}
+.hero-title{font-size:16px;font-weight:700;letter-spacing:.2px;color:#1b2540}
+.hero-desc{font-size:11px;margin-top:3px;color:#586489}
+.caption{font-size:11px;margin:13px 4px 8px;letter-spacing:.5px;display:flex;align-items:center;gap:8px;color:#6b7488}
+.caption::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(60,72,100,.16),transparent)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{position:relative;border-radius:18px;padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;overflow:hidden;isolation:isolate;border:1px solid rgba(255,255,255,.86);box-shadow:inset 0 1px 0 rgba(255,255,255,.98),inset 0 -12px 18px rgba(255,255,255,.24),0 6px 14px rgba(36,48,84,.10);color:#1c2540}
+.tile .wm{position:absolute;right:-10px;bottom:-12px;width:58px;height:58px;opacity:.16;z-index:0;pointer-events:none;color:currentColor}
+.tile .streak{position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(118deg,transparent 30%,rgba(255,255,255,.55) 40%,rgba(255,255,255,.08) 48%,transparent 56%,rgba(255,255,255,.36) 68%,transparent 76%)}
+.tile .ic{position:relative;z-index:1;width:24px;height:24px;display:block}
+.tile .label{position:relative;z-index:1;font-size:12px;font-weight:600;letter-spacing:.1px;color:#18213c}
+.gen{margin-top:11px;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:17px;background:linear-gradient(135deg,rgba(255,255,255,.74),rgba(244,246,252,.54));border:1px solid rgba(255,255,255,.88);box-shadow:inset 0 1px 0 #fff,0 6px 14px rgba(30,42,80,.08)}
+.gen .g-ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.66);box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(40,52,90,.10);color:#29324d}
+.gen .g-t{font-size:12px;font-weight:700;color:#1b2440}.gen .g-s{font-size:10px;margin-top:2px;color:#6f788c}.gen .chev{margin-left:auto;color:#8a92a6}
+.swatches{display:flex;gap:6px;justify-content:center;margin-top:12px}
+.sw{width:26px;height:26px;border-radius:9px;border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 6px rgba(30,40,80,.10)}
+
+/* P1 冷调雾彩 */
+.p1 .tile.c1{background:linear-gradient(158deg,rgba(184,234,222,.82),rgba(226,247,242,.58))}
+.p1 .tile.c2{background:linear-gradient(158deg,rgba(252,208,212,.82),rgba(253,235,238,.58))}
+.p1 .tile.c3{background:linear-gradient(158deg,rgba(202,214,255,.84),rgba(233,239,255,.58))}
+.p1 .tile.c4{background:linear-gradient(158deg,rgba(186,226,252,.84),rgba(228,242,255,.58))}
+.p1 .tile.c5{background:linear-gradient(158deg,rgba(176,234,234,.84),rgba(226,247,248,.58))}
+.p1 .tile.c6{background:linear-gradient(158deg,rgba(222,206,250,.82),rgba(242,235,255,.58))}
+.p1 .sw.c1{background:linear-gradient(158deg,#b8eade,#e2f7f2)}
+.p1 .sw.c2{background:linear-gradient(158deg,#fcd0d4,#fdebee)}
+.p1 .sw.c3{background:linear-gradient(158deg,#cad6ff,#e9efff)}
+.p1 .sw.c4{background:linear-gradient(158deg,#bae2fc,#e4f2ff)}
+.p1 .sw.c5{background:linear-gradient(158deg,#b0eaea,#e2f7f8)}
+.p1 .sw.c6{background:linear-gradient(158deg,#decefa,#f2ebff)}
+
+/* P2 暖调奶油 */
+.p2 .tile.c1{background:linear-gradient(158deg,rgba(212,238,196,.82),rgba(238,248,226,.58))}
+.p2 .tile.c2{background:linear-gradient(158deg,rgba(252,222,186,.84),rgba(254,242,224,.58))}
+.p2 .tile.c3{background:linear-gradient(158deg,rgba(252,210,196,.82),rgba(254,236,228,.58))}
+.p2 .tile.c4{background:linear-gradient(158deg,rgba(206,226,246,.82),rgba(232,242,252,.58))}
+.p2 .tile.c5{background:linear-gradient(158deg,rgba(196,236,214,.84),rgba(232,248,238,.58))}
+.p2 .tile.c6{background:linear-gradient(158deg,rgba(236,214,244,.82),rgba(248,238,252,.58))}
+.p2 .sw.c1{background:linear-gradient(158deg,#d4eec4,#eef8e2)}
+.p2 .sw.c2{background:linear-gradient(158deg,#fcdeba,#fef2e0)}
+.p2 .sw.c3{background:linear-gradient(158deg,#fcd2c4,#feece4)}
+.p2 .sw.c4{background:linear-gradient(158deg,#cee2f6,#e8f2fc)}
+.p2 .sw.c5{background:linear-gradient(158deg,#c4ecd6,#e8f8ee)}
+.p2 .sw.c6{background:linear-gradient(158deg,#ecd6f4,#f8eefc)}
+
+/* P3 晶彩深染 */
+.p3 .tile.c1{background:linear-gradient(158deg,rgba(134,214,186,.86),rgba(206,240,228,.60))}
+.p3 .tile.c2{background:linear-gradient(158deg,rgba(250,174,180,.86),rgba(253,224,226,.60))}
+.p3 .tile.c3{background:linear-gradient(158deg,rgba(160,180,250,.86),rgba(220,228,255,.60))}
+.p3 .tile.c4{background:linear-gradient(158deg,rgba(132,200,250,.86),rgba(210,234,255,.60))}
+.p3 .tile.c5{background:linear-gradient(158deg,rgba(118,216,214,.86),rgba(204,242,242,.60))}
+.p3 .tile.c6{background:linear-gradient(158deg,rgba(196,168,246,.86),rgba(232,220,255,.60))}
+.p3 .sw.c1{background:linear-gradient(158deg,#86d6ba,#cef0e4)}
+.p3 .sw.c2{background:linear-gradient(158deg,#faaeb4,#fde0e2)}
+.p3 .sw.c3{background:linear-gradient(158deg,#a0b4fa,#dce4ff)}
+.p3 .sw.c4{background:linear-gradient(158deg,#84c8fa,#d2eaff)}
+.p3 .sw.c5{background:linear-gradient(158deg,#76d8d6,#ccf2f2)}
+.p3 .sw.c6{background:linear-gradient(158deg,#c4a8f6,#e8dcff)}
+
+.foot{margin-top:20px;background:linear-gradient(135deg,#1e2540,#2a3358);color:#eef1ff;border-radius:22px;padding:18px 22px;font-size:13px;line-height:1.85}
+.foot b{color:#fff}.foot span{color:#b9c2e6}
+.pagefoot{margin-top:12px;text-align:center;font-size:11.5px;color:#8a90a0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>中性冷雾玻璃 · 彩色玻璃块三套配色</h1>
+    <p>保留你认可的 A1 版面：中性磨砂面板、唯一蓝色强调主卡、右下角剪影浮雕水印 + 斜向玻璃光带、1.7px 单色细线图标。只把 6 个小玻璃块从「单一中性」换成<b>彼此有区分度的彩色玻璃</b>，并保持低饱和、通透、成体系的玻璃质感——对照 Apple Liquid Glass「以背景取色、克制着色」的原则，提供三套色板供选。</p>
+    <div class="tips">
+      <span class="tag">剪影 = 右下角透明浮雕水印</span>
+      <span class="tag">每块叠加斜向透明玻璃光带</span>
+      <span class="tag">主图标单色细线 1.7px</span>
+      <span class="tag">面板与主卡仍保持中性/单一强调</span>
+    </div>
+  </header>
+
+  <section class="options">
+
+    <article class="opt p1">
+      <div class="opt-head"><div class="opt-badge">P1</div><h2>冷调雾彩玻璃</h2></div>
+      <p class="sub">在 A1 中性玻璃的版面/光感/剪影水印上，给 6 块各配一种低饱和冷调色：薄荷、樱粉、雾蓝、天青、海沫、丁香；与项目现有蓝紫色系同温，整体清爽但不单调。</p>
+      <div class="phone">
+        <div class="statusbar"><span>15:36</span><span class="right"><span>5G</span><span class="bat"></span></span></div>
+        <div class="under">
+          <div class="bar"><h3>KDBX</h3><span class="dot-btn">⌕</span><span class="dot-btn">≡</span><span class="dot-btn">⋮</span></div>
+          <div class="item"><span class="av a">H</span><div><div class="t"></div><div class="s"></div></div></div>
+          <div class="item"><span class="av b">W</span><div><div class="t" style="width:52%"></div><div class="s" style="width:46%"></div></div></div>
+          <div class="item"><span class="av c">G</span><div><div class="t" style="width:66%"></div><div class="s" style="width:36%"></div></div></div>
+        </div>
+        <div class="veil"></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="hero">
+            <div class="plus-orb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+            <div><div class="hero-title">新建登录</div><div class="hero-desc">保存网站或 App 的账号密码</div></div>
+          </div>
+          <div class="caption">更多类型</div>
+          <div class="grid">
+<div class="tile c1">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h7l4 4.2V20a1.4 1.4 0 0 1-1.4 1.4H7A1.4 1.4 0 0 1 5.6 20V4.4A1.4 1.4 0 0 1 7 3Z"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5h7.5L18.5 8.5V19a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z"/><path d="M14.5 4.5v4h4"/><path d="M8.8 12h6.4M8.8 15.5h4.2"/></svg>
+  <div class="label">私密笔记</div>
+</div>
+<div class="tile c2">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.8"/><rect x="2.6" y="9.6" width="18.8" height="2" fill="#fff" fill-opacity=".55"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="2.6"/><path d="M3.5 10h17"/><path d="M7 14.5h4"/></svg>
+  <div class="label">银行卡</div>
+</div>
+<div class="tile c3">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.4c.7-3.9 3.4-6 7.2-6s6.5 2.1 7.2 6Z"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.1"/><path d="M5.8 18.8c.7-3 3-4.8 6.2-4.8s5.5 1.8 6.2 4.8"/></svg>
+  <div class="label">身份信息</div>
+</div>
+<div class="tile c4">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="16" rx="3.6"/><path d="M7 9.4l3 2.6-3 2.6M12.6 14.8h4.4" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m7.2 10 2.6 2-2.6 2"/><path d="M12.5 14.5h4"/></svg>
+  <div class="label">SSH 密钥</div>
+</div>
+<div class="tile c5">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 9.4a12.5 12.5 0 0 1 17.2 0"/><path d="M6.8 12.8a7.6 7.6 0 0 1 10.4 0"/><path d="M10 16a3.2 3.2 0 0 1 4 0"/><circle cx="12" cy="18.8" r="1.4" fill="currentColor" stroke="none"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.4a12 12 0 0 1 16 0"/><path d="M7 12.6a7.6 7.6 0 0 1 10 0"/><path d="M10 15.8a3.4 3.4 0 0 1 4 0"/><circle cx="12" cy="18.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+  <div class="label">WiFi 网络</div>
+</div>
+<div class="tile c6">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="6.6" height="6.6" rx="1.4"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.4"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.4"/><rect x="13.4" y="13.4" width="2.8" height="2.8"/><rect x="17.2" y="17.2" width="2.8" height="2.8"/><rect x="13.4" y="17.2" width="2.8" height="2.8"/><rect x="17.2" y="13.4" width="2.8" height="2.8"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5z"/></svg>
+  <div class="label">二维码</div>
+</div>
+          </div>
+          <div class="gen">
+            <div class="g-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.2" cy="12" r="3.2"/><path d="m11.4 12 8 0M16 12v2.6M19 12v2"/></svg></div>
+            <div><div class="g-t">生成强密码</div><div class="g-s">随机高强度密码，一键保存</div></div>
+            <span class="chev">›</span>
+          </div>
+        </div>
+      </div>
+      <div class="swatches">
+        <span class="sw c1"></span><span class="sw c2"></span><span class="sw c3"></span>
+        <span class="sw c4"></span><span class="sw c5"></span><span class="sw c6"></span>
+      </div>
+    </article>
+    <article class="opt p2">
+      <div class="opt-head"><div class="opt-badge">P2</div><h2>暖调奶油玻璃</h2></div>
+      <p class="sub">同布局换成暖调奶油色：嫩芽绿、奶油杏、蜜桃粉、雾蓝、薄荷、藕紫；更贴近系统浅色暖白氛围，观感柔和亲切。</p>
+      <div class="phone">
+        <div class="statusbar"><span>15:36</span><span class="right"><span>5G</span><span class="bat"></span></span></div>
+        <div class="under">
+          <div class="bar"><h3>KDBX</h3><span class="dot-btn">⌕</span><span class="dot-btn">≡</span><span class="dot-btn">⋮</span></div>
+          <div class="item"><span class="av a">H</span><div><div class="t"></div><div class="s"></div></div></div>
+          <div class="item"><span class="av b">W</span><div><div class="t" style="width:52%"></div><div class="s" style="width:46%"></div></div></div>
+          <div class="item"><span class="av c">G</span><div><div class="t" style="width:66%"></div><div class="s" style="width:36%"></div></div></div>
+        </div>
+        <div class="veil"></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="hero">
+            <div class="plus-orb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+            <div><div class="hero-title">新建登录</div><div class="hero-desc">保存网站或 App 的账号密码</div></div>
+          </div>
+          <div class="caption">更多类型</div>
+          <div class="grid">
+<div class="tile c1">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h7l4 4.2V20a1.4 1.4 0 0 1-1.4 1.4H7A1.4 1.4 0 0 1 5.6 20V4.4A1.4 1.4 0 0 1 7 3Z"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5h7.5L18.5 8.5V19a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z"/><path d="M14.5 4.5v4h4"/><path d="M8.8 12h6.4M8.8 15.5h4.2"/></svg>
+  <div class="label">私密笔记</div>
+</div>
+<div class="tile c2">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.8"/><rect x="2.6" y="9.6" width="18.8" height="2" fill="#fff" fill-opacity=".55"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="2.6"/><path d="M3.5 10h17"/><path d="M7 14.5h4"/></svg>
+  <div class="label">银行卡</div>
+</div>
+<div class="tile c3">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.4c.7-3.9 3.4-6 7.2-6s6.5 2.1 7.2 6Z"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.1"/><path d="M5.8 18.8c.7-3 3-4.8 6.2-4.8s5.5 1.8 6.2 4.8"/></svg>
+  <div class="label">身份信息</div>
+</div>
+<div class="tile c4">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="16" rx="3.6"/><path d="M7 9.4l3 2.6-3 2.6M12.6 14.8h4.4" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m7.2 10 2.6 2-2.6 2"/><path d="M12.5 14.5h4"/></svg>
+  <div class="label">SSH 密钥</div>
+</div>
+<div class="tile c5">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 9.4a12.5 12.5 0 0 1 17.2 0"/><path d="M6.8 12.8a7.6 7.6 0 0 1 10.4 0"/><path d="M10 16a3.2 3.2 0 0 1 4 0"/><circle cx="12" cy="18.8" r="1.4" fill="currentColor" stroke="none"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.4a12 12 0 0 1 16 0"/><path d="M7 12.6a7.6 7.6 0 0 1 10 0"/><path d="M10 15.8a3.4 3.4 0 0 1 4 0"/><circle cx="12" cy="18.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+  <div class="label">WiFi 网络</div>
+</div>
+<div class="tile c6">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="6.6" height="6.6" rx="1.4"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.4"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.4"/><rect x="13.4" y="13.4" width="2.8" height="2.8"/><rect x="17.2" y="17.2" width="2.8" height="2.8"/><rect x="13.4" y="17.2" width="2.8" height="2.8"/><rect x="17.2" y="13.4" width="2.8" height="2.8"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5z"/></svg>
+  <div class="label">二维码</div>
+</div>
+          </div>
+          <div class="gen">
+            <div class="g-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.2" cy="12" r="3.2"/><path d="m11.4 12 8 0M16 12v2.6M19 12v2"/></svg></div>
+            <div><div class="g-t">生成强密码</div><div class="g-s">随机高强度密码，一键保存</div></div>
+            <span class="chev">›</span>
+          </div>
+        </div>
+      </div>
+      <div class="swatches">
+        <span class="sw c1"></span><span class="sw c2"></span><span class="sw c3"></span>
+        <span class="sw c4"></span><span class="sw c5"></span><span class="sw c6"></span>
+      </div>
+    </article>
+    <article class="opt p3">
+      <div class="opt-head"><div class="opt-badge">P3</div><h2>晶彩深染玻璃</h2></div>
+      <p class="sub">把色相浓度再提一档（翡翠、珊瑚、宝石蓝、天蓝、青碧、紫晶），玻璃块更有「彩色琉璃」的存在感，接近液态玻璃 Apple 图标那种通透彩感。</p>
+      <div class="phone">
+        <div class="statusbar"><span>15:36</span><span class="right"><span>5G</span><span class="bat"></span></span></div>
+        <div class="under">
+          <div class="bar"><h3>KDBX</h3><span class="dot-btn">⌕</span><span class="dot-btn">≡</span><span class="dot-btn">⋮</span></div>
+          <div class="item"><span class="av a">H</span><div><div class="t"></div><div class="s"></div></div></div>
+          <div class="item"><span class="av b">W</span><div><div class="t" style="width:52%"></div><div class="s" style="width:46%"></div></div></div>
+          <div class="item"><span class="av c">G</span><div><div class="t" style="width:66%"></div><div class="s" style="width:36%"></div></div></div>
+        </div>
+        <div class="veil"></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="hero">
+            <div class="plus-orb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+            <div><div class="hero-title">新建登录</div><div class="hero-desc">保存网站或 App 的账号密码</div></div>
+          </div>
+          <div class="caption">更多类型</div>
+          <div class="grid">
+<div class="tile c1">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h7l4 4.2V20a1.4 1.4 0 0 1-1.4 1.4H7A1.4 1.4 0 0 1 5.6 20V4.4A1.4 1.4 0 0 1 7 3Z"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5h7.5L18.5 8.5V19a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z"/><path d="M14.5 4.5v4h4"/><path d="M8.8 12h6.4M8.8 15.5h4.2"/></svg>
+  <div class="label">私密笔记</div>
+</div>
+<div class="tile c2">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="2.8"/><rect x="2.6" y="9.6" width="18.8" height="2" fill="#fff" fill-opacity=".55"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="2.6"/><path d="M3.5 10h17"/><path d="M7 14.5h4"/></svg>
+  <div class="label">银行卡</div>
+</div>
+<div class="tile c3">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.4c.7-3.9 3.4-6 7.2-6s6.5 2.1 7.2 6Z"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.1"/><path d="M5.8 18.8c.7-3 3-4.8 6.2-4.8s5.5 1.8 6.2 4.8"/></svg>
+  <div class="label">身份信息</div>
+</div>
+<div class="tile c4">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="16" rx="3.6"/><path d="M7 9.4l3 2.6-3 2.6M12.6 14.8h4.4" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m7.2 10 2.6 2-2.6 2"/><path d="M12.5 14.5h4"/></svg>
+  <div class="label">SSH 密钥</div>
+</div>
+<div class="tile c5">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 9.4a12.5 12.5 0 0 1 17.2 0"/><path d="M6.8 12.8a7.6 7.6 0 0 1 10.4 0"/><path d="M10 16a3.2 3.2 0 0 1 4 0"/><circle cx="12" cy="18.8" r="1.4" fill="currentColor" stroke="none"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.4a12 12 0 0 1 16 0"/><path d="M7 12.6a7.6 7.6 0 0 1 10 0"/><path d="M10 15.8a3.4 3.4 0 0 1 4 0"/><circle cx="12" cy="18.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+  <div class="label">WiFi 网络</div>
+</div>
+<div class="tile c6">
+  <svg class="wm" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="6.6" height="6.6" rx="1.4"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.4"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.4"/><rect x="13.4" y="13.4" width="2.8" height="2.8"/><rect x="17.2" y="17.2" width="2.8" height="2.8"/><rect x="13.4" y="17.2" width="2.8" height="2.8"/><rect x="17.2" y="13.4" width="2.8" height="2.8"/></svg>
+  <div class="streak"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5z"/></svg>
+  <div class="label">二维码</div>
+</div>
+          </div>
+          <div class="gen">
+            <div class="g-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.2" cy="12" r="3.2"/><path d="m11.4 12 8 0M16 12v2.6M19 12v2"/></svg></div>
+            <div><div class="g-t">生成强密码</div><div class="g-s">随机高强度密码，一键保存</div></div>
+            <span class="chev">›</span>
+          </div>
+        </div>
+      </div>
+      <div class="swatches">
+        <span class="sw c1"></span><span class="sw c2"></span><span class="sw c3"></span>
+        <span class="sw c4"></span><span class="sw c5"></span><span class="sw c6"></span>
+      </div>
+    </article>
+  </section>
+
+  <div class="foot">
+    <b>我的推荐：P1 冷调雾彩玻璃。</b> 它和项目现有蓝紫色主题同温，六种颜色有区分但不糖果、不抢主卡；剪影水印与玻璃光带在浅色玻璃里也最清楚。<br>
+    <span>如果希望更接近系统暖白、或想要更浓的「彩色琉璃」感，就选 P2 / P3。选定后我按「A1 版面 + 该色板 + 剪影水印/光带」落代码，浅色/深色各出一档并真机验收。</span>
+  </div>
+  <p class="pagefoot">方案阶段未改业务代码 · 手机当前为面板 Haze 磨砂修复 + 底栏果冻弹性版 · 本页仅用于选配色</p>
+</div>
+</body>
+</html>

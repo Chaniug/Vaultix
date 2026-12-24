@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import io.vaultix.vaultix.ui.addvault.AddKdbxScreen
 import io.vaultix.vaultix.ui.addvault.AddVaultScreen
 import io.vaultix.vaultix.ui.detail.ItemDetailScreen
 import io.vaultix.vaultix.ui.folders.FoldersScreen
+import io.vaultix.vaultix.ui.glass.LocalTopBarBlurPreference
 import io.vaultix.vaultix.ui.items.ItemsScreen
 import io.vaultix.vaultix.ui.items.ItemsViewModel
 import io.vaultix.vaultix.ui.onboarding.OnboardingScreen
@@ -52,6 +54,7 @@ import io.vaultix.vaultix.ui.settings.SettingsScreen
 import io.vaultix.vaultix.ui.settings.UnlockMethodScreen
 import io.vaultix.vaultix.ui.settings.CloudAccountsScreen
 import io.vaultix.vaultix.ui.settings.VaultManagementScreen
+import io.vaultix.vaultix.ui.security.VaultSecurityScreen
 import io.vaultix.vaultix.ui.shell.MainShellScreen
 import io.vaultix.vaultix.ui.shell.MainShellViewModel
 import io.vaultix.vaultix.ui.shell.settingsEnter
@@ -102,6 +105,8 @@ fun VaultixApp(
      * （与 `VaultixTheme` 的 themeMode / dynamicColor 同一取向：观感偏好只有一个真源）。
      */
     liquidGlassDock: Boolean = false,
+    /** 顶部模糊独立开关（默认开启由 MainActivity 传入；详见 ui/glass/TopBarBlur.kt）。 */
+    topBarBlur: Boolean = false,
     /**
      * 外部「用 Vaultix 打开 xxx.kdbx」带进来的 URI（2026-11-02）。
      *
@@ -179,41 +184,45 @@ fun VaultixApp(
         onExternalKdbxConsumed()
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = SplashRoute,
-        // ⚠️ 2026-09-13 第二轮用户反馈「从密码条目 / 验证码条目页面返回时动画有点卡顿」。
-        // 根因：**全屏淡入淡出**。`fadeIn`/`fadeOut` 要给整屏（1256×2760）做一次 alpha 合成，
-        // 而 alpha 层的实现是离屏渲染（`saveLayer`）—— 列表页 + 详情页同时在场时，每帧都要
-        // 多分配/合成一整屏的离屏缓冲，正是掉帧的来源。滑动本身只是 `translationX`，几乎免费。
-        //
-        // 因此这里**去掉 fade，只保留位移**：两页都不透明，新页滑入时就自然盖住让位页 ——
-        // 观感与 Shared Axis X 一致（方向连续），但少了整屏合成那一笔开销。
-        // ⚠️ 2026-09-13 第六轮（用户拍板）：**不要再做花哨的转场**。
-        // 用户原话：「我不要这些花里花哨的动画。验证码页面返回的那种就可以了，几乎没有动效的。」
-        // ⇒ 直接把二级路由的过渡换成**和 Tab 切换同一套**（`tabSwitchEnter/tabSwitchExit`
-        // = `fadeIn + slideInVertically(1/16 屏高)`）：
-        //   · 观感上"几乎没有动效"，且全 App 手感统一（切 Tab 与进出二级页一致）；
-        //   · 双向对称（进入与返回同一套），没有方向感上的刻意设计；
-        //   · 位移只有 1/16 屏高 —— 不违背"别让容器尺寸补间"（那是尺寸，不是位移），
-        //     也不会再出现"整屏滑走"那种被用户读作"多余"的动效。
-        // ⚠️ 历史上这里试过：1/12 轻推 + fade（被读成"缩小"）、整屏 Shared Axis X
-        // （被读成"快速右滑、多余"）。**别再往上加动效**，用户明确不要。
-        enterTransition = { tabSwitchEnter() },
-        exitTransition = { tabSwitchExit() },
-        popEnterTransition = { tabSwitchEnter() },
-        popExitTransition = { tabSwitchExit() },
-        // ⚠️ 2026-09-13 第三轮用户反馈：「返回时会看到详情页缩小的 1~2 帧画面，很多地方都有」。
-        // 根因：导航库给目的地的转场套了一层 **`SizeTransform`** —— 它会在过渡期间**动画容器的
-        // 尺寸**。两个页面的测量尺寸只要差一点点（例如详情页的内容还没填满、或键盘/insets 差一档），
-        // 容器就被"补间"成中间尺寸，居中的内容看起来就是**整页缩小了一帧半帧**。
-        // 我们的转场只要位移，容器尺寸**必须**恒定 ⇒ 显式关掉它（`null` = 不做尺寸补间）。
-        sizeTransform = null,
+    CompositionLocalProvider(
+        LocalTopBarBlurPreference provides topBarBlur,
     ) {
-        // 导航图按链路拆分（detekt LongMethod ≤150 行）
-        vaultEntryGraph(navController, shellBridge, liquidGlassDock)
-        settingsGraph(navController)
-        itemsGraph(navController)
+        NavHost(
+            navController = navController,
+            startDestination = SplashRoute,
+            // ⚠️ 2026-09-13 第二轮用户反馈「从密码条目 / 验证码条目页面返回时动画有点卡顿」。
+            // 根因：**全屏淡入淡出**。`fadeIn`/`fadeOut` 要给整屏（1256×2760）做一次 alpha 合成，
+            // 而 alpha 层的实现是离屏渲染（`saveLayer`）—— 列表页 + 详情页同时在场时，每帧都要
+            // 多分配/合成一整屏的离屏缓冲，正是掉帧的来源。滑动本身只是 `translationX`，几乎免费。
+            //
+            // 因此这里**去掉 fade，只保留位移**：两页都不透明，新页滑入时就自然盖住让位页 ——
+            // 观感与 Shared Axis X 一致（方向连续），但少了整屏合成那一笔开销。
+            // ⚠️ 2026-09-13 第六轮（用户拍板）：**不要再做花哨的转场**。
+            // 用户原话：「我不要这些花里花哨的动画。验证码页面返回的那种就可以了，几乎没有动效的。」
+            // ⇒ 直接把二级路由的过渡换成**和 Tab 切换同一套**（`tabSwitchEnter/tabSwitchExit`
+            // = `fadeIn + slideInVertically(1/16 屏高)`）：
+            //   · 观感上"几乎没有动效"，且全 App 手感统一（切 Tab 与进出二级页一致）；
+            //   · 双向对称（进入与返回同一套），没有方向感上的刻意设计；
+            //   · 位移只有 1/16 屏高 —— 不违背"别让容器尺寸补间"（那是尺寸，不是位移），
+            //     也不会再出现"整屏滑走"那种被用户读作"多余"的动效。
+            // ⚠️ 历史上这里试过：1/12 轻推 + fade（被读成"缩小"）、整屏 Shared Axis X
+            // （被读成"快速右滑、多余"）。**别再往上加动效**，用户明确不要。
+            enterTransition = { tabSwitchEnter() },
+            exitTransition = { tabSwitchExit() },
+            popEnterTransition = { tabSwitchEnter() },
+            popExitTransition = { tabSwitchExit() },
+            // ⚠️ 2026-09-13 第三轮用户反馈：「返回时会看到详情页缩小的 1~2 帧画面，很多地方都有」。
+            // 根因：导航库给目的地的转场套了一层 **`SizeTransform`** —— 它会在过渡期间**动画容器的
+            // 尺寸**。两个页面的测量尺寸只要差一点点（例如详情页的内容还没填满、或键盘/insets 差一档），
+            // 容器就被"补间"成中间尺寸，居中的内容看起来就是**整页缩小了一帧半帧**。
+            // 我们的转场只要位移，容器尺寸**必须**恒定 ⇒ 显式关掉它（`null` = 不做尺寸补间）。
+            sizeTransform = null,
+        ) {
+            // 导航图按链路拆分（detekt LongMethod ≤150 行）
+            vaultEntryGraph(navController, shellBridge, liquidGlassDock, topBarBlur)
+            settingsGraph(navController)
+            itemsGraph(navController)
+        }
     }
 }
 
@@ -332,6 +341,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
     shellBridge: MainShellViewModel,
     /** 底栏液态玻璃（见 [VaultixApp] 同名参数）。 */
     liquidGlassDock: Boolean,
+    /** 顶部模糊（见 [VaultixApp] 同名参数）。 */
+    topBarBlur: Boolean,
 ) {
     composable<SplashRoute> { SplashScreen() }
     // 首次启动引导（3 页）。两条出口都写 onboarding_seen，然后落品牌空态页。
@@ -415,6 +426,7 @@ private fun NavGraphBuilder.vaultEntryGraph(
         val vaultCount by shellBridge.vaultCount.collectAsStateWithLifecycle()
         MainShellScreen(
             liquidGlassDock = liquidGlassDock,
+            topBarBlur = topBarBlur,
             onOpenItem = { item ->
                 activeVaultId?.let { vaultId ->
                     navController.navigate(ItemRoute(vaultId = vaultId, itemId = item.id))
@@ -536,6 +548,16 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenKdbxCloudGuide = { navController.navigate(KdbxCloudGuideRoute) },
             // 点未解锁的库 → 去解锁页（2026-09-15 修的空白页 bug，语义不能退化）。
             onOpenLockedVault = { vaultId -> navController.navigate(UnlockRoute(vaultId)) },
+            onOpenVaultSecurity = { navController.navigate(VaultSecurityRoute) },
+        )
+    }
+    settingsComposable<VaultSecurityRoute> {
+        VaultSecurityScreen(
+            onBack = { navController.popBackStack() },
+            onOpenItem = { vaultId, itemId ->
+                navController.navigate(ItemRoute(vaultId = vaultId, itemId = itemId))
+            },
+            onUnlockVault = { vaultId -> navController.navigate(UnlockRoute(vaultId)) },
         )
     }
     // 「把本地 KDBX 放到网盘」引导页（2026-11-10）：两步出口都复用现成路由 ——

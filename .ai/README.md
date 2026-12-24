@@ -2,7 +2,31 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-24 凌晨 · **GitHub Actions 报错核查 + 安全告警收口（Guava 运行时升级，其余工具链告警带理由 dismiss）** · main `5ca8f486`）
+## 🔄 最新状态（2026-12-24 中午 · **密码安全中心 + 库统计可点联动 + 设置二级页顶部模糊已推 main** · main `720b2722`）
+
+- 用户两个新需求（库统计更好看可点并接入安全中心含密码泄露/检测；设置二级页与状态栏间也要模糊）：
+  - **密码安全中心（新页 `VaultSecurityRoute`）**：本地体检 `VaultPasswordHealth`（只统计登录条目：弱密码 `PasswordStrength.score<=40`、重复密码分组、未设密码，风险 id 并集去重；锁态 null 不谎报）+ **HIBP k-anonymity 泄露检测** `PasswordBreachChecker`（手动点击才联网、只发 SHA-1 前 5 位、`Add-Padding: true`、去重节流 250ms、内存 hex 结果不落盘；切库按 `forVaultId` 防串）。问题条目可点击直接跳 `ItemRoute` 详情改密码。
+  - **库统计卡升级**：整卡 `Card(onClick)` 可点入安全中心；卡顶库名 +「本机良好/需关注」胶囊；卡底新增盾牌「密码安全中心」入口行（显示本地弱密码/复用速览）。顺手修「已同/步」断词：`SettingsRow` 加 `subtitleMaxLines`（默认 2 不变，`VaultActionRow` 传 1）。
+  - **二级页顶部模糊**：`TopBarBlur.kt` 新增 `SubpageTopBlur` 一套 helper，10 个二级页（9 个 settings + 权限页）接入：源挂 body、顶栏 `TopAppBar` 透明色 + `topBarGlassBackdrop` 模糊背景、`padding` 移到 `verticalScroll` **之后**做随滚动让位。顶层 `LocalTopBarBlurPreference` 从 `VaultixApp` 下发，与「顶部模糊」独立开关同源（默认开启，Android 12 以下回退）。
+  - 验证：`:app:lintFullDebug`、`:app:detekt`、`:app:testFullDebugUnitTest`（966 例 0 失败）与静态门禁全绿；CI run `51498032678` success，`preview` 已更新为 `Vaultix-720b272.apk`（同签名可覆盖安装）。真源：[SESSION-2026-12-24-security-center.md](./SESSION-2026-12-24-security-center.md)
+
+## 📦 前序状态（2026-12-24 上午 · **顶部模糊第一期（独立开关默认开启）已推 main，preview 可装** · main `f09db443`）
+
+- 用户参考他款 App「全局模糊」问能否加入 → 拍板第一期只做顶部模糊、独立开关默认开启（提交 `f09db443`，未发正式版）：
+  - 录源下沉：壳层不再包顶栏录源，改由 4 个主 Tab（密码/验证码/卡包/设置）在 `Scaffold` 内容层 Box 挂 `liquidGlassContentSourceFromLocal()`（在 `.padding(padding)` 外），与底栏共用 `glassSource.contentLayer`（不重复录源）；顶栏在源外采样 ⇒ 不糊字、不重影。
+  - 新增 `ui/glass/TopBarBlur.kt`：自备 `scratch` layer + `frostedRenderEffect(20dp)` + 纵向渐变遮罩（0.95→0.88→0.45→0），`drawBehind` 只画背景，标题按钮画在其后；非主壳页、API<31、OLED 纯黑全部回退原实色逻辑。`VaultixExpressiveTopBar` 一处接入覆盖 7 处调用。
+  - 偏好独立成 `GlassPreferences`（键 `top_bar_blur` 默认 true，遵守 `VaultixPreferences` 40 函数上限约定）；开关在「外观设计」背景与材质组（`TopBarBlurRow`）。
+  - 顺手删上游遗留孤儿字符串 `vault_stats_breakdown`（孤儿回 116，未改基线）。
+  - 验证：detekt + app/datastore 995 例单测 + 静态门禁全绿；CI run `51494412401` success；`preview` prerelease 已更新（`Vaultix-f09db44.apk`，签名与正式版一致可覆盖安装）。真源：[SESSION-2026-12-24-top-bar-blur.md](./SESSION-2026-12-24-top-bar-blur.md)
+
+## 📦 前序状态（2026-12-24 上午 · **已发布稳定版 v0.15.1 安全热修** · tag / main（发版点）/ rele = `7bdd20f5`）
+
+- 用户「安全性的修复做完了，合入 rele 再发稳定版」：
+  - `VERSION` → `0.15.1`，手写 `Docs/release-notes/v0.15.1.md`（`7bdd20f5`），推 `main` 后**快进推入 `rele`**（`bd246e88..7bdd20f5`）触发发布；未额外推 tag 防双跑。
+  - **Release `v0.15.1` 已发布且为 Latest**（非 draft/prerelease）：`Android Stable Release` run `51479132887` **success**；附件 `Vaultix-v0.15.1.apk`（7.3 MB）+ `checksums-sha256.txt`。
+  - 签名指纹 `7e6c8c07…c1fd8` 与 v0.15.0 / v0.14.2 一致（可覆盖安装）；APK 下载到本地实测 SHA-256 `a21b0e86…95608` 与 Release 页校验和一致；正文为手写说明。真源：[SESSION-2026-12-24-github-security.md](./SESSION-2026-12-24-github-security.md) §4。
+
+## 📦 前序状态（2026-12-24 凌晨 · **GitHub Actions 报错核查 + 安全告警收口（Guava 运行时升级，其余工具链告警带理由 dismiss）** · main `5ca8f486`）
 
 - 用户反馈「GitHub Actions 里有报错，安全里也有漏洞没处理」：
   - **CI**：`Android CI (Debug) #675` 的 `sandbox-tests` 失败已被上游 `1b83deb1` 修复（`#676/#677` success）。

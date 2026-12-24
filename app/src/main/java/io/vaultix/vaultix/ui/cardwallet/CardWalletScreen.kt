@@ -57,6 +57,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.flow.Flow
+import io.vaultix.vaultix.ui.common.LocalScrollTopTick
+import io.vaultix.vaultix.ui.common.ScrollToTopEffect
 import io.vaultix.vaultix.ui.glass.GlassFab
 import io.vaultix.vaultix.ui.glass.GlassIconButton
 import io.vaultix.vaultix.ui.common.EmptyState
@@ -87,6 +89,7 @@ import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import io.vaultix.vaultix.ui.glass.vaultixHazeSourceFromLocal
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 
@@ -120,6 +123,7 @@ fun CardWalletScreen(
     /** 「+」被库类型闸门挡下时用一条提示说明原因，不再静默无反应。 */
     var creationBlocked by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    ScrollToTopEffect(LocalScrollTopTick.current) { listState.animateScrollToItem(0) }
     val (collapse, barPadding) = TopBarState.rememberFor(listState)
 
     LaunchedEffect(addRequest) {
@@ -208,7 +212,7 @@ fun CardWalletScreen(
         },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().vaultixHazeSourceFromLocal()) {
                 // 搜索态归零：Scaffold 已按 `contentWindowInsets` 为搜索栏预留了高度。
                 val topInset = if (searchActive) 0.dp else barPadding
                 if (visibleCards.isEmpty()) {

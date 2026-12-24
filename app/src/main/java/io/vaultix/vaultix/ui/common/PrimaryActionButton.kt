@@ -14,6 +14,9 @@
  */
 package io.vaultix.vaultix.ui.common
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +39,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.rememberJellyPressProgress
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 
@@ -160,9 +164,15 @@ fun PrimaryActionButton(
     val stateText = stringResource(
         if (busy) R.string.action_in_progress else R.string.action_unavailable,
     )
+    val pressSource = remember { MutableInteractionSource() }
+    val jelly = rememberJellyPressProgress(pressSource)
     val buttonModifier = modifier
         .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
         .heightIn(min = height)
+        .graphicsLayer {
+            scaleX = 1f + PRIMARY_BUTTON_PRESS_GROW * jelly.value
+            scaleY = 1f + PRIMARY_BUTTON_PRESS_GROW * jelly.value
+        }
         .semantics {
             if (!enabled || busy) this.stateDescription = stateText
         }
@@ -173,6 +183,7 @@ fun PrimaryActionButton(
             enabled = enabled && !busy,
             modifier = buttonModifier,
             contentPadding = BUTTON_CONTENT_PADDING,
+            interactionSource = pressSource,
         ) {
             content()
         }
@@ -182,6 +193,7 @@ fun PrimaryActionButton(
             enabled = enabled && !busy,
             modifier = buttonModifier,
             contentPadding = BUTTON_CONTENT_PADDING,
+            interactionSource = pressSource,
         ) {
             content()
         }
@@ -190,6 +202,9 @@ fun PrimaryActionButton(
 
 /** 图标与文案之间的间隙（走标尺，别写字面量）。 */
 private val BUTTON_CONTENT_PADDING = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.sm)
+
+/** 主操作按钮 / 锁定等大按钮的果冻按压缩放（按下 1.04 倍，松手 spring 回弹）。 */
+private const val PRIMARY_BUTTON_PRESS_GROW = 0.04f
 
 
 

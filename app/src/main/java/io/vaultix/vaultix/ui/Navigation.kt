@@ -163,6 +163,14 @@ data object AppearanceRoute
 data object VaultManagementRoute
 
 /**
+ * 「密码安全中心」二级页（库管理页库统计卡点击入口，2026-12-24）。
+ *
+ * 无路由参数：作用于当前活跃库；未解锁时页内显示引导解锁空态。
+ */
+@Serializable
+data object VaultSecurityRoute
+
+/**
  * 「把本地 KDBX 放到网盘」引导页（从**本地 KDBX 库**的 ⋮ 菜单进入，2026-11-10）。
  *
  * ★ 为什么是一条**独立路由**而不是一个对话框：它要讲清三步 + 一句"为什么不自动搬"，

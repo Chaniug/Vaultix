@@ -975,13 +975,15 @@ internal fun FieldIcon(icon: ImageVector) {
         modifier = Modifier
             .size(FIELD_ICON_BOX)
             .clip(VaultixCorner.Small)
-            .background(MaterialTheme.colorScheme.tertiaryContainer),
+            // 2026-12-24：与主题蓝统一；tertiaryContainer 在动态取色 / 深色下会泛亮粉紫，
+            // 与输入框的淡色暖调不协调（见同文件「字段底色」注释的历史返工）。
+            .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.size(UiSize.InlineIcon),
         )
     }

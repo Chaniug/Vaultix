@@ -102,6 +102,7 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 - 两层锁语义：**真锁**（密钥清零 + 主密码 + 联网）与**查看锁**（密钥留在内存 + 一次生物识别 + 离线）
 - 防截屏开关、敏感字段内存清零、TOTP 不落盘
 - **安全剪贴板**：复制走统一出口，API 33+ 标记敏感内容，按用户设定的时限自动清空（清空前校验内容未被改写）；复制动作**全程安静**，不弹 Toast / Snackbar 遮挡底栏
+- **密码安全中心**：本地弱密码 / 重复 / 未填写体检 + 手动 HIBP k-anonymity 匿名泄露检测；支持按库「忽略检查」——忽略后总览转绿、隐藏风险与泄露提示，可随时恢复并持久化保存
 
 </details>
 
@@ -109,7 +110,11 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 <summary><b>界面</b></summary>
 
 - Material Design 3 + Material You 动态取色 + OLED 纯黑
-- **液态玻璃悬浮底栏**：GPU 材质层（静态、不含动画），含通透厚度、表面流光与轮廓折射
+- **Haze Glass 液态玻璃体系**：基于 Haze 2.1.0（`haze` / `haze-blur` / `haze-glass`）—— 顶栏与二级页顶部渐进模糊、悬浮底栏、加号面板共享同一 Haze 源
+  - 底栏：透明滑动选中玻璃药丸（滑动带光晕与折射 rim）+ 按压透镜高光，胶囊按压果冻形变 + 低阻尼弹簧回弹
+  - 加号面板：中性冷雾磨砂面板 + P1 冷调雾彩玻璃砖（剪影浮雕水印 + 斜向玻璃光带 + 左上镜面光斑 + 单色线性图标）
+  - 顶栏玻璃钮 / 主操作按钮统一果冻按压反馈；玻璃按浅色 / 深色主题自适应
+- **底栏快捷手势**：快速双击当前 Tab 回到列表顶部（密码 / 验证码 / 卡包 / 设置）
 - 沉浸式顶栏、跟随滚动的收起/淡出动画；全屏编辑页（长表单不再蜷在弹窗里）
 - 卡包卡面按银行配色 + 名片式四层版式
 - 设置二级页走 Material 3 **Shared Axis X** 层级转场；Tab 切换保持轻量淡入
@@ -130,7 +135,8 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 | 网络 | Retrofit / OkHttp + MSAL（OneDrive） |
 | DI | Hilt |
 | KDBX | [`app.keemobile:kotpass`](https://github.com/keemobile/kotpass)（MIT） |
-| 构建 | Gradle 9.8.2 + AGP 9.5.0 · compileSdk 37 · minSdk 26 · 只出 `arm64-v8a`（版本以 wrapper 与 version catalog 为准） |
+| 构建 | Gradle 9.8.2 + AGP 9.5.3 · compileSdk 37 · minSdk 26 · 只出 `arm64-v8a`（版本以 wrapper 与 version catalog 为准） |
+| 玻璃材质 | [Haze 2.1.0](https://github.com/chrisbanes/haze)（Apache-2.0，`haze` / `haze-blur` / `haze-glass`） |
 | 质量门 | detekt（含复杂度/规模阈值，见 [`config/detekt`](./config/detekt/detekt.yml)） |
 
 ## 🚀 构建
@@ -307,7 +313,7 @@ base64 -w0 vaultix-release.jks
 | M2 KDBX 引擎 + 集成 | ✅ 只读 + 写回已验收（服务端条件写 + 冲突检测，#185 / #190 / #286 / #287） |
 | M2-a 自动填充服务 | ✅ 主链路已通（含"解锁即回填"、保存提示三段式） |
 | M2-b 网盘同步（OneDrive / WebDAV） | ✅ 文件源与账号管理已落地 |
-| M3 平台集成 / 安全中心 | 🔄 autofill 已并入 M2-a；安全中心待做 |
+| M3 平台集成 / 安全中心 | ✅ autofill 已并入 M2-a；密码安全中心（本地体检 / HIBP 泄露检测 / 按库忽略）已上线 |
 | M4 / M5 发布准备 / 1.0 | ⬜ TODO |
 
 - ✅ 多库并存、通行密钥、验证码（含自动复制下一个）、卡包、权限管理页、网盘账号页

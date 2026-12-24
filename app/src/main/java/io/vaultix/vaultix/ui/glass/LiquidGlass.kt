@@ -9,8 +9,11 @@
 package io.vaultix.vaultix.ui.glass
 
 import android.os.Build
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -35,6 +38,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.OpticalSizeValue
+import dev.chrisbanes.haze.glass.hazeGlass
 
 /**
  * 液态玻璃（Liquid Glass）观感的**唯一实现点**。
@@ -218,8 +226,20 @@ object LiquidGlass {
  *    0.56 → **0.46**（保持「深色更实」的差），浅色 0.34 与 liquid-glass-dock 的
  *    浅色 tint 34% 同档。
  */
-const val FILL_ALPHA_LIGHT = 0.34f
-const val FILL_ALPHA_DARK = 0.46f
+// ⚠️ 2026-12-24 用户真机反馈「底栏液态玻璃强度太高，按钮文字与选中态看不清，但折射好看」：
+//    在 Haze Glass 链路上填充重新提到浅 0.46 / 深 0.58，让文字与选中 pill 在折射背景上有对比；
+//    同时把 Haze `clear` 的折射强度/位移/细节调低（见 `LiquidGlassLayer`），保留折射观感。
+const val FILL_ALPHA_LIGHT = 0.52f
+const val FILL_ALPHA_DARK = 0.64f
+
+/** Haze Glass「液态玻璃」档的光学参数（2026-12-24 调低强度后的配方，见 `LiquidGlassLayer`）。 */
+const val LIQUID_HAZE_REFRACTION_STRENGTH = 0.52f
+const val GLASS_INTERACTION_LIGHT_RADIUS = 0.7f
+const val LIQUID_HAZE_REFRACTION_HEIGHT = 0.24f
+const val LIQUID_HAZE_REFRACTION_DETAIL = 0.32f
+const val LIQUID_HAZE_DEPTH = 0.78f
+val LIQUID_HAZE_REFRACTION_DISPLACEMENT = 34.dp
+val LIQUID_HAZE_BLUR_RADIUS = 9.dp
 
 /**
  * 常态**磨砂**档的填充不透明度（#281 新增）。
@@ -685,10 +705,88 @@ fun LiquidGlassLayer(
     material: DockMaterial = DockMaterial.Liquid,
     /** 按压联动。收 State 是为了在绘制阶段读值，动画期间不重组（见 [NoGlassPress]）。 */
     press: State<GlassPress> = NoGlassPress,
+    /** Haze Glass 的按压交互源：与宿主按压手势共享，驱动跟手光照 / 折射 / 缩放。 */
+    interactionSource: androidx.compose.foundation.interaction.InteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val blur = shouldApplyBlur(requested = enabled)
+    // 2026-12-24 质感升级：底栏改为 Haze 2.1.0 Glass，复用主壳同一 HazeState，
+    // 不再额外录整屏 contentLayer / 整屏 effectLayer；自研链路保留作无 HazeState 的回退。
+    val hazeState = LocalVaultixHazeState.current
+    if (blur && hazeState != null) {
+        val glassStyle = remember(material, style) {
+            val pill = RoundedCornerShape(percent = 50)
+            when (material) {
+                DockMaterial.Frosted -> GlassStyle.regular.then {
+                    backgroundColor(style.fill)
+                    shape(pill)
+                    chromaticAberrationStrength(0f)
+                    specularIntensity(0.45f)
+                    glassInteractionDefaults()
+                    pressed {
+                        animateGlassPress(to = 0.8f, refraction = 1.04f, whitePoint = 0.03f)
+                    }
+                }
+                // 2026-12-24：clear 默认（折射 0.85 / 位移 56dp / 细节 0.76 / 模糊 1.25dp）
+                // 在真机上把下方列表搅得太碎，文字与选中态被淹没；调成「中等折射 + 7dp 模糊」，
+                // 仍明显是液态玻璃，但底下内容变成柔和可辨的色块。
+                DockMaterial.Liquid -> GlassStyle.clear.then {
+                    optics {
+                        copy(
+                            refractionStrength = LiquidGlass.LIQUID_HAZE_REFRACTION_STRENGTH,
+                            refractionHeightFraction = LiquidGlass.LIQUID_HAZE_REFRACTION_HEIGHT,
+                            refractionDisplacement = LiquidGlass.LIQUID_HAZE_REFRACTION_DISPLACEMENT,
+                            refractionDetailIntensity = LiquidGlass.LIQUID_HAZE_REFRACTION_DETAIL,
+                            blurRadius = OpticalSizeValue.Fixed(LiquidGlass.LIQUID_HAZE_BLUR_RADIUS),
+                            depth = OpticalSizeValue.Fixed(LiquidGlass.LIQUID_HAZE_DEPTH),
+                        )
+                    }
+                    backgroundColor(style.fill)
+                    shape(pill)
+                    chromaticAberrationStrength(0.1f)
+                    specularIntensity(0.55f)
+                    glassInteractionDefaults()
+                    pressed {
+                        animateGlassPress(to = 1f, refraction = 1.08f, whitePoint = 0.04f)
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .hazeGlass(
+                    input = HazeInput.Sources(hazeState),
+                    style = glassStyle,
+                    performanceMode = HazePerformanceMode.Balanced,
+                    interactionSource = interactionSource,
+                ),
+        ) {
+            // 自绘光学表面层（上沿高光带 / 内阴影 / 镜面 rim / 按压流光）：
+            // Haze Glass 负责「折射 + 模糊 + 底色」，但卡包这类下方为空白背景的页面没有内容
+            // 可折射 ⇒ 只剩一块素色板，观感与其他页不一致。补回这层后所有页面都有同样的
+            // 玻璃厚度与点击流光；画在内容之前，图标文字仍在最上层保持清晰。
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        drawGlassOverlay(
+                            style = style,
+                            density = density,
+                            shape = shape,
+                            // 2026-12-24：按压光效改到「被按的那个按钮」自身（底栏 DockTabItem 的
+                            // 玻璃透镜 rim），不再让整条胶囊跟着手指扫光/变亮 —— 用户反馈那样
+                            // 读作「底栏在晃动」，而不是按钮外围的液态玻璃。
+                            press = NoGlassPress.value,
+                            material = material,
+                        )
+                    },
+            )
+            content()
+        }
+        return
+    }
     // #281：两档共用同一条链路，只换半径与"要不要走 AGSL"。
     val radius = when (material) {
         DockMaterial.Frosted -> LiquidGlass.FrostedBlurRadius
@@ -893,6 +991,101 @@ internal fun DrawScope.drawGlass(
     // #282：真模糊两档**不再画那圈 1dp 整圈细描边** —— 用户反馈「外框有很小很小的
     // 边线、视觉效果不好」。边界改由 ③ 内阴影（3dp 厚边）与 ⑥ 镜面 rim 立住：
     // 它们是「有厚度的受光 / 暗部」，不是一条细线；降级实色档那一圈在上方 return 前保留。
+}
+
+/**
+ * Haze Glass 官方交互配方（2026-12-24 对照 chrisbanes/haze 2.1.0 文档）：
+ * - 光照半径 0.7（官方示例值），让点击高光只照亮被按的那一小块玻璃而不是整条底栏；
+ * - 光照位置过渡用临界阻尼 spring（官方 `dampingRatio = 1f, StiffnessMedium`），不来回荡；
+ * - 按压响应只改光学（光照 / 折射倍率 / 白点）且走非对称 spring，**不做整材质缩放**
+ *   —— 用户反馈缩放让「整条底栏看起来在晃、按钮像是错位」；按钮自身的微放大由
+ *   DockTabItem 负责（独立弹簧、不牵动胶囊）。
+ */
+private fun dev.chrisbanes.haze.glass.GlassStyleScope.glassInteractionDefaults() {
+    interactionLightRadiusFraction(LiquidGlass.GLASS_INTERACTION_LIGHT_RADIUS)
+    interactionPositionAnimationSpec(
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
+    )
+}
+
+/** 按压时在 `GlassInteractionScope` 里声明光学增强（到 / 离场用官方示例的两种 spring）。 */
+private fun dev.chrisbanes.haze.glass.GlassInteractionScope.animateGlassPress(
+    to: Float,
+    refraction: Float,
+    whitePoint: Float,
+) {
+    animate(
+        toSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+        fromSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+    ) {
+        lightingIntensity(to)
+        refractionMultiplier(refraction)
+        whitePointDelta(whitePoint)
+    }
+}
+
+/**
+ * Haze Glass 链路上的**自绘表面光学层**（2026-12-24）：Haze 负责折射 / 模糊 / 底色，
+ * 本函数只补它没有的「玻璃自身表面」——上沿高光带、内阴影厚边、镜面 rim、
+ * 中心通透提亮与按压流光。与 [drawGlass] 共用同一批子层，但不画填充：
+ * 填充交给 Haze 的 `backgroundColor`，否则会把折射结果整块盖死。
+ *
+ * 为什么需要它：卡包等页面底部是空白背景，没有高频内容可折射 ⇒ 底栏只剩素色板，
+ * 与其他页（下方是列表）观感不一致。补上表面光学后各页观感一致，且按压时
+ * [drawSurfaceSweep] / [drawFocusSheen] 仍能给出跟手流光。
+ */
+internal fun DrawScope.drawGlassOverlay(
+    style: LiquidGlassStyle,
+    density: Density,
+    shape: Shape,
+    press: GlassPress,
+    material: DockMaterial,
+) {
+    val frosted = material == DockMaterial.Frosted
+    val outline = shape.createOutline(size, layoutDirection, density)
+    val band = (size.height * LiquidGlass.EDGE_HIGHLIGHT_FRACTION).coerceAtLeast(1f)
+    val sheenAlpha = if (frosted) {
+        LiquidGlass.FROSTED_TOP_SHEEN_ALPHA
+    } else {
+        LiquidGlass.TOP_SHEEN_ALPHA
+    }
+    drawOutline(
+        outline = outline,
+        brush = Brush.verticalGradient(
+            colors = listOf(style.sheenAt(sheenAlpha), Color.Transparent),
+            startY = 0f,
+            endY = band,
+        ),
+    )
+    drawInsetShadow(
+        style = style,
+        outline = outline,
+        density = density,
+        alpha = if (frosted) {
+            LiquidGlass.FROSTED_INNER_SHADOW_ALPHA
+        } else {
+            LiquidGlass.INNER_SHADOW_ALPHA
+        },
+    )
+    if (frosted) {
+        drawOutline(
+            outline = outline,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    style.sheenAt(LiquidGlass.FROSTED_SPECULAR_ALPHA),
+                    Color.Transparent,
+                ),
+                startY = 0f,
+                endY = size.height,
+            ),
+            style = Stroke(width = with(density) { LiquidGlass.SpecularWidth.toPx() }),
+        )
+    } else {
+        drawOpticalBody(style = style, outline = outline)
+        drawSurfaceSweep(style = style, outline = outline, press = press)
+        drawSpecularRim(style = style, outline = outline, density = density, press = press)
+        drawFocusSheen(style = style, outline = outline, density = density, press = press)
+    }
 }
 
 /**

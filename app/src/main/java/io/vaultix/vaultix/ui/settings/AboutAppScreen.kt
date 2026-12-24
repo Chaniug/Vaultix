@@ -40,6 +40,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.util.SystemSettingsIntents
 import io.vaultix.vaultix.util.UpdateChecker
@@ -102,9 +107,12 @@ fun AboutAppScreen(
     // 国内镜像开关（可空：null = 偏好还没读出来，见 SettingsSwitch 的说明）。
     val useMirror by viewModel.updateUseMirror.collectAsStateWithLifecycle()
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.about_entry_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -120,8 +128,9 @@ fun AboutAppScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .padding(bottom = Spacing.xxl),
         ) {
             // ⚠️ 2026-11-10：这一行 `Spacing.sm` 是**必需**的，不是凑数。

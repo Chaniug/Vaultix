@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import io.vaultix.vaultix.ui.common.LocalScrollTopTick
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.ui.cardwallet.CardWalletScreen
@@ -50,7 +51,11 @@ import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.glass.rememberLiquidGlassSource
-import io.vaultix.vaultix.ui.glass.liquidGlassSource
+import dev.chrisbanes.haze.rememberHazeState
+import io.vaultix.vaultix.ui.glass.LocalLiquidGlassSource
+import io.vaultix.vaultix.ui.glass.LocalTopBarBlurEnabled
+import io.vaultix.vaultix.ui.glass.LocalVaultixHazeState
+import io.vaultix.vaultix.ui.glass.topBarBlurActive
 import io.vaultix.vaultix.ui.items.ItemsScreen
 import io.vaultix.vaultix.ui.settings.SettingsScreen
 import io.vaultix.vaultix.ui.totp.TotpCodesScreen
@@ -73,6 +78,22 @@ private const val WIDE_SCREEN_MIN_WIDTH_DP = 600
  * @param onSwitchVault 「切换密码库」出口（issue #96）：**只在存在多个库时**由宿主传入，
  *   单库时传 null 即整项隐藏（没有可切换的对象）。
  */
+/**
+ * 底栏双击回顶的轻量状态（2026-12-24）：按 Tab 记 tick，只有被请求的那个 Tab
+ * 拿到更大的计数；分支放在这里，主壳 composable 的圈复杂度不增加。
+ */
+private class ScrollTopRequests {
+    private var tick by mutableStateOf(0)
+    private var tab by mutableStateOf<VaultixNavItem?>(null)
+
+    fun request(item: VaultixNavItem) {
+        tab = item
+        tick++
+    }
+
+    fun tickFor(item: VaultixNavItem): Int = if (tab == item) tick else 0
+}
+
 @Composable
 fun MainShellScreen(
     onOpenItem: (VaultItem) -> Unit,
@@ -138,11 +159,13 @@ fun MainShellScreen(
      * 真源（DataStore），在组合顶层收一次、往下传**，避免"同一个开关两个 ViewModel 各读一份"。
      */
     liquidGlassDock: Boolean = false,
+    /** 顶部模糊独立开关（默认开启由顶层传入；API < 31 时本壳自动回退实色顶栏）。 */
+    topBarBlur: Boolean = false,
 ) {
-    val configuration = LocalConfiguration.current
-    val isCompactWidth = configuration.screenWidthDp < WIDE_SCREEN_MIN_WIDTH_DP
+    val isCompactWidth = LocalConfiguration.current.screenWidthDp < WIDE_SCREEN_MIN_WIDTH_DP
 
     var currentTab by rememberSaveable { mutableStateOf(VaultixNavItem.Passwords) }
+    val scrollTop = remember { ScrollTopRequests() }
     // 三个「+」请求计数：非零即触发对应 Tab 的新建表单，弹出后由宿主清零
     var passwordsAddRequest by rememberSaveable { mutableIntStateOf(0) }
     var totpAddRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -155,37 +178,18 @@ fun MainShellScreen(
     // 方案 C（2026-12-22）：加号面板选中的类型扩成 FormTypeChoice —— WiFi / 条码
     // 不再是表单里二次切换的隐藏选项，而是和 5 种真实类型并列的直达入口。用 Saver 保存。
     var pendingNewType by rememberSaveable(stateSaver = FormTypeChoiceSaver) {
-        mutableStateOf<FormTypeChoice>(FormTypeChoice.Real(VaultItemType.Login))
-    }
+        mutableStateOf(FormTypeChoice.Real(VaultItemType.Login)) }
     // 2026-12-09 WiFi：新建 WiFi 条目的意图（复用 Login + marker，见 WifiEntry）。
     // Tab 离开组合时保存其 rememberSaveable 状态（滚动位置 / 搜索词…），切回来原样恢复。
     val tabStateHolder = rememberSaveableStateHolder()
-
-    val tabs = VaultixNavItem.entries.toList()
 
     // 底栏是**叠层悬浮**的（见 AdaptiveMainScaffold），内容一直铺到屏幕底 ——
     // 所以各页的滚动内容必须自己留出胶囊的高度，否则最后一条永远被压住。
     val bottomInset = rememberBottomDockInset()
 
-    // ★ 液态玻璃的**背景源**（2026-10-27 第二轮）。
-    //
-    // 底栏的模糊不能再靠"给自己的图层挂 renderEffect" —— 那会把图标一起糊掉
-    // （用户真机截图：整条胶囊连同按钮糊成灰雾）。改成"源 → 效果层 → 消费"：
-    // 下面那个内容 Box 把自己的内容录进 [glassSource]，底栏再采样它。
-    // 详细约束见 ui/glass/LiquidGlassSource.kt 的 KDoc。
-    val glassSource = rememberLiquidGlassSource()
-    // 壳层级玻璃浮层宿主（2026-12-21）：页面里的浮层（⋮ 更多菜单等）投递到这里渲染 ——
-    // 这里在录源子树之外，才能采样 glassSource 做真模糊（见 GlassOverlayHost）。
-    val glassOverlayHost = remember { GlassOverlayHost(glassSource) }
-    //
-    // ⚠️ 源**只在真的会挂模糊时**才登记：录一帧源 = 一次整屏离屏拷贝，
-    //   而 API < 31 根本没有 RenderEffect（底栏走实色分支，见 VaultixBottomDock）。
-    //   不在这一层挡掉的话，老设备上每帧白拷一次全屏。
-    //
-    // #281：两档材质（常态磨砂 / 液态玻璃）都要模糊 ⇒ 门槛只剩**系统能力**，
-    //   不再乘 `liquidGlassDock`。开关下放到底栏决定材质，不再决定「要不要录源」。
-    //   ⚠️ 性能口径：静止时 Compose 不重绘 ⇒ 无离屏拷贝；滚动时每帧一次。
-    //      这是「默认态也磨砂」的代价，真机帧率验收见 Docs/progress/next-steps.md。
+    // 自研玻璃源（底栏回退用）与壳层玻璃浮层宿主（见 ui/glass/LiquidGlassSource.kt KDoc）。
+    val glassSource = rememberLiquidGlassSource(); val glassOverlayHost = remember { GlassOverlayHost(glassSource) }
+    // #281：两档材质都要模糊 ⇒ 门槛只剩系统能力；API<31 无 RenderEffect，不白拷全屏源。
     val glassSourceActive = isLiquidGlassBlurSupported()
 
     // 默认动作执行器：保住「在验证码页按 + 就是新建验证码」这条既有高频路径。
@@ -195,16 +199,13 @@ fun MainShellScreen(
             VaultixAddTarget.Login -> { currentTab = VaultixNavItem.Passwords; passwordsAddRequest++ }
             VaultixAddTarget.Totp -> { currentTab = VaultixNavItem.Authenticator; totpAddRequest++ }
             VaultixAddTarget.Card -> { currentTab = VaultixNavItem.CardWallet; cardAddRequest++ }
-        }
-    }
+        } }
 
     // 用户从面板选了具体类型：切到密码 Tab，把类型透传给新建表单。
     // `ItemFormDialog` 的 `fallbackFormType` 会按库类型兜底（KDBX 只收 Login/SecureNote），
     // 所以这里不需要、也不该再维护一份库类型过滤。
     fun runTypedAdd(choice: FormTypeChoice) {
-        pendingNewType = choice
-        currentTab = VaultixNavItem.Passwords
-        passwordsAddRequest++
+        pendingNewType = choice; currentTab = VaultixNavItem.Passwords; passwordsAddRequest++
     }
 
     // 「+」的新语义：先打开动作面板，不再直接分发。
@@ -216,20 +217,26 @@ fun MainShellScreen(
     CompositionLocalProvider(
         LocalLiquidGlassEnabled provides liquidGlassDock,
         LocalGlassOverlayHost provides glassOverlayHost,
+        // 顶部模糊：顶栏与各 Tab 内容层共用同一个 glassSource（不重复录源）。
+        // 源由各 Tab「内容层容器」（顶栏的兄弟节点、不含顶栏）登记 ⇒ 采样不到顶栏文字。
+        LocalLiquidGlassSource provides glassSource,
+        LocalVaultixHazeState provides rememberHazeState(),
+        LocalTopBarBlurEnabled provides topBarBlurActive(topBarBlur, glassSourceActive),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AdaptiveMainScaffold(
                 isCompactWidth = isCompactWidth,
-                tabs = tabs,
+                tabs = VaultixNavItem.entries.toList(),
                 current = currentTab,
                 onSelect = { currentTab = it },
                 onAdd = openAddSheet,
                 bottomBar = {
                     VaultixBottomDock(
-                        tabs = tabs,
+                        tabs = VaultixNavItem.entries.toList(),
                         selected = currentTab,
                         onSelect = { currentTab = it },
                         onAdd = openAddSheet,
+                        onTabReselect = scrollTop::request,
                         liquidGlass = liquidGlassDock,
                         glassSource = glassSource,
                     )
@@ -242,11 +249,14 @@ fun MainShellScreen(
                 //   底栏再采样并模糊它。放在这里（而不是各页各自登记）是因为：
                 //   ① 四个 Tab 共用同一处，不必改 4 个页面；② 页面切换过渡动画也在录制范围内
                 //   ⇒ 切 Tab 时底栏的糊影会跟着内容一起动，不会出现"背景已经换了、底栏还是旧的"。
+                // 2026-12-24：液态玻璃录源从本壳层 Box 下沉到各 Tab 的「内容层容器」
+                // （见 liquidGlassContentSourceFromLocal）。原因：顶栏（在本 Box 内的各 Tab 页面里）
+                // 若要采样玻璃源，自己就不能被录进源（否则不透明底色盖列表 + 文字被糊出重影）。
+                // 各 Tab 内容容器从 y=0 铺到屏幕底，源 bounds 与原先一致，底栏采样不受影响。
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
-                        .liquidGlassSource(source = glassSource, enabled = glassSourceActive),
+                        .padding(padding),
                     propagateMinConstraints = true,
                 ) {
                     // ⚠️ 「跳过首次过渡」旗标 —— 详见下面 `transitionSpec` 里的说明。
@@ -256,24 +266,10 @@ fun MainShellScreen(
                     var skipFirstTransition by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) { skipFirstTransition = false }
 
-                    // ★ 阶段 3 观感：Tab 切换过渡 + **Tab 状态保留**
-                    //
-                    // - `AnimatedContent` + [tabSwitchEnter]/[tabSwitchExit]：对齐 Bastion
-                    //   `AuthenticatorPasskeyAnimatedContent`（淡入 + 轻微上移 / 纯淡出）。
-                    //   `contentKey` 用 Tab 名，保证「A→B→A」不会因为 targetState 相等而跳过动画。
-                    // - `SaveableStateHolder`：每个 Tab 的 `rememberSaveable` 状态（滚动位置、
-                    //   搜索框内容、展开态）在离开组合时存入 holder，切回来原样恢复 ——
-                    //   否则「翻到卡包看个卡号，再切回密码页就回到列表顶部」。
-                    //   对齐 Bastion 的 `cardWalletSaveableStateHolder` 用法。
-                    // - ⚠️ `SizeTransform(clip = false) { _, _ -> null }` —— **尺寸补间被关成"瞬时"**。
-                    //   这是 2026-09-13 第 N 轮靠**录屏逐帧**才钉死的根因：
-                    //   返回（pop）时 MainShell 会**重新进入组合**，它的 Tab `AnimatedContent` 会把自己的
-                    //   容器尺寸补间一遍 ⇒ 外层容器随之变矮 ⇒ **满屏的旧页面（详情页）被裁成"小一号"、
-                    //   还往上偏**，用户看到的就是"返回时详情页缩小 1~2 帧"，且**每次返回都有**。
-                    //   传 `sizeAnimationSpec = { _, _ -> null }` = 尺寸变化**不做动画**（直接取目标值），
-                    //   同时保留 `clip = false`（不裁剪内容）。
-                    //   ⚠️ 别改成 `AnimatedContent(sizeTransform = null)` —— 本版本 Compose 里那个写法
-                    //   匹配不到重载（只会匹到 `Transition<S>.AnimatedContent` 扩展，报 receiver 不匹配）。
+                    // 阶段 3：Tab 过渡（tabSwitchEnter/Exit）+ 状态保留（SaveableStateHolder）。
+                    // ⚠️ 返回时 MainShell 会重建组合 ⇒ 用 skipFirstTransition 挡掉重放的 Tab 过渡；
+                    // SizeTransform 必须瞬时（{_,_->null}）且 clip=false，否则返回时旧页会被裁小上偏。
+                    // 别写 AnimatedContent(sizeTransform = null)：本版本匹配不到该重载。
                     AnimatedContent(
                         targetState = currentTab,
                         modifier = Modifier.fillMaxSize(),
@@ -296,6 +292,7 @@ fun MainShellScreen(
                         label = "vaultix_tab_switch",
                     ) { tab ->
                         tabStateHolder.SaveableStateProvider(tab.name) {
+                            CompositionLocalProvider(LocalScrollTopTick provides scrollTop.tickFor(tab)) {
                             when (tab) {
                                 VaultixNavItem.Passwords -> ItemsScreen(
                                     embedded = true,
@@ -348,6 +345,7 @@ fun MainShellScreen(
                                     onOpenAbout = onOpenAbout,
                                     onOpenAppearance = onOpenAppearance,
                                 )
+                            }
                             }
                         }
                     }

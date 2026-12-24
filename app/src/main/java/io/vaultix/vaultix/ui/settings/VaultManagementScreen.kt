@@ -9,6 +9,7 @@
 package io.vaultix.vaultix.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
@@ -87,7 +90,13 @@ import io.vaultix.vaultix.ui.common.capabilityTint
 import io.vaultix.vaultix.ui.common.paletteFor
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.DialogTextButton
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.vaultlist.SyncNotice
+import io.vaultix.vaultix.ui.security.VaultSecurityViewModel
 import io.vaultix.vaultix.ui.common.AddVaultTypeDialog
 import io.vaultix.vaultix.ui.common.KdbxConflictChoice
 import io.vaultix.vaultix.ui.vaultlist.kdbxSyncLineText
@@ -151,6 +160,9 @@ fun VaultManagementScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     /** ★ 2026-12-23（B1）：「库统计」卡片的数据源（只读；未解锁时为 null ⇒ 整组不画）。 */
     statsViewModel: VaultStatsViewModel = hiltViewModel(),
+    /** 「密码安全中心」入口（2026-12-24）：库统计卡整卡点击跳入。 */
+    onOpenVaultSecurity: () -> Unit = {},
+    securityViewModel: VaultSecurityViewModel = hiltViewModel(),
 ) {
     val active by viewModel.activeVault.collectAsStateWithLifecycle()
     val default by viewModel.defaultVault.collectAsStateWithLifecycle()
@@ -159,12 +171,16 @@ fun VaultManagementScreen(
     val actionDialog by vaultActions.dialog.collectAsStateWithLifecycle()
     val busyVaultId by vaultActions.busyVaultId.collectAsStateWithLifecycle()
     val vaultStats by statsViewModel.stats.collectAsStateWithLifecycle()
+    val securityState by securityViewModel.state.collectAsStateWithLifecycle()
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.group_vaults)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -180,8 +196,9 @@ fun VaultManagementScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .padding(bottom = Spacing.xxl),
         ) {
             // ⚠️ 2026-11-10：这一行 `Spacing.sm` 是**必需**的，不是凑数。
@@ -235,7 +252,13 @@ fun VaultManagementScreen(
             // ---- 库统计（B1，2026-12-23，借鉴 KeePassXC 2.8 数据库统计）----
             // ⚠️ 只画**已解锁**的活跃库：`vaultStats == null` 时整组不出现
             //   （锁态条目流故意发空列表，不能拿"不知道"冒充"0 条目"）。
-            vaultStats?.let { VaultStatsGroup(stats = it) }
+            vaultStats?.let { stats ->
+                VaultStatsGroup(
+                    stats = stats,
+                    security = securityState,
+                    onOpenSecurity = onOpenVaultSecurity,
+                )
+            }
 
             // ---- 库的来源（★ 2026-09-30 批次 C：原「当前库」组去掉「当前密码库」行后
             //      组名不再贴切 —— 选库已上提到上面每行的行内，这里只剩来源类入口）----
@@ -322,9 +345,15 @@ fun VaultManagementScreen(
  * 锁态整组不出现仍由调用方的 `vaultStats?.let` 保证（见 [VaultStatsViewModel] 的 null 语义）。
  */
 @Composable
-private fun VaultStatsGroup(stats: VaultStatsViewModel.VaultStats) {
+private fun VaultStatsGroup(
+    stats: VaultStatsViewModel.VaultStats,
+    security: VaultSecurityViewModel.UiState,
+    onOpenSecurity: () -> Unit,
+) {
     SettingsGroupTitle(stringResource(R.string.vault_stats_title))
+    // 整卡可点击（M3 Card onClick 自带按压波纹与读屏「按钮」语义）→ 进入「密码安全中心」。
     Card(
+        onClick = onOpenSecurity,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
@@ -338,16 +367,129 @@ private fun VaultStatsGroup(stats: VaultStatsViewModel.VaultStats) {
                 .fillMaxWidth()
                 .padding(Spacing.lg),
         ) {
+            if (security.vaultName.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Text(
+                        text = stringResource(R.string.vault_stats_scope_fmt, security.vaultName),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                    )
+                    SecurityPill(clean = !security.hasLocalIssues)
+                }
+                Spacer(Modifier.height(Spacing.md))
+            }
             VaultStatsOverview(stats = stats)
-            Spacer(Modifier.height(Spacing.md))
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-            )
-            Spacer(Modifier.height(Spacing.md))
+            StatsDivider()
             VaultStatsDistribution(stats = stats)
+            StatsDivider()
+            SecurityEntryRow(security = security)
         }
     }
 }
+
+@Composable
+private fun StatsDivider() {
+    Spacer(Modifier.height(Spacing.md))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    Spacer(Modifier.height(Spacing.md))
+}
+
+@Composable
+private fun SecurityPill(clean: Boolean) {
+    val bg = if (clean) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+    } else {
+        MaterialTheme.colorScheme.errorContainer
+    }
+    val fg = if (clean) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+    SurfaceBadge(text = stringResource(
+        if (clean) R.string.vault_stats_pill_clean else R.string.vault_stats_pill_attention,
+    ), bg = bg, fg = fg)
+}
+
+@Composable
+private fun SurfaceBadge(text: String, bg: Color, fg: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = BADGE_RADIUS_PERCENT))
+            .background(bg)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+    }
+}
+
+/** 卡底「密码安全中心」入口行（承接上方统计，展示本地体检速览，提示可点进泄露检测）。 */
+@Composable
+private fun SecurityEntryRow(security: VaultSecurityViewModel.UiState) {
+    val report = security.report
+    val clean = !security.hasLocalIssues
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(SECURITY_BADGE_SIZE)
+                .clip(CircleShape)
+                .background(
+                    if (clean) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Shield,
+                contentDescription = null,
+                tint = if (clean) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onErrorContainer
+                },
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.security_center_entry_title),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = when {
+                    report == null -> stringResource(R.string.security_center_entry_subtitle_clean)
+                    clean -> stringResource(R.string.security_center_entry_subtitle_clean)
+                    else -> stringResource(
+                        R.string.security_center_entry_subtitle_issues_fmt,
+                        report.weakItems.size,
+                        report.reusedItemCount,
+                    )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private const val BADGE_RADIUS_PERCENT = 50
+private val SECURITY_BADGE_SIZE = 36.dp
 
 /** 统计卡片上半：左侧条目总数锚点 + 右侧三行次级指标。 */
 @Composable
@@ -597,6 +739,8 @@ private fun VaultActionRow(
         },
         title = vault.name,
         subtitle = vaultStatusSubtitle(vault = vault, isDefault = isDefault),
+        // 右侧有同步 + ⋮ 两个按钮槽，宽度不够时单行省略，不再把「同步」拆成「已同 / 步」两行。
+        subtitleMaxLines = 1,
         onClick = actions.onSelect,
         trailing = {
             if (busy) {

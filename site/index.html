@@ -344,7 +344,7 @@
       <div class="reveal">
         <div class="chapter"><span class="idx">00</span><span class="rule"></span><span class="en">A quieter vault</span></div>
         <h1>一个 App，<br />装下<em>你全部</em>的<br />密码库。</h1>
-        <p class="lede">云端库与本地文件，第一次被当作同一件事。没有账号，没有服务器，只有你自己的数据。</p>
+        <p class="lede">云端库与本地文件，第一次被当作同一件事。没有账号，没有服务器，只有你自己的数据 —— 以及一套会随手指折射、会回弹的玻璃界面。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#download">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -390,7 +390,7 @@
         <div class="duo reveal">
           <div class="duo-row"><span class="k num">A</span><div><h3>Bitwarden / Vaultwarden</h3><p>在线同步，走官方新版 API。支持自建服务器，地址由你决定。</p></div></div>
           <div class="duo-row"><span class="k num">B</span><div><h3>KeePass KDBX</h3><p>本地文件，KDBX 4.x。不联网、无账号；也能放到 OneDrive / WebDAV，带冲突检测。</p></div></div>
-          <div class="duo-row"><span class="k num">+</span><div><h3>同一套体验</h3><p>自动填充、通行密钥、TOTP、站点图标、文件夹与回收站——两边都不少。</p></div></div>
+          <div class="duo-row"><span class="k num">+</span><div><h3>同一套体验</h3><p>自动填充、通行密钥、TOTP、站点图标、文件夹与回收站、密码安全中心——两边都不少。</p></div></div>
         </div>
       </div>
     </div>
@@ -402,17 +402,18 @@
       <div class="principles">
         <div class="principle reveal"><span class="pnum num">01</span><h3>没有服务器</h3><p>不注册、不托管、不备份。云端库直连你指定的实例，本地库只是设备上的一个文件。</p></div>
         <div class="principle reveal"><span class="pnum num">02</span><h3>两边都一等</h3><p>不是「兼容模式」，不是把 KDBX 塞进云端的缝隙里。两套写路径各自完整。</p></div>
-        <div class="principle reveal"><span class="pnum num">03</span><h3>细节由真机定</h3><p>不靠清单打勾。一次卡顿、一帧闪烁，都会回到代码里被追到底。</p></div>
+        <div class="principle reveal"><span class="pnum num">03</span><h3>细节由真机定</h3><p>不靠清单打勾。一次卡顿、一帧闪烁、一次按下少了回弹，都会回到代码里被追到底。</p></div>
       </div>
 
       <div class="teaser-head reveal">
         <h2>有些决定，<br />不写在这里。</h2>
-        <p>它们散落在代码注释与工程手记里。这里只留三句话，剩下的留给你自己翻。</p>
+        <p>它们散落在代码注释与工程手记里。这里只留几句话，剩下的留给你自己翻。</p>
       </div>
       <div class="teasers">
         <div class="teaser reveal"><span class="tnum num">01</span><div><h3>图标是挑出来的，不是抓来的。</h3><p>229 个矢量、358 KB、本地优先。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/tree/main/tools/brand-icons" target="_blank" rel="noopener">看清单 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         <div class="teaser reveal"><span class="tnum num">02</span><div><h3>转场是一层层减掉的，不是加出来的。</h3><p>整屏滑动被否掉之后，只留下刚好够用的那一点。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/blob/main/app/src/main/java/io/vaultix/vaultix/ui/shell/TabTransitions.kt" target="_blank" rel="noopener">读注释 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         <div class="teaser reveal"><span class="tnum num">03</span><div><h3>保存必须跑完，不是写完就算。</h3><p>一次真机反馈，改掉一整条写回链路。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/tree/main/.ai" target="_blank" rel="noopener">翻手记 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+        <div class="teaser reveal"><span class="tnum num">04</span><div><h3>玻璃不是贴图，是折射与回弹。</h3><p>Haze 2.1.0 真折射、透明滑动药丸、果冻弹簧与剪影水印——按下有光，松手有弹性。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/blob/main/app/src/main/java/io/vaultix/vaultix/ui/glass/VaultixHaze.kt" target="_blank" rel="noopener">看实现 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
       </div>
       <div class="teaser-tail reveal"><span>想知道为什么，去仓库里找答案。</span><a class="btn btn-night" href="https://github.com/Chaniug/Vaultix" target="_blank" rel="noopener">打开 GitHub</a></div>
     </div>
@@ -421,7 +422,7 @@
   <section class="figures">
     <div class="wrap fig-grid">
       <div class="fig reveal"><b class="num" data-count="229">0</b><small>内置品牌矢量图标</small></div>
-      <div class="fig reveal"><b class="num" data-count="1827">0</b><small>单元测试，0 失败</small></div>
+      <div class="fig reveal"><b class="num" data-count="967">0</b><small>单元测试，0 失败</small></div>
       <div class="fig reveal"><b class="num" data-count="33">0</b><small>静态门禁项</small></div>
       <div class="fig reveal"><b class="num" data-count="0">0</b><small>我们运营的服务器</small></div>
     </div>
@@ -438,7 +439,7 @@
         <figure class="shot"><div class="frame"><img src="assets/screenshots/01-vaults.webp" alt="密码条目列表界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">01</span>密码条目</b><small>分组 / 收藏 / 回收站</small></figcaption></figure>
         <figure class="shot"><div class="frame"><img src="assets/screenshots/02-totp.webp" alt="验证码界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">02</span>验证码</b><small>TOTP / HOTP / mOTP</small></figcaption></figure>
         <figure class="shot"><div class="frame"><img src="assets/screenshots/03-wallet.webp" alt="卡包界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">03</span>卡包</b><small>支付卡 / 身份信息</small></figcaption></figure>
-        <figure class="shot"><div class="frame"><img src="assets/screenshots/04-add.webp" alt="新建条目面板" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">04</span>新建条目</b><small>登录 / 笔记 / SSH 密钥</small></figcaption></figure>
+        <figure class="shot"><div class="frame"><img src="assets/screenshots/04-add.webp" alt="新建条目面板" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">04</span>新建条目</b><small>冷调雾彩玻璃 · 登录 / 私密笔记 / SSH 密钥</small></figcaption></figure>
         <figure class="shot"><div class="frame"><img src="assets/screenshots/05-settings.webp" alt="设置界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">05</span>设置</b><small>主题 / 自动填充 / 权限</small></figcaption></figure>
         <figure class="shot"><div class="frame"><img src="assets/screenshots/06-vault-management.webp" alt="密码库管理界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">06</span>密码库管理</b><small>云端库与本地 KDBX</small></figcaption></figure>
       </div></div>

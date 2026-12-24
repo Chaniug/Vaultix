@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BlurLinear
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
@@ -52,6 +53,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
+import io.vaultix.vaultix.ui.glass.subpageTopBarColors
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
+import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.items.DisplayOptionsSheet
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.ThemeMode
@@ -77,9 +83,12 @@ fun AppearanceScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val topBlur = rememberSubpageTopBlur()
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.subpageTopBarBackground(topBlur),
+                colors = subpageTopBarColors(topBlur),
                 title = { Text(stringResource(R.string.appearance_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -95,8 +104,9 @@ fun AppearanceScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .subpageTopBlurSource(topBlur)
                 .verticalScroll(rememberScrollState())
+                .padding(topBarContentPadding(padding))
                 .padding(bottom = Spacing.xxl),
         ) {
             // 与其它设置二级页对齐顶栏下沿的 8dp 呼吸位（见 UnlockMethodScreen 说明）。
@@ -125,6 +135,7 @@ private fun DisplaySection(
     val accentPaletteRaw by viewModel.accentPalette.collectAsStateWithLifecycle()
     val oledPureBlack by viewModel.oledPureBlack.collectAsStateWithLifecycle()
     val liquidGlassDock by viewModel.liquidGlassDock.collectAsStateWithLifecycle()
+    val topBarBlur by viewModel.topBarBlur.collectAsStateWithLifecycle()
     // 系统能不能做真模糊（API 31+）。设置页要说清楚 —— 打开了却看不到模糊，
     // 用户会以为开关坏了（静默降级是最难排查的一类"功能不存在"）。
     val blurSupported = remember { isLiquidGlassBlurSupported() }
@@ -229,6 +240,8 @@ private fun DisplaySection(
                 )
             },
         )
+        SettingsDivider()
+        TopBarBlurRow(viewModel = viewModel, blurSupported = blurSupported, topBarBlur = topBarBlur)
     }
 
     SettingsGroupTitle(stringResource(R.string.appearance_section_list))
@@ -302,6 +315,39 @@ private fun SettingsDisplayOptionsHost(
 /**
  * 单选对话框：主题模式三态（跟随系统 / 浅色 / 深色）。
  */
+/**
+ * 「顶部模糊」独立开关（2026-12-24，用户拍板默认开启）。
+ *
+ * 三态与「双 enabled」纪律照抄上方液态玻璃行：
+ * - 系统不支持模糊（Android 12 以下）：整行与开关都禁用，副标题给不支持说明；
+ * - 未读出（null）：副标题 null 不猜状态，开关画占位（与 #84 同一条契约）。
+ */
+@Composable
+private fun TopBarBlurRow(
+    viewModel: SettingsViewModel,
+    blurSupported: Boolean,
+    topBarBlur: Boolean?,
+) {
+    SettingsRow(
+        icon = { Icon(Icons.Filled.BlurLinear, contentDescription = null) },
+        title = stringResource(R.string.setting_top_bar_blur),
+        subtitle = when {
+            !blurSupported -> stringResource(R.string.setting_liquid_glass_unsupported)
+            topBarBlur == null -> null
+            topBarBlur == true -> stringResource(R.string.setting_top_bar_blur_desc)
+            else -> stringResource(R.string.setting_top_bar_blur_off)
+        },
+        enabled = blurSupported,
+        trailing = {
+            SettingsSwitch(
+                value = topBarBlur,
+                onCheckedChange = viewModel::setTopBarBlur,
+                enabled = blurSupported,
+            )
+        },
+    )
+}
+
 @Composable
 private fun ThemeModeDialog(
     current: ThemeMode,

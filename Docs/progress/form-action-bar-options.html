@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 新建/编辑条目底部操作栏优化方案</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--ink:#1b2230;--muted:#5c6679;--line:#e3e7f0;
+    --brand:#2f6fed;--brand-soft:#eaf1ff;--ok:#0f9d58;--ok-soft:#e8f8ef;--warn:#b45309;--warn-soft:#fff5e6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1140px;margin:0 auto;padding:30px 24px 60px}
+  h1{font-size:24px;margin:0 0 6px}
+  h2{font-size:18px;margin:30px 0 12px;display:flex;align-items:center;gap:10px}
+  h2 .num{display:inline-flex;width:24px;height:24px;border-radius:7px;background:var(--brand);color:#fff;font-size:13px;align-items:center;justify-content:center;font-weight:600}
+  .lead{color:var(--muted);margin:0 0 22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:0 2px 10px rgba(20,35,70,.035)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+  th{background:#f0f3fa;font-weight:600}
+  code{background:#eef1f8;padding:1px 5px;border-radius:4px;font-size:12px;color:#334}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .opt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative}
+  .opt.rec{border:2px solid var(--brand);box-shadow:0 6px 22px rgba(47,111,237,.12)}
+  .tag{position:absolute;top:-11px;right:14px;background:var(--brand);color:#fff;font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px}
+  .opt h3{margin:4px 0 4px;font-size:15px}
+  .opt .sub{color:var(--muted);font-size:12px;margin:0 0 10px}
+  .phone{border-radius:14px;border:1px solid #d9dfe9;overflow:hidden;background:#fafbfe}
+  .phone svg{display:block;width:100%;height:auto}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+  .pill.g{background:var(--ok-soft);color:var(--ok)} .pill.b{background:var(--brand-soft);color:var(--brand)} .pill.w{background:var(--warn-soft);color:var(--warn)}
+  ul{margin:8px 0 0;padding-left:18px;font-size:12.5px} li{margin:4px 0}
+  .foot{margin-top:24px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>新建 / 编辑条目 · 底部操作栏优化方案</h1>
+  <p class="lead">现状：<code>FullScreenDialogShell.kt</code> 的 <code>ActionBar</code> 用 <code>.background(surface.copy(alpha = backgroundAlpha))</code> 画满宽实底并覆盖手势条区域，浅色是白、深色是黑，与正文之间硬切，显得像一块贴上去的板。</p>
+
+  <h2><span class="num">1</span>三套可视化方案对比</h2>
+  <div class="grid">
+
+    <div class="opt">
+      <h3>A · 悬浮磨砂玻璃胶囊</h3>
+      <p class="sub">Dialog 内自建 HazeState · 真模糊</p>
+      <div class="phone">
+        <svg viewBox="0 0 200 320" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="320" fill="#fafbfe"/>
+          <text x="14" y="28" font-size="11" font-weight="700" fill="#1b2230">新建条目</text>
+          <text x="14" y="58" font-size="9" fill="#5c6679">名称*</text>
+          <rect x="14" y="64" width="172" height="28" rx="6" fill="#fff" stroke="#dbe2ee"/>
+          <text x="22" y="82" font-size="8" fill="#99a3b8">条目名称，例如 GitHub</text>
+          <rect x="14" y="102" width="172" height="120" rx="12" fill="#eef1f8"/>
+          <text x="24" y="120" font-size="8" fill="#5c6679">登录信息</text>
+          <rect x="24" y="130" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+          <rect x="24" y="168" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+          <rect x="14" y="236" width="172" height="60" rx="16" fill="#c9d8f5" opacity="0.55"/>
+          <rect x="14" y="236" width="172" height="60" rx="16" fill="#ffffff" opacity="0.5" stroke="#ffffff"/>
+          <text x="30" y="271" font-size="9" font-weight="600" fill="#334">取消</text>
+          <rect x="118" y="248" width="56" height="32" rx="16" fill="#4f5bd5"/>
+          <text x="135" y="268" font-size="9" font-weight="600" fill="#fff">保存</text>
+          <rect x="70" y="311" width="60" height="3" rx="2" fill="#9aa6bd"/>
+        </svg>
+      </div>
+      <ul>
+        <li>与刚升级的顶栏/底栏玻璃语言完全统一</li>
+        <li>⚠️ <code>Dialog</code> 是独立窗口，Haze 不能跨窗口采样，必须在对话框内自建 <code>HazeState</code> 并给滚动正文挂 <code>hazeSource</code></li>
+        <li>开销：打开编辑页时 1 次源录制 + 胶囊小块模糊（仅编辑页存在）</li>
+      </ul>
+      <p style="margin:10px 0 0"><span class="pill w">开销中等 · 质感最好</span></p>
+    </div>
+
+    <div class="opt rec">
+      <span class="tag">推荐</span>
+      <h3>B · 悬浮圆角半透明条</h3>
+      <p class="sub">零离屏层 · 与底栏 Pill 同语言</p>
+      <div class="phone">
+        <svg viewBox="0 0 200 320" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="320" fill="#fafbfe"/>
+          <text x="14" y="28" font-size="11" font-weight="700" fill="#1b2230">新建条目</text>
+          <text x="14" y="58" font-size="9" fill="#5c6679">名称*</text>
+          <rect x="14" y="64" width="172" height="28" rx="6" fill="#fff" stroke="#dbe2ee"/>
+          <text x="22" y="82" font-size="8" fill="#99a3b8">条目名称，例如 GitHub</text>
+          <rect x="14" y="102" width="172" height="120" rx="12" fill="#eef1f8"/>
+          <text x="24" y="120" font-size="8" fill="#5c6679">登录信息</text>
+          <rect x="24" y="130" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+          <rect x="24" y="168" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+          <rect x="14" y="242" width="172" height="54" rx="20" fill="#e8ecf5" opacity="0.92" stroke="#ffffff" stroke-opacity="0.8"/>
+          <text x="30" y="274" font-size="9" font-weight="600" fill="#334">取消</text>
+          <rect x="118" y="253" width="56" height="32" rx="16" fill="#4f5bd5"/>
+          <text x="135" y="273" font-size="9" font-weight="600" fill="#fff">保存</text>
+          <rect x="70" y="311" width="60" height="3" rx="2" fill="#9aa6bd"/>
+        </svg>
+      </div>
+      <ul>
+        <li>左右 16dp、底部留白 + <code>RoundedCornerShape(20.dp)</code> 悬浮条</li>
+        <li><code>surfaceContainerHigh.copy(alpha = 0.92f)</code> + 轻阴影 + 1dp 低对比亮边，深浅主题都不再是死白/死黑</li>
+        <li>正文让位同步改成「胶囊高 + 底部呼吸位」，滚动时 capsule 常驻（与主界面底栏一致）</li>
+        <li>改动仅 <code>FullScreenDialogShell.kt</code>，零离屏层、零录源</li>
+      </ul>
+      <p style="margin:10px 0 0"><span class="pill g">零新增开销 · 改动最小</span></p>
+    </div>
+
+    <div class="opt">
+      <h3>C · 满宽渐隐过渡</h3>
+      <p class="sub">保留满宽 · 软边界替代硬切</p>
+      <div class="phone">
+        <svg viewBox="0 0 200 320" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fafbfe" stop-opacity="0"/>
+            <stop offset="32%" stop-color="#f1f3fa" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#f1f3fa" stop-opacity="0.96"/>
+          </linearGradient></defs>
+          <rect width="200" height="320" fill="#fafbfe"/>
+          <text x="14" y="28" font-size="11" font-weight="700" fill="#1b2230">新建条目</text>
+          <text x="14" y="58" font-size="9" fill="#5c6679">名称*</text>
+          <rect x="14" y="64" width="172" height="28" rx="6" fill="#fff" stroke="#dbe2ee"/>
+          <text x="22" y="82" font-size="8" fill="#99a3b8">条目名称，例如 GitHub</text>
+          <rect x="14" y="102" width="172" height="120" rx="12" fill="#eef1f8"/>
+          <text x="24" y="120" font-size="8" fill="#5c6679">登录信息</text>
+          <rect x="24" y="130" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+          <rect x="24" y="168" width="152" height="28" rx="8" fill="#fff" stroke="#cdd6e6"/>
+          <rect x="0" y="236" width="200" height="84" fill="url(#fade)"/>
+          <line x1="0" y1="262" x2="200" y2="262" stroke="#d9e0ee" stroke-width="0.6"/>
+          <text x="24" y="286" font-size="9" font-weight="600" fill="#334">取消</text>
+          <rect x="118" y="267" width="56" height="32" rx="16" fill="#4f5bd5"/>
+          <text x="135" y="287" font-size="9" font-weight="600" fill="#fff">保存</text>
+          <rect x="70" y="311" width="60" height="3" rx="2" fill="#9aa6bd"/>
+        </svg>
+      </div>
+      <ul>
+        <li>维持现有满宽结构，把实底 <code>surface</code> 改为 <code>surfaceContainerLow</code> + 上缘 16dp 渐隐 + 一条 hairline</li>
+        <li>滚动后的 <code>barAlpha</code> 隐身语义完全不变</li>
+        <li>改动最少（<code>ActionBar</code> 几行），但仍是满宽条，轻盈感不如 B</li>
+      </ul>
+      <p style="margin:10px 0 0"><span class="pill g">零新增开销 · 最保守</span></p>
+    </div>
+  </div>
+
+  <h2><span class="num">2</span>对比与建议</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>方案</th><th>消除白/黑块</th><th>与玻璃语言统一</th><th>新增开销</th><th>改动范围</th></tr></thead>
+      <tbody>
+        <tr><td>A 悬浮玻璃胶囊</td><td>彻底</td><td>最好（真模糊）</td><td>Dialog 内 1 次源录制 + 胶囊小块模糊</td><td><code>FullScreenDialogShell</code> + Dialog 内 Haze 源</td></tr>
+        <tr><td><b>B 悬浮半透明条（推荐）</b></td><td>彻底</td><td>好（同 Pill 形态与半透层次）</td><td><b>零</b></td><td><code>FullScreenDialogShell.kt</code> 一处</td></tr>
+        <tr><td>C 满宽渐隐</td><td>部分（仍满宽）</td><td>一般</td><td><b>零</b></td><td><code>ActionBar</code> 几行</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:12px 0 0"><span class="pill b">建议先做 B</span> 零开销、一处改动、深浅主题都立刻舒服；如果你希望编辑页也和主界面一样有真玻璃折射，再在 B 的基础上叠加 A 的 Haze 源即可（二者形态一致，可平滑升级）。</p>
+  </div>
+
+  <p class="foot">方案阶段未改 <code>FullScreenDialogShell.kt</code> · 待拍板后落施工单并真机截图对比浅色/深色</p>
+</div>
+</body>
+</html>
