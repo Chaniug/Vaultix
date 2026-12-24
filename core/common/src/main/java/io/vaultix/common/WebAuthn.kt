@@ -15,7 +15,8 @@
  *  - get：clientDataJSON + authenticatorData + 对 SHA256(authData‖clientData) 的 P-256 ECDSA 签名
  *  - create：生成 P-256 密钥对 + `none` 证明（attestationObject，含 COSE 公钥）
  *
- * 注：仅实现 ES256 / P-256（Bitwarden 通行密钥事实标准）；其它算法（EdDSA/RSA）不在范围内。
+ * 注：**2026-12-25 扩曲线**：ECDSA 支持 ES256 / ES384 / ES512（P-256 / P-384 / P-521），
+ * 对齐 KeePassDX 4.6.3 #2850「Add ES384 and ES512」。其它算法（EdDSA / RSA）仍不在范围内；默认仍是 ES256。
  */
 package io.vaultix.common
 
@@ -51,10 +52,81 @@ object WebAuthn {
      */
     const val COSE_ALG_ES256: Int = -7
 
+    /** COSE 算法标识：ES384（ECDSA + P-384 + SHA-384，RFC 8152）。 */
+    const val COSE_ALG_ES384: Int = -35
+    /** COSE 算法标识：ES512（ECDSA + P-521 + SHA-512，RFC 8152）。 */
+    const val COSE_ALG_ES512: Int = -36
+
+    /**
+     * 本实现支持的 **ECDSA 曲线族**（2026-12-25 参数化，对齐 KeePassDX #2850 / Bitwarden P-384）。
+     *
+     * 为什么做成枚举而不是散落的 `if`：算法名（ES256/ES384/ES512）、COSE alg 值（-7/-35/-36）、
+     * COSE crv 标签（1/2/3）、JCA 曲线名（secp256r1/secp384r1/secp521r1）、签名 hash
+     * （SHA256withECDSA / SHA384withECDSA / SHA512withECDSA）、坐标长度（32/48/66 字节）
+     * **六项必须一起走**——任何一处对不上，RP 验签直接失败且报错难懂（KeePassDX 的 #2850 也是
+     * 把曲线抽成枚举才做对）。
+     *
+     * - [coseAlg] 同时是 create 响应里 `publicKeyAlgorithm` 字段的取值（整数）；
+     * - [curveName] 是 `ECGenParameterSpec` 用的 JCA 名称；
+     * - [fieldBytes] 是公钥坐标（x/y）与裸私钥标量的固定字节长度（P-256 32 / P-384 48 / P-521 66）；
+     * - [coseCrv] 是 COSE_Key 的 `-1` 值（P-256=1, P-384=2, P-521=3）。
+     */
+    enum class EcAlgorithm(
+        /** 存储/展示用的算法名（= [PasskeyKeyAlgorithm] 里的字符串）。 */
+        val label: String,
+        /** COSE alg（也是 create 响应的 publicKeyAlgorithm）。 */
+        val coseAlg: Int,
+        /** JCA 曲线名（ECGenParameterSpec）。 */
+        val curveName: String,
+        /** 坐标 / 裸标量固定字节数。 */
+        val fieldBytes: Int,
+        /** COSE_Key `-1` (crv)。 */
+        val coseCrv: Int,
+        /** 签名算法（JCA）。 */
+        val signAlgorithm: String,
+    ) {
+        /** ECDSA P-256 + SHA-256（WebAuthn 覆盖率最高）。 */
+        ES256("ES256", COSE_ALG_ES256, "secp256r1", P256_FIELD_BYTES, CRV_P256, "SHA256withECDSA"),
+
+        /** ECDSA P-384 + SHA-384。 */
+        ES384("ES384", COSE_ALG_ES384, "secp384r1", P384_FIELD_BYTES, CRV_P384, "SHA384withECDSA"),
+
+        /** ECDSA P-521 + SHA-512。 */
+        ES512("ES512", COSE_ALG_ES512, "secp521r1", P521_FIELD_BYTES, CRV_P521, "SHA512withECDSA"),
+        ;
+
+        /** 是否可识别（默认 ES256）。 */
+        companion object {
+            /**
+             * 从存储的算法名 / 曲线名解析曲线（容错：大小写、`P-256`/`P-384`/`P-521` 与
+             * `ES256`/`ES384`/`ES512` 互相认，Bitwarden 库里有 `ECDSA` 这个族名）。
+             *
+             * 认不出返回 null（调用方退回 ES256 —— 旧数据里算法名不可信的很多，不能因它判死）。
+             */
+            fun fromName(name: String?): EcAlgorithm? {
+                val n = name?.trim()?.uppercase()?.replace("_", "-")?.replace(" ", "") ?: return null
+                return when (n) {
+                    "ES256", "P-256", "P256", "SECP256R1" -> ES256
+                    "ES384", "P-384", "P384", "SECP384R1" -> ES384
+                    "ES512", "P-521", "P521", "SECP521R1" -> ES512
+                    else -> null
+                }
+            }
+        }
+    }
+
     // ---- WebAuthn / FIDO2 / CBOR / COSE 协议常量（集中定义，避免散落魔法数）----
     // detekt MagicNumber 默认仅排除 -1/0/1/2；其余协议字节集中在此命名，便于审计。
     /** P-256 坐标 / 裸私钥标量固定 32 字节。 */
     private const val P256_FIELD_BYTES = 32
+    /** P-384 坐标 / 裸标量固定 48 字节。 */
+    private const val P384_FIELD_BYTES = 48
+    /** P-521 坐标 / 裸标量固定 66 字节。 */
+    private const val P521_FIELD_BYTES = 66
+    /** COSE_Key crv 标签：P-256 / P-384 / P-521。 */
+    private const val CRV_P256 = 1
+    private const val CRV_P384 = 2
+    private const val CRV_P521 = 3
     /** 自建提供方无 AAGUID，固定 16 字节全 0。 */
     private const val AAGUID_BYTES = 16
     /** UUID 文本承载的 credentialId 固定 16 字节（Bitwarden / Keyguard 的存储形态）。 */
@@ -80,14 +152,14 @@ object WebAuthn {
     private const val CBOR_EMPTY_MAP = 0xa0
     private const val CBOR_TEXT_HEAD = 0x60      // major type 3（文本）短字符串头
     private const val CBOR_BYTES_HEAD = 0x40     // major type 2（字节串）短格式头
+    private const val CBOR_NEG_INT_HEAD = 0x20   // major type 1（负整数）短格式头
+    private const val CBOR_NEG_INT_LEN1 = 0x38   // major type 1 的 1 字节 argument 头（arg 24..255）
 
     // COSE 键标签与值
     private const val COSE_KEY_KTY = 0x01        // kty
     private const val COSE_KTY_EC2 = 0x02        // EC2
     private const val COSE_KEY_ALG = 0x03        // alg
-    private const val COSE_ALG_ES256_CBOR = 0x26 // -7 的 CBOR 负映射（0x20 | 7）
     private const val COSE_KEY_CRV = 0x20        // -1（crv）
-    private const val COSE_CRV_P256 = 0x01      // P-256
     private const val COSE_KEY_X = 0x21         // -2（x）
     private const val COSE_KEY_Y = 0x22         // -3（y）
 
@@ -242,13 +314,13 @@ object WebAuthn {
      * Bitwarden 在不同来源下 keyValue 形态不一：PEM(PKCS8) / 标准 Base64 的 PKCS8 DER /
      * 32 字节裸私钥标量。逐项尝试，全部失败返回 null（调用方据此给出「无法签名」提示，而非崩溃）。
      */
-    fun parseEcPrivateKey(keyValue: String?): PrivateKey? {
+    fun parseEcPrivateKey(keyValue: String?, algorithm: EcAlgorithm = EcAlgorithm.ES256): PrivateKey? {
         if (keyValue.isNullOrBlank()) return null
         val trimmed = keyValue.trim()
         // 1) PEM（-----BEGIN PRIVATE KEY----- 或 EC PRIVATE KEY）
         if (trimmed.startsWith("-----BEGIN", ignoreCase = true)) {
             return when (val result = pemToDer(trimmed)) {
-                is PemDerResult.Ok -> ecPrivateFromDer(result.der)
+                is PemDerResult.Ok -> ecPrivateFromDer(result.der, algorithm)
                 is PemDerResult.Fail -> null
             }
         }
@@ -258,9 +330,9 @@ object WebAuthn {
         //    前导 0x00（33 字节）、值较小时又会丢掉前导 0x00（<32 字节），两种形态在真实
         //    数据里都存在。若只认「恰好 32 字节」，同一份密钥会随机解析失败（此前
         //    WebAuthnTest 的随机键用例约半数概率失败，即此因）。
-        normalizeScalar(raw)?.let { return ecPrivateFromScalar(it) }
+        normalizeScalar(raw, algorithm)?.let { return ecPrivateFromScalar(it, algorithm) }
         // 3) 疑似 PKCS8 DER（SEQUENCE 开头）
-        if (raw.size > 2 && raw[0] == 0x30.toByte()) return ecPrivateFromDer(raw)
+        if (raw.size > 2 && raw[0] == 0x30.toByte()) return ecPrivateFromDer(raw, algorithm)
         // 4) 既非标量也非 DER：放弃
         return null
     }
@@ -272,17 +344,18 @@ object WebAuthn {
      * - 不足 32 字节 → 左侧补 `0x00`
      * - 仍超过 32 字节（首字节非零）→ 不是合法 P-256 标量，返回 null 交给 DER 分支
      */
-    private fun normalizeScalar(raw: ByteArray): ByteArray? {
-        val stripped = if (raw.size > P256_FIELD_BYTES && raw[0] == 0x00.toByte()) {
+    private fun normalizeScalar(raw: ByteArray, algorithm: EcAlgorithm): ByteArray? {
+        val size = algorithm.fieldBytes
+        val stripped = if (raw.size > size && raw[0] == 0x00.toByte()) {
             raw.copyOfRange(1, raw.size)
         } else {
             raw
         }
         return when {
             stripped.isEmpty() -> null
-            stripped.size > P256_FIELD_BYTES -> null
-            stripped.size == P256_FIELD_BYTES -> stripped
-            else -> ByteArray(P256_FIELD_BYTES - stripped.size) + stripped
+            stripped.size > size -> null
+            stripped.size == size -> stripped
+            else -> ByteArray(size - stripped.size) + stripped
         }
     }
 
@@ -362,7 +435,7 @@ object WebAuthn {
         return "shape=$shape,lines=${lines.size},crlf=$crlf"
     }
 
-    private fun ecPrivateFromDer(der: ByteArray): PrivateKey? {
+    private fun ecPrivateFromDer(der: ByteArray, algorithm: EcAlgorithm = EcAlgorithm.ES256): PrivateKey? {
         // 1) 标准 PKCS#8（带 namedCurve 参数）→ 交给 provider 直接解析
         runCatching { KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(der)) }
             .getOrNull()?.let { return it }
@@ -374,7 +447,7 @@ object WebAuthn {
         //         它不是 PKCS#8 结构，PKCS8EncodedKeySpec 必然失败。
         //    抠出标量后走 ECPrivateKeySpec + secp256r1，绕开一切 provider 宽容度差异。
         val scalar = extractEcScalar(der) ?: return null
-        return ecPrivateFromScalar(scalar)
+        return ecPrivateFromScalar(scalar, algorithm)
     }
 
     /** DER 标签（只需这三种）。 */
@@ -477,22 +550,27 @@ object WebAuthn {
             ?.let { (it.toInt() and BYTE_MASK).toString(HEX_RADIX).padStart(HEX_PAD_WIDTH, HEX_PAD_CHAR) }
             ?: "empty"
 
-    private fun ecPrivateFromScalar(scalar: ByteArray): PrivateKey? = runCatching {
-        val params = ecParameterSpec()
-        val keySpec = ECPrivateKeySpec(BigInteger(1, scalar), params)
-        KeyFactory.getInstance("EC").generatePrivate(keySpec)
-    }.getOrNull()
+    private fun ecPrivateFromScalar(scalar: ByteArray, algorithm: EcAlgorithm = EcAlgorithm.ES256): PrivateKey? =
+        runCatching {
+            val params = ecParameterSpec(algorithm)
+            val keySpec = ECPrivateKeySpec(BigInteger(1, scalar), params)
+            KeyFactory.getInstance("EC").generatePrivate(keySpec)
+        }.getOrNull()
 
-    private fun ecParameterSpec(): ECParameterSpec =
-        KeyPairGenerator.getInstance("EC").also { it.initialize(ECGenParameterSpec("secp256r1")) }
+    private fun ecParameterSpec(algorithm: EcAlgorithm = EcAlgorithm.ES256): ECParameterSpec =
+        KeyPairGenerator.getInstance("EC").also { it.initialize(ECGenParameterSpec(algorithm.curveName)) }
             .genKeyPair().private.let { (it as ECPrivateKey).params }
 
     /**
      * 生成一对 P-256 密钥（软件密钥，与 Bitwarden「密钥材料存于库而非 Android Keystore」一致）。
      * 返回：凭证 ID（随机）、私钥 PKCS8 字节、公钥原始 (x,y) 各 32 字节。
      */
-    fun generateKeyPair(credentialIdLength: Int = 32): GeneratedKey {
-        val kpg = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
+    fun generateKeyPair(
+        credentialIdLength: Int = 32,
+        algorithm: EcAlgorithm = EcAlgorithm.ES256,
+    ): GeneratedKey {
+        val kpg = KeyPairGenerator.getInstance("EC")
+            .apply { initialize(ECGenParameterSpec(algorithm.curveName)) }
         val kp: KeyPair = kpg.genKeyPair()
         val priv = kp.private as ECPrivateKey
         val pub = kp.public as ECPublicKey
@@ -502,21 +580,21 @@ object WebAuthn {
         return GeneratedKey(
             credentialId = id,
             privateKeyPkcs8 = pkcs8,
-            publicX = fieldToBytes(w.affineX),
-            publicY = fieldToBytes(w.affineY),
+            publicX = fieldToBytes(w.affineX, algorithm.fieldBytes),
+            publicY = fieldToBytes(w.affineY, algorithm.fieldBytes),
             // DER SubjectPublicKeyInfo —— create 响应的 `publicKey` 字段要的就是它。
             publicKeySpki = pub.encoded,
         )
     }
 
-    /** 把有限域元素补成 32 字节大端（P-256 坐标固定 32 字节）。 */
-    private fun fieldToBytes(value: BigInteger): ByteArray {
-        val out = ByteArray(32)
+    /** 把有限域元素补成 [fieldBytes] 字节大端（P-256 32 / P-384 48 / P-521 66）。 */
+    private fun fieldToBytes(value: BigInteger, fieldBytes: Int = P256_FIELD_BYTES): ByteArray {
+        val out = ByteArray(fieldBytes)
         val be = value.toByteArray()
-        // BigInteger.toByteArray 可能带符号位前导 0 或长度不足 32，归一为 32 字节大端
+        // BigInteger.toByteArray 可能带符号位前导 0 或长度不足 fieldBytes，归一为 field chassisBytes 大端
         val srcStart = if (be.size > 1 && be[0] == 0.toByte()) 1 else 0
         val srcLen = be.size - srcStart
-        System.arraycopy(be, srcStart, out, P256_FIELD_BYTES - srcLen, srcLen)
+        System.arraycopy(be, srcStart, out, fieldBytes - srcLen, srcLen)
         return out
     }
 
@@ -689,21 +767,31 @@ object WebAuthn {
         return out.toByteArray()
     }
 
-    /** COSE_Key（EC2 / ES256）编码：{1:2, 3:-7, -1:1, -2:x, -3:y}。 */
-    fun encodeCoseP256(publicX: ByteArray, publicY: ByteArray): ByteArray {
-        val buf = ByteArrayOutputStream()
-        buf.write(CBOR_MAP_5) // map(5)
-        // 1 (kty) : 2 (EC2)
-        buf.write(COSE_KEY_KTY); buf.write(COSE_KTY_EC2)
-        // 3 (alg) : -7 (ES256)
-        buf.write(COSE_KEY_ALG); buf.write(COSE_ALG_ES256_CBOR)
-        // -1 (crv) : 1 (P-256)
-        buf.write(COSE_KEY_CRV); buf.write(COSE_CRV_P256)
-        // -2 (x) : bytes(32)
-        buf.write(COSE_KEY_X); writeByteString(buf, publicX)
-        // -3 (y) : bytes(32)
-        buf.write(COSE_KEY_Y); writeByteString(buf, publicY)
-        return buf.toByteArray()
+    /** COSE_Key（EC2 / [algorithm]）编码；实现收在同包 [WebAuthnEc]（避免对象函数数超 detekt 40）。 */
+    fun encodeCose(
+        publicX: ByteArray,
+        publicY: ByteArray,
+        algorithm: EcAlgorithm = EcAlgorithm.ES256,
+    ): ByteArray = WebAuthnEc.encodeCose(publicX, publicY, algorithm)
+
+    /**
+     * CBOR 负整数（major type 1）编码。
+     *
+     * CBOR 规范：负整数 `-n` 的 argument = `n - 1 = -1 - value`（value 是负数）。
+     * - ES256 alg -7 → argument 6 → `0x26`（与旧硬编码字节一致）
+     * - ES384 alg -35 → argument 34 → 1 字节 argument 头 `0x38 0x22`
+     * - ES512 alg -36 → argument 35 → `0x38 0x23`
+     */
+    private fun writeCborNegativeInt(buf: ByteArrayOutputStream, value: Int) {
+        require(value < 0) { "COSE 负整数应为负数，收到 $value" }
+        val arg = -1 - value
+        when {
+            arg < CBOR_SHORT_MAX -> buf.write(CBOR_NEG_INT_HEAD or arg)
+            arg <= BYTE_MASK -> {
+                buf.write(CBOR_NEG_INT_LEN1); buf.write(arg)
+            }
+            else -> error("unsupported CBOR negative int: $value")
+        }
     }
 
     /**
@@ -739,12 +827,14 @@ object WebAuthn {
      * 对 `authData ‖ SHA256(clientDataJSON)` 做 P-256 ECDSA 签名（DER 编码，WebAuthn 期望形态）。
      * 用于原生 App 流程（系统未提供 clientDataHash，由本模块自行对 clientDataJSON 取哈希）。
      */
-    fun signAssertion(authData: ByteArray, clientDataJson: ByteArray, privateKey: PrivateKey): ByteArray {
-        val message = authData + MessageDigest.getInstance("SHA-256").digest(clientDataJson)
-        val sig = Signature.getInstance("SHA256withECDSA")
-        sig.initSign(privateKey)
-        sig.update(message)
-        return sig.sign()
+    fun signAssertion(
+        authData: ByteArray,
+        clientDataJson: ByteArray,
+        privateKey: PrivateKey,
+        algorithm: EcAlgorithm = EcAlgorithm.ES256,
+    ): ByteArray {
+        val message = authData + MessageDigest.getInstance(WebAuthnEc.hashAlgorithmOf(algorithm)).digest(clientDataJson)
+        return WebAuthnEc.sign(message, privateKey, algorithm)
     }
 
     /**
@@ -754,12 +844,14 @@ object WebAuthn {
      * 此时**不能再**自己对 clientDataJSON 取哈希（会与浏览器的对不上 → RP 报密钥登录失败）。
      * 直接拿系统给的 hash 拼接签名即可。
      */
-    fun signAssertionHash(authData: ByteArray, clientDataHash: ByteArray, privateKey: PrivateKey): ByteArray {
+    fun signAssertionHash(
+        authData: ByteArray,
+        clientDataHash: ByteArray,
+        privateKey: PrivateKey,
+        algorithm: EcAlgorithm = EcAlgorithm.ES256,
+    ): ByteArray {
         val message = authData + clientDataHash
-        val sig = Signature.getInstance("SHA256withECDSA")
-        sig.initSign(privateKey)
-        sig.update(message)
-        return sig.sign()
+        return WebAuthnEc.sign(message, privateKey, algorithm)
     }
 
     /**

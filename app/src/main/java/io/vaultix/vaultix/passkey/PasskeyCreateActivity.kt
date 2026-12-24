@@ -570,8 +570,12 @@ class PasskeyCreateActivity : FragmentActivity() {
         isCreating = true
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                val key = WebAuthn.generateKeyPair()
-                val cose = WebAuthn.encodeCoseP256(key.publicX, key.publicY)
+                // 2026-12-25：按 RP 的 pubKeyCredParams 协商曲线（默认 ES256）——
+                // RP 声明了 ES384/ES512 才发；顺序按 RP 给定优先级。选择规则隔离在
+                // [PasskeyCreateAlgorithm.negotiate] 纯函数里（可 JVM 单测）。
+                val ecdsa = PasskeyCreateAlgorithm.negotiate(requestJson)
+                val key = WebAuthn.generateKeyPair(algorithm = ecdsa)
+                val cose = WebAuthn.encodeCose(key.publicX, key.publicY, ecdsa)
                 val authData = WebAuthn.buildAuthenticatorData(
                     rpId = rpId,
                     userPresent = true,
@@ -630,9 +634,9 @@ class PasskeyCreateActivity : FragmentActivity() {
                     //   整条凭证在 KDBX 里"存了却读不回来" ⇒ 用合法随机值兜底，
                     //   有真实值一律用真实值（别覆盖 RP 的记录）。
                     userHandle = userId ?: WebAuthn.randomUserHandle(),
-                    keyAlgorithm = PasskeyKeyAlgorithm.DEFAULT,
+                    keyAlgorithm = ecdsa.label,
                     keyType = "public-key",
-                    keyCurve = "P-256",
+                    keyCurve = PasskeyCreateAlgorithm.curveLabel(ecdsa),
                     keyValue = WebAuthn.base64Url(key.privateKeyPkcs8),
                     creationDate = Instant.now().toString(),
                     counter = 0,
@@ -655,7 +659,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                     attestationObject = attObj,
                     authenticatorData = authData,
                     publicKeySpki = key.publicKeySpki,
-                    algorithm = WebAuthn.COSE_ALG_ES256,
+                    algorithm = ecdsa.coseAlg,
                 )
                 withContext(Dispatchers.Main) {
                     if (saveWarning == null) {

@@ -408,7 +408,12 @@ class PasskeyGetActivity : FragmentActivity() {
             fail(GetCredentialUnknownException("User not verified"))
             return
         }
-        val key = WebAuthn.parseEcPrivateKey(cred.keyValue)
+        // 2026-12-25 扩曲线：按凭证存的 keyAlgorithm（缺失/不认识退回 ES256）解析私钥与签名，
+        // 与 PasskeyCreateActivity 的协商结果一致（ES256/ES384/ES512）。
+        val ecdsa = WebAuthn.EcAlgorithm.fromName(cred.keyAlgorithm)
+            ?: WebAuthn.EcAlgorithm.fromName(cred.keyCurve)
+            ?: WebAuthn.EcAlgorithm.ES256
+        val key = WebAuthn.parseEcPrivateKey(cred.keyValue, ecdsa)
         if (key == null) {
             // 现场实测 Edge 侧报的就是这条：CredMan ... (Cannot parse passkey key)
             AutofillLogger.d(
@@ -478,10 +483,10 @@ class PasskeyGetActivity : FragmentActivity() {
             val signature = if (externalClientDataHash != null) {
                 // 浏览器流程：**只能**用系统给的哈希（浏览器那份真实 JSON 的 SHA-256）。
                 // 自己重算 clientDataJSON 再哈希必然对不上（见上）。
-                WebAuthn.signAssertionHash(authData, externalClientDataHash, key)
+                WebAuthn.signAssertionHash(authData, externalClientDataHash, key, ecdsa)
             } else {
                 // 原生 App 流程：本模块自己拼 JSON、自己哈希、自己签，三处用的是同一份字节。
-                WebAuthn.signAssertion(authData, clientDataBytes, key)
+                WebAuthn.signAssertion(authData, clientDataBytes, key, ecdsa)
             }
             // ⚠️ **rawId 必须用库里那份文本原样回传（2026-09-12 根因修复）**
             //

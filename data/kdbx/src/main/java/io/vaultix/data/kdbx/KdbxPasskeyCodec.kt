@@ -27,6 +27,8 @@
  */
 package io.vaultix.data.kdbx
 
+import io.vaultix.common.WebAuthn
+import io.vaultix.common.WebAuthnEc
 import io.vaultix.model.PasskeyKeyAlgorithm
 import io.vaultix.model.VaultFido2Credential
 import java.util.Base64
@@ -264,6 +266,7 @@ object KdbxPasskeyCodec {
         if (userName.isBlank()) return null
         if (userHandle.isBlank()) return null
         val fallbackRpName = title.removeSuffix(PASSKEY_TITLE_SUFFIX).trim().ifBlank { rpId }
+        val inferred = WebAuthnEc.inferAlgorithm(privateKey)
         return VaultFido2Credential(
             // ⚠️ credentialId **必须原样保留 KDBX 里的文本**，一个字符都不能改
             //    （#293，2026-11-15 真机根因：KDBX passkey 登录 GitHub / x.com 报「通行密钥有问题」）。
@@ -290,9 +293,12 @@ object KdbxPasskeyCodec {
             // 私钥 PEM 原样进 keyValue：WebAuthn 签名时由 passkey 层解析
             //（与 Bitwarden 的 keyValue 语义一致，见 SavePasskeyDialog 的写入路径）。
             keyValue = privateKey,
-            keyAlgorithm = PasskeyKeyAlgorithm.DEFAULT,
+            // 2026-12-25 扩曲线：KPEX_PASSKEY_* 没有曲线/算法字段（曲线在 PEM 私钥的 DER 里）——
+            // 读回时从私钥推断（ES256/ES384/ES512），否则 ES384 凭证会被标成 ES256、
+            // 签名用 SHA-256 ⇒ RP 验签必败。推断不出退回 ES256（旧行为）。
+            keyAlgorithm = inferred.label,
             keyType = KEY_TYPE_PUBLIC_KEY,
-            keyCurve = KEY_CURVE_P256,
+            keyCurve = EC_CURVE_LABELS[inferred] ?: KEY_CURVE_P256,
             // ⚠️ counter / discoverable 有**两个来源**，必须分开对待：
             //
             // 1. `VPX_PASSKEY_META` 存在（本应用写的库，或从 Bitwarden 转来的）
@@ -342,6 +348,11 @@ object KdbxPasskeyCodec {
     private const val PASSKEY_TITLE_SUFFIX = " [Passkey]"
     private const val KEY_TYPE_PUBLIC_KEY = "public-key"
     private const val KEY_CURVE_P256 = "P-256"
+    private val EC_CURVE_LABELS = mapOf(
+        WebAuthn.EcAlgorithm.ES256 to "P-256",
+        WebAuthn.EcAlgorithm.ES384 to "P-384",
+        WebAuthn.EcAlgorithm.ES512 to "P-521",
+    )
 
     /**
      * 标准 base64 → base64url（无填充）；解不出来时原样返回（不破坏非 base64 的旧数据）。
