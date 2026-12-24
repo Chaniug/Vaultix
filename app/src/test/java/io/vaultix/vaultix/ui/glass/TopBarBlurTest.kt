@@ -189,6 +189,22 @@ class TopBarBlurTest {
         }
     }
 
+    @Test
+    fun `纯黑主题也给顶部模糊且遮罩基色换近黑`() {
+        // 2026-12-24 深夜（用户「深色模式下顶栏模糊都看不到」）：
+        // 之前 `ExpressiveTopBar` / `rememberSubpageTopBlur` 把「surface 是纯黑」(OLED 省电)
+        // 当作模糊没意义的信号直接禁用 ⇒ 深色 + 纯黑用户完全看不到模糊。
+        // 现在：不再屏蔽；纯黑时遮罩基色换 TOP_SCRIM_OLED_BASE（近黑），渐变才有层次。
+        assertTrue("纯黑遮罩基色必须是近黑而不是纯黑", topBarBackdropColor(Color.Black) == TOP_SCRIM_OLED_BASE)
+        assertTrue("非纯黑 surface 原样透传", topBarBackdropColor(Color(0xFF111110)) == Color(0xFF111110))
+        val bar = readCode("io/vaultix/vaultix/ui/common/ExpressiveTopBar.kt")
+        assertFalse("顶栏不得再以纯黑为由禁用模糊", bar.contains("!oledBlack"))
+        assertFalse("顶栏不得再判 oledBlack", bar.contains("val oledBlack"))
+        assertTrue("顶栏遮罩基色必须走 topBarBackdropColor 转换", bar.contains("topBarBackdropColor("))
+        val glass = readCode("io/vaultix/vaultix/ui/glass/TopBarBlur.kt")
+        assertFalse("二级页不得再以纯黑为由排除模糊", glass.contains("!oledBlack"))
+    }
+
     private fun rgbOf(color: Color): Long =
         (((color.red * 255).toInt() and 0xFF).toLong() shl 16) or
             (((color.green * 255).toInt() and 0xFF).toLong() shl 8) or

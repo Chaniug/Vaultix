@@ -103,8 +103,8 @@ internal val GlassButtonInkLight = Color(0xFF222226)
 internal val GlassButtonInkDark = Color(0xFFECECEF)
 
 /** 夜间 tint 变换的三个刻度（见 [nightGlassTint]）：粉彩色 S 低 V 高，压暗后仍保一点彩度。 */
-private const val NIGHT_GLASS_SATURATION_GAIN = 1.6f
-private const val NIGHT_GLASS_SATURATION_MIN_DARK = 0.24f
-private const val NIGHT_GLASS_SATURATION_MAX_DARK = 0.62f
-private const val NIGHT_GLASS_VALUE_GAIN = 0.60f
-private const val NIGHT_GLASS_VALUE_MAX = 0.58f
+private const val NIGHT_GLASS_SATURATION_GAIN = 1.9f
+private const val NIGHT_GLASS_SATURATION_MIN_DARK = 0.34f
+private const val NIGHT_GLASS_SATURATION_MAX_DARK = 0.72f
+private const val NIGHT_GLASS_VALUE_GAIN = 0.52f
+private const val NIGHT_GLASS_VALUE_MAX = 0.48f

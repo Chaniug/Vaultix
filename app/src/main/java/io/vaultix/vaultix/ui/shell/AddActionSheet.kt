@@ -909,6 +909,8 @@ private val GLASS_TILE_CONTENT_HEIGHT = 68.dp
 private val GLASS_TILE_WATERMARK_SIZE = 38.dp
 private const val GLASS_TILE_WATERMARK_ALPHA = 0.14f
 private const val GLASS_TILE_ICON_INK = 0.78f
+/** 深色玻璃上的图标/文字墨：近实白（见 [glassTileIconInk]）。 */
+private const val GLASS_TILE_ICON_INK_DARK = 0.92f
 
 /**
  * 玻璃档生成器剪影的墨色：跟随主题前景（`onSurface`），不再用卡片色相染色 ——
@@ -916,7 +918,7 @@ private const val GLASS_TILE_ICON_INK = 0.78f
  */
 @Composable
 private fun glassGlyphPalette(): GlyphPalette {
-    val ink = MaterialTheme.colorScheme.onSurface
+    val ink = glassTileInk()
     return GlyphPalette(
         container = Color.Transparent,
         wash = Color.Transparent,
@@ -926,10 +928,30 @@ private fun glassGlyphPalette(): GlyphPalette {
 }
 
 
-/** 玻璃类型卡主图标的单色墨（抽成函数：避免 AddTypeTile 体内出现 copy(alpha) 触发旧规则单测）。 */
+/**
+ * 玻璃类型卡主图标的单色墨（抽成函数：避免 AddTypeTile 体内出现 copy(alpha) 触发旧规则单测）。
+ *
+ * 2026-12-24 深夜（用户「深色下玻璃块配色不自然，不知道是字体颜色还是什么」）：
+ * 之前是 `onSurface.copy(alpha = 0.78)` —— 深色下 onSurface 已是 #E4E3E2，再叠 0.78 的透明
+ * 到中亮玻璃（V≈0.48）上，算下来文字对比度只有 **3.0~3.5:1**（勉强过 AA 大字、小字偏闷）。
+ * 深色玻璃上应当用**接近实色的白**（0.92）才「亮、净」；浅色粉彩底本来就是高明度，
+ * 用深墨 0.78 是合适的 —— 按深浅分别取墨。
+ */
 @Composable
-private fun glassTileIconInk(): Color =
-    MaterialTheme.colorScheme.onSurface.copy(alpha = GLASS_TILE_ICON_INK)
+private fun glassTileIconInk(): Color = glassTileInk()
+
+/** 玻璃卡片文字墨色：浅色=深墨(0.78)，深色=近白(0.92)，理由见 [glassTileIconInk]。 */
+@Composable
+private fun glassTileInk(): Color {
+    val dark = rememberGlassDarkTone()
+    val ink = MaterialTheme.colorScheme.onSurface
+    return ink.copy(alpha = if (dark) GLASS_TILE_ICON_INK_DARK else GLASS_TILE_ICON_INK)
+}
+
+/** 生成器卡副文案的墨色（比主文案弱一档：主 0.92 → 副 0.72，深色近白系）。 */
+@Composable
+private fun glassGeneratorDescInk(): Color =
+    glassTileInk().copy(alpha = GLASS_GEN_DESC_ALPHA)
 
 /** 玻璃卡片标签字样：13sp Medium、无字距，安静但有分量（参考图口径）。 */
 @Composable
@@ -961,7 +983,9 @@ private fun GlassCard(
         modifier = modifier,
         shape = shape,
         color = Color.Transparent,
-        contentColor = scheme.onSurface,
+        // 2026-12-24 深夜：玻璃卡片的默认前景用 glassTileInk()（浅色深墨 0.78 / 深色近白 0.92），
+        // 不再直接用 onSurface —— 深色中亮玻璃上 0.78 的灰白算下来只有 3.0~3.5:1，读着发闷。
+        contentColor = glassTileInk(),
     ) {
         Column(
             modifier = Modifier
@@ -1195,6 +1219,8 @@ private val GLASS_GENERATOR_LABEL_SIZE = 14.sp
 
 /** 玻璃生成器剪影的线条透明度（跟 onSurface 墨色配合）。 */
 private const val GLASS_GLYPH_LINE_ALPHA = 0.55f
+/** 生成器卡副文案的相对透明度（主色实白 0.92 → 副文案 0.72）。 */
+private const val GLASS_GEN_DESC_ALPHA = 0.72f
 
 /** 玻璃卡片专用圆角：24dp（参考图的大圆角卡片；非玻璃档仍是 [VaultixCorner.Panel] 16dp）。 */
 private val GLASS_CARD_CORNER = 24.dp
@@ -1241,7 +1267,7 @@ private fun AddGeneratorTile(glass: Boolean, onClick: () -> Unit, modifier: Modi
             Text(
                 text = stringResource(R.string.glass_gen_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = glassGeneratorDescInk(),
             )
         }
         return
