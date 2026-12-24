@@ -102,6 +102,8 @@ fun VaultixApp(
      * （与 `VaultixTheme` 的 themeMode / dynamicColor 同一取向：观感偏好只有一个真源）。
      */
     liquidGlassDock: Boolean = false,
+    /** 顶部模糊独立开关（默认开启由 MainActivity 传入；详见 ui/glass/TopBarBlur.kt）。 */
+    topBarBlur: Boolean = false,
     /**
      * 外部「用 Vaultix 打开 xxx.kdbx」带进来的 URI（2026-11-02）。
      *
@@ -211,7 +213,7 @@ fun VaultixApp(
         sizeTransform = null,
     ) {
         // 导航图按链路拆分（detekt LongMethod ≤150 行）
-        vaultEntryGraph(navController, shellBridge, liquidGlassDock)
+        vaultEntryGraph(navController, shellBridge, liquidGlassDock, topBarBlur)
         settingsGraph(navController)
         itemsGraph(navController)
     }
@@ -332,6 +334,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
     shellBridge: MainShellViewModel,
     /** 底栏液态玻璃（见 [VaultixApp] 同名参数）。 */
     liquidGlassDock: Boolean,
+    /** 顶部模糊（见 [VaultixApp] 同名参数）。 */
+    topBarBlur: Boolean,
 ) {
     composable<SplashRoute> { SplashScreen() }
     // 首次启动引导（3 页）。两条出口都写 onboarding_seen，然后落品牌空态页。
@@ -415,6 +419,7 @@ private fun NavGraphBuilder.vaultEntryGraph(
         val vaultCount by shellBridge.vaultCount.collectAsStateWithLifecycle()
         MainShellScreen(
             liquidGlassDock = liquidGlassDock,
+            topBarBlur = topBarBlur,
             onOpenItem = { item ->
                 activeVaultId?.let { vaultId ->
                     navController.navigate(ItemRoute(vaultId = vaultId, itemId = item.id))

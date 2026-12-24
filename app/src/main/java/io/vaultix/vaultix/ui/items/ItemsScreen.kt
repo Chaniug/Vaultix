@@ -138,6 +138,7 @@ import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.vaultix.vaultix.ui.glass.liquidGlassContentSourceFromLocal
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
@@ -721,7 +722,7 @@ fun ItemsScreen(
         },
     ) { padding ->
         val syncing by viewModel.isSyncing.collectAsStateWithLifecycle()
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().liquidGlassContentSourceFromLocal().padding(padding)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // 沉浸式状态栏让位**只走列表的 contentPadding**（见 [itemsTopInset]），
                 // 这里**不再**放固定 Spacer —— 放了列表就永远滑不到顶栏之下，顶栏再半透明

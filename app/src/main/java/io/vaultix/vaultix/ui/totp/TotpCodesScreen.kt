@@ -103,6 +103,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.vaultix.vaultix.ui.glass.liquidGlassContentSourceFromLocal
 import io.vaultix.common.OtpType
 import io.vaultix.common.TotpConfig
 import io.vaultix.common.TotpGenerator
@@ -270,7 +271,7 @@ fun TotpCodesScreen(
     ) { padding ->
         val listState = rememberLazyListState()
         val (collapse, barPadding) = TopBarState.rememberFor(listState)
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().liquidGlassContentSourceFromLocal().padding(padding)) {
             // ⚠️ 搜索态必须归零：此时 Scaffold 已按 `ScaffoldDefaults.contentWindowInsets`
             // 为搜索顶栏预留了高度，这里再叠一次就是「双重留白」= 纯黑大横幅。
             //

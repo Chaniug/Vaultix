@@ -50,7 +50,9 @@ import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.glass.rememberLiquidGlassSource
-import io.vaultix.vaultix.ui.glass.liquidGlassSource
+import io.vaultix.vaultix.ui.glass.LocalLiquidGlassSource
+import io.vaultix.vaultix.ui.glass.LocalTopBarBlurEnabled
+import io.vaultix.vaultix.ui.glass.topBarBlurActive
 import io.vaultix.vaultix.ui.items.ItemsScreen
 import io.vaultix.vaultix.ui.settings.SettingsScreen
 import io.vaultix.vaultix.ui.totp.TotpCodesScreen
@@ -138,6 +140,8 @@ fun MainShellScreen(
      * 真源（DataStore），在组合顶层收一次、往下传**，避免"同一个开关两个 ViewModel 各读一份"。
      */
     liquidGlassDock: Boolean = false,
+    /** 顶部模糊独立开关（默认开启由顶层传入；API < 31 时本壳自动回退实色顶栏）。 */
+    topBarBlur: Boolean = false,
 ) {
     val configuration = LocalConfiguration.current
     val isCompactWidth = configuration.screenWidthDp < WIDE_SCREEN_MIN_WIDTH_DP
@@ -216,6 +220,10 @@ fun MainShellScreen(
     CompositionLocalProvider(
         LocalLiquidGlassEnabled provides liquidGlassDock,
         LocalGlassOverlayHost provides glassOverlayHost,
+        // 顶部模糊：顶栏与各 Tab 内容层共用同一个 glassSource（不重复录源）。
+        // 源由各 Tab「内容层容器」（顶栏的兄弟节点、不含顶栏）登记 ⇒ 采样不到顶栏文字。
+        LocalLiquidGlassSource provides glassSource,
+        LocalTopBarBlurEnabled provides topBarBlurActive(topBarBlur, glassSourceActive),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AdaptiveMainScaffold(
@@ -242,11 +250,14 @@ fun MainShellScreen(
                 //   底栏再采样并模糊它。放在这里（而不是各页各自登记）是因为：
                 //   ① 四个 Tab 共用同一处，不必改 4 个页面；② 页面切换过渡动画也在录制范围内
                 //   ⇒ 切 Tab 时底栏的糊影会跟着内容一起动，不会出现"背景已经换了、底栏还是旧的"。
+                // 2026-12-24：液态玻璃录源从本壳层 Box 下沉到各 Tab 的「内容层容器」
+                // （见 liquidGlassContentSourceFromLocal）。原因：顶栏（在本 Box 内的各 Tab 页面里）
+                // 若要采样玻璃源，自己就不能被录进源（否则不透明底色盖列表 + 文字被糊出重影）。
+                // 各 Tab 内容容器从 y=0 铺到屏幕底，源 bounds 与原先一致，底栏采样不受影响。
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
-                        .liquidGlassSource(source = glassSource, enabled = glassSourceActive),
+                        .padding(padding),
                     propagateMinConstraints = true,
                 ) {
                     // ⚠️ 「跳过首次过渡」旗标 —— 详见下面 `transitionSpec` 里的说明。

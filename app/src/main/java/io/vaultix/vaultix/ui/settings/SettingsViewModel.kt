@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vaultix.data.repository.LegacyQuickUnlockCleanup
 import io.vaultix.data.repository.LocalUnlockEnrollment
+import io.vaultix.datastore.GlassPreferences
 import io.vaultix.datastore.VaultTimeout
 import io.vaultix.datastore.VaultTimeoutPreferences
 import io.vaultix.datastore.VaultixPreferences
@@ -59,6 +60,8 @@ class SettingsViewModel @Inject constructor(
      * 本页只需要「全局默认」这一件事，别再把它并回 `preferences`。
      */
     private val vaultTimeoutPrefs: VaultTimeoutPreferences,
+    /** 玻璃材质扩展偏好（顶部模糊，独立成类不顶 `VaultixPreferences` 函数上限）。 */
+    private val glassPreferences: GlassPreferences,
     private val vaultRepository: VaultRepository,
     private val autoLockController: AutoLockController,
     private val activeVaultStore: ActiveVaultStore,
@@ -598,6 +601,19 @@ class SettingsViewModel @Inject constructor(
     /** 底栏液态玻璃开关。 */
     fun setLiquidGlassDock(enabled: Boolean) {
         viewModelScope.launch { preferences.setLiquidGlassDock(enabled) }
+    }
+
+    /** 顶部模糊（三态：null = 未读出，见 [topBarBlur] KDoc）。 */
+    val topBarBlur: StateFlow<Boolean?> = glassPreferences.topBarBlur
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    /** 写顶部模糊开关。 */
+    fun setTopBarBlur(enabled: Boolean) {
+        viewModelScope.launch { glassPreferences.setTopBarBlur(enabled) }
     }
 
     /** 回收站自动清理档位（天；0 = 不自动清空）。 */

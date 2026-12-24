@@ -504,6 +504,9 @@
     <string name="setting_liquid_glass_desc">已开启：底栏、面板与菜单统一使用液态玻璃材质</string>
     <string name="setting_liquid_glass_off">已关闭：底栏回落为磨砂，面板与菜单恢复实色样式</string>
     <string name="setting_liquid_glass_unsupported">当前系统版本不支持实时模糊，玻璃材质不可用</string>
+    <string name="setting_top_bar_blur">顶部模糊</string>
+    <string name="setting_top_bar_blur_desc">滚动时顶栏与状态栏相接处模糊滚过的内容，向下渐隐过渡</string>
+    <string name="setting_top_bar_blur_off">已关闭：顶栏展开时保持实色背景</string>
     <string name="setting_trash_auto_delete">回收站清理</string>
     <string name="setting_lock_now">立即锁定</string>
     <string name="setting_lock_now_desc">清零全部库的解锁密钥并返回列表</string>
@@ -1929,7 +1932,6 @@
     <string name="vault_stats_totp">验证码</string>
     <string name="vault_stats_passkeys">通行密钥</string>
     <string name="vault_stats_folders">文件夹</string>
-    <string name="vault_stats_breakdown">登录 %1$d · 银行卡 %2$d · 身份 %3$d · 笔记 %4$d · SSH %5$d</string>
     <string name="vault_stats_breakdown_title">类型分布</string>
     <string name="vault_action_lock">锁定</string>
     <string name="vault_action_sync">同步</string>

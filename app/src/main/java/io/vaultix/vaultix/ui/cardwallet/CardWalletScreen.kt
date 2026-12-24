@@ -87,6 +87,7 @@ import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import io.vaultix.vaultix.ui.glass.liquidGlassContentSourceFromLocal
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 
@@ -207,7 +208,7 @@ fun CardWalletScreen(
             }
         },
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().liquidGlassContentSourceFromLocal().padding(padding)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // 搜索态归零：Scaffold 已按 `contentWindowInsets` 为搜索栏预留了高度。
                 val topInset = if (searchActive) 0.dp else barPadding

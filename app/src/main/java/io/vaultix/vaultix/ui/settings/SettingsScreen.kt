@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.vaultix.vaultix.ui.glass.liquidGlassContentSourceFromLocal
 import com.mikepenz.markdown.m3.Markdown
 import io.vaultix.vaultix.BuildConfig
 import io.vaultix.vaultix.R
@@ -223,7 +224,7 @@ fun SettingsScreen(
         // 顶栏浮在内容之上：Scaffold 不再为它预留高度。
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(modifier = Modifier.fillMaxSize().liquidGlassContentSourceFromLocal().padding(padding)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
