@@ -51,3 +51,21 @@
 - 顺带修红：`check_no_fix_register.py` 的 D07 锚点仍指 `BuildConfig.DEBUG`，而 dev 包改动已把装配条件换成
   `isDevBuild`（`VaultixLog.install(enabled = isDevBuild)`）⇒ 更新登记表 D07 锚点 + 文案（release 仍为 false），
   文档门禁三项 + 自测恢复全绿（`AI docs consistency` run `51690701645` success，提交 `bcdf44a8`）。
+
+## 4. 续（同一天）：用户补充了设置截图 —— 还开着「纯黑背景 + 动态取色 + 顶部模糊」
+
+用户给的外观设置：主题模式=深色、动态取色=开、纯黑背景=开、液态玻璃=开、顶部模糊=开。
+
+**第二个独立问题（纯黑背景）**：`applyPureBlack` 把 `surface` 压成 `Color.Black`
+（`Theme.kt`），而 `LiquidGlassSheet`（⋮ 菜单 /「+」面板）以 `scheme.surface` 作为
+`liquidGlassStyle` 的 `surface` ⇒ `fill = Black.copy(alpha = 0.80)`。纯黑页面上 80% 不透明的
+纯黑玻璃 + 黑色 edgeShadow，就是「一块几乎全黑、只剩反光」的面板，与背景无层次。
+
+修（`GlassSheet.kt`）：`val fillBase = if (scheme.surface == Color.Black) scheme.surfaceContainerHigh else scheme.surface`
+—— 纯黑时换一档容器色（纯黑主题 `PureBlackContainerHigh = #1C1C1C`），非纯黑原样回落
+`surface`（浅色 / 普通深色观感不变）。与顶栏 `topBarBackdropColor`（纯黑换近黑）同一思路。
+
+底栏不受影响：它喂的是 `surfaceContainerHigh`（纯黑下 #1C1C1C），不是 `surface`。
+
+测试：`LiquidGlassDockRulesTest` 规则 16（纯黑换容器色 + 非纯黑回落 surface）；
+本地 `:app:testFullDebugUnitTest` 16/16 + 全量单测通过、`:app:detekt` 通过。

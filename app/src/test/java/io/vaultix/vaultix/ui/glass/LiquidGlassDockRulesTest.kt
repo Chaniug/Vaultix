@@ -570,6 +570,32 @@ class LiquidGlassDockRulesTest {
         )
     }
 
+    // ----------------------------------------------------------------- 规则 16
+
+    /**
+     * **纯黑（OLED）主题下面板不能用 `surface`（= Color.Black）做填充底色（2026-12-25）。**
+     *
+     * 用户开着「深色 + 纯黑背景 + 动态取色 + 液态玻璃 + 顶部模糊」。`applyPureBlack` 把
+     * `surface` 压成 `Color.Black` ⇒ `LiquidGlassSheet` 原先传 `scheme.surface` 做 `fill`，
+     * 面板就是「80% 不透明的纯黑玻璃」：和页面底一个颜色，`edgeShadow` 又是黑，只剩一圈
+     * 反光、读作一块黑洞。修法：纯黑时填充基色换一档容器色 `surfaceContainerHigh`
+     * （纯黑主题 #1C1C1C），与顶栏 `topBarBackdropColor` 同一思路。
+     */
+    @Test
+    fun `纯黑主题下面板填充基色不能是纯黑surface`() {
+        val sheet = glassSource("GlassSheet.kt")
+        assertTrue(
+            "纯黑时填充基色必须换 surfaceContainerHigh（不能直接用 scheme.surface = Color.Black）",
+            sheet.contains("if (scheme.surface == Color.Black) scheme.surfaceContainerHigh"),
+        )
+        assertTrue("liquidGlassStyle 的 surface 参数要接换过的 fillBase", sheet.contains("surface = fillBase"))
+        // 非纯黑场景保持原样（仍是 surface），避免改变浅色 / 普通深色的既有观感。
+        assertTrue(
+            "非纯黑必须回落到 scheme.surface，不能一律换成容器色",
+            sheet.contains("else scheme.surface"),
+        )
+    }
+
     // ----------------------------------------------------------------- helpers
 
     /** 取一个顶层 / 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */

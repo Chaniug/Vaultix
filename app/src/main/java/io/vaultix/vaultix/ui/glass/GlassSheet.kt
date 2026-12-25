@@ -82,9 +82,16 @@ fun LiquidGlassSheet(
     val scheme = MaterialTheme.colorScheme
     val darkTheme = isDarkSurface(scheme.surface)
     val blurAvailable = shouldApplyBlur(requested = true)
+    // 2026-12-25：纯黑（OLED 省电）下 `surface == Color.Black` ⇒ 若照旧拿它做填充底色，
+    // 面板 / 菜单就变成「80% 不透明的纯黑玻璃」：整块和页面底一个颜色、边缘也全黑，
+    // 看着只剩一圈有反光的黑块（用户开着「纯黑背景」+「液态玻璃」时就是这个画面）。
+    // 顶栏早已走 [topBarBackdropColor] 把纯黑换近黑；面板同理换一档**容器色**
+    // （surfaceContainerHigh：浅 #EBEAE9 / 深 #282827 / 纯黑 #1C1C1C），
+    // 既保住「纯黑页面底 + 略亮的面板」层级，也不改变浅 / 普通深色的既有观感。
+    val fillBase = if (scheme.surface == Color.Black) scheme.surfaceContainerHigh else scheme.surface
     val style = liquidGlassStyle(
         darkTheme = darkTheme,
-        surface = scheme.surface,
+        surface = fillBase,
         onSurface = scheme.onSurface,
         blurAvailable = blurAvailable,
         // 面板承载银行卡 / 凭据等敏感内容，浅色 0.34 的 Liquid 档会让卡号透出（观感与隐私问题）；
