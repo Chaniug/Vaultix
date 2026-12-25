@@ -13,7 +13,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 
-[**官网**](https://vaultix.valk.ccwu.cc) · [**下载 APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**预览版**](https://github.com/Chaniug/Vaultix/releases/tag/preview) · [English](./README.en.md)
+[**官网**](https://vaultix.valkjin.top) · [**下载 APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**预览版**](https://github.com/Chaniug/Vaultix/releases/tag/preview) · [English](./README.en.md)
 
 </div>
 
@@ -45,7 +45,7 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
   <img src="./Docs/assets/screenshots/wallet.webp" width="200" alt="卡包：支付卡与身份信息" />
 </p>
 
-<p align="center"><sub>密码条目 · 验证码 · 卡包 —— 更多界面见 <a href="https://vaultix.valk.ccwu.cc/#screens">官网</a>（截图中的个人数据已做模糊处理）</sub></p>
+<p align="center"><sub>密码条目 · 验证码 · 卡包 —— 更多界面见 <a href="https://vaultix.valkjin.top/#screens">官网</a>（截图中的个人数据已做模糊处理）</sub></p>
 
 ## ✨ 功能
 

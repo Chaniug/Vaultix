@@ -13,7 +13,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 
-[**Website**](https://vaultix.valk.ccwu.cc) · [**Download APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**Preview builds**](https://github.com/Chaniug/Vaultix/releases/tag/preview) · [简体中文](./README.md)
+[**Website**](https://vaultix.valkjin.top) · [**Download APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**Preview builds**](https://github.com/Chaniug/Vaultix/releases/tag/preview) · [简体中文](./README.md)
 
 </div>
 
@@ -44,7 +44,7 @@ Both backends share the same UI, the same autofill engine, and one item model �
   <img src="./Docs/assets/screenshots/wallet.webp" width="200" alt="Wallet: payment cards and identities" />
 </p>
 
-<p align="center"><sub>Items · One-time codes · Wallet — more on the <a href="https://vaultix.valk.ccwu.cc/#screens">website</a> (personal data blurred)</sub></p>
+<p align="center"><sub>Items · One-time codes · Wallet — more on the <a href="https://vaultix.valkjin.top/#screens">website</a> (personal data blurred)</sub></p>
 
 ## Features
 
