@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.GlassStyleScope
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
 
@@ -985,6 +986,71 @@ internal fun DrawScope.drawGlass(
     // 它们是「有厚度的受光 / 暗部」，不是一条细线；降级实色档那一圈在上方 return 前保留。
 }
 
+// ── Haze 内置 Glass 预设的「明暗响应」参数（照抄 Haze 2.1.0 BuiltInGlassStyle 两档 replay） ──
+//
+// Light / Dark 之间有差异的只有 contrast / whitePoint / chromaMultiplier 三个
+// （`specularIntensity` / `edgeShadow` / `ambientResponse` 已被本项目自己的配比覆盖；
+// `contentNormalBlend` / `specularExponent` / `fresnelExponent` 两档同值，无需钉）。
+// 命名带上 material 名：REGULAR = `GlassStyle.regular`（磨砂）、CLEAR = `GlassStyle.clear`（液态）。
+private const val REGULAR_LIGHT_CONTRAST = 0f
+private const val REGULAR_DARK_CONTRAST = 0.08f
+private const val REGULAR_LIGHT_WHITE_POINT = 0.55f
+private const val REGULAR_DARK_WHITE_POINT = -0.22f
+private const val REGULAR_LIGHT_CHROMA_MULTIPLIER = 1.5f
+private const val REGULAR_DARK_CHROMA_MULTIPLIER = 1.1f
+private const val CLEAR_LIGHT_CONTRAST = 0.08f
+private const val CLEAR_DARK_CONTRAST = 0.12f
+private const val CLEAR_LIGHT_WHITE_POINT = 0.17f
+private const val CLEAR_DARK_WHITE_POINT = -0.18f
+private const val CLEAR_LIGHT_CHROMA_MULTIPLIER = 1.05f
+private const val CLEAR_DARK_CHROMA_MULTIPLIER = 1f
+
+/**
+ * 把 Haze 内置 Glass 预设的**明暗响应**按 App 主题（[dark]）钉死（2026-12-25）。
+ *
+ * ## 为什么必须自己钉
+ *
+ * `GlassStyle.regular` / `GlassStyle.clear` 是**自适应**预设：Haze 解析样式时读的是
+ * `Configuration.uiMode`（`GlassSystemAppearance`，见 2.1.0 源码
+ * `readPlatformGlassSystemAppearance`；官方文档也写明 "follow the system appearance
+ * supplied by the Compose host … changing only MaterialTheme does not select a
+ * different built-in material response"）。
+ *
+ * 本 App 有**自己的**主题模式（设置 → 外观：跟随系统 / 浅色 / 深色 / 纯黑），
+ * `VaultixTheme` 只换 `MaterialTheme` 的 colorScheme，**从不改 `Configuration.uiMode`**
+ * ⇒ 手动选「深色」而系统还是浅色时，Haze 仍按**浅色**响应渲染：
+ * `whitePoint` 浅 0.55 / 深 −0.22（整体曝光白点）、`contrast` 浅 0 / 深 0.08、
+ * `chromaMultiplier` 浅 1.5 / 深 1.1 ⇒ 近黑底上把整块玻璃提成**亮灰白**，
+ * 白字/图标对比度掉光（2026-12-25 用户截图：深色下 ⋮ 菜单面板与底栏像浅色玻璃）。
+ *
+ * ## 数值与「跟随系统」逐值一致
+ *
+ * 三组常量照抄 Haze 内置预设（[BuiltInGlassStyle] Light / Dark 两档），
+ * 用 [dark] 选一档写回 —— 「跟随系统」时结果与 Haze 自己选的完全一样，不改原有观感；
+ * 手动切浅 / 深色时也得到与主题一致的那一档。⚠️ 升级 Haze 时对照其预设表复核。
+ */
+internal fun GlassStyleScope.pinGlassToneToAppTheme(
+    dark: Boolean,
+    material: DockMaterial,
+) {
+    when (material) {
+        DockMaterial.Frosted -> {
+            contrast(if (dark) REGULAR_DARK_CONTRAST else REGULAR_LIGHT_CONTRAST)
+            whitePoint(if (dark) REGULAR_DARK_WHITE_POINT else REGULAR_LIGHT_WHITE_POINT)
+            chromaMultiplier(
+                if (dark) REGULAR_DARK_CHROMA_MULTIPLIER else REGULAR_LIGHT_CHROMA_MULTIPLIER,
+            )
+        }
+        DockMaterial.Liquid -> {
+            contrast(if (dark) CLEAR_DARK_CONTRAST else CLEAR_LIGHT_CONTRAST)
+            whitePoint(if (dark) CLEAR_DARK_WHITE_POINT else CLEAR_LIGHT_WHITE_POINT)
+            chromaMultiplier(
+                if (dark) CLEAR_DARK_CHROMA_MULTIPLIER else CLEAR_LIGHT_CHROMA_MULTIPLIER,
+            )
+        }
+    }
+}
+
 @Composable
 private fun rememberHazeGlassStyle(
     material: DockMaterial,
@@ -1013,6 +1079,8 @@ private fun rememberHazeGlassStyle(
                 ambientResponse(
                     if (dark) LiquidGlass.FROSTED_AMBIENT_ALPHA_DARK else LiquidGlass.FROSTED_AMBIENT_ALPHA_LIGHT,
                 )
+                // 2026-12-25：Haze 内置预设按「系统 uiMode」选明暗响应，不认 App 主题 —— 钉死。
+                pinGlassToneToAppTheme(dark = dark, material = DockMaterial.Frosted)
                 glassInteractionDefaults()
                 pressed {
                     animateGlassPress(to = 0.8f, refraction = 1.04f, whitePoint = 0.03f)
@@ -1070,6 +1138,8 @@ private fun rememberHazeGlassStyle(
                         verticalBias = LiquidGlass.LIQUID_LIGHT_BIAS_VERTICAL,
                     ),
                 )
+                // 2026-12-25：同 Frosted —— Haze 按系统 uiMode 选明暗响应，改按 App 主题钉死。
+                pinGlassToneToAppTheme(dark = dark, material = DockMaterial.Liquid)
                 glassInteractionDefaults()
                 pressed {
                     animateGlassPress(to = 1f, refraction = 1.08f, whitePoint = 0.04f)

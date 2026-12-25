@@ -513,11 +513,69 @@ class LiquidGlassDockRulesTest {
         assertTrue("DockRow 必须上报像素位置", dock.contains("onPressPx(down.position)"))
     }
 
+    // ----------------------------------------------------------------- 规则 15
+
+    /**
+     * **Haze 内置 Glass 预设的明暗响应必须按 App 主题钉死（2026-12-25）。**
+     *
+     * Haze `GlassStyle.regular` / `clear` 的 Light / Dark 响应按**系统**
+     * `Configuration.uiMode` 选（`GlassSystemAppearance`）；本 App 的主题模式只换
+     * `MaterialTheme`，从不改 uiMode ⇒ 手动选「深色」而系统还是浅色时，玻璃拿的是
+     * 浅色档 `whitePoint = 0.55`（深色档 −0.22）、`chromaMultiplier 1.5`（深色 1.1），
+     * 近黑底上被整体提成**亮灰白**（用户截图：深色下 ⋮ 菜单面板与底栏发亮、白字看不清）。
+     *
+     * ⇒ 两处 Haze 样式构造（`rememberHazeGlassStyle` 的两个材质分支、`LiquidGlassSheet`）
+     * 都必须调 `pinGlassToneToAppTheme`，helper 写齐三个外观差异参数、按材质分两档。
+     */
+    @Test
+    fun `Haze玻璃明暗响应按App主题钉死_不认系统uiMode`() {
+        val glass = glassSource("LiquidGlass.kt")
+        val sheet = glassSource("GlassSheet.kt")
+        val tone = functionBody(glass, "pinGlassToneToAppTheme")
+        val missing = listOf("contrast(", "whitePoint(", "chromaMultiplier(")
+            .filterNot { tone.contains(it) }
+        assertTrue(
+            "pinGlassToneToAppTheme 必须写齐 contrast / whitePoint / chromaMultiplier：$missing",
+            missing.isEmpty(),
+        )
+        assertTrue(
+            "磨砂 / 液态两种材质都要各自钉一套",
+            tone.contains("DockMaterial.Frosted") && tone.contains("DockMaterial.Liquid"),
+        )
+        // 数值照抄 Haze 2.1.0 内置预设（深色档 whitePoint 为负，浅色档为正）。
+        assertTrue(
+            "Regular 两档常量必须与 Haze 预设一致（浅 0.55 / 深 −0.22）",
+            glass.contains("REGULAR_DARK_WHITE_POINT = -0.22f") &&
+                glass.contains("REGULAR_LIGHT_WHITE_POINT = 0.55f"),
+        )
+        assertTrue(
+            "Clear 两档常量必须与 Haze 预设一致（浅 0.17 / 深 −0.18）",
+            glass.contains("CLEAR_DARK_WHITE_POINT = -0.18f") &&
+                glass.contains("CLEAR_LIGHT_WHITE_POINT = 0.17f"),
+        )
+        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        val callsInStyle = Regex("pinGlassToneToAppTheme\\(").findAll(hazeStyle).count()
+        assertTrue(
+            "rememberHazeGlassStyle 的 Frosted / Liquid 两个分支都要钉（实际 $callsInStyle 处）",
+            callsInStyle == 2,
+        )
+        val sheetBody = functionBody(sheet, "LiquidGlassSheet")
+        assertTrue(
+            "LiquidGlassSheet 的 Haze 样式也要钉（菜单 / 面板不走底栏那条路）",
+            sheetBody.contains("pinGlassToneToAppTheme("),
+        )
+        assertTrue(
+            "LiquidGlassSheet 的 remember 键里要带 darkTheme（切深浅色要重建 style）",
+            sheet.contains("remember(style, shape, darkTheme)"),
+        )
+    }
+
     // ----------------------------------------------------------------- helpers
 
-    /** 取一个顶层 / DrawScope 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */
+    /** 取一个顶层 / 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */
     private fun functionBody(text: String, name: String): String {
-        val start = Regex("""fun\s+(?:DrawScope\.)?""" + Regex.escape(name) + """\s*\(""")
+        // 允许任意接收者前缀（`DrawScope.` / `GlassStyleScope.` / 全限定名）。
+        val start = Regex("""fun\s+(?:[\w.]+\.)?""" + Regex.escape(name) + """\s*\(""")
             .find(text) ?: return ""
         val brace = text.indexOf('{', start.range.last)
         if (brace < 0) return ""

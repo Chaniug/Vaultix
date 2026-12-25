@@ -99,7 +99,7 @@ fun LiquidGlassSheet(
         // 2026-12-24 晚：不再叠 drawGlassOverlay —— Haze Glass 已自带 specular rim /
         // edgeShadow / 环境光，再叠一层自绘 rim 就是双高光边（用户在底栏看到「两层圈」的同源）。
         // 深色只给很淡的 rim，浅色给稍亮一点的 rim，避免白边发灰。
-        val hazeStyle = remember(style, shape) {
+        val hazeStyle = remember(style, shape, darkTheme) {
             GlassStyle.regular.then {
                 optics {
                     copy(
@@ -115,6 +115,9 @@ fun LiquidGlassSheet(
                 specularIntensity(if (darkTheme) 0.38f else 0.5f)
                 edgeShadow(Color.Black.copy(alpha = if (darkTheme) 0.20f else 0.12f))
                 ambientResponse(if (darkTheme) 0.10f else 0.18f)
+                // 2026-12-25：Haze 内置预设按系统 uiMode 选明暗响应（不认 App 主题）——
+                // 手动切深色而系统浅色时 whitePoint 0.55 会把整块面板提成亮灰白（白字看不清）。钉死。
+                pinGlassToneToAppTheme(dark = darkTheme, material = DockMaterial.Frosted)
             }
         }
         Box(

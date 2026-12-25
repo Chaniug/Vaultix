@@ -1,0 +1,50 @@
+# SESSION 2026-12-25 · 深色模式下玻璃发亮发灰（Haze 预设按系统外观选明暗，不认 App 主题）
+
+> 用户反馈（附截图）：「深色模式下，这个文字，材质和配色有问题。」
+> 截图：⋮ 菜单面板（库身份 + 回收站/文件夹管理 + 三连操作条）与底栏在深色下是**亮灰白**玻璃，
+> 白字/灰字压不住（已同步 / OneDrive 路径 / 回收站 / 同步 / 锁定密码库 几乎看不清），
+> 「切换密码库」主按钮仍是深蓝，反衬出其余玻璃偏白。
+
+## 1. 根因（Haze 2.1.0 `haze-glass` 的 `GlassSystemAppearance`）
+
+反编译 `haze-glass-2.1.0` + 官方文档确认：
+
+- `GlassStyle.regular` / `GlassStyle.clear` 是**自适应预设**：解析时调
+  `readPlatformGlassSystemAppearance`，读的是 **`Configuration.uiMode`（系统夜间模式）**，
+  选 Light / Dark 两套响应（官方文档原话："follow the system appearance supplied by the
+  Compose host … changing only MaterialTheme does not select a different built-in material
+  response"；未知外观按 Light）。
+- 本 App 的主题模式（设置 → 外观：跟随系统 / 浅色 / 深色 / 纯黑）只把 `darkTheme` 传给
+  `VaultixTheme` 换 `MaterialTheme` 的 colorScheme，**从不改 `Configuration.uiMode`**
+  （全仓 `setDefaultNightMode` / `updateConfiguration` 0 处）。
+- ⇒ **App 手动选「深色」而系统还是浅色时**，Haze 拿的是 **Light 预设**：
+  - `regular`：`whitePoint 0.55`（Dark 档 −0.22）、`chromaMultiplier 1.5`（Dark 1.1）、`contrast 0`（Dark 0.08）
+  - `clear`：`whitePoint 0.17`（Dark −0.18）、`chromaMultiplier 1.05`（Dark 1.0）、`contrast 0.08`（Dark 0.12）
+  近黑（纯黑）底上 `whitePoint 0.55` 把整块玻璃**整体提亮成灰白**，白字/图标对比度掉光。
+  「跟随系统」时不会出现（两边一致），所以只在手动切深色时暴露。
+- 本项目的 `rememberHazeGlassStyle` 只覆写了 `specularIntensity` / `edgeShadow` / `ambientResponse`，
+  这三项没覆写 → 漂移。`LiquidGlassSheet`（菜单 /「+」面板）同样没覆写。
+
+## 2. 修法
+
+`LiquidGlass.kt` 新增 `internal fun GlassStyleScope.pinGlassToneToAppTheme(dark, material)`：
+把 Haze 内置预设 Light / Dark 之间**有差异**的三个参数（`contrast` / `whitePoint` /
+`chromaMultiplier`，数值照抄 2.1.0 `BuiltInGlassStyle` 两档 replay，常量表在文件内）
+按 App 的 `dark` 写回。其余两档同值的参数（`contentNormalBlend` / `specularExponent` /
+`fresnelExponent`）不动；`specularIntensity` / `edgeShadow` / `ambientResponse` 仍用本项目自己的配比。
+
+调用点（`then { }` 最后写，后写覆盖前写 —— 官方文档确认）：
+- `rememberHazeGlassStyle` 的 `Frosted`（regular）与 `Liquid`（clear）两个分支各调一次；
+- `LiquidGlassSheet` 的 `hazeStyle` 调一次（`material = DockMaterial.Frosted`），
+  并把 `darkTheme` 加进 `remember(style, shape, darkTheme)` 键。
+
+「跟随系统」时结果与 Haze 自己选的那一档逐值相同（不改既有观感）；手动切深/浅色时也一致。
+
+## 3. 测试与验证
+
+- 新增 `LiquidGlassDockRulesTest` 规则 15「Haze玻璃明暗响应按App主题钉死_不认系统uiMode」：
+  helper 三参数齐全 / 两材质都钉 / Regular 与 Clear 两档 whitePoint 常量钉死 /
+  `rememberHazeGlassStyle` 两个分支各一处调用 / `LiquidGlassSheet` 也调 / remember 键带 `darkTheme`。
+  同时把测试里的 `functionBody` 正则放宽到允许任意接收者前缀（`GlassStyleScope.` 等）。
+- 本地：`:app:compileFullDebugKotlin` 成功；`:app:testFullDebugUnitTest --tests LiquidGlassDockRulesTest` 15/15 通过；`:app:detekt` 通过。
+- （待 CI）push 后看 CI / preview 包。
