@@ -38,7 +38,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,13 +82,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -177,6 +187,16 @@ private val DOCK_PILL_HEIGHT = 48.dp
 // 2026-12-25 三态 A「三层渐进」：按动用 12% 主色底（介于未按透明与选中 22% 之间），
 // 图标同步提亮到主色；原来 22% 中性灰在玻璃上太淡、且与选中态不是同一色阶。
 private const val DOCK_GLASS_PRESSED_ALPHA = 0.12f
+
+/**
+ * 局部放大镜（2026-12-25，对齐 iOS 26 / LiquidGlassBar 的 held lens）：
+ * 按住底栏时在手指处浮出 78×56dp 圆角透镜，把底栏内容局部放大 1.35× ——
+ * 不是缩放整条材质（那会在中央「+」玻璃珠旁露出错位光圈）。
+ */
+private val DOCK_MAGNIFIER_WIDTH = 78.dp
+private val DOCK_MAGNIFIER_HEIGHT = 56.dp
+private const val DOCK_MAGNIFIER_ZOOM = 1.35f
+private const val DOCK_MAGNIFIER_MIN_INTENSITY = 0.01f
 
 /** 按钮按压时的「外圈液态玻璃」透镜参数（2026-12-24）。 */
 private const val LENS_BODY_ALPHA = 0.26f
@@ -388,6 +408,9 @@ fun VaultixBottomDock(
     val glassPress = remember {
         derivedStateOf { GlassPress(pressIntensity.value, focusX.value, focusY.value) }
     }
+    // 局部放大镜的离屏源：仅按住时录一次底栏内容，不常驻开销。
+    val magnifierLayer = rememberGraphicsLayer()
+    val magnifierDark = isDarkSurface(MaterialTheme.colorScheme.surface)
     val haptic = LocalHapticFeedback.current
     // 触觉放在**松手确认**时（clickable 的 onClick），与选中色瞬切同一刻；
     // 不在 Press 时给，否则长按后取消也会震一下。系统关闭触感时 Compose 自动不响。
@@ -405,6 +428,7 @@ fun VaultixBottomDock(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = Spacing.md, end = Spacing.md, top = UiSize.TightGap, bottom = UiSize.SecondaryIcon)
+            .dockMagnifier(magnifierLayer, pressIntensity, focusX, focusY, liquidGlass, magnifierDark)
     ) {
         // ★ 2026-11-11 第七轮（#281）：由「实色 / 液态玻璃」两态改为**三档**。
         //
@@ -1110,4 +1134,95 @@ private fun DrawScope.drawPressedGlassLens(shape: Shape, intensity: Float, dark:
     // 2026-12-24 晚：不再沿按钮轮廓描 1.6dp 的 rim 圈 —— 那是用户截图里看到的
     // 「两道透明的圈圈边框」（按钮自身外周一道 + 选中 pill / 底栏玻璃一道）。
     // 现在按下只在按钮内部给一层柔和的径向提亮（像光透进玻璃），不画轮廓边。
+}
+
+/**
+ * 局部放大镜的 modifier 接线（压在底栏内容之上，仅按住时录一次离屏层）。
+ *
+ * 抽成独立扩展是为了让 [VaultixBottomDock] 守住 detekt LongMethod ≤150；
+ * 三个 State 都在绘制阶段读取，按压动画期间零重组。
+ */
+private fun Modifier.dockMagnifier(
+    layer: GraphicsLayer,
+    intensity: State<Float>,
+    focusX: State<Float>,
+    focusY: State<Float>,
+    enabled: Boolean,
+    dark: Boolean,
+): Modifier = drawWithContent {
+    val strength = intensity.value
+    if (!enabled || strength <= DOCK_MAGNIFIER_MIN_INTENSITY) {
+        drawContent()
+        return@drawWithContent
+    }
+    layer.record { this@drawWithContent.drawContent() }
+    drawLayer(layer)
+    // focusX/Y 是 DockRow 的归一化坐标；外层 Box 有水平/上下 padding，先换算回 Box 坐标
+    // 才能让透镜中心与手指重合（否则放大内容会偏一个内边距）。
+    val padX = Spacing.md.toPx() + Spacing.sm.toPx()
+    val padTop = UiSize.TightGap.toPx()
+    val padBottom = UiSize.SecondaryIcon.toPx()
+    val dockW = (size.width - padX * 2f).coerceAtLeast(1f)
+    val dockH = (size.height - padTop - padBottom).coerceAtLeast(1f)
+    drawDockMagnifier(
+        layer = layer,
+        focusX = padX + focusX.value * dockW,
+        focusY = padTop + focusY.value * dockH,
+        intensity = strength,
+        dark = dark,
+    )
+}
+
+/**
+ * 按住底栏时的局部放大镜（2026-12-25，对齐 iOS 26 / LiquidGlassBar 的 held lens）。
+ *
+ * [layer] 是整条底栏的离屏录制。透镜只在手指周围的 78×56dp 圆角胶囊内以 1.35×
+ * 重绘这块内容，边缘加细亮 rim —— **不缩放整条材质**，避免中央「+」玻璃珠旁
+ * 露出错位光圈。中心 clamp 在底栏范围内，贴边拖动时不会露出空白。
+ */
+private fun DrawScope.drawDockMagnifier(
+    layer: GraphicsLayer,
+    focusX: Float,
+    focusY: Float,
+    intensity: Float,
+    dark: Boolean,
+) {
+    if (intensity <= 0f || size.minDimension < 1f) return
+    val w = DOCK_MAGNIFIER_WIDTH.toPx() * intensity
+    val h = DOCK_MAGNIFIER_HEIGHT.toPx() * intensity
+    val cx = focusX.coerceIn(w / 2f, (size.width - w / 2f).coerceAtLeast(w / 2f))
+    val cy = focusY.coerceIn(h / 2f, (size.height - h / 2f).coerceAtLeast(h / 2f))
+    val left = cx - w / 2f
+    val top = cy - h / 2f
+    val zoom = 1f + (DOCK_MAGNIFIER_ZOOM - 1f) * intensity
+    val radius = h / 2f
+    val path = Path().apply {
+        addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius), CornerRadius(radius)))
+    }
+    translate(left, top) {
+        clipPath(path) {
+            withTransform(
+                {
+                    translate(w / 2f, h / 2f)
+                    scale(zoom, zoom)
+                    translate(-cx, -cy)
+                },
+            ) {
+                drawLayer(layer)
+            }
+            // 一层极淡玻璃 tint，让透镜与底栏本体有厚度层次
+            drawPath(path = path, color = Color.White.copy(alpha = if (dark) 0.06f else 0.14f))
+        }
+        // 细亮 rim：上沿受光、下沿淡出，与 Haze 自带 rim 同向
+        drawPath(
+            path = path,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = (if (dark) 0.42f else 0.72f) * intensity),
+                    Color.White.copy(alpha = (if (dark) 0.10f else 0.18f) * intensity),
+                ),
+            ),
+            style = Stroke(width = 1.dp.toPx()),
+        )
+    }
 }
