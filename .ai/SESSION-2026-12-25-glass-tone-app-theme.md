@@ -46,5 +46,8 @@
   helper 三参数齐全 / 两材质都钉 / Regular 与 Clear 两档 whitePoint 常量钉死 /
   `rememberHazeGlassStyle` 两个分支各一处调用 / `LiquidGlassSheet` 也调 / remember 键带 `darkTheme`。
   同时把测试里的 `functionBody` 正则放宽到允许任意接收者前缀（`GlassStyleScope.` 等）。
-- 本地：`:app:compileFullDebugKotlin` 成功；`:app:testFullDebugUnitTest --tests LiquidGlassDockRulesTest` 15/15 通过；`:app:detekt` 通过。
-- （待 CI）push 后看 CI / preview 包。
+- 本地：`:app:compileFullDebugKotlin` 成功；`:app:testFullDebugUnitTest`（全量）通过；`:app:detekt` 通过。
+- CI：`Android CI (Debug)` run `51690551361` **success**；`preview` = `v0.15.2-dev-2636850` / `Vaultix-2636850.apk`（7.53 MB，同签名可覆盖安装）。
+- 顺带修红：`check_no_fix_register.py` 的 D07 锚点仍指 `BuildConfig.DEBUG`，而 dev 包改动已把装配条件换成
+  `isDevBuild`（`VaultixLog.install(enabled = isDevBuild)`）⇒ 更新登记表 D07 锚点 + 文案（release 仍为 false），
+  文档门禁三项 + 自测恢复全绿（`AI docs consistency` run `51690701645` success，提交 `bcdf44a8`）。
