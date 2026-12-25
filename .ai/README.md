@@ -2,7 +2,17 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 · **自动填充 P0 闭环 + 底栏四层契约与局部放大镜定稿** · main `934abc12` · 最新正式版 v0.15.3）
+## 🔄 最新状态（2026-12-25 · **v0.15.4 正式版已发布（Latest）** · rele `6a9685c5` / main `3164cf56`）
+
+- `Android Stable Release` run `51807058807` **success**；`Vaultix v0.15.4` 已为 Latest，
+  资产 `Vaultix-v0.15.4.apk`（7,885,218 B，混淆）+ `checksums-sha256.txt`；
+  APK SHA-256 `a40c2ccf…e9a`，签名 `CN=Vaultix, O=Vaultix` 指纹 `7e6c8c07…c1fd8`（与 v0.15.3 同 ⇒ 可覆盖安装）。
+- 本版相对 v0.15.3 含自动填充 P0 内联呈现 + Firefox TOTP 直填 + 冷启动预热、深色玻璃 B 版定稿、
+  默认冷净白色板、底栏四层契约与局部放大镜、16 条文案优化、演示库与截图替换、DEV 回 debug 档。
+- 宣传片成品：`build/promo-frames/vaultix-promo-0.15.4.mp4`（20.2s / 1080×1920，未入库）。
+- 真源：[SESSION-2026-12-25-release-v0.15.4.md](./SESSION-2026-12-25-release-v0.15.4.md)
+
+## 📦 前序状态（2026-12-25 · **自动填充 P0 闭环 + 底栏四层契约与局部放大镜定稿** · main `934abc12` · 最新正式版 v0.15.3）
 
 - **自动填充**：P0 内联呈现（`androidx.autofill:autofill:1.3.0`）+ Firefox 全渠道名单对齐 +
   TOTP 随 `FillResponse` 直填（去 `MODE_COPY_TOTP` 认证回灌）+ `AutofillConfigCache` 冷路径预热与
