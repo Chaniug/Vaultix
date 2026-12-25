@@ -323,8 +323,10 @@
     <tr><td>1Password / Bitwarden 深色分类色</td><td>低饱和卡底 + 高饱和小徽章 / 图标底承载分类色</td><td>方案 C：色差由局部强调承担，最护眼</td></tr>
     <tr><td>Vaultix 现有注释（AddActionSheet §33-62）</td><td>非玻璃路径已改用 M3 fixed accent roles 解决「深浅翻转」</td><td>与方案 A 同路线，玻璃路径此前漏了同步</td></tr>
   </table>
-  <p class="note">顶栏 A 已落代码（深色 FILL .11 / RIM .10 / EDGE .09，浅色不动）。
-    面板等你从 <b>A 套餐（M3 fixed 分层）</b>与 <b>B 套餐（iOS Liquid Glass 薄色相）</b>中拍板后再施工。</p>
+  <p class="note"><b>最终定稿（2026-12-25）：顶栏 A + 面板 B。</b>
+    顶栏深色 FILL .11 / RIM .10 / EDGE .09，浅色不动；面板走 B 套餐（iOS Liquid Glass 薄色相 + 边缘光），
+    <code>GLASS_CARD_LIQUID_THIN = true</code> 已落 <code>AddActionSheet.kt</code>（改回 false 即切回 A 版对照）。
+    本页保留 A/B 两版示意作为决策依据，<b>以当前代码为准</b>。</p>
 </div>
 </body>
 </html>

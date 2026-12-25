@@ -203,7 +203,6 @@
     <string name="vault_item_count_only">%1$d 个条目</string>
     <!-- ⋮ 菜单的动作分组标题（2026-09-30 方案 B）：把"去哪"与"做什么"分开。
          「锁定」不归任何一组，单独用分隔线隔开（破坏性动作不挨着常用动作）。 -->
-    <string name="items_menu_group_navigate">前往</string>
 
     <!-- ===== 文件夹管理（#199）=====
          入口 = 条目页 ⋮ 菜单「前往」组。是一整页而不是弹窗：新建 / 改名 / 删除
@@ -287,7 +286,6 @@
     <string name="unlock_password">主密码</string>
     <string name="unlock_password_label_fallback">或使用主密码</string>
     <!-- 指纹入口（大号图标下方的短提示；原长文案见 quick_unlock_banner_text） -->
-    <string name="unlock_fingerprint_hint">轻触指纹快速解锁</string>
     <!-- 查看层锁（主页锁按钮）：密钥仍在内存，只需一次认证 -->
     <!-- 2026-11-15：只留一句。眉题 / 状态徽标 / 页脚说明这类解释性文字会把
          「密码库」这个主角挤没（用户反馈「文案不需要这么多」）；装饰一律走纯视觉。 -->

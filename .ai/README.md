@@ -2,7 +2,25 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 · **通行密钥 credentialId 修复已真机闭环 + 自动填充无匹配提示文案缩短** · main `231f9601`）
+## 🔄 最新状态（2026-12-25 · **自动填充 P0 闭环 + 底栏四层契约与局部放大镜定稿** · main `8fd6e932` · 最新正式版 v0.15.3）
+
+- **自动填充**：P0 内联呈现（`androidx.autofill:autofill:1.3.0`）+ Firefox 全渠道名单对齐 +
+  TOTP 随 `FillResponse` 直填（去 `MODE_COPY_TOTP` 认证回灌）+ `AutofillConfigCache` 冷路径预热与
+  新请求取消旧请求。真机首笔 2.55s 取消 → 424ms，后续 33~110ms；设置页误报「未启用」/按钮点不动已修。
+- **底栏 / 玻璃**：深色玻璃 B 版（薄色相 + 边缘光）定稿；顶栏温和降亮、默认冷净白色板、按钮三态；
+  底栏稳定底色（Haze 官方 `containerColor` 定锚，四页均值差 18.8→4.1）；局部放大镜独立 L3 浮层，
+  四层尺寸契约以 `matchParentSize` 隔离测量，消除双弧线、拖动卡顿与上下摆动。
+- **文案 / 资产**：16 条文案优化 + 生成器紧凑钥匙徽记；演示库 `Docs/assets/Vaultix-Demo.kdbx`
+  （密码 `VaultixDemo2026!`）；README 英文版与真机截图替换；官网 `https://vaultix.valkjin.top`。
+- **CI / 清理**：DEV preview 回 `assembleFullDebug`（最快出包），`release.yml` 未动；
+  已清约 680MB Gradle 缓存与临时文件；`Docs/progress/next-steps.md` 精简为 38 行入口，历史流水归档。
+- **门禁 / 发版**：三关 + 静态门禁全绿（1001 例）；`VERSION=0.15.3` 与已发 `v0.15.3` 同号，
+  **发版前必须 bump VERSION 并经用户点头才推 `rele`**。
+- 真源：[SESSION-2026-12-25-autofill-stability.md](./SESSION-2026-12-25-autofill-stability.md)、
+  [SESSION-2026-12-25-glass-dock-lens.md](./SESSION-2026-12-25-glass-dock-lens.md)、
+  [SESSION-2026-12-25-copy-demo-release-prep.md](./SESSION-2026-12-25-copy-demo-release-prep.md)
+
+## 📦 前序状态（2026-12-25 · **通行密钥 credentialId 修复已真机闭环 + 自动填充无匹配提示文案缩短** · main `231f9601`）
 
 - **闭环**：用户把 Bitwarden 原始 credentialId（43 字符 / 32 字节 base64url）填回 KDBX 后
   Firefox 通行密钥登录成功 ⇒ 与 keepassxc#13667 诊断逐项吻合（32 字节非 UUID → `b64.` 前缀 →
