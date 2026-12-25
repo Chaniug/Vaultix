@@ -38,9 +38,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,28 +75,25 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -190,13 +185,27 @@ private const val DOCK_GLASS_PRESSED_ALPHA = 0.12f
 
 /**
  * 局部放大镜（2026-12-25，对齐 iOS 26 / LiquidGlassBar 的 held lens）：
- * 按住底栏时在手指处浮出 78×56dp 圆角透镜，把底栏内容局部放大 1.35× ——
- * 不是缩放整条材质（那会在中央「+」玻璃珠旁露出错位光圈）。
+ * 78×56dp 圆角透镜上抬 6dp 浮在底栏之上，独立绘制、不被底栏裁剪。
+ *
+ * 位置只用**原始指针坐标**（绝不走 focusX 的 spring idle 0.5），且按住 120ms
+ * 或拖动 ≥8dp 才出现 —— 快速单点不会从「+」闪过来，跨 Tab 也不会弹簧鬼畜。
  */
-private val DOCK_MAGNIFIER_WIDTH = 78.dp
-private val DOCK_MAGNIFIER_HEIGHT = 56.dp
-private const val DOCK_MAGNIFIER_ZOOM = 1.35f
-private const val DOCK_MAGNIFIER_MIN_INTENSITY = 0.01f
+private val DOCK_LENS_WIDTH = 78.dp
+private val DOCK_LENS_HEIGHT = 56.dp
+private val DOCK_LENS_LIFT = 6.dp
+private const val DOCK_LENS_HOLD_MS = 120L
+private const val DOCK_LENS_DRAG_SLOP_DP = 8f
+private const val DOCK_LENS_CONTENT_SCALE = 1.35f
+private const val DOCK_LENS_SETTLE_MS = 180L
+private const val DOCK_LENS_MIN_ALPHA = 0.01f
+
+/** 放大镜手势回调（由 [DockRow] 的 pointerInput 在绘制/手势阶段上报原始坐标）。 */
+private data class DockLensHandlers(
+    val onStart: (Float) -> Unit = {},
+    val onShow: () -> Unit = {},
+    val onMove: (Float) -> Unit = {},
+    val onEnd: (Float, Boolean) -> Unit = { _, _ -> },
+)
 
 /** 按钮按压时的「外圈液态玻璃」透镜参数（2026-12-24）。 */
 private const val LENS_BODY_ALPHA = 0.26f
@@ -408,9 +417,7 @@ fun VaultixBottomDock(
     val glassPress = remember {
         derivedStateOf { GlassPress(pressIntensity.value, focusX.value, focusY.value) }
     }
-    // 局部放大镜的离屏源：仅按住时录一次底栏内容，不常驻开销。
-    val magnifierLayer = rememberGraphicsLayer()
-    val magnifierDark = isDarkSurface(MaterialTheme.colorScheme.surface)
+    val lensDark = isDarkSurface(MaterialTheme.colorScheme.surface)
     val haptic = LocalHapticFeedback.current
     // 触觉放在**松手确认**时（clickable 的 onClick），与选中色瞬切同一刻；
     // 不在 Press 时给，否则长按后取消也会震一下。系统关闭触感时 Compose 自动不响。
@@ -422,13 +429,13 @@ fun VaultixBottomDock(
         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
         onAdd(tab)
     }
+    val lens = rememberDockLensHandlers(tabs, handleSelect)
 
     // 外层留白：bottom 20dp 让胶囊明显抬离系统手势条，底部透出内容（酷安观感）。
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = Spacing.md, end = Spacing.md, top = UiSize.TightGap, bottom = UiSize.SecondaryIcon)
-            .dockMagnifier(magnifierLayer, pressIntensity, focusX, focusY, liquidGlass, magnifierDark)
     ) {
         // ★ 2026-11-11 第七轮（#281）：由「实色 / 液态玻璃」两态改为**三档**。
         //
@@ -487,6 +494,7 @@ fun VaultixBottomDock(
                         onSelect = handleSelect,
                         onAdd = handleAdd,
                         onTabReselect = onTabReselect,
+                        lens = lens.handlers,
                     )
                 }
             }
@@ -508,6 +516,7 @@ fun VaultixBottomDock(
                         onSelect = handleSelect,
                         onAdd = handleAdd,
                         onTabReselect = onTabReselect,
+                        lens = lens.handlers,
                         glass = true,
                         onPress = { x, y ->
                             pressedFocus = x
@@ -551,9 +560,21 @@ fun VaultixBottomDock(
                         onSelect = handleSelect,
                         onAdd = handleAdd,
                         onTabReselect = onTabReselect,
+                        lens = lens.handlers,
                     )
                 }
             }
+        }
+        // 局部放大镜：独立浮在底栏之上（后绘制、不被底栏胶囊裁剪），只跟原始指针坐标
+        if (liquidGlass) {
+            DockLens(
+                modifier = Modifier.align(Alignment.TopCenter),
+                tabs = tabs,
+                x = lens.x,
+                visible = lens.visible,
+                dark = lensDark,
+                boxWidth = maxWidth,
+            )
         }
     }
 }
@@ -595,10 +616,13 @@ private fun DockRow(
      * null = 松手。与 [onPress] 的 0..1 归一化坐标区分开（Haze 按 px clamp 到位）。
      */
     onPressPx: (Offset?) -> Unit = {},
+    /** 局部放大镜手势回调；默认空实现，保证预览 / 旧调用点零影响。 */
+    lens: DockLensHandlers = DockLensHandlers(),
 ) {
     // 2026-12-24：快速双击同一 Tab（≤350ms）→ 通知宿主「回到顶部」。
     // 用数组存上次点击时间与 ordinal，避免写 State 引起整行重组；判断只在点击回调里做。
     val lastTap = remember { LongArray(2) }
+    val gestureScope = rememberCoroutineScope()
     val handleTabClick: (VaultixNavItem) -> Unit = { item ->
         val now = android.os.SystemClock.uptimeMillis()
         val gap = now - lastTap[0]
@@ -615,35 +639,13 @@ private fun DockRow(
             .padding(horizontal = Spacing.sm)
             .height(DockBarHeight)
             .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var lastX = (down.position.x / size.width).coerceIn(0f, 1f)
-                    var lastY = (down.position.y / size.height).coerceIn(0f, 1f)
-                    onPress(lastX, lastY)
-                    onPressPx(down.position)
-                    // #280：移动期间持续上报，光晕与扫光带真的跟手（#278 是钉在按下点）。
-                    // ⚠️ 量化后才写 state：onPress 会触发一次组合，逐事件写会重现
-                    //    #277 消掉的「按压期间每帧重组」；spring 会把量化台阶抹平。
-                    // ⚠️ 本项目 Compose 版本的 `waitForUpOrCancellation` 没有
-                    //    `requireUnconsumed` 参数：手动等到全部指针抬起即可。
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.pressed }
-                        if (change == null) break
-                        val nx = (change.position.x / size.width).coerceIn(0f, 1f)
-                        val ny = (change.position.y / size.height).coerceIn(0f, 1f)
-                        val moved = abs(nx - lastX) >= DOCK_TRACKING_QUANTUM ||
-                            abs(ny - lastY) >= DOCK_TRACKING_QUANTUM
-                        if (moved) {
-                            lastX = nx
-                            lastY = ny
-                            onPress(nx, ny)
-                            onPressPx(change.position)
-                        }
-                    }
-                    onPressPx(null)
-                    onPress(DOCK_NO_PRESS, DOCK_SLOT_CENTER)
-                }
+                awaitDockGesture(
+                    scope = gestureScope,
+                    slopPx = DOCK_LENS_DRAG_SLOP_DP.dp.toPx(),
+                    onPress = onPress,
+                    onPressPx = onPressPx,
+                    lens = lens,
+                )
             },
     ) {
         val selectedTabIndex = tabs.indexOf(selected)
@@ -1137,92 +1139,191 @@ private fun DrawScope.drawPressedGlassLens(shape: Shape, intensity: Float, dark:
 }
 
 /**
- * 局部放大镜的 modifier 接线（压在底栏内容之上，仅按住时录一次离屏层）。
+ * 按住底栏时浮出的局部放大镜透镜（2026-12-25，对齐 iOS 26 / LiquidGlassBar 的 held lens）。
  *
- * 抽成独立扩展是为了让 [VaultixBottomDock] 守住 detekt LongMethod ≤150；
- * 三个 State 都在绘制阶段读取，按压动画期间零重组。
+ * 与旧实现（录制底栏离屏层再局部缩放）的关键差别：
+ * - 独立 Composable 绘在底栏之后，**不被底栏胶囊裁剪**，顶部上抬 [DOCK_LENS_LIFT]；
+ * - 位置只取 [x]（DockRow 原始指针归一化坐标），**不经过 focusX 的 spring** ⇒
+ *   不会从中央「+」idle 位置飞过来，也不会跨 Tab 弹簧鬼畜；
+ * - 透镜内按 [DOCK_LENS_CONTENT_SCALE] 重绘当前槽的图标与文字，清晰且不产生错位光圈。
  */
-private fun Modifier.dockMagnifier(
-    layer: GraphicsLayer,
-    intensity: State<Float>,
-    focusX: State<Float>,
-    focusY: State<Float>,
-    enabled: Boolean,
+@Composable
+private fun DockLens(
+    modifier: Modifier = Modifier,
+    tabs: List<VaultixNavItem>,
+    x: Float,
+    visible: Boolean,
     dark: Boolean,
-): Modifier = drawWithContent {
-    val strength = intensity.value
-    if (!enabled || strength <= DOCK_MAGNIFIER_MIN_INTENSITY) {
-        drawContent()
-        return@drawWithContent
-    }
-    layer.record { this@drawWithContent.drawContent() }
-    drawLayer(layer)
-    // focusX/Y 是 DockRow 的归一化坐标；外层 Box 有水平/上下 padding，先换算回 Box 坐标
-    // 才能让透镜中心与手指重合（否则放大内容会偏一个内边距）。
-    val padX = Spacing.md.toPx() + Spacing.sm.toPx()
-    val padTop = UiSize.TightGap.toPx()
-    val padBottom = UiSize.SecondaryIcon.toPx()
-    val dockW = (size.width - padX * 2f).coerceAtLeast(1f)
-    val dockH = (size.height - padTop - padBottom).coerceAtLeast(1f)
-    drawDockMagnifier(
-        layer = layer,
-        focusX = padX + focusX.value * dockW,
-        focusY = padTop + focusY.value * dockH,
-        intensity = strength,
-        dark = dark,
+    boxWidth: Dp,
+) {
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = if (visible) 120 else 180),
+        label = "dock-lens-alpha",
     )
+    if (alpha <= DOCK_LENS_MIN_ALPHA) return
+    val slot = (x * DOCK_SLOTS).toInt().coerceIn(0, DOCK_SLOTS - 1)
+    val tabIndex = if (slot < DOCK_ADD_SLOT) slot else slot - 1
+    val tab = tabs.getOrNull(tabIndex)
+    val scheme = MaterialTheme.colorScheme
+    val padX = Spacing.md + Spacing.sm
+    val dockW = (boxWidth - padX * 2).coerceAtLeast(1.dp)
+    // align(TopCenter) 的自身左上角在 boxWidth/2，offset 把中心移到原始指针位置
+    val offsetX = padX + dockW * x - boxWidth / 2f
+    val shape = RoundedCornerShape(percent = 50)
+    Box(
+        modifier = modifier
+            .offset(x = offsetX, y = UiSize.TightGap - DOCK_LENS_LIFT)
+            .size(DOCK_LENS_WIDTH, DOCK_LENS_HEIGHT)
+            .shadow(elevation = 8.dp, shape = shape)
+            .clip(shape)
+            .drawBehind {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (dark) 0.16f else 0.42f),
+                            Color.White.copy(alpha = if (dark) 0.10f else 0.30f),
+                        ),
+                    ),
+                )
+                drawOutline(
+                    outline = shape.createOutline(size, layoutDirection, this),
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (dark) 0.55f else 0.85f),
+                            Color.White.copy(alpha = if (dark) 0.12f else 0.20f),
+                        ),
+                    ),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+            .graphicsLayer { this.alpha = alpha },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier.graphicsLayer {
+                scaleX = DOCK_LENS_CONTENT_SCALE
+                scaleY = DOCK_LENS_CONTENT_SCALE
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (tab != null) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(tab.labelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.primary,
+                    maxLines = 1,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = if (dark) GlassBubbleInkDark else GlassBubbleInkLight,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 放大镜状态与手势回调收束，避免把 [VaultixBottomDock] 撑过 detekt 行数上限。 */
+private class DockLensState(
+    val x: Float,
+    val visible: Boolean,
+    val handlers: DockLensHandlers,
+)
+
+/** 放大镜位置只取原始指针坐标，绝不经过 focusX 的 spring（避免跨 Tab 鬼畜与 idle 起跳）。 */
+@Composable
+private fun rememberDockLensHandlers(
+    tabs: List<VaultixNavItem>,
+    onSelect: (VaultixNavItem) -> Unit,
+): DockLensState {
+    var lensX by remember { mutableFloatStateOf(0.5f) }
+    var lensVisible by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val handlers = DockLensHandlers(
+        onStart = { lensX = it; lensVisible = false },
+        onShow = { lensVisible = true },
+        onMove = { lensX = it },
+        onEnd = { x, dragged ->
+            if (dragged) {
+                val slot = (x * DOCK_SLOTS).toInt().coerceIn(0, DOCK_SLOTS - 1)
+                lensX = dockSlotFocus(slot)
+                val tabIndex = if (slot < DOCK_ADD_SLOT) slot else slot - 1
+                tabs.getOrNull(tabIndex)?.let(onSelect)
+                scope.launch {
+                    delay(DOCK_LENS_SETTLE_MS)
+                    lensVisible = false
+                }
+            } else {
+                lensVisible = false
+            }
+        },
+    )
+    return DockLensState(lensX, lensVisible, handlers)
 }
 
 /**
- * 按住底栏时的局部放大镜（2026-12-25，对齐 iOS 26 / LiquidGlassBar 的 held lens）。
+ * 底栏手势：按住 120ms 或水平位移 ≥8dp 才浮出透镜；拖动时消费事件并在松手时
+ * 由 [DockLensHandlers.onEnd] 吸附切换 Tab，未达阈值则完全交给子项 clickable。
  *
- * [layer] 是整条底栏的离屏录制。透镜只在手指周围的 78×56dp 圆角胶囊内以 1.35×
- * 重绘这块内容，边缘加细亮 rim —— **不缩放整条材质**，避免中央「+」玻璃珠旁
- * 露出错位光圈。中心 clamp 在底栏范围内，贴边拖动时不会露出空白。
+ * 抽成独立挂起函数把 [DockRow] 的圈复杂度压回 detekt 14 以内。
  */
-private fun DrawScope.drawDockMagnifier(
-    layer: GraphicsLayer,
-    focusX: Float,
-    focusY: Float,
-    intensity: Float,
-    dark: Boolean,
+private suspend fun PointerInputScope.awaitDockGesture(
+    scope: CoroutineScope,
+    slopPx: Float,
+    onPress: (Float, Float) -> Unit,
+    onPressPx: (Offset?) -> Unit,
+    lens: DockLensHandlers,
 ) {
-    if (intensity <= 0f || size.minDimension < 1f) return
-    val w = DOCK_MAGNIFIER_WIDTH.toPx() * intensity
-    val h = DOCK_MAGNIFIER_HEIGHT.toPx() * intensity
-    val cx = focusX.coerceIn(w / 2f, (size.width - w / 2f).coerceAtLeast(w / 2f))
-    val cy = focusY.coerceIn(h / 2f, (size.height - h / 2f).coerceAtLeast(h / 2f))
-    val left = cx - w / 2f
-    val top = cy - h / 2f
-    val zoom = 1f + (DOCK_MAGNIFIER_ZOOM - 1f) * intensity
-    val radius = h / 2f
-    val path = Path().apply {
-        addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(radius), CornerRadius(radius)))
-    }
-    translate(left, top) {
-        clipPath(path) {
-            withTransform(
-                {
-                    translate(w / 2f, h / 2f)
-                    scale(zoom, zoom)
-                    translate(-cx, -cy)
-                },
-            ) {
-                drawLayer(layer)
-            }
-            // 一层极淡玻璃 tint，让透镜与底栏本体有厚度层次
-            drawPath(path = path, color = Color.White.copy(alpha = if (dark) 0.06f else 0.14f))
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var lastX = (down.position.x / size.width).coerceIn(0f, 1f)
+        var lastY = (down.position.y / size.height).coerceIn(0f, 1f)
+        val downX = down.position.x
+        var dragged = false
+        onPress(lastX, lastY)
+        onPressPx(down.position)
+        lens.onStart(lastX)
+        // 按住 120ms 才浮出透镜；快速单点在计时前已松手，holdJob 取消 ⇒ 不闪。
+        val holdJob = scope.launch {
+            delay(DOCK_LENS_HOLD_MS)
+            lens.onShow()
         }
-        // 细亮 rim：上沿受光、下沿淡出，与 Haze 自带 rim 同向
-        drawPath(
-            path = path,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = (if (dark) 0.42f else 0.72f) * intensity),
-                    Color.White.copy(alpha = (if (dark) 0.10f else 0.18f) * intensity),
-                ),
-            ),
-            style = Stroke(width = 1.dp.toPx()),
-        )
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.pressed }
+            if (change == null) break
+            val nx = (change.position.x / size.width).coerceIn(0f, 1f)
+            val ny = (change.position.y / size.height).coerceIn(0f, 1f)
+            if (!dragged && abs(change.position.x - downX) >= slopPx) {
+                dragged = true
+                if (holdJob.isActive) {
+                    holdJob.cancel()
+                    lens.onShow()
+                }
+                change.consume()
+            }
+            val moved = abs(nx - lastX) >= DOCK_TRACKING_QUANTUM ||
+                abs(ny - lastY) >= DOCK_TRACKING_QUANTUM
+            if (moved) {
+                lastX = nx
+                lastY = ny
+                onPress(nx, ny)
+                onPressPx(change.position)
+                if (dragged) lens.onMove(nx)
+            }
+        }
+        holdJob.cancel()
+        lens.onEnd(lastX, dragged)
+        onPressPx(null)
+        onPress(DOCK_NO_PRESS, DOCK_SLOT_CENTER)
     }
 }
