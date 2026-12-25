@@ -21,3 +21,9 @@
 
 - `:app:assembleFullDebug` 与 `:app:testFullDebugUnitTest --tests AutofillNoMatchCopyRulesTest`（2/2）通过；
   `check_orphan_strings` 无新增孤儿。
+
+## 3. CI 与产物
+
+- `Android CI (Debug)` run `51733541192` **success**；`AI docs consistency` run `51733541193` success。
+- `preview` 更新为 `Vaultix-eaad2cd.apk`（7.54 MB，`v0.15.3-dev-eaad2cd`）。
+- 提交：`231f9601`（文案 + 测试）→ `eaad2cd9`（文档）。
