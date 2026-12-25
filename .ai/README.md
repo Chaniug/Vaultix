@@ -14,6 +14,10 @@
   「跟随系统」时与 Haze 自选结果逐值相同，不改既有观感。
 - 测试：`LiquidGlassDockRulesTest` 规则 15（helper 接线 + 两档常量）；`functionBody` 正则放宽任意接收者前缀。
   本地 compile / 全量单测 / detekt 绿。
+- **同日续（commit `73ef10ec`）**：用户补了外观设置截图（深色 + 动态取色 + **纯黑背景** + 液态玻璃 + 顶部模糊）
+  ⇒ 纯黑下 `applyPureBlack` 把 `surface` 压成 `Color.Black`，`LiquidGlassSheet` 拿它当 `fill`
+  ⇒ 80% 不透明的纯黑面板、与页面无层次。修：纯黑时填充基色换 `surfaceContainerHigh`（#1C1C1C），
+  非纯黑回落 `surface`；规则 16 钉住。底栏不受影响（它喂 `surfaceContainerHigh`）。
   真源：[SESSION-2026-12-25-glass-tone-app-theme.md](./SESSION-2026-12-25-glass-tone-app-theme.md)
 
 ## 📦 前序状态（2026-12-25 凌晨（四） · **装饰玻璃材质抽公共（顶栏圆钮 + ⋮ 菜单分组/按钮）+ dev 构建提速分析** · main `ad0a9ad6`）
