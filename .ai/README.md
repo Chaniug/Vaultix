@@ -2,7 +2,20 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 · **深色玻璃发亮发灰：Haze 内置预设的明暗响应改按 App 主题钉死** · main `3712ae0c`）
+## 🔄 最新状态（2026-12-25 · **v0.15.3 稳定版已发布** · tag `v0.15.3` / rele `a1c8da5f` · main `87a8bc70`）
+
+- `Android Stable Release` run `51695854140` **success**；`Vaultix v0.15.3` 已为 **Latest**，
+  资产 `Vaultix-v0.15.3.apk`（7,863,078 B，混淆）+ `checksums-sha256.txt`；APK SHA-256 `6618c2b9…68c87f6`；
+  签名 `CN=Vaultix, O=Vaultix` 指纹 `7e6c8c07…c1fd8`（与 v0.15.2 同 ⇒ 可覆盖安装）。
+- 本轮包含 v0.15.2 之后的 20 个提交：深色 / 纯黑玻璃观感修复（Haze 明暗响应按 App 主题钉死、纯黑面板换
+  `surfaceContainerHigh`、深色玻璃砖近白墨 + 夜景 V≤0.48、底栏/面板配色光照重做）、顶栏透明 + 渐变色着色、
+  OLED 纯黑不再屏蔽顶部模糊并补齐三页顶部模糊、装饰玻璃抽公共、Passkey ES384/ES512、生物识别不可用原因细分、
+  底栏 Haze shape/按压像素修正、preview 走 release 优化档（42MB→7.5MB）。
+- 发版要点：`rele` 与 `main` 已分叉（v0.15.2 是网页合入的 `fd194585`，不在 main 父链）——
+  必须基于 `fd194585` 做 `--no-ff` 合并 `fc829f17` 得 `a1c8da5f` 再推 `rele`，快进会被拒。
+- 真源：[SESSION-2026-12-25-release-v0.15.3.md](./SESSION-2026-12-25-release-v0.15.3.md)
+
+## 📦 前序状态（2026-12-25 · **深色玻璃发亮发灰：Haze 内置预设的明暗响应改按 App 主题钉死** · main `3712ae0c`）
 
 - 用户截图反馈深色下 ⋮ 菜单面板 / 底栏是**亮灰白玻璃**，白字灰字几乎看不清。
   根因：Haze 2.1.0 `GlassStyle.regular` / `clear` 的 Light/Dark 响应按**系统** `Configuration.uiMode`
