@@ -37,14 +37,16 @@ Both backends share the same UI, the same autofill engine, and one item model �
 ## Screenshots
 
 <p align="center">
-  <img src="./Docs/assets/screenshots/vaults.webp" width="200" alt="Vault items: folders, favorites, trash" />
+  <img src="./Docs/assets/screenshots/vaults.webp" width="180" alt="Vault items: folders, type badges, site icons" />
   &nbsp;
-  <img src="./Docs/assets/screenshots/totp.webp" width="200" alt="One-time codes: TOTP / HOTP / mOTP" />
+  <img src="./Docs/assets/screenshots/totp.webp" width="180" alt="One-time codes: countdown ring and next code" />
   &nbsp;
-  <img src="./Docs/assets/screenshots/wallet.webp" width="200" alt="Wallet: payment cards and identities" />
+  <img src="./Docs/assets/screenshots/wallet.webp" width="180" alt="Wallet: payment cards and identities" />
+  &nbsp;
+  <img src="./Docs/assets/screenshots/add-sheet.webp" width="180" alt="Add sheet: thin-tint liquid glass" />
 </p>
 
-<p align="center"><sub>Items · One-time codes · Wallet — more on the <a href="https://vaultix.valkjin.top/#screens">website</a> (personal data blurred)</sub></p>
+<p align="center"><sub>Items · One-time codes · Wallet · Add sheet — more on the <a href="https://vaultix.valkjin.top/#screens">website</a> (demo vault contains fictional data)</sub></p>
 
 ## Features
 

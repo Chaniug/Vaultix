@@ -38,14 +38,16 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 ## 📱 界面
 
 <p align="center">
-  <img src="./Docs/assets/screenshots/vaults.webp" width="200" alt="密码条目：分组、收藏、回收站" />
+  <img src="./Docs/assets/screenshots/vaults.webp" width="180" alt="密码条目：分组、类型徽章、站点图标" />
   &nbsp;
-  <img src="./Docs/assets/screenshots/totp.webp" width="200" alt="验证码：TOTP / HOTP / mOTP" />
+  <img src="./Docs/assets/screenshots/totp.webp" width="180" alt="验证码：倒计时环与下一个验证码" />
   &nbsp;
-  <img src="./Docs/assets/screenshots/wallet.webp" width="200" alt="卡包：支付卡与身份信息" />
+  <img src="./Docs/assets/screenshots/wallet.webp" width="180" alt="卡包：支付卡与身份信息" />
+  &nbsp;
+  <img src="./Docs/assets/screenshots/add-sheet.webp" width="180" alt="新建面板：薄色相液态玻璃" />
 </p>
 
-<p align="center"><sub>密码条目 · 验证码 · 卡包 —— 更多界面见 <a href="https://vaultix.valkjin.top/#screens">官网</a>（截图中的个人数据已做模糊处理）</sub></p>
+<p align="center"><sub>密码条目 · 验证码 · 卡包 · 新建面板 —— 更多界面见 <a href="https://vaultix.valkjin.top/#screens">官网</a>（演示库为虚构数据）</sub></p>
 
 ## ✨ 功能
 
