@@ -55,3 +55,9 @@
 KeePassXC 条目「高级属性」把 `KPEX_PASSKEY_CREDENTIAL_ID` 改回 Bitwarden JSON 里 `credentialId`
 去掉 `b64.` 前缀后的 base64url；或装新版 Vaultix 后在「通行密钥」页点该条 → 详情 → 编辑凭证 ID →
 粘贴 `b64.xxxx`（自动剥前缀、归一）→ 保存。
+
+## 5. CI 与产物
+
+- `Android CI (Debug)` run `51726611159` **success**；`AI docs consistency` run `51726610438` success。
+- `preview` 更新为 `Vaultix-10e2673.apk`（7.54 MB，`v0.15.3-dev-10e2673`，同签名可覆盖安装）。
+- 代码提交 `246557d0`，文档 `10e2673f`（均 main；未动 rele / 未发新版）。
