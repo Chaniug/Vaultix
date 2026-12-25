@@ -43,6 +43,8 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.GlassStyleScope
+import dev.chrisbanes.haze.glass.GlassTransformPivot
+import dev.chrisbanes.haze.glass.GlassTransformTarget
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
 
@@ -237,7 +239,11 @@ const val FILL_ALPHA_DARK = 0.64f
 /** Haze Glass「液态玻璃」档的光学参数（2026-12-24 晚：折射更可读 + 中性白 tint 修脏灰）。 */
 const val LIQUID_HAZE_REFRACTION_STRENGTH = 0.62f
 const val GLASS_INTERACTION_LIGHT_RADIUS = 0.7f
-const val LIQUID_HAZE_REFRACTION_HEIGHT = 0.28f
+// 2026-12-25：折射带从 0.28 扩到 0.42、按压折射倍率提到 1.8（Haze 上限 2.0），
+// 配合以手指为轴的材质局部收缩 0.94，让「透镜放大」在真机上真正可读。
+const val LIQUID_HAZE_REFRACTION_HEIGHT = 0.42f
+const val LIQUID_PRESS_REFRACTION = 1.8f
+const val LIQUID_PRESS_MATERIAL_SCALE = 0.94f
 const val LIQUID_HAZE_REFRACTION_DETAIL = 0.40f
 const val LIQUID_HAZE_DEPTH = 0.80f
 val LIQUID_HAZE_REFRACTION_DISPLACEMENT = 38.dp
@@ -769,6 +775,10 @@ fun LiquidGlassLayer(
                     style = glassStyle,
                     performanceMode = HazePerformanceMode.Balanced,
                     interactionSource = interactionSource,
+                    // 2026-12-25：按压透镜只缩放玻璃材质、以手指为轴心，按钮图标与文字不动
+                    // ⇒ 有「按进玻璃、局部透镜隆起」的放大感，又不会让整条底栏跟着晃。
+                    interactionTransformTarget = GlassTransformTarget.MaterialOnly,
+                    interactionTransformPivot = GlassTransformPivot.Pointer,
                 ),
         ) {
             content()
@@ -1149,7 +1159,12 @@ private fun rememberHazeGlassStyle(
                 // 原 refraction=1.08 仅 +8%，真机读不出「透镜放大」；0.9 半径让光晕覆盖更大范围。
                 interactionLightRadiusFraction(LIQUID_INTERACTION_LIGHT_RADIUS)
                 pressed {
-                    animateGlassPress(to = 1f, refraction = 1.28f, whitePoint = 0.08f)
+                    animateGlassPress(
+                        to = 1f,
+                        refraction = LiquidGlass.LIQUID_PRESS_REFRACTION,
+                        whitePoint = 0.08f,
+                        scale = LiquidGlass.LIQUID_PRESS_MATERIAL_SCALE,
+                    )
                 }
             }
         }
@@ -1175,6 +1190,8 @@ private fun dev.chrisbanes.haze.glass.GlassInteractionScope.animateGlassPress(
     to: Float,
     refraction: Float,
     whitePoint: Float,
+    /** Haze 按压缩放上限 1f（只支持收缩）；null = 不做材质缩放。 */
+    scale: Float? = null,
 ) {
     animate(
         toSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
@@ -1183,6 +1200,7 @@ private fun dev.chrisbanes.haze.glass.GlassInteractionScope.animateGlassPress(
         lightingIntensity(to)
         refractionMultiplier(refraction)
         whitePointDelta(whitePoint)
+        if (scale != null) scale(scale)
     }
 }
 

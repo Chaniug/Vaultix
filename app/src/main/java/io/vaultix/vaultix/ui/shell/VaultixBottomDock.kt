@@ -174,7 +174,9 @@ private const val DOCK_SQUASH_Y = -0.038f
 private val DockSlideSpring = spring<Dp>(dampingRatio = 0.58f, stiffness = 420f)
 private val DOCK_PILL_INSET = 4.dp
 private val DOCK_PILL_HEIGHT = 48.dp
-private const val DOCK_GLASS_PRESSED_ALPHA = 0.22f
+// 2026-12-25 三态 A「三层渐进」：按动用 12% 主色底（介于未按透明与选中 22% 之间），
+// 图标同步提亮到主色；原来 22% 中性灰在玻璃上太淡、且与选中态不是同一色阶。
+private const val DOCK_GLASS_PRESSED_ALPHA = 0.12f
 
 /** 按钮按压时的「外圈液态玻璃」透镜参数（2026-12-24）。 */
 private const val LENS_BODY_ALPHA = 0.26f
@@ -914,13 +916,9 @@ private fun DockTabItem(
         glass = glass,
         pressed = pressed,
         baseColor = pillColor,
-        pressedColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = DOCK_GLASS_PRESSED_ALPHA),
+        pressedColor = MaterialTheme.colorScheme.primary.copy(alpha = DOCK_GLASS_PRESSED_ALPHA),
     )
-    val contentTint = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val contentTint = dockContentTint(isSelected, pressed, MaterialTheme.colorScheme)
     // M3 pressed state layer（官方 0.10）。默认关；开关见文件头常量。
     val stateLayer = if (USE_M3_STATE_LAYER && pressed) {
         MaterialTheme.colorScheme.onSurface.copy(alpha = M3_PRESSED_LAYER_ALPHA)
@@ -1023,6 +1021,17 @@ private fun tabPillColor(glass: Boolean, pressed: Boolean, baseColor: Color, pre
     if (!glass) glassPillColor(baseColor, glass) else if (pressed) pressedColor else Color.Transparent
 
 /**
+ * 底栏按钮三态图标 / 文字色（2026-12-25 三态 A）：
+ * 未按 = onSurfaceVariant，按动 = 提亮到 primary（与 12% 主色底呼应），选中 = primary。
+ * 抽成纯函数避免把 `DockTabItem` 的圈复杂度推过 detekt 14 上限。
+ */
+private fun dockContentTint(
+    isSelected: Boolean,
+    pressed: Boolean,
+    scheme: androidx.compose.material3.ColorScheme,
+): Color = if (isSelected || pressed) scheme.primary else scheme.onSurfaceVariant
+
+/**
  * 按压透镜强度：只有按下时才亮（0→1），不再给选中态叠一个常亮光斑 ——
  * 2026-12-24 晚：选中由 [SlidingGlassPill] 的柔和药丸表达；常亮透镜 + 选中药丸叠一起
  * 在同一格里会读成「里面又套了一层圈」。
@@ -1054,8 +1063,9 @@ private fun DrawScope.drawSelectedGlassPill(shape: Shape, primary: Color, dark: 
         outline = outline,
         brush = Brush.verticalGradient(
             colors = listOf(
-                primary.copy(alpha = if (dark) 0.26f else 0.18f),
-                primary.copy(alpha = if (dark) 0.15f else 0.09f),
+                // 2026-12-25 三态 A：选中 22%/12% 明显高于按动 12% 主色底，三态层级连续。
+                primary.copy(alpha = if (dark) 0.30f else 0.22f),
+                primary.copy(alpha = if (dark) 0.18f else 0.12f),
             ),
         ),
     )
