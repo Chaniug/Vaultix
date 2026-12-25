@@ -258,8 +258,12 @@ const val LIQUID_SPECULAR_ALPHA_LIGHT = 0.58f
 const val LIQUID_SPECULAR_ALPHA_DARK = 0.42f
 const val LIQUID_EDGE_SHADOW_ALPHA_LIGHT = 0.12f
 const val LIQUID_EDGE_SHADOW_ALPHA_DARK = 0.24f
-const val LIQUID_AMBIENT_ALPHA_LIGHT = 0.35f
-const val LIQUID_AMBIENT_ALPHA_DARK = 0.22f
+// 2026-12-25：环境色响应从 0.35/0.22 收敛到 0.14/0.08。
+// 真机实测「密码页（列表铺到底）底栏均值 228.5 vs 卡包页（底栏下留白）209.7」：
+// 高 ambientResponse 让玻璃颜色随背后有无条目大幅漂移，留白页掉成灰板。
+// 收敛后底栏亮度由自身 tint + 常驻采光负责，环境色只作轻微呼应。
+const val LIQUID_AMBIENT_ALPHA_LIGHT = 0.14f
+const val LIQUID_AMBIENT_ALPHA_DARK = 0.08f
 const val LIQUID_CHROMA_LIGHT = 0.14f
 const val LIQUID_CHROMA_DARK = 0.12f
 const val FROSTED_SPECULAR_ALPHA_LIGHT = 0.45f
@@ -1100,7 +1104,7 @@ private fun rememberHazeGlassStyle(
                         depth = OpticalSizeValue.Fixed(LiquidGlass.LIQUID_HAZE_DEPTH),
                     )
                 }
-                backgroundColor(Color.Transparent)
+                backgroundColor(liquidBaseColor(dark))
                 tint(
                     Color.White.copy(
                         alpha = if (dark) {
@@ -1141,8 +1145,11 @@ private fun rememberHazeGlassStyle(
                 // 2026-12-25：同 Frosted —— Haze 按系统 uiMode 选明暗响应，改按 App 主题钉死。
                 pinGlassToneToAppTheme(dark = dark, material = DockMaterial.Liquid)
                 glassInteractionDefaults()
+                // 2026-12-25：放大跟手光圈 + 强化镜面折射（对齐 iOS 26 / Haze 2.1 按压口径）。
+                // 原 refraction=1.08 仅 +8%，真机读不出「透镜放大」；0.9 半径让光晕覆盖更大范围。
+                interactionLightRadiusFraction(LIQUID_INTERACTION_LIGHT_RADIUS)
                 pressed {
-                    animateGlassPress(to = 1f, refraction = 1.08f, whitePoint = 0.04f)
+                    animateGlassPress(to = 1f, refraction = 1.28f, whitePoint = 0.08f)
                 }
             }
         }
@@ -1429,3 +1436,21 @@ private const val DARK_LUMINANCE_THRESHOLD = 0.5f
 
 /** 深色判定：取实际渲染底色的亮度，**不要**用 `isSystemInDarkTheme()`。 */
 internal fun isDarkSurface(surface: Color): Boolean = surface.luminance() <= DARK_LUMINANCE_THRESHOLD
+
+/**
+ * 液态玻璃的**稳定底色**（对齐 Haze 2.1 `GlassStyle.material3()` 的 containerColor 口径）。
+ *
+ * 真机实测：`backgroundColor(Color.Transparent)` 会让底栏完全由捕获内容决定 ——
+ * 密码页（列表铺到底）均值 228.5，卡包 / 设置（底栏下留白）209.7，光照与折射全掉。
+ * Haze 官方明确「内置样式不随底下内容自适应明暗」，底色应由材质自己给定：
+ * 中性白 / 中性黑半透明定锚，既压住留白页掉色，又保留 38% 捕获内容供折射与透出。
+ */
+const val LIQUID_BASE_ALPHA_LIGHT = 0.62f
+const val LIQUID_BASE_ALPHA_DARK = 0.55f
+
+/** 按压光圈半径占底栏最短边的比例（Haze 默认 0.7；放大到 0.9 让镜面折射更可读）。 */
+const val LIQUID_INTERACTION_LIGHT_RADIUS = 0.9f
+
+private fun liquidBaseColor(dark: Boolean): Color =
+    if (dark) Color.Black.copy(alpha = LIQUID_BASE_ALPHA_DARK)
+    else Color.White.copy(alpha = LIQUID_BASE_ALPHA_LIGHT)

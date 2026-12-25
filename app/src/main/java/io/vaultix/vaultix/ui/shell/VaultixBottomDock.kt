@@ -491,11 +491,12 @@ fun VaultixBottomDock(
                         // 不再把 0..1 的归一化 x/y 直接塞进去（那会让高光钉在左上角）。
                         onPressPx = { pos ->
                             if (pos != null) {
+                                // 2026-12-25：移动期间持续上报 Press(pos)，Haze 的
+                                // interactionPositionAnimationSpec 会 spring 平滑光圈位置 ——
+                                // 只在首次按下 emit 一次会让「放大光圈」钉死在落点、不跟手。
                                 lastPressOffset = pos
-                                if (!pressActive) {
-                                    pressActive = true
-                                    dockInteractionSource.tryEmit(PressInteraction.Press(pos))
-                                }
+                                pressActive = true
+                                dockInteractionSource.tryEmit(PressInteraction.Press(pos))
                             } else if (pressActive) {
                                 pressActive = false
                                 dockInteractionSource.tryEmit(

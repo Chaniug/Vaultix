@@ -483,7 +483,15 @@ class LiquidGlassDockRulesTest {
         val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
         assertTrue("液态玻璃必须用中性白 tint", hazeStyle.contains("tint("))
         assertTrue("tint 取 LIQUID_TINT_ALPHA_LIGHT / DARK 常量", hazeStyle.contains("LIQUID_TINT_ALPHA_LIGHT"))
-        assertTrue("液态玻璃底色必须透明（旧冷灰 style.fill 已弃用）", hazeStyle.contains("backgroundColor(Color.Transparent)"))
+        // 2026-12-25：对齐 Haze 2.1 `GlassStyle.material3()` 口径，底色改由材质给定
+        // （中性白 .62 / 中性黑 .55 半透明定锚），不再透明听任捕获内容决定明暗 ——
+        // 否则卡包 / 设置等留白页底栏会掉成灰板（真机 209.7 vs 密码页 228.5）。
+        assertTrue("液态玻璃必须用稳定半透明底色定锚", hazeStyle.contains("backgroundColor(liquidBaseColor(dark))"))
+        assertTrue(
+            "稳定底色常量必须在位",
+            glass.contains("LIQUID_BASE_ALPHA_LIGHT = 0.62f") &&
+                glass.contains("LIQUID_BASE_ALPHA_DARK = 0.55f"),
+        )
         assertTrue("必须设顶部光源 BiasAlignment", hazeStyle.contains("lightPosition("))
     }
 
