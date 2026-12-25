@@ -1668,7 +1668,7 @@
     <!-- 首帧加载中：条目流还没发首帧，此时不能显示「还没有通行密钥」（那是假状态） -->
     <string name="passkeys_loading_body">正在读取通行密钥…</string>
     <string name="passkeys_detail_title">通行密钥详情</string>
-    <string name="passkeys_readonly_hint">通行密钥仅可查看与删除，不可编辑</string>
+    <string name="passkeys_readonly_hint">密钥与账号信息只读；凭证 ID 可在 KDBX 库中修正（修复导入损坏）</string>
     <string name="passkey_field_rp_id">依赖方 ID</string>
     <string name="passkey_field_rp_name">依赖方名称</string>
     <string name="passkey_field_credential_id">凭证 ID</string>
@@ -2065,6 +2065,20 @@
     <string name="passkey_delete_action">删除密钥</string>
     <string name="passkey_delete_title">删除这把通行密钥？</string>
     <string name="passkey_delete_message">删除后它无法再用于登录，此操作不可撤销。密码库里的其它数据不受影响。</string>
+
+    <!-- ===== 2026-12-25 通行密钥凭证 ID 损坏提示与修复（keepassxc#13667：Bitwarden 导入把非 UUID credentialId 写成 null UUID） ===== -->
+    <string name="passkey_credential_id_damaged_badge">凭证 ID 损坏，点开修复</string>
+    <string name="passkey_credential_id_damaged_warning">这条通行密钥的凭证 ID 是损坏的占位值（KeePassXC 导入 Bitwarden JSON 时的已知问题），登录必然失败。请粘贴 Bitwarden 导出里的原始 credentialId 来修复。</string>
+    <string name="passkey_edit_credential_id">编辑凭证 ID</string>
+    <string name="passkey_edit_credential_id_title">修复凭证 ID</string>
+    <string name="passkey_edit_credential_id_hint">粘贴 Bitwarden 导出 JSON 中该通行密钥的 credentialId（如 b64.xxxx）。b64. 前缀会自动去掉，并统一保存为无填充 base64url。</string>
+    <string name="passkey_edit_credential_id_placeholder">b64.xxxx 或 base64url</string>
+    <string name="passkey_edit_credential_id_error_placeholder">这还是损坏后的占位值，请粘贴 Bitwarden 导出里的原始 credentialId</string>
+    <string name="passkey_edit_credential_id_error_invalid">不是有效的 credentialId（应为 base64url 或 UUID 文本）</string>
+    <string name="passkey_edit_credential_id_updated">凭证 ID 已更新</string>
+    <string name="passkey_edit_credential_id_duplicate">该条目下已存在相同凭证 ID</string>
+    <string name="passkey_edit_credential_id_failed">更新凭证 ID 失败：%1$s</string>
+    <string name="passkey_edit_credential_id_failed_generic">更新凭证 ID 失败</string>
 
     <string name="totp_remove_bound">清空验证码</string>
     <string name="totp_remove_entry">删除条目</string>

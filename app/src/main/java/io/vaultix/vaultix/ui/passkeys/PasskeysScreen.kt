@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,11 +133,14 @@ fun PasskeysScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var detail by remember { mutableStateOf<PasskeyRow?>(null) }
+    // 正在编辑凭证 ID 的行（KDBX 修复入口；2026-12-25）。
+    var editingRow by remember { mutableStateOf<PasskeyRow?>(null) }
     var saving by remember { mutableStateOf(false) }
     // 长按多选：用「集合非空」当开关，省掉一个必须与它同步的布尔量（同 ItemsScreen）。
     var selectedKeys by remember { mutableStateOf(emptySet<String>()) }
 
     val rows = rememberPasskeyRows(state)
+    PasskeyEventSnackbar(event = state.event, onConsumed = viewModel::consumeEvent, host = snackbarHostState)
 
     // 搜索态自己消费返回手势：本页是二级页，不拦会直接退回上一页而丢掉输入。
     BackHandler(enabled = searchActive) {
@@ -239,8 +244,23 @@ fun PasskeysScreen(
     detail?.let { row ->
         PasskeyDetailDialog(
             row = row,
+            canEditCredentialId = state.isKdbx,
             onDismiss = { detail = null },
             onDelete = { viewModel.deleteCredential(row); detail = null },
+            // 先收起详情再开编辑框：避免两层 AlertDialog 叠着。
+            onEditCredentialId = { detail = null; editingRow = row },
+        )
+    }
+
+    editingRow?.let { row ->
+        EditPasskeyCredentialIdDialog(
+            row = row,
+            onDismiss = { editingRow = null },
+            onConfirm = { newId ->
+                viewModel.updateCredentialId(row, newId)
+                editingRow = null
+                detail = null
+            },
         )
     }
 
@@ -454,6 +474,17 @@ private fun PasskeyRowItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // 2026-12-25：KeePassXC 导入 Bitwarden JSON 会把非 UUID credentialId 写成
+                    // null UUID（keepassxc#13667）⇒ 这条必然登录失败，列表里先标出来。
+                    if (row.isCredentialIdDamaged) {
+                        Text(
+                            text = stringResource(R.string.passkey_credential_id_damaged_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -516,8 +547,46 @@ private fun BoxScope.PasskeysOverlayTopBar(
     )
 }
 
+/**
+ * 通行密钥页的一次性 Snackbar 提示（2026-12-25 凭证 ID 修复）。
+ *
+ * 对齐 FoldersScreen 的「先消费再弹」：旋转屏幕时不该重放同一条提示。
+ */
 @Composable
-private fun PasskeyDetailDialog(row: PasskeyRow, onDismiss: () -> Unit, onDelete: () -> Unit) {
+private fun PasskeyEventSnackbar(
+    event: PasskeysViewModel.UiEvent?,
+    onConsumed: () -> Unit,
+    host: SnackbarHostState,
+) {
+    val updatedMsg = stringResource(R.string.passkey_edit_credential_id_updated)
+    val duplicateMsg = stringResource(R.string.passkey_edit_credential_id_duplicate)
+    val failedGeneric = stringResource(R.string.passkey_edit_credential_id_failed_generic)
+    val message = when (event) {
+        null -> null
+        PasskeysViewModel.UiEvent.CredentialIdUpdated -> updatedMsg
+        PasskeysViewModel.UiEvent.CredentialIdDuplicate -> duplicateMsg
+        PasskeysViewModel.UiEvent.ItemMissing -> failedGeneric
+        is PasskeysViewModel.UiEvent.Failed -> event.message
+            ?.takeIf { it.isNotBlank() }
+            ?.let { stringResource(R.string.passkey_edit_credential_id_failed, it) }
+            ?: failedGeneric
+    }
+    LaunchedEffect(event) {
+        if (event == null || message == null) return@LaunchedEffect
+        onConsumed()
+        host.showSnackbar(message)
+    }
+}
+
+@Composable
+private fun PasskeyDetailDialog(
+    row: PasskeyRow,
+    /** 仅 KDBX 库开放「编辑凭证 ID」：Bitwarden 库的凭证 ID 由服务端 / RP 对齐。 */
+    canEditCredentialId: Boolean,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit,
+    onEditCredentialId: () -> Unit,
+) {
     val c = row.credential
     val clipboard = LocalClipboard.current
     val clipboardScope = rememberCoroutineScope()
@@ -556,6 +625,14 @@ private fun PasskeyDetailDialog(row: PasskeyRow, onDismiss: () -> Unit, onDelete
                     text = stringResource(R.string.passkeys_detail_title),
                     modifier = Modifier.weight(1f),
                 )
+                if (canEditCredentialId) {
+                    IconButton(onClick = onEditCredentialId) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = stringResource(R.string.passkey_edit_credential_id),
+                        )
+                    }
+                }
                 if (c.credentialId.isNotBlank()) {
                     IconButton(
                         onClick = {
@@ -582,6 +659,19 @@ private fun PasskeyDetailDialog(row: PasskeyRow, onDismiss: () -> Unit, onDelete
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(Spacing.sm))
+                if (row.isCredentialIdDamaged) {
+                    Text(
+                        text = stringResource(R.string.passkey_credential_id_damaged_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    if (canEditCredentialId) {
+                        TextButton(onClick = onEditCredentialId) {
+                            Text(stringResource(R.string.passkey_edit_credential_id))
+                        }
+                    }
+                    Spacer(Modifier.height(Spacing.xs))
+                }
                 DetailLine(
                     stringResource(R.string.passkey_field_rp_name),
                     c.rpName.ifBlank { "—" },

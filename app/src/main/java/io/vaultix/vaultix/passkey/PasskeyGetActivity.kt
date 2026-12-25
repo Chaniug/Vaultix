@@ -400,6 +400,15 @@ class PasskeyGetActivity : FragmentActivity() {
             fail(GetCredentialUnknownException("Passkey not available"))
             return
         }
+        // 2026-12-25：KeePassXC 的 Bitwarden 导入会把非 UUID 的 credentialId 写成 null UUID
+        // （keepassxc#13667）⇒ rawId 必与 RP 记录失配、登录必然失败。日志点明原因，
+        // 避免被当成签名 bug 排查；修复入口在「通行密钥」页的详情框（编辑凭证 ID）。
+        if (PasskeyCredentialIdRepair.isDamaged(cred.credentialId)) {
+            AutofillLogger.d(
+                "PK sign: credentialId is null-UUID placeholder (KeePassXC import damage) — " +
+                    "RP will reject rawId; repair via Passkey list → detail → edit credential ID",
+            )
+        }
         // 照抄 Bitwarden 的调用契约：签名只在「设备验证已完成」之后发生
         // （其 `authenticateFido2Credential` 仅在 `isUserVerified == true` 或
         //  RP 要求 DISCOURAGED 时才被调到）。这里做一次防御性断言。

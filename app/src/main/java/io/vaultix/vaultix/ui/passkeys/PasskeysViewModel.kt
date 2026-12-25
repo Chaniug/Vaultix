@@ -7,9 +7,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vaultix.domain.ItemRepository
 import io.vaultix.domain.VaultRepository
 import io.vaultix.model.VaultFido2Credential
+import io.vaultix.model.VaultKind
 import io.vaultix.vaultix.autofill.AutofillLogger
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
+import io.vaultix.vaultix.passkey.PasskeyCredentialIdRepair
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,7 +70,33 @@ class PasskeysViewModel @Inject constructor(
          * 首帧期间 `items` 也是空的，同样不能说「还没有通行密钥」。
          */
         val loading: Boolean = true,
+        /**
+         * 当前库是否为 KDBX（本地文件 / 网盘）。
+         *
+         * 用于决定是否展示「编辑凭证 ID」入口：该修复只对 KDBX 有意义 ——
+         * KeePassXC 导入 Bitwarden JSON 时会把非 UUID 的 credentialId 写成 null UUID
+         * （keepassxc#13667，见 [PasskeyCredentialIdRepair]）。Bitwarden 库的凭证 ID
+         * 由服务端 / RP 对齐，本地改动会被下次同步覆盖，反而误导用户。
+         */
+        val isKdbx: Boolean = false,
+        /** 一次性 UI 事件（Snackbar）；消费后经 [consumeEvent] 置空。 */
+        val event: UiEvent? = null,
     )
+
+    /** 通行密钥页的一次性事件（对齐 FoldersViewModel 的 UiEvent 模式）。 */
+    sealed interface UiEvent {
+        /** 凭证 ID 已写回库。 */
+        data object CredentialIdUpdated : UiEvent
+
+        /** 目标条目下已存在相同凭证 ID（无法写成重复项）。 */
+        data object CredentialIdDuplicate : UiEvent
+
+        /** 目标条目不存在（数据已失效）；UI 用通用失败文案提示。 */
+        data object ItemMissing : UiEvent
+
+        /** 写回失败：**原样**透传仓储给的 message（已是可展示的一句话）。 */
+        data class Failed(val message: String?) : UiEvent
+    }
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -82,16 +110,23 @@ class PasskeysViewModel @Inject constructor(
                         vaultName = vault?.name.orEmpty(),
                         serverOrigin = vault?.origin,
                         unlocked = vault?.unlocked,
+                        isKdbx = vault?.kind == VaultKind.KDBX,
                     )
                 }
             }
         }
         viewModelScope.launch {
             itemRepository.observeItems(vaultId).collect { items ->
-                // 诊断（仅数量，不含任何字段值）：区分「服务端没数据」与「解析/解密失败」
+                // 诊断（仅数量，不含任何字段值）：区分「服务端没数据」与「解析/解密失败」；
+                // damagedCredentialIds 是 KeePassXC 导入 Bitwarden JSON 留下的 null UUID 占位
+                // （keepassxc#13667）—— 这类凭证选中后必然登录失败，计数便于现场日志一眼定位。
+                val damagedIds = items.sumOf { item ->
+                    item.fido2Credentials.count { PasskeyCredentialIdRepair.isDamaged(it.credentialId) }
+                }
                 AutofillLogger.d(
                     "passkeys loaded items=${items.size} " +
-                        "withFido2=${items.count { it.fido2Credentials.isNotEmpty() }}",
+                        "withFido2=${items.count { it.fido2Credentials.isNotEmpty() }} " +
+                        "damagedCredentialIds=$damagedIds",
                 )
                 _state.update { it.copy(items = items, loading = false) }
             }
@@ -99,6 +134,9 @@ class PasskeysViewModel @Inject constructor(
     }
 
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
+
+    /** 消费一次性事件（Snackbar 弹出前调用，避免旋转屏幕重放）。 */
+    fun consumeEvent() = _state.update { it.copy(event = null) }
 
     /** 供「保存到哪个密码条目」选择器使用的登录条目。 */
     fun loginCandidates(): List<VaultItem> =
@@ -122,6 +160,48 @@ class PasskeysViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 修复某条通行密钥的 `credentialId`（KDBX 库）。
+     *
+     * 用于修 KeePassXC 导入 Bitwarden JSON 时把非 UUID credentialId 写成 null UUID
+     * 的已知上游 bug（keepassxc#13667，见 [PasskeyCredentialIdRepair]）。
+     * 写回走 `updateFido2Credentials`（整体替换集合、KDBX 侧由 `KdbxItemWriter.applyPasskeys`
+     * 重写 `KPEX_PASSKEY_*` 字段，私钥 / userHandle 等其余字段原样保留）。
+     *
+     * @param newCredentialId 已由 [PasskeyCredentialIdRepair.parseUserInput] 归一化的存储值
+     */
+    fun updateCredentialId(row: PasskeyRow, newCredentialId: String) {
+        val target = _state.value.items.firstOrNull { it.id == row.itemId }
+        if (target == null) {
+            _state.update { it.copy(event = UiEvent.ItemMissing) }
+            return
+        }
+        val oldId = row.credential.credentialId
+        val duplicate = target.fido2Credentials.any {
+            it.credentialId == newCredentialId && it.credentialId != oldId
+        }
+        if (duplicate) {
+            _state.update { it.copy(event = UiEvent.CredentialIdDuplicate) }
+            return
+        }
+        val updated = target.fido2Credentials.map { cred ->
+            if (cred.credentialId == oldId) cred.copy(credentialId = newCredentialId) else cred
+        }
+        viewModelScope.launch {
+            val result = runCatching {
+                itemRepository.updateFido2Credentials(vaultId, target.id, updated).getOrThrow()
+            }
+            _state.update {
+                it.copy(
+                    event = result.fold(
+                        onSuccess = { UiEvent.CredentialIdUpdated },
+                        onFailure = { e -> UiEvent.Failed(e.message) },
+                    ),
+                )
+            }
+        }
+    }
+
     companion object {
         const val ARG_VAULT_ID = "vaultId"
     }
@@ -141,6 +221,14 @@ data class PasskeyRow(
      * （验证码页是就地拼的，本页因为多了多选状态，值得收成一个属性）。
      */
     val key: String get() = "$itemId:${credential.credentialId}"
+
+    /**
+     * credentialId 是否已被 KeePassXC 的 Bitwarden 导入损坏成 null UUID 占位
+     * （keepassxc#13667：非 UUID 的 `b64.` 形态 credentialId 被转成 `AAAA…`）。
+     * 命中时列表行 / 详情框会给出「凭证 ID 损坏」提示与修复入口。
+     */
+    val isCredentialIdDamaged: Boolean
+        get() = PasskeyCredentialIdRepair.isDamaged(credential.credentialId)
 
     /** 是否命中搜索词（rpId / rpName / userName 任一，忽略大小写）。 */
     fun matches(query: String): Boolean {
