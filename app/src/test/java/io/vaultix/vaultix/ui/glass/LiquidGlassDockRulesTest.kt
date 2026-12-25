@@ -697,6 +697,9 @@ class LiquidGlassDockRulesTest {
         assertTrue("横向坐标必须走纯函数", dock.contains("dockLensOffsetX(boxWidth, state.x.floatValue)"))
         assertTrue("透镜位置必须在 placement lambda 读以避免逐帧重组",
             dock.contains(".offset {") && dock.contains("derivedStateOf"))
+        assertTrue("L3 透镜必须抽成 DockLensOverlay 并用 matchParentSize 隔离测量",
+            dock.contains("private fun BoxScope.DockLensOverlay(") &&
+                dock.contains("Box(modifier = Modifier.matchParentSize())"))
         val dragElse = "} else {\n" +
             "                        onPress(nx, ny)\n" +
             "                        onPressPx(change.position)"

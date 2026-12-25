@@ -41,6 +41,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
@@ -125,7 +126,17 @@ import io.vaultix.vaultix.ui.theme.VaultixCorner
 import io.vaultix.vaultix.ui.theme.Spacing
 import kotlin.math.abs
 
-/** 悬浮胶囊底栏固定高度（对齐 Bastion：胶囊 60dp + 留白 6/20 = 86dp 视觉占位）。 */
+/**
+ * 悬浮胶囊底栏固定高度（对齐 Bastion：胶囊 60dp + 留白 6/20 = 86dp 视觉占位）。
+ *
+ * ## 四层尺寸契约（改任何尺寸前先核对）
+ * - **L0** 外层留白 `BoxWithConstraints`：高度 = [DockBarHeight] + 上下 padding，恒定；
+ * - **L1** 胶囊本体 `glassModifier`（squash/shadow）+ `LiquidGlassLayer`：高 [DockBarHeight]；
+ * - **L2** [DockRow] 内容：高 [DockBarHeight]，5 等分槽；中央玻璃珠 [DOCK_BUBBLE_SIZE] = 52dp；
+ * - **L3** [DockLens] 透镜：78×56dp（常规槽）/ 72×72dp（中央「+」正圆），
+ *   **只经 [DockLensOverlay] 的 `matchParentSize()` 绘制，绝不参与 L0/L1/L2 测量**。
+ *   违反此契约会让 72dp 正圆撑高 L0 ⇒ 拖动时整条底栏上下摆动。
+ */
 private val DockBarHeight = 60.dp
 
 // ── 2026-11-10 第四轮：按压联动的槽位几何 ────────────────────────────────
@@ -599,16 +610,31 @@ fun VaultixBottomDock(
                 }
             }
         }
-        // 局部放大镜：独立浮在底栏之上（后绘制、不被底栏胶囊裁剪），只跟原始指针坐标
-        if (liquidGlass) {
-            DockLens(
-                modifier = Modifier.align(Alignment.TopCenter),
-                tabs = tabs,
-                state = lens,
-                dark = lensDark,
-                boxWidth = maxWidth,
-            )
-        }
+        if (liquidGlass) DockLensOverlay(lens, tabs, lensDark, maxWidth)
+    }
+}
+
+/**
+ * L3 透镜浮层：用 `matchParentSize()` 把透镜尺寸与 L0 容器测量彻底隔离。
+ *
+ * 中央「+」槽透镜是 72dp 正圆，高于 [DockBarHeight]（60dp）；若直接挂在 L0
+ * `BoxWithConstraints` 下，跨槽切换尺寸会撑高整条底栏 ⇒ 真机「左右拖动底栏上下摆动」。
+ */
+@Composable
+private fun BoxScope.DockLensOverlay(
+    lens: DockLensController,
+    tabs: List<VaultixNavItem>,
+    dark: Boolean,
+    boxWidth: Dp,
+) {
+    Box(modifier = Modifier.matchParentSize()) {
+        DockLens(
+            modifier = Modifier.align(Alignment.TopCenter),
+            tabs = tabs,
+            state = lens,
+            dark = dark,
+            boxWidth = boxWidth,
+        )
     }
 }
 
@@ -1173,6 +1199,12 @@ private fun DrawScope.drawPressedGlassLens(shape: Shape, intensity: Float, dark:
 
 /**
  * 按住底栏时浮出的局部放大镜透镜（2026-12-25，对齐 iOS 26 / LiquidGlassBar 的 held lens）。
+ *
+ * ## 底栏四层结构（改动前先认清哪一层归谁）
+ * - **L0 外层留白** [BoxWithConstraints]：尺寸只由 [DockRow] 决定，L3 禁止参与测量；
+ * - **L1 胶囊本体** `glassModifier`（squash / shadow）+ [LiquidGlassLayer]（Haze 采样与按压光晕）；
+ * - **L2 行内容** [DockRow]（各 Tab 按钮 + 中央「+」玻璃珠，各有独立按压态）；
+ * - **L3 独立透镜** 本 Composable，绘在 L1/L2 之后，尺寸变化绝不能反向撑动 L0/L1/L2。
  *
  * 与旧实现（录制底栏离屏层再局部缩放）的关键差别：
  * - 独立 Composable 绘在底栏之后，**不被底栏胶囊裁剪**，顶部上抬 [DOCK_LENS_LIFT]；
