@@ -72,6 +72,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +107,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.glass.DockMaterial
@@ -217,6 +220,8 @@ private const val DOCK_GLASS_PRESSED_ALPHA = 0.12f
  */
 private val DOCK_LENS_WIDTH = 78.dp
 private val DOCK_LENS_HEIGHT = 56.dp
+/** 中央「+」槽的透镜为正圆（≈52dp 玻璃珠 ×1.38），与底栏玻璃珠同形，避免胶囊/正圆双轮廓错位。 */
+private val DOCK_LENS_ADD_SIZE = 72.dp
 private val DOCK_LENS_LIFT = 6.dp
 private const val DOCK_LENS_HOLD_MS = 120L
 private const val DOCK_LENS_DRAG_SLOP_DP = 8f
@@ -457,6 +462,8 @@ fun VaultixBottomDock(
     val lens = rememberDockLensHandlers(tabs, selected, handleSelect, handleAdd)
     // 非液态玻璃档不显示透镜 ⇒ 不传手势回调，避免每次按下都写 state 引起无谓重组。
     val lensHandlers = if (liquidGlass) lens.handlers else DockLensHandlers()
+    // ⚠️ 只把**稳定控制器引用**传给 DockLens，绝不在此读 lens.x / lens.visible ——
+    // 否则每帧拖动都会重组整条底栏（含 Haze 玻璃重采样）⇒ 真机明显卡顿。
 
     // 外层留白：bottom 20dp 让胶囊明显抬离系统手势条，底部透出内容（酷安观感）。
     BoxWithConstraints(
@@ -597,8 +604,7 @@ fun VaultixBottomDock(
             DockLens(
                 modifier = Modifier.align(Alignment.TopCenter),
                 tabs = tabs,
-                x = lens.x,
-                visible = lens.visible,
+                state = lens,
                 dark = lensDark,
                 boxWidth = maxWidth,
             )
@@ -1170,38 +1176,60 @@ private fun DrawScope.drawPressedGlassLens(shape: Shape, intensity: Float, dark:
  *
  * 与旧实现（录制底栏离屏层再局部缩放）的关键差别：
  * - 独立 Composable 绘在底栏之后，**不被底栏胶囊裁剪**，顶部上抬 [DOCK_LENS_LIFT]；
- * - 位置只取 [x]（DockRow 原始指针归一化坐标），**不经过 focusX 的 spring** ⇒
+ * - 位置只取 [state.x]（DockRow 原始指针归一化坐标），**不经过 focusX 的 spring** ⇒
  *   不会从中央「+」idle 位置飞过来，也不会跨 Tab 弹簧鬼畜；
- * - 透镜内按 [DOCK_LENS_CONTENT_SCALE] 重绘当前槽的图标与文字，清晰且不产生错位光圈。
+ * - [state.x] 只在 `Modifier.offset { … }` 的 placement lambda 中读，配合 `derivedStateOf`
+ *   派生槽号 ⇒ 同槽内连续拖动**零重组**，只在跨槽时重组一次切换图标/尺寸（修复滑动卡顿）；
+ * - 透镜内按 [DOCK_LENS_CONTENT_SCALE] 重绘当前槽的图标与文字，清晰且不产生错位光圈；
+ * - 中央「+」槽改用 [DOCK_LENS_ADD_SIZE] 正圆并先铺不透明底，遮蔽底下 52dp 玻璃珠的
+ *   上沿高光 / 镜面 rim —— 否则两层不同形状轮廓叠加，放大后可见上下两道多余弧线。
  */
 @Composable
 private fun DockLens(
     modifier: Modifier = Modifier,
     tabs: List<VaultixNavItem>,
-    x: Float,
-    visible: Boolean,
+    state: DockLensController,
     dark: Boolean,
     boxWidth: Dp,
 ) {
+    val visible by state.visible
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(durationMillis = if (visible) 120 else 180),
         label = "dock-lens-alpha",
     )
     if (alpha <= DOCK_LENS_MIN_ALPHA) return
-    val slot = (x * DOCK_SLOTS).toInt().coerceIn(0, DOCK_SLOTS - 1)
+    // 只在跨槽时重组（同槽内连续拖动零重组），图标与尺寸随之切换。
+    val slot by remember(state) {
+        derivedStateOf { (state.x.floatValue * DOCK_SLOTS).toInt().coerceIn(0, DOCK_SLOTS - 1) }
+    }
     val tab = dockSlotTabIndex(slot)?.let(tabs::getOrNull)
     val scheme = MaterialTheme.colorScheme
-    // align(TopCenter) 的自身左上角在 boxWidth/2，offset 把中心移到原始指针位置
-    val offsetX = dockLensOffsetX(boxWidth, x)
+    val isAddSlot = tab == null
+    val lensWidth = if (isAddSlot) DOCK_LENS_ADD_SIZE else DOCK_LENS_WIDTH
+    val lensHeight = if (isAddSlot) DOCK_LENS_ADD_SIZE else DOCK_LENS_HEIGHT
+    val extraHeight = (lensHeight - DOCK_LENS_HEIGHT) / 2f
     val shape = RoundedCornerShape(percent = 50)
+    val baseColor = scheme.surfaceContainerHigh
     Box(
+        // lambda offset 在 placement 阶段读 state.x ⇒ 不触发组合重组，滑动跟手零卡顿。
+        // align(TopCenter) 的自身左上角在 boxWidth/2，offset 把透镜中心移到原始指针位置。
         modifier = modifier
-            .offset(x = offsetX, y = UiSize.TightGap - DOCK_LENS_LIFT)
-            .size(DOCK_LENS_WIDTH, DOCK_LENS_HEIGHT)
+            .offset {
+                val offsetX = dockLensOffsetX(boxWidth, state.x.floatValue)
+                IntOffset(
+                    x = offsetX.roundToPx(),
+                    y = (UiSize.TightGap - DOCK_LENS_LIFT - extraHeight).roundToPx(),
+                )
+            }
+            .size(lensWidth, lensHeight)
             .shadow(elevation = 8.dp, shape = shape)
             .clip(shape)
             .drawBehind {
+                // 不透明白/深底先盖住底栏中央玻璃珠（52dp 正圆）与选中药丸的多层 rim：
+                // 否则底下正圆的上沿高光 / 镜面 rim 会透过半透明透镜露出第二道弧线，
+                // 放大后表现为「圆形 + 上下不明光照亮点」（用户 2026-12-25 截图实证）。
+                drawRect(color = baseColor)
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
@@ -1256,18 +1284,24 @@ private fun DockLens(
     }
 }
 
-/** 放大镜状态与手势回调收束，避免把 [VaultixBottomDock] 撑过 detekt 行数上限。 */
-private class DockLensState(
-    val x: Float,
-    val visible: Boolean,
-    val handlers: DockLensHandlers,
-)
+/**
+ * 放大镜的稳定控制器：把位置 / 可见性 State 收在对象里，让 [VaultixBottomDock] 只持有
+ * 引用而不在组合期读值 ⇒ 拖动时整条底栏（含 Haze 玻璃）零重组。
+ */
+private class DockLensController(
+    val x: MutableFloatState,
+    val visible: MutableState<Boolean>,
+) {
+    var handlers: DockLensHandlers = DockLensHandlers()
+    var pendingX: Float = 0.5f
+    var settleJob: Job? = null
+}
 
 /**
  * 放大镜位置只取原始指针坐标，绝不经过 focusX 的 spring（避免跨 Tab 鬼畜与 idle 起跳）。
  *
  * 三处防竞态：
- * - `pendingX` 与 `lensX` 分离：淡出未完成时再次按下，旧透镜留在原位淡完，新透镜在
+ * - `pendingX` 与 `x` 分离：淡出未完成时再次按下，旧透镜留在原位淡完，新透镜在
  *   120ms 后出现于新按下点，不会瞬移；
  * - `settleJob` 每次开始/结束都取消：180ms 内连续拖动不会让上一笔的定时器熄灭新透镜；
  * - 拖到中央「+」槽走 [onAdd]，不再误用 `tabs[1]` 切到验证码。
@@ -1278,45 +1312,47 @@ private fun rememberDockLensHandlers(
     selected: VaultixNavItem,
     onSelect: (VaultixNavItem) -> Unit,
     onAdd: (VaultixNavItem) -> Unit,
-): DockLensState {
-    var lensX by remember { mutableFloatStateOf(0.5f) }
-    var pendingX by remember { mutableFloatStateOf(0.5f) }
-    var lensVisible by remember { mutableStateOf(false) }
-    var settleJob by remember { mutableStateOf<Job?>(null) }
+): DockLensController {
+    val state = remember {
+        DockLensController(
+            x = mutableFloatStateOf(0.5f),
+            visible = mutableStateOf(false),
+        )
+    }
     val scope = rememberCoroutineScope()
-    val handlers = DockLensHandlers(
+    state.handlers = DockLensHandlers(
         onStart = {
-            settleJob?.cancel()
-            settleJob = null
-            pendingX = it
-            lensVisible = false
+            state.settleJob?.cancel()
+            state.settleJob = null
+            state.pendingX = it
+            state.visible.value = false
         },
         onShow = {
-            settleJob?.cancel()
-            settleJob = null
-            lensX = pendingX
-            lensVisible = true
+            state.settleJob?.cancel()
+            state.settleJob = null
+            state.x.floatValue = state.pendingX
+            state.visible.value = true
         },
-        onMove = { pendingX = it; lensX = it },
+        onMove = { state.pendingX = it; state.x.floatValue = it },
         onEnd = { x, dragged ->
-            settleJob?.cancel()
-            settleJob = null
+            state.settleJob?.cancel()
+            state.settleJob = null
             if (dragged) {
                 val slot = (x * DOCK_SLOTS).toInt().coerceIn(0, DOCK_SLOTS - 1)
-                lensX = dockSlotFocus(slot)
-                pendingX = lensX
+                state.x.floatValue = dockSlotFocus(slot)
+                state.pendingX = state.x.floatValue
                 val tab = dockSlotTabIndex(slot)?.let(tabs::getOrNull)
                 if (tab != null) onSelect(tab) else onAdd(selected)
-                settleJob = scope.launch {
+                state.settleJob = scope.launch {
                     delay(DOCK_LENS_SETTLE_MS)
-                    lensVisible = false
+                    state.visible.value = false
                 }
             } else {
-                lensVisible = false
+                state.visible.value = false
             }
         },
     )
-    return DockLensState(lensX, lensVisible, handlers)
+    return state
 }
 
 /**
@@ -1372,11 +1408,14 @@ private suspend fun PointerInputScope.awaitDockGesture(
                 if (moved) {
                     lastX = nx
                     lastY = ny
-                    onPress(nx, ny)
-                    onPressPx(change.position)
                     if (dragged) {
+                        // 拖动期间只移动独立透镜：不再逐帧写宿主 focus / emit Haze Press，
+                        // 否则每帧都会触发整条底栏重组 + Haze 背景重采样（真机滑动卡顿）。
                         lens.onMove(nx)
                         change.consume()
+                    } else {
+                        onPress(nx, ny)
+                        onPressPx(change.position)
                     }
                 }
             }

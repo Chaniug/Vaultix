@@ -683,6 +683,26 @@ class LiquidGlassDockRulesTest {
         return i
     }
 
+    /**
+     * 局部放大镜中央「+」槽：正圆 + 不透明底盖住底层玻璃珠的多层 rim，
+     * 避免放大后出现上下两道不明弧线；槽位映射与坐标口径由纯函数钉住。
+     */
+    @Test
+    fun `放大镜中央加号槽正圆且不透明底遮蔽底层玻璃珠`() {
+        val dock = dockSource()
+        assertTrue("中央加号槽必须为正圆透镜", dock.contains("DOCK_LENS_ADD_SIZE = 72.dp"))
+        assertTrue("必须区分中央加号槽", dock.contains("val isAddSlot = tab == null"))
+        assertTrue("透镜必须先铺不透明底遮蔽底层玻璃珠 rim", dock.contains("drawRect(color = baseColor)"))
+        assertTrue("槽位映射必须走纯函数", dock.contains("dockSlotTabIndex(slot)"))
+        assertTrue("横向坐标必须走纯函数", dock.contains("dockLensOffsetX(boxWidth, state.x.floatValue)"))
+        assertTrue("透镜位置必须在 placement lambda 读以避免逐帧重组",
+            dock.contains(".offset {") && dock.contains("derivedStateOf"))
+        val dragElse = "} else {\n" +
+            "                        onPress(nx, ny)\n" +
+            "                        onPressPx(change.position)"
+        assertTrue("拖动期间不得逐帧写宿主 focus / Haze Press", dock.contains(dragElse))
+    }
+
     /** 跳过 `//` 到行尾，补换行保住行号。 */
     private fun skipLineComment(text: String, start: Int, out: StringBuilder): Int {
         var i = start
