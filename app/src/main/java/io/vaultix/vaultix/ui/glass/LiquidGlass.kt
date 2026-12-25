@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.GlassStyleScope
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
 
@@ -232,14 +234,42 @@ object LiquidGlass {
 const val FILL_ALPHA_LIGHT = 0.52f
 const val FILL_ALPHA_DARK = 0.64f
 
-/** Haze Glass「液态玻璃」档的光学参数（2026-12-24 调低强度后的配方，见 `LiquidGlassLayer`）。 */
-const val LIQUID_HAZE_REFRACTION_STRENGTH = 0.52f
+/** Haze Glass「液态玻璃」档的光学参数（2026-12-24 晚：折射更可读 + 中性白 tint 修脏灰）。 */
+const val LIQUID_HAZE_REFRACTION_STRENGTH = 0.62f
 const val GLASS_INTERACTION_LIGHT_RADIUS = 0.7f
-const val LIQUID_HAZE_REFRACTION_HEIGHT = 0.24f
-const val LIQUID_HAZE_REFRACTION_DETAIL = 0.32f
-const val LIQUID_HAZE_DEPTH = 0.78f
-val LIQUID_HAZE_REFRACTION_DISPLACEMENT = 34.dp
-val LIQUID_HAZE_BLUR_RADIUS = 9.dp
+const val LIQUID_HAZE_REFRACTION_HEIGHT = 0.28f
+const val LIQUID_HAZE_REFRACTION_DETAIL = 0.40f
+const val LIQUID_HAZE_DEPTH = 0.80f
+val LIQUID_HAZE_REFRACTION_DISPLACEMENT = 38.dp
+val LIQUID_HAZE_BLUR_RADIUS = 7.dp
+
+/**
+ * Haze Glass 液态玻璃档的**中性白 tint**（叠在折射后的内容上，不是底色）。
+ *
+ * 为什么不用 `style.fill`：它是主题 `surfaceContainerHigh` 的灰白（浅色 ~#EBEAE9）/
+ * 深灰（#282827），而这是**冷灰色**不是彩色玻璃 —— 叠上模糊后整块发灰发脏
+ * （用户 2026-12-24「底栏看起来脏兮兮的、灰暗」）。改用中性白薄 tint：
+ * 浅色 0.14 让透出来的条目色彩更干净、更亮；深色 0.10 只提一点「玻璃白」而不发灰。
+ * 符合 Apple Liquid Glass / Haze 示例里 tint 用 `Color.White.copy(alpha = 0.16f)` 的口径。
+ */
+const val LIQUID_TINT_ALPHA_LIGHT = 0.14f
+const val LIQUID_TINT_ALPHA_DARK = 0.10f
+const val LIQUID_SPECULAR_ALPHA_LIGHT = 0.58f
+const val LIQUID_SPECULAR_ALPHA_DARK = 0.42f
+const val LIQUID_EDGE_SHADOW_ALPHA_LIGHT = 0.12f
+const val LIQUID_EDGE_SHADOW_ALPHA_DARK = 0.24f
+const val LIQUID_AMBIENT_ALPHA_LIGHT = 0.35f
+const val LIQUID_AMBIENT_ALPHA_DARK = 0.22f
+const val LIQUID_CHROMA_LIGHT = 0.14f
+const val LIQUID_CHROMA_DARK = 0.12f
+const val FROSTED_SPECULAR_ALPHA_LIGHT = 0.45f
+const val FROSTED_SPECULAR_ALPHA_DARK = 0.38f
+const val FROSTED_EDGE_SHADOW_ALPHA_LIGHT = 0.12f
+const val FROSTED_EDGE_SHADOW_ALPHA_DARK = 0.20f
+const val FROSTED_AMBIENT_ALPHA_LIGHT = 0.15f
+const val FROSTED_AMBIENT_ALPHA_DARK = 0.08f
+const val LIQUID_LIGHT_BIAS_VERTICAL = -0.6f
+const val LIQUID_LIGHT_BIAS_HORIZONTAL = 0f
 
 /**
  * 常态**磨砂**档的填充不透明度（#281 新增）。
@@ -715,44 +745,18 @@ fun LiquidGlassLayer(
     // 不再额外录整屏 contentLayer / 整屏 effectLayer；自研链路保留作无 HazeState 的回退。
     val hazeState = LocalVaultixHazeState.current
     if (blur && hazeState != null) {
-        val glassStyle = remember(material, style) {
-            val pill = RoundedCornerShape(percent = 50)
-            when (material) {
-                DockMaterial.Frosted -> GlassStyle.regular.then {
-                    backgroundColor(style.fill)
-                    shape(pill)
-                    chromaticAberrationStrength(0f)
-                    specularIntensity(0.45f)
-                    glassInteractionDefaults()
-                    pressed {
-                        animateGlassPress(to = 0.8f, refraction = 1.04f, whitePoint = 0.03f)
-                    }
-                }
-                // 2026-12-24：clear 默认（折射 0.85 / 位移 56dp / 细节 0.76 / 模糊 1.25dp）
-                // 在真机上把下方列表搅得太碎，文字与选中态被淹没；调成「中等折射 + 7dp 模糊」，
-                // 仍明显是液态玻璃，但底下内容变成柔和可辨的色块。
-                DockMaterial.Liquid -> GlassStyle.clear.then {
-                    optics {
-                        copy(
-                            refractionStrength = LiquidGlass.LIQUID_HAZE_REFRACTION_STRENGTH,
-                            refractionHeightFraction = LiquidGlass.LIQUID_HAZE_REFRACTION_HEIGHT,
-                            refractionDisplacement = LiquidGlass.LIQUID_HAZE_REFRACTION_DISPLACEMENT,
-                            refractionDetailIntensity = LiquidGlass.LIQUID_HAZE_REFRACTION_DETAIL,
-                            blurRadius = OpticalSizeValue.Fixed(LiquidGlass.LIQUID_HAZE_BLUR_RADIUS),
-                            depth = OpticalSizeValue.Fixed(LiquidGlass.LIQUID_HAZE_DEPTH),
-                        )
-                    }
-                    backgroundColor(style.fill)
-                    shape(pill)
-                    chromaticAberrationStrength(0.1f)
-                    specularIntensity(0.55f)
-                    glassInteractionDefaults()
-                    pressed {
-                        animateGlassPress(to = 1f, refraction = 1.08f, whitePoint = 0.04f)
-                    }
-                }
-            }
-        }
+        // 2026-12-24 晚（用户反馈「底栏脏兮兮、光照光强不对、灰暗」）：
+        // ① 底色不再用主题冷灰 `style.fill`（浅色 0.52 的灰白 + 浅色板偏灰 ⇒ 整条发灰；
+        //    深色 0.64 的深灰叠在暗底上 ⇒ 发脏）。改为 Haze 官方口径的**中性 tint**：
+        //    浅色白 0.14 / 深色白 0.10（深色更「薄」但靠 rim 立边），玻璃的亮度来自背后内容。
+        // ② 不再叠自绘 `drawGlassOverlay`：Haze Glass 自带 specular rim + edge shadow 高光，
+        //    再画一圈 2dp 的 drawSpecularRim 就是**两道高光边**（真机上读作「边发虚、脏」）。
+        // ③ 边缘高光/暗边走 Haze 的 specularIntensity / edgeShadow / ambientResponse，
+        //    深色下按 Haze legacyDarkClear 配方收敛，浅色下按 clear 配方拉亮。
+        // Haze Glass 只接受 RoundedCornerShape；原先把圆角写死 percent=50（CircleShape 恰好等价，
+        // 但换别的外观就会不一致）。这里按调用方传入的 shape 取，不是 Rounded 才回退胶囊。
+        val hazeShape = shape as? RoundedCornerShape ?: RoundedCornerShape(percent = 50)
+        val glassStyle = rememberHazeGlassStyle(material = material, style = style, cornerShape = hazeShape)
         Box(
             modifier = modifier
                 .clip(shape)
@@ -763,26 +767,6 @@ fun LiquidGlassLayer(
                     interactionSource = interactionSource,
                 ),
         ) {
-            // 自绘光学表面层（上沿高光带 / 内阴影 / 镜面 rim / 按压流光）：
-            // Haze Glass 负责「折射 + 模糊 + 底色」，但卡包这类下方为空白背景的页面没有内容
-            // 可折射 ⇒ 只剩一块素色板，观感与其他页不一致。补回这层后所有页面都有同样的
-            // 玻璃厚度与点击流光；画在内容之前，图标文字仍在最上层保持清晰。
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawBehind {
-                        drawGlassOverlay(
-                            style = style,
-                            density = density,
-                            shape = shape,
-                            // 2026-12-24：按压光效改到「被按的那个按钮」自身（底栏 DockTabItem 的
-                            // 玻璃透镜 rim），不再让整条胶囊跟着手指扫光/变亮 —— 用户反馈那样
-                            // 读作「底栏在晃动」，而不是按钮外围的液态玻璃。
-                            press = NoGlassPress.value,
-                            material = material,
-                        )
-                    },
-            )
             content()
         }
         return
@@ -872,6 +856,15 @@ fun LiquidGlassLayer(
     }
 }
 
+
+/**
+ * 底栏 Haze Glass 的 `GlassStyle`（2026-12-24 晚从 [LiquidGlassLayer] 抽出：
+ * 函数体里 `when` + 多个 `if (dark)` 把圈复杂度顶到 22 超过 detekt 上限 14）。
+ *
+ * - Frosted：`GlassStyle.regular` + `style.fill` 作底色（更实的磨砂）；
+ * - Liquid：`GlassStyle.clear`（边缘折射）+ 中性白薄 tint（不再用主题冷灰 `style.fill`，
+ *   那会把浅色染灰、深色染脏），顶光从上方 `BiasAlignment(0, -0.6)` 打下来。
+ */
 /**
  * 填充 + 上沿高光带 + 沿轮廓镜面 rim + 内描边。**画在浮层的上层**（层 B 的 `drawBehind`）。
  *
@@ -992,6 +985,168 @@ internal fun DrawScope.drawGlass(
     // 边线、视觉效果不好」。边界改由 ③ 内阴影（3dp 厚边）与 ⑥ 镜面 rim 立住：
     // 它们是「有厚度的受光 / 暗部」，不是一条细线；降级实色档那一圈在上方 return 前保留。
 }
+
+// ── Haze 内置 Glass 预设的「明暗响应」参数（照抄 Haze 2.1.0 BuiltInGlassStyle 两档 replay） ──
+//
+// Light / Dark 之间有差异的只有 contrast / whitePoint / chromaMultiplier 三个
+// （`specularIntensity` / `edgeShadow` / `ambientResponse` 已被本项目自己的配比覆盖；
+// `contentNormalBlend` / `specularExponent` / `fresnelExponent` 两档同值，无需钉）。
+// 命名带上 material 名：REGULAR = `GlassStyle.regular`（磨砂）、CLEAR = `GlassStyle.clear`（液态）。
+private const val REGULAR_LIGHT_CONTRAST = 0f
+private const val REGULAR_DARK_CONTRAST = 0.08f
+private const val REGULAR_LIGHT_WHITE_POINT = 0.55f
+private const val REGULAR_DARK_WHITE_POINT = -0.22f
+private const val REGULAR_LIGHT_CHROMA_MULTIPLIER = 1.5f
+private const val REGULAR_DARK_CHROMA_MULTIPLIER = 1.1f
+private const val CLEAR_LIGHT_CONTRAST = 0.08f
+private const val CLEAR_DARK_CONTRAST = 0.12f
+private const val CLEAR_LIGHT_WHITE_POINT = 0.17f
+private const val CLEAR_DARK_WHITE_POINT = -0.18f
+private const val CLEAR_LIGHT_CHROMA_MULTIPLIER = 1.05f
+private const val CLEAR_DARK_CHROMA_MULTIPLIER = 1f
+
+/**
+ * 把 Haze 内置 Glass 预设的**明暗响应**按 App 主题（[dark]）钉死（2026-12-25）。
+ *
+ * ## 为什么必须自己钉
+ *
+ * `GlassStyle.regular` / `GlassStyle.clear` 是**自适应**预设：Haze 解析样式时读的是
+ * `Configuration.uiMode`（`GlassSystemAppearance`，见 2.1.0 源码
+ * `readPlatformGlassSystemAppearance`；官方文档也写明 "follow the system appearance
+ * supplied by the Compose host … changing only MaterialTheme does not select a
+ * different built-in material response"）。
+ *
+ * 本 App 有**自己的**主题模式（设置 → 外观：跟随系统 / 浅色 / 深色 / 纯黑），
+ * `VaultixTheme` 只换 `MaterialTheme` 的 colorScheme，**从不改 `Configuration.uiMode`**
+ * ⇒ 手动选「深色」而系统还是浅色时，Haze 仍按**浅色**响应渲染：
+ * `whitePoint` 浅 0.55 / 深 −0.22（整体曝光白点）、`contrast` 浅 0 / 深 0.08、
+ * `chromaMultiplier` 浅 1.5 / 深 1.1 ⇒ 近黑底上把整块玻璃提成**亮灰白**，
+ * 白字/图标对比度掉光（2026-12-25 用户截图：深色下 ⋮ 菜单面板与底栏像浅色玻璃）。
+ *
+ * ## 数值与「跟随系统」逐值一致
+ *
+ * 三组常量照抄 Haze 内置预设（[BuiltInGlassStyle] Light / Dark 两档），
+ * 用 [dark] 选一档写回 —— 「跟随系统」时结果与 Haze 自己选的完全一样，不改原有观感；
+ * 手动切浅 / 深色时也得到与主题一致的那一档。⚠️ 升级 Haze 时对照其预设表复核。
+ */
+internal fun GlassStyleScope.pinGlassToneToAppTheme(
+    dark: Boolean,
+    material: DockMaterial,
+) {
+    when (material) {
+        DockMaterial.Frosted -> {
+            contrast(if (dark) REGULAR_DARK_CONTRAST else REGULAR_LIGHT_CONTRAST)
+            whitePoint(if (dark) REGULAR_DARK_WHITE_POINT else REGULAR_LIGHT_WHITE_POINT)
+            chromaMultiplier(
+                if (dark) REGULAR_DARK_CHROMA_MULTIPLIER else REGULAR_LIGHT_CHROMA_MULTIPLIER,
+            )
+        }
+        DockMaterial.Liquid -> {
+            contrast(if (dark) CLEAR_DARK_CONTRAST else CLEAR_LIGHT_CONTRAST)
+            whitePoint(if (dark) CLEAR_DARK_WHITE_POINT else CLEAR_LIGHT_WHITE_POINT)
+            chromaMultiplier(
+                if (dark) CLEAR_DARK_CHROMA_MULTIPLIER else CLEAR_LIGHT_CHROMA_MULTIPLIER,
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberHazeGlassStyle(
+    material: DockMaterial,
+    style: LiquidGlassStyle,
+    cornerShape: RoundedCornerShape,
+): GlassStyle =
+    remember(material, style, cornerShape) {
+        val dark = isDarkSurface(style.fill)
+        when (material) {
+            DockMaterial.Frosted -> GlassStyle.regular.then {
+                backgroundColor(style.fill)
+                shape(cornerShape)
+                chromaticAberrationStrength(0f)
+                specularIntensity(
+                    if (dark) LiquidGlass.FROSTED_SPECULAR_ALPHA_DARK else LiquidGlass.FROSTED_SPECULAR_ALPHA_LIGHT,
+                )
+                edgeShadow(
+                    Color.Black.copy(
+                        alpha = if (dark) {
+                            LiquidGlass.FROSTED_EDGE_SHADOW_ALPHA_DARK
+                        } else {
+                            LiquidGlass.FROSTED_EDGE_SHADOW_ALPHA_LIGHT
+                        },
+                    ),
+                )
+                ambientResponse(
+                    if (dark) LiquidGlass.FROSTED_AMBIENT_ALPHA_DARK else LiquidGlass.FROSTED_AMBIENT_ALPHA_LIGHT,
+                )
+                // 2026-12-25：Haze 内置预设按「系统 uiMode」选明暗响应，不认 App 主题 —— 钉死。
+                pinGlassToneToAppTheme(dark = dark, material = DockMaterial.Frosted)
+                glassInteractionDefaults()
+                pressed {
+                    animateGlassPress(to = 0.8f, refraction = 1.04f, whitePoint = 0.03f)
+                }
+            }
+            // 液态玻璃：clear 的浅模糊 + 边缘折射（折射位移 ≥ 2× 模糊半径）。
+            // 2026-12-24 晚：折射强度 0.52 → 0.62、细节 0.32 → 0.40，让边缘折射更可读；
+            // 模糊 9dp → 7dp 仍是「薄模糊」。底色改中性白 tint。
+            DockMaterial.Liquid -> GlassStyle.clear.then {
+                optics {
+                    copy(
+                        refractionStrength = LiquidGlass.LIQUID_HAZE_REFRACTION_STRENGTH,
+                        refractionHeightFraction = LiquidGlass.LIQUID_HAZE_REFRACTION_HEIGHT,
+                        refractionDisplacement = LiquidGlass.LIQUID_HAZE_REFRACTION_DISPLACEMENT,
+                        refractionDetailIntensity = LiquidGlass.LIQUID_HAZE_REFRACTION_DETAIL,
+                        blurRadius = OpticalSizeValue.Fixed(LiquidGlass.LIQUID_HAZE_BLUR_RADIUS),
+                        depth = OpticalSizeValue.Fixed(LiquidGlass.LIQUID_HAZE_DEPTH),
+                    )
+                }
+                backgroundColor(Color.Transparent)
+                tint(
+                    Color.White.copy(
+                        alpha = if (dark) {
+                            LiquidGlass.LIQUID_TINT_ALPHA_DARK
+                        } else {
+                            LiquidGlass.LIQUID_TINT_ALPHA_LIGHT
+                        },
+                    ),
+                )
+                shape(cornerShape)
+                chromaticAberrationStrength(
+                    if (dark) LiquidGlass.LIQUID_CHROMA_DARK else LiquidGlass.LIQUID_CHROMA_LIGHT,
+                )
+                specularIntensity(
+                    if (dark) LiquidGlass.LIQUID_SPECULAR_ALPHA_DARK else LiquidGlass.LIQUID_SPECULAR_ALPHA_LIGHT,
+                )
+                edgeShadow(
+                    Color.Black.copy(
+                        alpha = if (dark) {
+                            LiquidGlass.LIQUID_EDGE_SHADOW_ALPHA_DARK
+                        } else {
+                            LiquidGlass.LIQUID_EDGE_SHADOW_ALPHA_LIGHT
+                        },
+                    ),
+                )
+                ambientResponse(
+                    if (dark) LiquidGlass.LIQUID_AMBIENT_ALPHA_DARK else LiquidGlass.LIQUID_AMBIENT_ALPHA_LIGHT,
+                )
+                // 2026-12-24 晚：顶光从居中略偏上打下来（Haze 默认 Alignment.Center 会把高光
+                // 落在胶囊正中心，看起来像一块「发亮的板」）；顶光才有液态玻璃的「上沿亮、
+                // 下沿暗」厚度。BiasAlignment(0, -0.6) 左右对称、不偏袒哪一侧。
+                lightPosition(
+                    BiasAlignment(
+                        horizontalBias = LiquidGlass.LIQUID_LIGHT_BIAS_HORIZONTAL,
+                        verticalBias = LiquidGlass.LIQUID_LIGHT_BIAS_VERTICAL,
+                    ),
+                )
+                // 2026-12-25：同 Frosted —— Haze 按系统 uiMode 选明暗响应，改按 App 主题钉死。
+                pinGlassToneToAppTheme(dark = dark, material = DockMaterial.Liquid)
+                glassInteractionDefaults()
+                pressed {
+                    animateGlassPress(to = 1f, refraction = 1.08f, whitePoint = 0.04f)
+                }
+            }
+        }
+    }
 
 /**
  * Haze Glass 官方交互配方（2026-12-24 对照 chrisbanes/haze 2.1.0 文档）：

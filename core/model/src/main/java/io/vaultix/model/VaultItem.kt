@@ -354,7 +354,17 @@ object PasskeyKeyAlgorithm {
     /** ECDSA + P-256 + SHA-256（WebAuthn 覆盖率最高的算法）。 */
     const val ES256: String = "ES256"
 
-    /** 默认算法（本应用只发这一种）。 */
+    /**
+     * ECDSA + P-384 + SHA-384（2026-12-25 扩曲线，对齐 KeePassDX 4.6.3 #2850 / Bitwarden P-384）。
+     *
+     * 仅在 RP 的 `pubKeyCredParams` 明确声明支持 ES384 且（按 WebAuthn 协商）优先于 ES256 时才发。
+     */
+    const val ES384: String = "ES384"
+
+    /** ECDSA + P-521 + SHA-512（同上；同样只在 RP 明确声明时才会选）。 */
+    const val ES512: String = "ES512"
+
+    /** 默认算法（ES256：WebAuthn 覆盖率最高，绝大多数 RP 首选）。 */
     const val DEFAULT: String = ES256
 }
 

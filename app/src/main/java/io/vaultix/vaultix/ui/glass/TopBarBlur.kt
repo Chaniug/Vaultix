@@ -46,7 +46,8 @@ import androidx.compose.ui.unit.dp
  * ## 回退顺序（全部静默、无崩溃路径）
  *
  * - 开关关 / 未提供源（非主壳页面）/ 系统不支持（API < 31）→ `topBarGlassBackdrop` 不被调用或退回实色；
- * - OLED 纯黑（`surface == Color.Black`）→ 由 `VaultixExpressiveTopBar` 直接走原实色逻辑
+ * - OLED 纯黑（`surface == Color.Black`）→ 仍走模糊，遮罩基色换 [TOP_SCRIM_OLED_BASE]（近黑）
+ *   （2026-12-24 深夜：此前是直接禁用模糊，深色用户完全看不到顶部模糊）
  *   （模糊纯黑仍是纯黑，叠加渐变只会顶出一条黑带）；
  * - `frostedRenderEffect` 创建失败（软件渲染路径）→ 回退 `fallbackColor.copy(alpha = fallbackAlpha)` 实色。
  */
@@ -63,6 +64,17 @@ private const val TOP_SCRIM_ALPHA_END = 0f
 /** 渐变分段位置（0..1，顶 = 屏幕最上沿，1 = 顶栏下缘）。 */
 private const val TOP_SCRIM_STOP_1 = 0.35f
 private const val TOP_SCRIM_STOP_2 = 0.75f
+
+/**
+ * 纯黑（OLED 省电）主题下渐变遮罩的基色（2026-12-24 深夜）。
+ *
+ * 用户真机反馈「深色模式下顶栏模糊看不到」：`applyPureBlack` 把 `surface` 压成 `Color.Black`，
+ * 而我们原来用「`surface` 是否纯黑」判断「模糊无意义」直接禁用顶栏模糊 ⇒ 深色 + 纯黑用户
+ * 完全看不到模糊。实际上纯黑只是「底色」没层次，**模糊照样能把滚过的字糊开**；
+ * 只要遮罩基色不用纯黑（用近黑的 #101012，比纯黑亮一点点、与 OLED 黑差几乎不可见），
+ * 渐变遮罩就有层次、下缘不会出现硬边。
+ */
+internal val TOP_SCRIM_OLED_BASE = Color(0xFF101012)
 
 /**
  * 顶栏纵向渐变遮罩的 `colorStops`。
@@ -157,12 +169,10 @@ class SubpageTopBlur internal constructor(
     val hazeState: HazeState?,
 )
 
-/** 记住一个二级页模糊状态：开关 × API 31+ × 非 OLED 纯黑。 */
+/** 记住一个二级页模糊状态：开关 × API 31+（OLED 纯黑也给模糊，遮罩基色改近黑，见 [TOP_SCRIM_OLED_BASE]）。 */
 @Composable
 fun rememberSubpageTopBlur(): SubpageTopBlur {
-    val surface = MaterialTheme.colorScheme.surface
-    val oledBlack = surface.red == 0f && surface.green == 0f && surface.blue == 0f
-    val active = LocalTopBarBlurPreference.current && isLiquidGlassBlurSupported() && !oledBlack
+    val active = LocalTopBarBlurPreference.current && isLiquidGlassBlurSupported()
     val hazeState = rememberHazeState()
     return remember(active, hazeState) { SubpageTopBlur(active, if (active) hazeState else null) }
 }
@@ -191,10 +201,17 @@ fun Modifier.subpageTopBarBackground(blur: SubpageTopBlur, fallbackAlpha: Float 
     } else {
         topBarHazeBackdrop(
             state = blur.hazeState,
-            fallbackColor = MaterialTheme.colorScheme.surface,
+            fallbackColor = topBarBackdropColor(MaterialTheme.colorScheme.surface),
             fallbackAlpha = fallbackAlpha,
         )
     }
+
+/**
+ * 顶栏模糊的底色：取主题 `surface`；纯黑（OLED 省电）时换成 [TOP_SCRIM_OLED_BASE]（近黑）——
+ * `HazeBlurStyle.backgroundColor` 用纯黑则渐变遮罩整条都是黑、看不出层次（「看不到模糊」的成因）。
+ */
+internal fun topBarBackdropColor(surface: Color): Color =
+    if (surface.red == 0f && surface.green == 0f && surface.blue == 0f) TOP_SCRIM_OLED_BASE else surface
 
 /**
  * 内容让位的 `PaddingValues`（**只保留 top 与 bottom**，供 `verticalScroll` 之后使用）。

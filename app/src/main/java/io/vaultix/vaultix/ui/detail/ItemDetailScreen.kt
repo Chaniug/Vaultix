@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -167,6 +168,10 @@ import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
 import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
+import io.vaultix.vaultix.ui.glass.LocalTopBarBlurEnabled
+import io.vaultix.vaultix.ui.glass.LocalVaultixHazeState
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
 import io.vaultix.vaultix.ui.common.VaultixWavyProgress
 import io.vaultix.vaultix.ui.theme.Spacing
 import java.time.Instant
@@ -976,47 +981,57 @@ fun ItemDetailScreen(
         // 现在换成这个项目自己的**沉浸式浮动顶栏**（[VaultixExpressiveTopBar]，密码 /
         // 验证码 / 卡包三个列表都在用）：栏高 72dp→48dp 平滑收起、内容从 y=0 起铺、
         // 没有任何"多出来的一段空白"。四个页面从此是同一套顶栏语言。
+        // 2026-12-24 晚（用户「通条详情上方没有模糊」）：本页不在 MainShell 内，局部自持
+        // hazeState/开关；源挂内容层（顶栏的兄弟节点），顶栏在源外采样。
+        val subpageBlur = rememberSubpageTopBlur()
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            DetailBodyContent(
-                modifier = Modifier.fillMaxSize(),
-                deleting = state.deleting,
-                loaded = state.itemLoaded,
-                item = item,
-                serverOrigin = state.serverOrigin,
-                showPassword = showPassword,
-                onTogglePassword = { showPassword = !showPassword },
-                notesVisible = notesVisible,
-                onToggleNotesVisible = toggleNotesVisible,
-                scrollState = scrollState,
-                actions = actions,
-            )
-            if (item != null) {
-                VaultixExpressiveTopBar(
-                    // ⚠️ #285 第 3 项：条目名按单行显示（缩字号 → 省略号）。
-                    //    长域名如 accounts.spotify.com 折两行会变成「accounts.spotify. / com」
-                    //    的孤字行，且与右侧编辑 / 删除图标错位；库名顶栏仍允许两行。
-                    title = TopBarTitle(
-                        item.title.ifBlank { stringResource(R.string.items_item_unnamed) },
-                        singleLine = true,
-                    ),
-                    collapseFraction = listCollapse,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    // ⚠️ 2026-09-13 第三轮用户要求：「左上角返回按钮可以取消了，现在都是手势返回，
-                    // 给密码标题腾出显示位置。」
-                    // ⇒ 这里**不传** `navigationIcon`。返回仍有两条路：系统返回手势 / 返回键
-                    // （详情页是二级路由，栈里有上一层，`BackHandler` 由导航库自己接管）。
-                    // 去掉后标题左移到 16dp 起始位，长标题能多显示约一个字符位。
-                    actions = {
-                        // 2026-10-01 起 KDBX 也能编辑 / 删除（阶段 B 写回上线），
-                        //   不再有"只读库不画入口"这一支 —— 那是 #106 时代的诚实拒绝，现在换成了真支持。
-                        IconButton(onClick = { editOpen = true }) {
-                            Icon(Icons.Filled.Edit, contentDescription = null)
-                        }
-                        IconButton(onClick = { deleteConfirmOpen = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = null)
-                        }
-                    },
+            Box(modifier = Modifier.fillMaxSize().subpageTopBlurSource(subpageBlur)) {
+                DetailBodyContent(
+                    modifier = Modifier.fillMaxSize(),
+                    deleting = state.deleting,
+                    loaded = state.itemLoaded,
+                    item = item,
+                    serverOrigin = state.serverOrigin,
+                    showPassword = showPassword,
+                    onTogglePassword = { showPassword = !showPassword },
+                    notesVisible = notesVisible,
+                    onToggleNotesVisible = toggleNotesVisible,
+                    scrollState = scrollState,
+                    actions = actions,
                 )
+            }
+            if (item != null) {
+                CompositionLocalProvider(
+                    LocalVaultixHazeState provides subpageBlur.hazeState,
+                    LocalTopBarBlurEnabled provides subpageBlur.active,
+                ) {
+                    VaultixExpressiveTopBar(
+                        // ⚠️ #285 第 3 项：条目名按单行显示（缩字号 → 省略号）。
+                        //    长域名如 accounts.spotify.com 折两行会变成「accounts.spotify. / com」
+                        //    的孤字行，且与右侧编辑 / 删除图标错位；库名顶栏仍允许两行。
+                        title = TopBarTitle(
+                            item.title.ifBlank { stringResource(R.string.items_item_unnamed) },
+                            singleLine = true,
+                        ),
+                        collapseFraction = listCollapse,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        // ⚠️ 2026-09-13 第三轮用户要求：「左上角返回按钮可以取消了，现在都是手势返回，
+                        // 给密码标题腾出显示位置。」
+                        // ⇒ 这里**不传** `navigationIcon`。返回仍有两条路：系统返回手势 / 返回键
+                        // （详情页是二级路由，栈里有上一层，`BackHandler` 由导航库自己接管）。
+                        // 去掉后标题左移到 16dp 起始位，长标题能多显示约一个字符位。
+                        actions = {
+                            // 2026-10-01 起 KDBX 也能编辑 / 删除（阶段 B 写回上线），
+                            //   不再有"只读库不画入口"这一支 —— 那是 #106 时代的诚实拒绝，现在换成了真支持。
+                            IconButton(onClick = { editOpen = true }) {
+                                Icon(Icons.Filled.Edit, contentDescription = null)
+                            }
+                            IconButton(onClick = { deleteConfirmOpen = true }) {
+                                Icon(Icons.Filled.Delete, contentDescription = null)
+                            }
+                        },
+                    )
+                }
             }
         }
     }

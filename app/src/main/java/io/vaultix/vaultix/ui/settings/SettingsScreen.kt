@@ -64,6 +64,7 @@ import io.vaultix.vaultix.ui.common.ScrollToTopEffect
 import io.vaultix.vaultix.ui.glass.vaultixHazeSourceFromLocal
 import com.mikepenz.markdown.m3.Markdown
 import io.vaultix.vaultix.BuildConfig
+import io.vaultix.vaultix.isDevBuild
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.deviceCanAuthenticate
 import io.vaultix.vaultix.ui.common.DialogCloseButton
@@ -844,7 +845,7 @@ private fun AboutSection(
                 append(" · ")
                 append(
                     stringResource(
-                        if (BuildConfig.DEBUG) {
+                        if (isDevBuild) {
                             R.string.about_channel_preview_short
                         } else {
                             R.string.about_channel_stable_short
@@ -864,9 +865,9 @@ private fun AboutSection(
             onClick = onOpenAbout,
         )
         // ★ 2026-11-10：开发者两行并入同一张卡（见上方 KDoc）。
-        // ⚠️ release 包连分隔线都不画 —— `BuildConfig.DEBUG` 是编译期常量，
+        // ⚠️ release 包连分隔线都不画 —— `isDevBuild`（DEBUG || PREVIEW_BUILD）是编译期常量，
         //    R8 会把整段裁掉，不存在"多一条可达路径"。
-        if (BuildConfig.DEBUG) {
+        if (isDevBuild) {
             SettingsDivider()
             DeveloperRows(viewModel = viewModel, onOpenLogs = onOpenLogs)
         }

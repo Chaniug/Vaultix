@@ -61,6 +61,7 @@ import androidx.compose.material3.LocalContentColor
 import io.vaultix.vaultix.ui.glass.LocalTopBarBlurEnabled
 import io.vaultix.vaultix.ui.glass.LocalVaultixHazeState
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
+import io.vaultix.vaultix.ui.glass.topBarBackdropColor
 import io.vaultix.vaultix.ui.glass.topBarHazeBackdrop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -605,17 +606,19 @@ fun VaultixExpressiveTopBar(
     // 顶部模糊（2026-12-24）：源非空 + 壳层开关开 + API 31+ 时，顶栏底色改由磨砂模糊层
     // 与渐变遮罩绘制（滚动内容从模糊层后穿过，标题按钮画在它之后永远清晰）。
     // 源挂在各 Tab 内容层容器（顶栏是源外兄弟），所以此处采样不会把标题糊进去。
+    // 2026-12-24 深夜（用户「深色模式下顶栏模糊看不到」）：**不再对纯黑（OLED 省电）禁用**。
+    // 之前的判断把 `surface == 纯黑` 视为「模糊没意义」直接走实色 —— 结果深色 + 纯黑用户
+    // 完全看不到模糊。纯黑只是底色没层次，模糊本身照样有效；把遮罩基色换成近黑
+    // （[topBarBackdropColor]）就有层次又看不出灰带。
     val blurSource = LocalVaultixHazeState.current
     val blurSurface = MaterialTheme.colorScheme.surface
-    val oledBlack = blurSurface.red == 0f && blurSurface.green == 0f && blurSurface.blue == 0f
     val useTopBlur = LocalTopBarBlurEnabled.current &&
         isLiquidGlassBlurSupported() &&
-        blurSource != null &&
-        !oledBlack
+        blurSource != null
     val barBgModifier = if (useTopBlur) {
         Modifier.topBarHazeBackdrop(
             state = blurSource,
-            fallbackColor = blurSurface,
+            fallbackColor = topBarBackdropColor(blurSurface),
             fallbackAlpha = barBackgroundAlpha,
         )
     } else {

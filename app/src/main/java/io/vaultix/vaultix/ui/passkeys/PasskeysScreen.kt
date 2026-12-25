@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.glass.GlassFab
 import io.vaultix.vaultix.ui.glass.GlassIconButton
+import io.vaultix.vaultix.ui.glass.LocalTopBarBlurEnabled
+import io.vaultix.vaultix.ui.glass.LocalVaultixHazeState
+import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
+import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
 import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.common.EmptyState
 import io.vaultix.vaultix.ui.common.EntryCard
@@ -143,6 +148,9 @@ fun PasskeysScreen(
     // 搜索关闭动作（点 × 与系统返回共用）。
     val closeSearch: () -> Unit = { searchActive = false; viewModel.setQuery("") }
 
+    // 2026-12-24 晚（用户「通行密钥界面上方的模糊感没有做出来」）：本页不在 MainShell 的
+    // Haze Provider 内，局部自持 hazeState/开关；源挂内容容器、顶栏是兄弟层。
+    val subpageBlur = rememberSubpageTopBlur()
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         // 顶栏浮在内容之上：Scaffold 不再为它预留高度（见 [PasskeysBody] 的让位说明）。
@@ -191,27 +199,39 @@ fun PasskeysScreen(
             // `Column.padding(top)`：做在外面整页被永久下压，内容永远画不到顶栏区域 ⇒
             // 「收起后顶栏透明、内容从下方穿过」不成立（`.ai/ISSUES.md` #67 / #76）。
             val topInset = if (searchActive) 0.dp else barPadding + Spacing.sm
-            PasskeysBody(
-                state = state,
-                rows = rows,
-                listState = listState,
-                topInset = topInset,
-                bottomInset = bottomInset,
-                selectedKeys = selectedKeys,
-                onToggleSelect = { key -> selectedKeys = toggleSelection(selectedKeys, key) },
-                onOpenDetail = { row -> detail = row },
-                onDelete = { row ->
-                    // 删完必须把 key 从选中集合里摘掉，否则底栏还会统计一条已不存在的凭证。
-                    selectedKeys = selectedKeys - row.key
-                    viewModel.deleteCredential(row)
-                },
-            )
-            if (!searchActive) {
-                PasskeysOverlayTopBar(
-                    collapseFraction = collapse,
-                    onBack = onBack,
-                    onSearch = { searchActive = true },
+            // 源挂在顶栏的兄弟层（内容层）上：顶栏在源外采样，不会把标题糊进模糊里。
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .subpageTopBlurSource(subpageBlur),
+            ) {
+                PasskeysBody(
+                    state = state,
+                    rows = rows,
+                    listState = listState,
+                    topInset = topInset,
+                    bottomInset = bottomInset,
+                    selectedKeys = selectedKeys,
+                    onToggleSelect = { key -> selectedKeys = toggleSelection(selectedKeys, key) },
+                    onOpenDetail = { row -> detail = row },
+                    onDelete = { row ->
+                        // 删完必须把 key 从选中集合里摘掉，否则底栏还会统计一条已不存在的凭证。
+                        selectedKeys = selectedKeys - row.key
+                        viewModel.deleteCredential(row)
+                    },
                 )
+            }
+            if (!searchActive) {
+                CompositionLocalProvider(
+                    LocalVaultixHazeState provides subpageBlur.hazeState,
+                    LocalTopBarBlurEnabled provides subpageBlur.active,
+                ) {
+                    PasskeysOverlayTopBar(
+                        collapseFraction = collapse,
+                        onBack = onBack,
+                        onSearch = { searchActive = true },
+                    )
+                }
             }
         }
     }

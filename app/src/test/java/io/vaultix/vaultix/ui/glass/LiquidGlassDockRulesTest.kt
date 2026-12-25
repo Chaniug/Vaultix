@@ -455,11 +455,153 @@ class LiquidGlassDockRulesTest {
         }
     }
 
+    // ----------------------------------------------------------------- 规则 13
+
+    /**
+     * **Haze Glass 路径不叠自绘 overlay，且液态玻璃用中性白 tint（2026-12-24 晚）。**
+     *
+     * 用户真机反馈：「底栏脏兮兮、光照光强不对、灰暗」。
+     * 根因：① Haze Glass 的 `backgroundColor` 用了主题冷灰 `style.fill`（浅色 #EBEAE9 / 深色 #282827）
+     * ⇒ 浅色整条发灰、深色发脏；② 另一层 `drawGlassOverlay` 又画了自绘的 2dp specular rim，
+     * 与 Haze 内置 rim 叠成两道光边；③ 顶光定在胶囊正中（灯打在钢板中心），不像液态玻璃。
+     * ⇒ 钉住：Haze 分支调用 `rememberHazeGlassStyle`（内部 `tint(White 0.14/0.10)`），
+     * 且 `LiquidGlassLayer` 的 Haze 分支里不再出现 `drawGlassOverlay`。
+     */
+    @Test
+    fun `Haze分支不叠自绘overlay且液态玻璃走中性白tint`() {
+        val glass = glassSource("LiquidGlass.kt")
+        val layer = functionBody(glass, "LiquidGlassLayer")
+        val hazePart = layer.substringBefore("rememberHazeGlassStyle(").let { layer } // full body
+        assertTrue(
+            "Haze 路径必须调 rememberHazeGlassStyle（抽出的 GlassStyle 构建）",
+            layer.contains("rememberHazeGlassStyle("),
+        )
+        assertTrue(
+            "Haze 分支不得再叠自绘 drawGlassOverlay（Haze 自带 rim ⇒ 双层高光边 = 脏）",
+            !layer.contains("drawGlassOverlay("),
+        )
+        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        assertTrue("液态玻璃必须用中性白 tint", hazeStyle.contains("tint("))
+        assertTrue("tint 取 LIQUID_TINT_ALPHA_LIGHT / DARK 常量", hazeStyle.contains("LIQUID_TINT_ALPHA_LIGHT"))
+        assertTrue("液态玻璃底色必须透明（旧冷灰 style.fill 已弃用）", hazeStyle.contains("backgroundColor(Color.Transparent)"))
+        assertTrue("必须设顶部光源 BiasAlignment", hazeStyle.contains("lightPosition("))
+    }
+
+    // ----------------------------------------------------------------- 规则 14
+
+    /**
+     * **Haze Glass 的样式必须用调用方传入的 shape；按压坐标必须是像素（2026-12-24 夜）。**
+     *
+     * 两条「编译过但真机上错」的遗漏：
+     * 1. `rememberHazeGlassStyle` 里把 `shape(...)` 写死成 `RoundedCornerShape(percent = 50)`，
+     *    忽略了 `LiquidGlassLayer(shape=…)` —— 胶囊碰巧等价（圆角 50%），但换形状就不一致；
+     * 2. `PressInteraction.Press(Offset)` 被喂了 0..1 的归一化坐标，而 Haze 按**像素**
+     *    把它 clamp 到节点尺寸 ⇒ 高光钉在左上角（0..1px），不跟手。
+     */
+    @Test
+    fun `Haze样式用传入shape且按压位置用像素`() {
+        val glass = glassSource("LiquidGlass.kt")
+        val dock = dockSource()
+        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        assertTrue("rememberHazeGlassStyle 必须接收 shape 参数", glass.contains("cornerShape: RoundedCornerShape"))
+        assertTrue("rememberHazeGlassStyle 必须使用传入的 cornerShape", hazeStyle.contains("shape(cornerShape)"))
+        assertTrue("不得再写死 RoundedCornerShape(percent = 50)", !hazeStyle.contains("RoundedCornerShape(percent = 50)"))
+        assertTrue(
+            "按压位置必须走 onPressPx 像素坐标（不能用 0..1 归一化 x/y 拼 Offset 喂给 Haze）",
+            dock.contains("onPressPx = { pos ->") && dock.contains("PressInteraction.Press(pos)"),
+        )
+        assertTrue("DockRow 必须上报像素位置", dock.contains("onPressPx(down.position)"))
+    }
+
+    // ----------------------------------------------------------------- 规则 15
+
+    /**
+     * **Haze 内置 Glass 预设的明暗响应必须按 App 主题钉死（2026-12-25）。**
+     *
+     * Haze `GlassStyle.regular` / `clear` 的 Light / Dark 响应按**系统**
+     * `Configuration.uiMode` 选（`GlassSystemAppearance`）；本 App 的主题模式只换
+     * `MaterialTheme`，从不改 uiMode ⇒ 手动选「深色」而系统还是浅色时，玻璃拿的是
+     * 浅色档 `whitePoint = 0.55`（深色档 −0.22）、`chromaMultiplier 1.5`（深色 1.1），
+     * 近黑底上被整体提成**亮灰白**（用户截图：深色下 ⋮ 菜单面板与底栏发亮、白字看不清）。
+     *
+     * ⇒ 两处 Haze 样式构造（`rememberHazeGlassStyle` 的两个材质分支、`LiquidGlassSheet`）
+     * 都必须调 `pinGlassToneToAppTheme`，helper 写齐三个外观差异参数、按材质分两档。
+     */
+    @Test
+    fun `Haze玻璃明暗响应按App主题钉死_不认系统uiMode`() {
+        val glass = glassSource("LiquidGlass.kt")
+        val sheet = glassSource("GlassSheet.kt")
+        val tone = functionBody(glass, "pinGlassToneToAppTheme")
+        val missing = listOf("contrast(", "whitePoint(", "chromaMultiplier(")
+            .filterNot { tone.contains(it) }
+        assertTrue(
+            "pinGlassToneToAppTheme 必须写齐 contrast / whitePoint / chromaMultiplier：$missing",
+            missing.isEmpty(),
+        )
+        assertTrue(
+            "磨砂 / 液态两种材质都要各自钉一套",
+            tone.contains("DockMaterial.Frosted") && tone.contains("DockMaterial.Liquid"),
+        )
+        // 数值照抄 Haze 2.1.0 内置预设（深色档 whitePoint 为负，浅色档为正）。
+        assertTrue(
+            "Regular 两档常量必须与 Haze 预设一致（浅 0.55 / 深 −0.22）",
+            glass.contains("REGULAR_DARK_WHITE_POINT = -0.22f") &&
+                glass.contains("REGULAR_LIGHT_WHITE_POINT = 0.55f"),
+        )
+        assertTrue(
+            "Clear 两档常量必须与 Haze 预设一致（浅 0.17 / 深 −0.18）",
+            glass.contains("CLEAR_DARK_WHITE_POINT = -0.18f") &&
+                glass.contains("CLEAR_LIGHT_WHITE_POINT = 0.17f"),
+        )
+        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        val callsInStyle = Regex("pinGlassToneToAppTheme\\(").findAll(hazeStyle).count()
+        assertTrue(
+            "rememberHazeGlassStyle 的 Frosted / Liquid 两个分支都要钉（实际 $callsInStyle 处）",
+            callsInStyle == 2,
+        )
+        val sheetBody = functionBody(sheet, "LiquidGlassSheet")
+        assertTrue(
+            "LiquidGlassSheet 的 Haze 样式也要钉（菜单 / 面板不走底栏那条路）",
+            sheetBody.contains("pinGlassToneToAppTheme("),
+        )
+        assertTrue(
+            "LiquidGlassSheet 的 remember 键里要带 darkTheme（切深浅色要重建 style）",
+            sheet.contains("remember(style, shape, darkTheme)"),
+        )
+    }
+
+    // ----------------------------------------------------------------- 规则 16
+
+    /**
+     * **纯黑（OLED）主题下面板不能用 `surface`（= Color.Black）做填充底色（2026-12-25）。**
+     *
+     * 用户开着「深色 + 纯黑背景 + 动态取色 + 液态玻璃 + 顶部模糊」。`applyPureBlack` 把
+     * `surface` 压成 `Color.Black` ⇒ `LiquidGlassSheet` 原先传 `scheme.surface` 做 `fill`，
+     * 面板就是「80% 不透明的纯黑玻璃」：和页面底一个颜色，`edgeShadow` 又是黑，只剩一圈
+     * 反光、读作一块黑洞。修法：纯黑时填充基色换一档容器色 `surfaceContainerHigh`
+     * （纯黑主题 #1C1C1C），与顶栏 `topBarBackdropColor` 同一思路。
+     */
+    @Test
+    fun `纯黑主题下面板填充基色不能是纯黑surface`() {
+        val sheet = glassSource("GlassSheet.kt")
+        assertTrue(
+            "纯黑时填充基色必须换 surfaceContainerHigh（不能直接用 scheme.surface = Color.Black）",
+            sheet.contains("if (scheme.surface == Color.Black) scheme.surfaceContainerHigh"),
+        )
+        assertTrue("liquidGlassStyle 的 surface 参数要接换过的 fillBase", sheet.contains("surface = fillBase"))
+        // 非纯黑场景保持原样（仍是 surface），避免改变浅色 / 普通深色的既有观感。
+        assertTrue(
+            "非纯黑必须回落到 scheme.surface，不能一律换成容器色",
+            sheet.contains("else scheme.surface"),
+        )
+    }
+
     // ----------------------------------------------------------------- helpers
 
-    /** 取一个顶层 / DrawScope 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */
+    /** 取一个顶层 / 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */
     private fun functionBody(text: String, name: String): String {
-        val start = Regex("""fun\s+(?:DrawScope\.)?""" + Regex.escape(name) + """\s*\(""")
+        // 允许任意接收者前缀（`DrawScope.` / `GlassStyleScope.` / 全限定名）。
+        val start = Regex("""fun\s+(?:[\w.]+\.)?""" + Regex.escape(name) + """\s*\(""")
             .find(text) ?: return ""
         val brace = text.indexOf('{', start.range.last)
         if (brace < 0) return ""

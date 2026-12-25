@@ -174,19 +174,12 @@ private const val DOCK_SQUASH_Y = -0.038f
 private val DockSlideSpring = spring<Dp>(dampingRatio = 0.58f, stiffness = 420f)
 private val DOCK_PILL_INSET = 4.dp
 private val DOCK_PILL_HEIGHT = 48.dp
-private val DOCK_PILL_RIM_WIDTH = 1.1.dp
 private const val DOCK_GLASS_PRESSED_ALPHA = 0.22f
-private const val SELECTED_LENS_INTENSITY = 0.55f
 
 /** 按钮按压时的「外圈液态玻璃」透镜参数（2026-12-24）。 */
 private const val LENS_BODY_ALPHA = 0.26f
 private const val LENS_DARK_BODY_ALPHA = 0.22f
 private const val LENS_GLOW_FALLOFF_FACTOR = 0.24f
-private const val LENS_TOP_RIM_ALPHA = 0.60f
-private const val LENS_DARK_TOP_RIM_ALPHA = 0.42f
-private const val LENS_SIDE_RIM_ALPHA = 0.18f
-private const val LENS_BOTTOM_SHADE_ALPHA = 0.16f
-private const val LENS_RIM_WIDTH_DP = 1.6f
 private const val LENS_GLOW_CENTER_Y = 0.34f
 private const val LENS_GLOW_RADIUS_FACTOR = 0.72f
 
@@ -341,8 +334,9 @@ fun VaultixBottomDock(
      */
     liquidGlass: Boolean = false,
     /**
-     * 液态玻璃的**背景源**（2026-10-27 第二轮）。由 [MainShellScreen] 挂在 Tab 内容区上，
-     * 这里只负责采样。
+     * 旧自研玻璃源（2026-10-27 第二轮起）—— **Haze 迁移后它只在无 `LocalVaultixHazeState`
+     * 的回退链路（`LiquidGlassLayer` 的自研分支）里用到**；主壳路径改用
+     * `LocalVaultixHazeState`（一处源、多个效果共享，见 `ui/glass/VaultixHaze.kt`）。
      *
      * ⚠️ 为 null 时退化成"一块纯色玻璃"（不糊任何东西）—— 预览 / 单测环境就是这种情况。
      * **不要**因此把模糊挂回自己身上：那正是用户截图里"图标全糊"的那个 bug。
@@ -492,8 +486,11 @@ fun VaultixBottomDock(
                         onPress = { x, y ->
                             pressedFocus = x
                             pressedFocusY = y
-                            if (x >= 0f) {
-                                val pos = Offset(x, y)
+                        },
+                        // ⚠️ Haze 的 PressInteraction 位置是**像素坐标**（clamp 到节点尺寸）——
+                        // 不再把 0..1 的归一化 x/y 直接塞进去（那会让高光钉在左上角）。
+                        onPressPx = { pos ->
+                            if (pos != null) {
                                 lastPressOffset = pos
                                 if (!pressActive) {
                                     pressActive = true
@@ -566,6 +563,11 @@ private fun DockRow(
      * **不参与本行的测量**。
      */
     onPress: (Float, Float) -> Unit = { _, _ -> },
+    /**
+     * 原始指针位置（像素）上报，供 Haze Glass 的 `PressInteraction` 用；
+     * null = 松手。与 [onPress] 的 0..1 归一化坐标区分开（Haze 按 px clamp 到位）。
+     */
+    onPressPx: (Offset?) -> Unit = {},
 ) {
     // 2026-12-24：快速双击同一 Tab（≤350ms）→ 通知宿主「回到顶部」。
     // 用数组存上次点击时间与 ordinal，避免写 State 引起整行重组；判断只在点击回调里做。
@@ -591,6 +593,7 @@ private fun DockRow(
                     var lastX = (down.position.x / size.width).coerceIn(0f, 1f)
                     var lastY = (down.position.y / size.height).coerceIn(0f, 1f)
                     onPress(lastX, lastY)
+                    onPressPx(down.position)
                     // #280：移动期间持续上报，光晕与扫光带真的跟手（#278 是钉在按下点）。
                     // ⚠️ 量化后才写 state：onPress 会触发一次组合，逐事件写会重现
                     //    #277 消掉的「按压期间每帧重组」；spring 会把量化台阶抹平。
@@ -608,8 +611,10 @@ private fun DockRow(
                             lastX = nx
                             lastY = ny
                             onPress(nx, ny)
+                            onPressPx(change.position)
                         }
                     }
+                    onPressPx(null)
                     onPress(DOCK_NO_PRESS, DOCK_SLOT_CENTER)
                 }
             },
@@ -970,7 +975,7 @@ private fun DockTabItem(
                 .drawBehind {
                     drawPressedGlassLens(
                         shape = pillShape,
-                        intensity = glassLensIntensity(pressLens.value, isSelected),
+                        intensity = glassLensIntensity(pressLens.value),
                         dark = darkPill,
                     )
                 },
@@ -1016,9 +1021,12 @@ private fun rememberPressLensIntensity(pressed: Boolean): State<Float> =
 private fun tabPillColor(glass: Boolean, pressed: Boolean, baseColor: Color, pressedColor: Color): Color =
     if (!glass) glassPillColor(baseColor, glass) else if (pressed) pressedColor else Color.Transparent
 
-/** 选中 / 按压共用透镜强度：选中态常亮 0.55 的玻璃 rim，按压时叠加到 1.0。 */
-private fun glassLensIntensity(press: Float, selected: Boolean): Float =
-    if (selected) maxOf(press, SELECTED_LENS_INTENSITY) else press
+/**
+ * 按压透镜强度：只有按下时才亮（0→1），不再给选中态叠一个常亮光斑 ——
+ * 2026-12-24 晚：选中由 [SlidingGlassPill] 的柔和药丸表达；常亮透镜 + 选中药丸叠一起
+ * 在同一格里会读成「里面又套了一层圈」。
+ */
+private fun glassLensIntensity(press: Float): Float = press
 
 /** 选中态滑动玻璃药丸：极低 alpha 主色 + 顶部高光 + 上亮下暗 rim（透明，不遮背景）。 */
 @Composable
@@ -1045,30 +1053,23 @@ private fun DrawScope.drawSelectedGlassPill(shape: Shape, primary: Color, dark: 
         outline = outline,
         brush = Brush.verticalGradient(
             colors = listOf(
-                primary.copy(alpha = if (dark) 0.24f else 0.17f),
-                primary.copy(alpha = if (dark) 0.14f else 0.09f),
+                primary.copy(alpha = if (dark) 0.26f else 0.18f),
+                primary.copy(alpha = if (dark) 0.15f else 0.09f),
             ),
         ),
     )
     drawOutline(
         outline = outline,
         brush = Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = if (dark) 0.20f else 0.58f), Color.Transparent),
+            colors = listOf(Color.White.copy(alpha = if (dark) 0.18f else 0.52f), Color.Transparent),
             startY = 0f,
             endY = size.height * 0.58f,
         ),
     )
-    drawOutline(
-        outline = outline,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (dark) 0.44f else 0.88f),
-                primary.copy(alpha = if (dark) 0.26f else 0.22f),
-                Color.White.copy(alpha = if (dark) 0.20f else 0.34f),
-            ),
-        ),
-        style = Stroke(width = DOCK_PILL_RIM_WIDTH.toPx()),
-    )
+    // 2026-12-24 晚（用户「底栏按钮点击感觉有两层、内层透明的圈圈边框很明显」）：
+    // 选中 pill 不再画 1.1dp 一圈白色 rim —— 整条胶囊的 Haze Glass 边缘已有自己的
+    // specular rim，两道边叠起来就是「双层圈」。现在只用 tint 填充 + 顶部柔光
+    // 表达「选中的那一格」，边界交给底栏玻璃本体。
 }
 
 /**
@@ -1095,18 +1096,7 @@ private fun DrawScope.drawPressedGlassLens(shape: Shape, intensity: Float, dark:
             radius = size.maxDimension * LENS_GLOW_RADIUS_FACTOR,
         ),
     )
-    val top = (if (dark) LENS_DARK_TOP_RIM_ALPHA else LENS_TOP_RIM_ALPHA) * intensity
-    drawOutline(
-        outline = outline,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = top),
-                Color.White.copy(alpha = LENS_SIDE_RIM_ALPHA * intensity),
-                Color.Black.copy(alpha = LENS_BOTTOM_SHADE_ALPHA * intensity),
-            ),
-            startY = 0f,
-            endY = size.height,
-        ),
-        style = Stroke(width = LENS_RIM_WIDTH_DP.dp.toPx()),
-    )
+    // 2026-12-24 晚：不再沿按钮轮廓描 1.6dp 的 rim 圈 —— 那是用户截图里看到的
+    // 「两道透明的圈圈边框」（按钮自身外周一道 + 选中 pill / 底栏玻璃一道）。
+    // 现在按下只在按钮内部给一层柔和的径向提亮（像光透进玻璃），不画轮廓边。
 }

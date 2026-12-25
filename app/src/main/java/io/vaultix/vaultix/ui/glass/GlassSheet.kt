@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -81,9 +82,16 @@ fun LiquidGlassSheet(
     val scheme = MaterialTheme.colorScheme
     val darkTheme = isDarkSurface(scheme.surface)
     val blurAvailable = shouldApplyBlur(requested = true)
+    // 2026-12-25：纯黑（OLED 省电）下 `surface == Color.Black` ⇒ 若照旧拿它做填充底色，
+    // 面板 / 菜单就变成「80% 不透明的纯黑玻璃」：整块和页面底一个颜色、边缘也全黑，
+    // 看着只剩一圈有反光的黑块（用户开着「纯黑背景」+「液态玻璃」时就是这个画面）。
+    // 顶栏早已走 [topBarBackdropColor] 把纯黑换近黑；面板同理换一档**容器色**
+    // （surfaceContainerHigh：浅 #EBEAE9 / 深 #282827 / 纯黑 #1C1C1C），
+    // 既保住「纯黑页面底 + 略亮的面板」层级，也不改变浅 / 普通深色的既有观感。
+    val fillBase = if (scheme.surface == Color.Black) scheme.surfaceContainerHigh else scheme.surface
     val style = liquidGlassStyle(
         darkTheme = darkTheme,
-        surface = scheme.surface,
+        surface = fillBase,
         onSurface = scheme.onSurface,
         blurAvailable = blurAvailable,
         // 面板承载银行卡 / 凭据等敏感内容，浅色 0.34 的 Liquid 档会让卡号透出（观感与隐私问题）；
@@ -95,7 +103,10 @@ fun LiquidGlassSheet(
     // 旧自研 `source` 在四 Tab 页移除录源后已没有内容 ⇒ 只剩半透明填充、背景文字全透出来。
     val hazeState = LocalVaultixHazeState.current
     if (blurAvailable && hazeState != null) {
-        val hazeStyle = remember(style, shape) {
+        // 2026-12-24 晚：不再叠 drawGlassOverlay —— Haze Glass 已自带 specular rim /
+        // edgeShadow / 环境光，再叠一层自绘 rim 就是双高光边（用户在底栏看到「两层圈」的同源）。
+        // 深色只给很淡的 rim，浅色给稍亮一点的 rim，避免白边发灰。
+        val hazeStyle = remember(style, shape, darkTheme) {
             GlassStyle.regular.then {
                 optics {
                     copy(
@@ -108,7 +119,12 @@ fun LiquidGlassSheet(
                 backgroundColor(style.fill)
                 shape(shape)
                 chromaticAberrationStrength(0f)
-                specularIntensity(0.5f)
+                specularIntensity(if (darkTheme) 0.38f else 0.5f)
+                edgeShadow(Color.Black.copy(alpha = if (darkTheme) 0.20f else 0.12f))
+                ambientResponse(if (darkTheme) 0.10f else 0.18f)
+                // 2026-12-25：Haze 内置预设按系统 uiMode 选明暗响应（不认 App 主题）——
+                // 手动切深色而系统浅色时 whitePoint 0.55 会把整块面板提成亮灰白（白字看不清）。钉死。
+                pinGlassToneToAppTheme(dark = darkTheme, material = DockMaterial.Frosted)
             }
         }
         Box(
@@ -120,19 +136,6 @@ fun LiquidGlassSheet(
                     performanceMode = HazePerformanceMode.Balanced,
                 ),
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawBehind {
-                        drawGlassOverlay(
-                            style = style,
-                            density = density,
-                            shape = shape,
-                            press = NoGlassPress.value,
-                            material = DockMaterial.Frosted,
-                        )
-                    },
-            )
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                 content()
             }

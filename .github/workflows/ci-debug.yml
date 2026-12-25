@@ -720,8 +720,12 @@ jobs:
             echo "short_sha=$(echo ${GITHUB_SHA} | cut -c1-7)"
           } > "$GITHUB_WORKSPACE/dev-build-info.env"
           echo "Debug versionName=$DEV_VERSION_NAME versionCode=$DEV_VERSION_CODE"
-          ./gradlew :app:assembleFullDebug --stacktrace \
-            -PversionName="$DEV_VERSION_NAME" $KS_OPTS 2>&1 | tee /tmp/build_log.txt
+          # 2026-12-24 夜：preview 包改走 **release 优化档**（R8 混淆 + 资源收缩）。
+          # 原 debug 包 42MB（dex 未混淆未裁剪 105MB）；release 约 8MB，与正式版同档。
+          # `-PvaultixPreview=true` 把 `BuildConfig.PREVIEW_BUILD` 置 true ⇒ 开发者行 /
+          # 预览版渠道标识 / 日志门面（原先按 BuildConfig.DEBUG 判）在 release 优化档下照旧保留。
+          ./gradlew :app:assembleFullRelease --stacktrace \
+            -PversionName="$DEV_VERSION_NAME" -PvaultixPreview=true $KS_OPTS 2>&1 | tee /tmp/build_log.txt
           BUILD_EXIT=${PIPESTATUS[0]}
           if [ "$BUILD_EXIT" -ne 0 ]; then
             echo "::notice title=Build gate diagnostics::build_failed=true"
@@ -957,7 +961,7 @@ jobs:
           retention-days: 3
 
       - name: List debug APK outputs
-        run: find app/build/outputs/apk/*/debug -maxdepth 1 -type f -print || true
+        run: find app/build/outputs/apk/*/release -maxdepth 1 -type f -print || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
@@ -967,7 +971,7 @@ jobs:
           #    文件名恒为 `app-full-debug.apk`；`*.APK` 这个 pattern 从来匹配不到任何东西，
           #    长期只是被静默跳过。一旦配上 `fail_on_unmatched_files` 就变成硬失败（#221.1）。
           path: |
-            app/build/outputs/apk/*/debug/*.apk
+            app/build/outputs/apk/*/release/*.apk
           if-no-files-found: error
           retention-days: 3
 
@@ -1180,7 +1184,7 @@ jobs:
             |---|---|
             | 版本 | `${{ steps.apk_meta.outputs.version_name }}`（versionCode `${{ steps.apk_meta.outputs.version_code }}`） |
             | 提交 | [`${{ steps.apk_meta.outputs.short_sha }}`](https://github.com/${{ github.repository }}/commit/${{ github.sha }}) |
-            | 构建 | `debug`（未混淆，可调试；性能与正式版不同） |
+            | 构建 | `release`（R8 混淆 + 资源收缩，与正式版同一优化档） |
             | 签名 | `${{ steps.apk_meta.outputs.signer_subject }}`<br/>SHA-256 `${{ steps.apk_meta.outputs.signer_fingerprint || '未能读取' }}` |
 
             **下载**
@@ -1194,7 +1198,7 @@ jobs:
           # 同上：只列小写。`fail_on_unmatched_files` 要求**每一个** pattern 都命中，
           # 多写一个大写变体就会让整步失败。
           files: |
-            app/build/outputs/apk/*/debug/*.apk
+            app/build/outputs/apk/*/release/*.apk
           # ★ #221：glob 匹配不到就当场红，别安静地发个 0 附件 Release。
           fail_on_unmatched_files: true
           draft: false

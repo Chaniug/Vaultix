@@ -95,7 +95,7 @@ class WebAuthnTest {
     @Test
     fun `none attestation object is well-formed CBOR`() {
         val key = WebAuthn.generateKeyPair()
-        val cose = WebAuthn.encodeCoseP256(key.publicX, key.publicY)
+        val cose = WebAuthn.encodeCose(key.publicX, key.publicY)
         val authData = WebAuthn.buildAuthenticatorData(
             rpId = "example.com", userPresent = true, userVerified = true,
             counter = 0, withAttested = true, credentialId = key.credentialId, cosePublicKey = cose,
@@ -238,7 +238,7 @@ class WebAuthnTest {
 
         // 注册流程（withAttested=true）：UP+UV+BE+BS+AT = 0x5D
         val key = WebAuthn.generateKeyPair()
-        val cose = WebAuthn.encodeCoseP256(key.publicX, key.publicY)
+        val cose = WebAuthn.encodeCose(key.publicX, key.publicY)
         val attestation = WebAuthn.buildAuthenticatorData(
             "example.com", true, true, 0, true, key.credentialId, cose,
         )
@@ -378,7 +378,7 @@ class WebAuthnTest {
     @Test
     fun `create response always carries real clientDataJSON`() {
         val key = WebAuthn.generateKeyPair()
-        val cose = WebAuthn.encodeCoseP256(key.publicX, key.publicY)
+        val cose = WebAuthn.encodeCose(key.publicX, key.publicY)
         val authData = WebAuthn.buildAuthenticatorData(
             "example.com", true, true, 0, true, key.credentialId, cose,
         )

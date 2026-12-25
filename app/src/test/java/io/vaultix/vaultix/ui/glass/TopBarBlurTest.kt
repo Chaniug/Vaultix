@@ -162,6 +162,49 @@ class TopBarBlurTest {
         assertTrue(app.contains("LocalTopBarBlurPreference provides topBarBlur"))
     }
 
+    @Test
+    fun `通行密钥页与条目详情页接入局部顶部模糊且源挂内容层兄弟`() {
+        // 2026-12-24 晚（用户「通行密钥界面上方的模糊感没有做出来，具体条目里也没有」）：
+        // 这两页不在 MainShell 的 Haze Provider 内 ⇒ 每页自持 rememberSubpageTopBlur()，
+        // 源挂在内容层（顶栏兄弟层）上，顶栏只通过 CompositionLocalProvider 拿到 hazeState。
+        for (rel in listOf(
+            "io/vaultix/vaultix/ui/passkeys/PasskeysScreen.kt",
+            "io/vaultix/vaultix/ui/detail/ItemDetailScreen.kt",
+            "io/vaultix/vaultix/ui/folders/FoldersScreen.kt",
+        )) {
+            val text = readCode(rel)
+            assertTrue("$rel 必须自持 rememberSubpageTopBlur()", text.contains("rememberSubpageTopBlur()"))
+            assertTrue("$rel 内容层必须挂 subpageTopBlurSource", text.contains("subpageTopBlurSource(subpageBlur)"))
+            assertTrue(
+                "$rel 顶栏必须走 LocalVaultixHazeState providers",
+                text.contains("LocalVaultixHazeState provides subpageBlur.hazeState"),
+            )
+            assertTrue(
+                "$rel 顶栏必须走 LocalTopBarBlurEnabled providers",
+                text.contains("LocalTopBarBlurEnabled provides subpageBlur.active"),
+            )
+            val srcIdx = text.indexOf("subpageTopBlurSource(subpageBlur)")
+            val topBarIdx = text.indexOf("VaultixExpressiveTopBar(")
+            assertTrue("$rel 顶栏必须在源之后（兄弟层，非源内）", topBarIdx > srcIdx)
+        }
+    }
+
+    @Test
+    fun `纯黑主题也给顶部模糊且遮罩基色换近黑`() {
+        // 2026-12-24 深夜（用户「深色模式下顶栏模糊都看不到」）：
+        // 之前 `ExpressiveTopBar` / `rememberSubpageTopBlur` 把「surface 是纯黑」(OLED 省电)
+        // 当作模糊没意义的信号直接禁用 ⇒ 深色 + 纯黑用户完全看不到模糊。
+        // 现在：不再屏蔽；纯黑时遮罩基色换 TOP_SCRIM_OLED_BASE（近黑），渐变才有层次。
+        assertTrue("纯黑遮罩基色必须是近黑而不是纯黑", topBarBackdropColor(Color.Black) == TOP_SCRIM_OLED_BASE)
+        assertTrue("非纯黑 surface 原样透传", topBarBackdropColor(Color(0xFF111110)) == Color(0xFF111110))
+        val bar = readCode("io/vaultix/vaultix/ui/common/ExpressiveTopBar.kt")
+        assertFalse("顶栏不得再以纯黑为由禁用模糊", bar.contains("!oledBlack"))
+        assertFalse("顶栏不得再判 oledBlack", bar.contains("val oledBlack"))
+        assertTrue("顶栏遮罩基色必须走 topBarBackdropColor 转换", bar.contains("topBarBackdropColor("))
+        val glass = readCode("io/vaultix/vaultix/ui/glass/TopBarBlur.kt")
+        assertFalse("二级页不得再以纯黑为由排除模糊", glass.contains("!oledBlack"))
+    }
+
     private fun rgbOf(color: Color): Long =
         (((color.red * 255).toInt() and 0xFF).toLong() shl 16) or
             (((color.green * 255).toInt() and 0xFF).toLong() shl 8) or

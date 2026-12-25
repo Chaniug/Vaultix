@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
@@ -21,6 +22,7 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
@@ -50,9 +52,19 @@ fun Modifier.vaultixHazeSourceFromLocal(): Modifier {
 }
 
 /**
- * 顶栏的 Haze 磨砂背景：渐进模糊（上浓下淡）+ 主题色底，标题按钮画在它之后永远清晰。
+ * 顶栏的 Haze 磨砂背景：渐进模糊（上浓下淡）+ **渐变色着色**（不是整条实色底），
+ * 标题按钮画在它之后永远清晰。
  *
- * 性能：效果层只有顶栏自身大小 + 模糊边缘，不模糊整屏；`Balanced` 档兼顾观感与帧率。
+ * ## 2026-12-25 凌晨重做（用户「深色模式下顶栏颜色和内容差别太大，看着不和谐」）
+ *
+ * 旧实现用 `backgroundColor(fallbackColor)` —— 它会在**整个顶栏高度**均匀铺一层实色
+ * （progressive 只管模糊强度、不管这层底色）。深色 / 纯黑下就变成一条与下面纯黑内容
+ * 硬切开的灰板（`#101012` 顶栏 vs `#000000` 内容）。iOS / Material 3 的做法不是给顶栏
+ * 铺实色，而是**透明底 + 随内容滚入渐显的着色**：所以这里底色一律 `Color.Transparent`，
+ * 改用 `tint(Brush.verticalGradient(...))` 做「上浓下淡」的着色 —— 效果层的着色只覆盖
+ * 渐变范围内的内容，顶栏下缘与内容自然衔接，没有色带。
+ *
+ * 前提：`state` 为 null（没挂模糊）时仍退回实色 `fallbackColor`，保证低版本兼容。
  */
 @Composable
 fun Modifier.topBarHazeBackdrop(
@@ -63,10 +75,20 @@ fun Modifier.topBarHazeBackdrop(
     if (state == null) {
         return this.drawBehind { drawRect(color = fallbackColor, alpha = fallbackAlpha) }
     }
+    val tintBrush = remember(fallbackColor) {
+        // 顶栏着色渐变：顶部接近实色（0.92）→ 下半透明（0.0），与内容的色差在此渐消。
+        Brush.verticalGradient(
+            0f to fallbackColor.copy(alpha = 0.92f),
+            0.55f to fallbackColor.copy(alpha = 0.55f),
+            1f to Color.Transparent,
+        )
+    }
     val style = remember(fallbackColor) {
         HazeBlurStyle {
             blurRadius(20.dp)
-            backgroundColor(fallbackColor)
+            // ⚠️ 不要用 backgroundColor(fallbackColor)：它在整个高度铺实色，深色下就是那条灰板。
+            backgroundColor(Color.Transparent)
+            colorEffects(listOf(HazeColorEffect.tint(tintBrush)))
             progressive(
                 HazeProgressive.verticalGradient(
                     startIntensity = 1f,

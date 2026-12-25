@@ -56,6 +56,7 @@ import io.vaultix.domain.PIN_MAX_ATTEMPTS
 import io.vaultix.domain.PIN_MIN_LENGTH
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.BiometricPrompter
+import io.vaultix.vaultix.ui.common.BiometricUnavailableReason
 import io.vaultix.vaultix.ui.common.DialogDangerButton
 import io.vaultix.vaultix.ui.common.DialogPrimaryButton
 import io.vaultix.vaultix.ui.common.DialogSecondaryButton
@@ -131,6 +132,11 @@ internal fun QuickUnlockSettingsRows(
     state: QuickUnlockController.UiState,
     canAuthenticate: Boolean,
     /**
+     * 生物识别不可用的细分原因（2026-12-25 借鉴 Keepass2Android「弱生物识别硬件」提示）。
+     * 默认 [BiometricUnavailableReason.None] ⇒ 副标题按原「不可用」一句（保持旧调用点兼容）。
+     */
+    biometricUnavailableReason: BiometricUnavailableReason = BiometricUnavailableReason.None,
+    /**
      * 设备上是否还残留旧「每库信封」模型的垃圾数据。
      *
      * `true` ⇒ 顶部多一行「需重新登记」的提示：老用户的旧信封**无法自动升级**
@@ -181,7 +187,7 @@ internal fun QuickUnlockSettingsRows(
         title = stringResource(R.string.quick_unlock_section_biometric),
         // ⚠️ 状态没读出来时**不给副标题**（见 UiState.loaded）——写"未启用"与写"已启用"
         //    一样都是猜测，而这一行的副标题恰恰在说"开没开"。
-        subtitle = if (state.loaded) biometricSummary(state, canAuthenticate) else null,
+        subtitle = if (state.loaded) biometricSummary(state, canAuthenticate, biometricUnavailableReason) else null,
         enabled = canAuthenticate,
         // ★ 2026-11-05（用户「只需要开关，不需要弹框」）：**整行不再可点**。
         //   拨开关会启动登记流程（输 PIN / KDBX 主密码 / 系统指纹认证）；
@@ -338,9 +344,24 @@ private fun ConfigureHint(message: String) {
 private fun biometricSummary(
     state: QuickUnlockController.UiState,
     canAuthenticate: Boolean,
+    unavailableReason: BiometricUnavailableReason,
 ): String {
     if (!canAuthenticate) {
-        return stringResource(R.string.quick_unlock_option_biometric_unsupported)
+        return when (unavailableReason) {
+            BiometricUnavailableReason.WeakOnly ->
+                stringResource(R.string.quick_unlock_biometric_weak_only)
+            BiometricUnavailableReason.SecurityUpdateRequired ->
+                stringResource(R.string.quick_unlock_biometric_security_update)
+            BiometricUnavailableReason.HardwareUnavailable ->
+                stringResource(R.string.quick_unlock_biometric_hw_unavailable)
+            BiometricUnavailableReason.NotEnrolled ->
+                stringResource(R.string.quick_unlock_biometric_not_enrolled)
+            BiometricUnavailableReason.NoHardware ->
+                stringResource(R.string.quick_unlock_biometric_no_hardware)
+            BiometricUnavailableReason.None,
+            BiometricUnavailableReason.Unknown,
+            -> stringResource(R.string.quick_unlock_option_biometric_unsupported)
+        }
     }
     return when (state.biometric) {
         is QuickUnlockController.CapabilityState.On ->

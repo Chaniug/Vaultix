@@ -854,6 +854,12 @@
     <string name="quick_unlock_option_biometric_summary">用系统指纹打开所有已纳入的库</string>
     <string name="quick_unlock_option_biometric_kdbx_summary">需再输一次该库的主密码以建立钥匙</string>
     <string name="quick_unlock_option_biometric_unsupported">本设备未设置锁屏或生物识别，无法启用</string>
+    <!-- 2026-12-25 借鉴 Keepass2Android「弱生物识别硬件」：把「不可用」按原因说清楚 -->
+    <string name="quick_unlock_biometric_weak_only">本设备的生物识别级别较弱（如 2D 人脸），不支持用指纹/生物识别保护密码库，请改用系统锁屏密码或 PIN</string>
+    <string name="quick_unlock_biometric_not_enrolled">本设备还没录入指纹/人脸，请先在系统设置录入</string>
+    <string name="quick_unlock_biometric_no_hardware">本设备没有支持的生物识别硬件</string>
+    <string name="quick_unlock_biometric_security_update">系统安全更新后才能使用生物识别，请先更新系统安全补丁</string>
+    <string name="quick_unlock_biometric_hw_unavailable">生物识别硬件暂时不可用，请稍后重试</string>
     <!-- ★ 2026-12-12：设备无生物能力时的引导出路（对齐 KeePassDX 失效后跳系统录入）。
          此前只有置灰 + "无法启用"，用户想开却不知道去哪 —— 这条给一个明确入口。 -->
     <string name="biometric_enroll_goto_settings_title">去系统设置指纹</string>

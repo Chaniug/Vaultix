@@ -33,6 +33,11 @@ import sys
 # 唯一允许直接用 android.util.Log 的文件：门面 sink 实现。
 FACADE_SINK = "app/src/main/java/io/vaultix/vaultix/VaultixApplication.kt"
 FACADE_INSTALL = "VaultixLog.install(enabled = BuildConfig.DEBUG)"
+# 2026-12-24 夜：preview 包改走 release 优化档（约 42MB → 8MB），`BuildConfig.DEBUG` 在
+# release 变体恒 false ⇒ dev 专属的日志门面改用 `isDevBuild`（`BuildConfig.DEBUG ||
+# BuildConfig.PREVIEW_BUILD`）。两者都是编译期常量：正式包里 `isDevBuild` 折叠为 false，
+# R8 照旧把整块裁掉 —— 与之前的 DEBUG-only 装配等价，所以这里接受这个写法。
+FACADE_INSTALL_DEV = "VaultixLog.install(enabled = isDevBuild)"
 
 # 冻结参考实现不进产物；构建产物与 VCS 元数据不扫。
 SKIP_DIRS = {"build", ".gradle", ".git", ".idea", "reference"}
@@ -93,9 +98,12 @@ def scan(root: str):
     facade_problems = []
     if not os.path.isfile(facade):
         facade_problems.append(f"门面 sink 文件不存在：{FACADE_SINK}")
-    elif FACADE_INSTALL not in open(facade, encoding="utf-8").read():
+    elif not any(
+        marker in open(facade, encoding="utf-8").read()
+        for marker in (FACADE_INSTALL, FACADE_INSTALL_DEV)
+    ):
         facade_problems.append(
-            f"{FACADE_SINK} 里找不到 `{FACADE_INSTALL}` —— "
+            f"{FACADE_SINK} 里找不到 `{FACADE_INSTALL}`（或 `{FACADE_INSTALL_DEV}`）—— "
             "白名单只允许 DEBUG-only 装配，门面被删/被改成常开时本关必须红"
         )
     return log_offenders, bang_offenders, facade_problems

@@ -2,7 +2,102 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-24 中午 · **密码安全中心 + 库统计可点联动 + 设置二级页顶部模糊已推 main** · main `720b2722`）
+## 🔄 最新状态（2026-12-25 · **深色玻璃发亮发灰：Haze 内置预设的明暗响应改按 App 主题钉死** · main `3712ae0c`）
+
+- 用户截图反馈深色下 ⋮ 菜单面板 / 底栏是**亮灰白玻璃**，白字灰字几乎看不清。
+  根因：Haze 2.1.0 `GlassStyle.regular` / `clear` 的 Light/Dark 响应按**系统** `Configuration.uiMode`
+  选（`GlassSystemAppearance`），而本 App 主题模式只换 `MaterialTheme`、不改 uiMode ⇒
+  手动深色 + 系统浅色时拿到 Light 档 `whitePoint 0.55`（Dark −0.22），把近黑底上的玻璃整体提亮。
+- 修：`LiquidGlass.kt` 新增 `GlassStyleScope.pinGlassToneToAppTheme(dark, material)`，
+  照抄 Haze 预设两档的 `contrast` / `whitePoint` / `chromaMultiplier` 按 App `dark` 写回；
+  接进 `rememberHazeGlassStyle`（Frosted / Liquid 两分支）与 `LiquidGlassSheet`（remember 键加 `darkTheme`）。
+  「跟随系统」时与 Haze 自选结果逐值相同，不改既有观感。
+- 测试：`LiquidGlassDockRulesTest` 规则 15（helper 接线 + 两档常量）；`functionBody` 正则放宽任意接收者前缀。
+  本地 compile / 全量单测 / detekt 绿。
+- **同日续（commit `73ef10ec`）**：用户补了外观设置截图（深色 + 动态取色 + **纯黑背景** + 液态玻璃 + 顶部模糊）
+  ⇒ 纯黑下 `applyPureBlack` 把 `surface` 压成 `Color.Black`，`LiquidGlassSheet` 拿它当 `fill`
+  ⇒ 80% 不透明的纯黑面板、与页面无层次。修：纯黑时填充基色换 `surfaceContainerHigh`（#1C1C1C），
+  非纯黑回落 `surface`；规则 16 钉住。底栏不受影响（它喂 `surfaceContainerHigh`）。
+  真源：[SESSION-2026-12-25-glass-tone-app-theme.md](./SESSION-2026-12-25-glass-tone-app-theme.md)
+
+## 📦 前序状态（2026-12-25 凌晨（四） · **装饰玻璃材质抽公共（顶栏圆钮 + ⋮ 菜单分组/按钮）+ dev 构建提速分析** · main `ad0a9ad6`）
+
+- 用户要「顶栏 3 个圆钮 / ⋮ 菜单里的库状态与 3 颗按钮复用液态玻璃材质，并与底栏类似不突兀」：
+  - 新增 `ui/glass/GlassDecoMaterial.kt`：`glassDecoDisc`（圆盘）与 `glassDecoPill(shape)`（任意形状），
+    数值与 `GLASS_BUTTON_*` 逐项同值、参数口径同底栏 Haze 玻璃（中性白 tint / 顶光 / rim / edge）；
+    **不叠模糊**（小面积装饰，再模糊只会加开销）⇒ 复用材质反而**不增加**开销。
+  - `GlassIconButton` 的 `GlassButtonDisc` 改调 `glassDecoDisc`；`ItemsScreen` 的 `GlassMenuGroup` /
+    `MenuActionCell(glass=true)` 改调 `glassDecoPill`（不再自绘 border）；清理旧 `MENU_GLASS_CELL_*` 常量。
+  - 测试：`GlassIconButtonRulesTest` 断言「公共材质数值 = GLASS_BUTTON_*」「菜单走 glassDecoPill」。
+  - 验证：detekt / 全量单测 / lint / 静态门禁全绿；CI run `51687765086` success；`preview` = `Vaultix-ad0a9ad.apk`。
+- **dev 包构建变慢**（实测 run 51681339076）：`Build ... 349s` 其中 `minifyFullReleaseWithR8` **196s**（R8 不缓存）；
+  变慢根源 = 上轮把 preview 从未混淆 debug 改成 release 优化档（为把 42MB→7.5MB）。
+  **GitHub 缓存已在用**（`setup-gradle@v6` + `org.gradle.caching=true`，日志有 `Cache hit` 与 136 处 `FROM-CACHE`）——
+  剩下的 R8 是缓存盲区；试过 `enableR8.fullMode=false`（本地 -50%）但不采纳（属性在 AGP8 已失效且降正式包优化）。
+  可选提速（待拍板）：拆 job 并行 / lintVital 跳过（后者会让 push 链无 lint，不建议）。
+  真源：[SESSION-2026-12-25-deco-glass-material.md](./SESSION-2026-12-25-deco-glass-material.md)
+
+## 📦 前序状态（2026-12-25 凌晨（三） · **Passkey 曲线参数化：ES384/ES512** · main `fb548525`）
+
+- 借鉴 KeePassDX 4.6.3 #2850：`WebAuthn.EcAlgorithm`（ES256/ES384/ES512 六项参数）、`WebAuthnEc`
+  （`encodeCose` 按曲线写 COSE 负整数、签名按曲线选 SHA-256/384/512、`inferAlgorithm` 从私钥推断）；
+  `generateKeyPair`/`parseEcPrivateKey`/`signAssertion*`/`fieldToBytes` 参数化（默认 ES256 零回归）；
+  `PasskeyCreateActivity` 按 RP `pubKeyCredParams` 协商（`PasskeyCreateAlgorithm.negotiate`）；
+  `PasskeyGetActivity` 按凭证算法（回退 keyCurve）签名；`KdbxPasskeyCodec` 读回按私钥推断曲线。
+- 测试：`WebAuthnEcCurveTest` + `PasskeyCreateAlgorithmTest`；全绿前后门禁一致；CI `51681339076` success，`preview` 更新 `Vaultix-fb54852.apk`。
+  真源：[SESSION-2026-12-25-passkey-es384-es512.md](./SESSION-2026-12-25-passkey-es384-es512.md)
+
+## 📦 前序状态（2026-12-25 凌晨（二） · **顶栏透明+渐变色着色（去深色灰板）+ 生物识别不可用原因细分** · main `1f07c35f`）
+
+- 用户「深色下顶栏颜色和内容差别太大、不和谐」：根因是 `topBarHazeBackdrop` 用
+  `backgroundColor(实色)` 在整个顶栏高度均匀铺底（progressive 只管模糊）。改为
+  `backgroundColor(Color.Transparent)` + `colorEffects(listOf(HazeColorEffect.tint(verticalGradient)))`
+  上浓下淡（0.92→0.55→0），与内容自然衔接；未挂模糊仍退回实色兜底。
+- 借鉴 Keepass2Android #3388：新增 `BiometricUnavailableReason` 枚举 + `biometricUnavailableReason()`
+  （先 STRONG 后 WEAK 判弱硬件，映射 NoHardware/NotEnrolled/WeakOnly/SecurityUpdateRequired/HW_UNavailable），
+  `biometricSummary` 按原因给 5 条对症文案；`QuickUnlockSettingsRows` 默认参数保持兼容。
+- 新增 `BiometricUnavailableReasonTest`；detekt / 全量单测 / lint / 静态门禁全绿；CI run `51631288167` success，`preview` 更新为 `Vaultix-1f07c35.apk`。
+  真源：[SESSION-2026-12-25-topbar-gradient-biometric.md](./SESSION-2026-12-25-topbar-gradient-biometric.md)
+
+## 📦 前序状态（2026-12-25 凌晨 · **深色玻璃块文字/色调修正 + OLED 纯黑顶栏模糊修复** · main `c66999f8`）
+
+- 用户反馈「深色玻璃块配色不自然（像字体颜色）」「深色模式顶栏模糊看不到」：
+  - **深色玻璃块**：`glassTileIconInk` 从 `onSurface.copy(0.78)` 改按深浅分档（浅 0.78 / 深 **0.92 近白**），
+    `GlassCard` 的 `contentColor` 统一下发 `glassTileInk()`；夜景 `nightGlassTint` 压回 `V ≤ 0.48`、`S 0.34..0.72`；
+    生成器副文案 0.72。根因是深色中亮玻璃上 0.78 的白字对比度仅 2.3~3.0:1。
+  - **OLED 纯黑顶栏模糊**：`applyPureBlack` 把 `surface` 压成 `Color.Black`，而 `ExpressiveTopBar` /
+    `rememberSubpageTopBlur` 用「surface 是纯黑」直接禁用模糊 ⇒ 开了「纯黑背景」就看不到。现去掉该判定，
+    纯黑时遮罩基色换 `TOP_SCRIM_OLED_BASE`（#101012，`topBarBackdropColor`）。
+  - 验证：detekt / 全量单测 / lint / 静态门禁全绿；新增 1 条测试（纯黑主题模糊 + 反向断言）；
+    CI run `51627080798` success，`preview` = `Vaultix-c66999f.apk`（7.51MB，同签名）。
+  - 同会话还回了「release 要不要加固」（现状已 R8+签名+provenance+FLAG_SECURE，不建议第三方加固壳）
+    与三项目新改动排查（Keepass2Android v1.17 / Bitwarden 2026.12 / Keyguard v3.15）。
+  真源：[SESSION-2026-12-25-glass-dark-oled-topbar.md](./SESSION-2026-12-25-glass-dark-oled-topbar.md)
+
+## 📦 前序状态（2026-12-24 深夜 · **底栏复审 2 处遗漏修复 + preview 包 42MB→7.9MB** · main `b255d4f7`）
+
+- 用户：其它问题都解决了；问底栏椭圆的参数有没有遗漏、dev 版 40MB 能不能减。
+- **底栏复审**（`VaultixBottomDock.kt` / `LiquidGlass.kt`）：
+  - 修 `rememberHazeGlassStyle` 硬编码 `RoundedCornerShape(percent=50)` → 用调用方 `shape`（胶囊碰巧等价，换形状不一致）；
+  - 修 Haze `PressInteraction.Press(Offset)` 被喂 0..1 归一化坐标（Haze 按**像素** clamp，高光会钉左上角）→ `DockRow` 新增 `onPressPx(Offset?)`。
+  - 参数清单见 SESSION（高度 60dp / Pill / 留白 16·6·20 / 阴影 8·2dp / Haze 光学全套 / 药丸 48dp / 珠 52dp / 果冻 spring 0.45·620 …）。
+  - 遗留未清：旧 `LiquidGlassSource` / `GlassOverlayHost` 回退路径（Haze 路径不消费）、`GlassPress` 在 Haze 路径不用、几处过时注释。
+- **preview 体积**：根因 = CI 用 `assembleFullDebug`（未混淆未裁剪，dex 原始 105MB）；改走
+  `assembleFullRelease -PversionName=…dev-sha -PvaultixPreview=true`；新增 `BuildConfig.PREVIEW_BUILD` + `isDevBuild`
+  保留开发者行/日志门面/预览版渠道标识（release 变体 `BuildConfig.DEBUG=false`）；`check_production_safety` 白名单 + 自测同步。
+  CI run `51624058606` success：preview 资产 **7.88MB**（原 41.98MB），`Vaultix-b255d4f.apk`。
+  真源：[SESSION-2026-12-24-dock-audit-size.md](./SESSION-2026-12-24-dock-audit-size.md)
+
+## 📦 前序状态（2026-12-24 晚 · **v0.15.2 液态玻璃观感返工（底栏配色/光照 + 双层圈 + 面板配色 + 3 页顶部模糊）已推 main** · main `8adb8eda`）
+
+- 用户真机反馈 4 条，已修：
+  - **底栏脏灰**（`LiquidGlass.kt`）：Haze Glass 液态档改 `backgroundColor(Transparent)` + 中性白薄 tint（0.14/0.10，不再用主题冷灰 `style.fill`）+ 顶光 `BiasAlignment(0,-0.6)` + 深浅分档 specular/edgeShadow/ambient；折射 0.52→0.62 / 位移 34→38dp / 模糊 9→7dp；**不再叠自绘 `drawGlassOverlay`**（Haze 自带 rim，双层高光边→脏）。GlassSheet 同步去叠层。GlassStyle 构建抽 `rememberHazeGlassStyle`（复杂度过界）。
+  - **底栏按压双层圈**（`VaultixBottomDock.kt`）：删按压 1.6dp rim Stroke + 选中药丸 1.1dp 白 rim Stroke + 选中常亮透镜光斑；按下只留内部径向提亮。
+  - **顶部模糊没覆盖**：`PasskeysScreen` / `ItemDetailScreen` / `FoldersScreen` 各自 `rememberSubpageTopBlur()` + 内容容器 `subpageTopBlurSource` + 顶栏 `CompositionLocalProvider(LocalVaultixHazeState/LocalTopBarBlurEnabled)`（与 10 个设置二级页同套）。
+  - **添加面板玻璃配色**（`AddActionSheet.kt` + `GlassTint.kt`）：9 色重排色相（Identity 改 ~32° 暖琥珀不再与 Login 撞 226°）；`nightGlassTint` 改纯 Kotlin HSV，S 带 `0.24..0.62`（不再全员 0.34）、V 上限 0.46→0.58；夜间 tone baseAlpha 0.62→0.74、bottomShade 0.16→0.06。
+  - 验证：detekt / 全量单测 / lint 全绿；新增 3 条规则测试；CI run `51609383645` success，`preview` 已更新 `Vaultix-8adb8ed.apk`。真源：[SESSION-2026-12-24-glass-polish.md](./SESSION-2026-12-24-glass-polish.md)
+
+## 📦 前序状态（2026-12-24 中午 · **密码安全中心 + 库统计可点联动 + 设置二级页顶部模糊已推 main** · main `720b2722`）
 
 - 用户两个新需求（库统计更好看可点并接入安全中心含密码泄露/检测；设置二级页与状态栏间也要模糊）：
   - **密码安全中心（新页 `VaultSecurityRoute`）**：本地体检 `VaultPasswordHealth`（只统计登录条目：弱密码 `PasswordStrength.score<=40`、重复密码分组、未设密码，风险 id 并集去重；锁态 null 不谎报）+ **HIBP k-anonymity 泄露检测** `PasswordBreachChecker`（手动点击才联网、只发 SHA-1 前 5 位、`Add-Padding: true`、去重节流 250ms、内存 hex 结果不落盘；切库按 `forVaultId` 防串）。问题条目可点击直接跳 `ItemRoute` 详情改密码。
