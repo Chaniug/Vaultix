@@ -988,15 +988,23 @@ class AutofillActivity : FragmentActivity() {
                     context = this@AutofillActivity,
                     parsed = parsed,
                     suggestion = suggestion,
-                    copyTotpEnabled = copyTotp,
-                    totpTickets = totpTickets,
                     icon = icons[index],
                 ) ?: return@forEachIndexed
                 builder.addDataset(dataset)
                 added++
             }
             AutofillLogger.d("buildPendingResponse: datasets=$added")
-            if (added > 0) builder.build() else null
+            if (added > 0) {
+                AutofillDatasetFactory.copyTotpIfEnabled(
+                    suggestions = suggestions,
+                    enabled = copyTotp,
+                    autoClearMs = { prefs.clipboardClearMs.first() },
+                    clipboard = clipboard,
+                )
+                builder.build()
+            } else {
+                null
+            }
         }
     }
 
@@ -1144,11 +1152,12 @@ private fun AutofillPromptScreen(
             .clickable(onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
+        // 卡片本身不挂 clickable：此前点标题/副标题旁的空白也会收起，
+        // 只让遮罩区域的点击触发取消，避免误触。
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.xl)
-                .clickable(onClick = onDismiss),
+                .padding(horizontal = Spacing.xl),
         ) {
             Column(
                 modifier = Modifier.padding(Spacing.xl),

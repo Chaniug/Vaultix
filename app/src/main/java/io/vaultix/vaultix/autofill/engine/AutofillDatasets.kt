@@ -11,19 +11,27 @@
  */
 package io.vaultix.vaultix.autofill.engine
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import android.content.res.Configuration
 import android.os.Build
 import android.service.autofill.Dataset
 import android.service.autofill.FillResponse
+import android.service.autofill.InlinePresentation
 import android.service.autofill.Presentations
 import android.service.autofill.SaveInfo
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
+import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.DrawableRes
+import androidx.annotation.RequiresApi
+import androidx.autofill.inline.UiVersions
+import androidx.autofill.inline.v1.InlineSuggestionUi
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.autofill.model.FieldHint
 import io.vaultix.vaultix.autofill.model.FillCategory
@@ -121,6 +129,46 @@ object AutofillDatasets {
         )
     }
 
+    /**
+     * 键盘内联建议视图（API 30+，兑现 `autofill_service.xml` 的 `supportsInlineSuggestions`）。
+     *
+     * 内联芯片走 `androidx.autofill` 的 `InlineSuggestionUi` Slice（与 Bitwarden 同款），
+     * 只构造轻量矢量 Icon，不读磁盘位图、不发起网络请求；`UiVersions` 不兼容时直接返回 null。
+     * 整段包在 `runCatching` 里 —— 内联视图构造失败**绝不能**让整次填充失败
+     * （与 Service 侧 `attachBrandHeader` 同款纪律）。
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    @SuppressLint("RestrictedApi")
+    internal fun inlinePresentationOf(
+        context: Context,
+        spec: InlinePresentationSpec,
+        title: String,
+        subtitle: String,
+        @DrawableRes iconRes: Int = R.drawable.ic_autofill_login,
+        tintIcon: Boolean = true,
+    ): InlinePresentation? = runCatching {
+        if (UiVersions.INLINE_UI_VERSION_1 !in UiVersions.getVersions(spec.style)) return null
+        val icon = Icon.createWithResource(context, iconRes).apply {
+            if (tintIcon) setTint(iconTint(context))
+        }
+        // 内联芯片的点击由框架按 Dataset 已 setValue 的字段直接填充；
+        // 这里的 PendingIntent 只需满足 InlineSuggestionUi 的非空契约（Bitwarden 同款）。
+        val noopPendingIntent = PendingIntent.getService(
+            context,
+            0,
+            Intent(),
+            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE,
+        )
+        val slice = InlineSuggestionUi.newContentBuilder(noopPendingIntent)
+            .setTitle(title)
+            .apply { subtitle.takeIf { it.isNotBlank() }?.let(::setSubtitle) }
+            .setStartIcon(icon)
+            .build()
+            .slice
+        InlinePresentation(slice, spec, false)
+    }.getOrNull()
+
     /** 建议类别 → 条目标图标（对齐 Bitwarden `AutofillCipher.iconRes`）。 */
     @DrawableRes
     fun iconFor(category: FillCategory): Int = when (category) {
@@ -182,6 +230,11 @@ object AutofillDatasets {
          * [IconSource.FromUrl] 维持旧的现算行为（兼容仍在后台调用的路径）。
          */
         icon: IconSource = IconSource.None,
+        /**
+         * 键盘内联建议规格（API 30+，来自 `FillRequest.inlineSuggestionsRequest`）。
+         * null 或低版本时只出菜单呈现，行为与改动前完全一致。
+         */
+        inlineSpec: InlinePresentationSpec? = null,
     ): Dataset? {
         if (entries.isEmpty()) return null
         val iconBitmap = when (icon) {
@@ -189,7 +242,10 @@ object AutofillDatasets {
             is IconSource.FromUrl -> createAutofillItemIcon(context, icon.url, title, category)
             IconSource.None -> createAutofillItemIcon(context, null, title, category)
         }
-        val builder = datasetBuilder(presentation(context, title, subtitle, iconBitmap))
+        val inlinePresentation = inlineSpec
+            ?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R }
+            ?.let { inlinePresentationOf(context, it, title, subtitle) }
+        val builder = datasetBuilder(presentation(context, title, subtitle, iconBitmap), inlinePresentation)
         entries.forEach { (id, value) -> builder.setValue(id, AutofillValue.forText(value)) }
         datasetId?.let { builder.setId(it) }
         // 框架要求 IntentSender（Dataset 级认证）
@@ -199,14 +255,27 @@ object AutofillDatasets {
 
     /**
      * Android 13（API 33）起菜单呈现要走 [Presentations]；低版本沿用单参构造。
-     * 两者都是「下拉菜单」形态，键盘内联建议（InlinePresentation）见后续里程碑。
+     * 有 [inlinePresentation] 时同时挂键盘内联建议（API 30+ 用 Dataset 级重载，
+     * API 33+ 用 Presentations 级重载；对齐 Bitwarden `FilledDataExtensions` 的兼容分档）。
      */
-    private fun datasetBuilder(presentation: RemoteViews): Dataset.Builder =
+    private fun datasetBuilder(
+        presentation: RemoteViews,
+        inlinePresentation: InlinePresentation? = null,
+    ): Dataset.Builder =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Dataset.Builder(Presentations.Builder().setMenuPresentation(presentation).build())
+            Dataset.Builder(
+                Presentations.Builder()
+                    .setMenuPresentation(presentation)
+                    .apply { inlinePresentation?.let(::setInlinePresentation) }
+                    .build(),
+            )
         } else {
             @Suppress("DEPRECATION")
-            Dataset.Builder(presentation)
+            Dataset.Builder(presentation).apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    inlinePresentation?.let { @Suppress("DEPRECATION") setInlinePresentation(it) }
+                }
+            }
         }
 
     /**
@@ -278,6 +347,7 @@ object AutofillDatasets {
         title: String,
         subtitle: String,
         saveInfo: SaveInfo? = null,
+        inlineSpec: InlinePresentationSpec? = null,
     ): FillResponse? {
         if (ids.isEmpty()) return null
         // 整表认证行 = Vaultix 自身入口（解锁 / 搜索）→ 用品牌折纸 V 剪影，
@@ -292,10 +362,15 @@ object AutofillDatasets {
         val builder = FillResponse.Builder()
         saveInfo?.let { builder.setSaveInfo(it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val inlinePresentation = inlineSpec
+                ?.let { inlinePresentationOf(context, it, title, subtitle, R.drawable.ic_autofill_vaultix) }
             builder.setAuthentication(
                 ids,
                 authIntent.intentSender,
-                Presentations.Builder().setMenuPresentation(presentation).build(),
+                Presentations.Builder()
+                    .setMenuPresentation(presentation)
+                    .apply { inlinePresentation?.let(::setInlinePresentation) }
+                    .build(),
             )
         } else {
             @Suppress("DEPRECATION")

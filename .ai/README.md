@@ -73,6 +73,8 @@
   **GitHub 缓存已在用**（`setup-gradle@v6` + `org.gradle.caching=true`，日志有 `Cache hit` 与 136 处 `FROM-CACHE`）——
   剩下的 R8 是缓存盲区；试过 `enableR8.fullMode=false`（本地 -50%）但不采纳（属性在 AGP8 已失效且降正式包优化）。
   可选提速（待拍板）：拆 job 并行 / lintVital 跳过（后者会让 push 链无 lint，不建议）。
+  ✅ **2026-12-25 已拍板回退**：用户要求 DEV 最快出包、RELEASE 不动 ⇒ `ci-debug.yml` 改回
+  `assembleFullDebug`（不跑 R8，体积回到约 42MB，签名仍与正式版一致）；`release.yml` 未动。
   真源：[SESSION-2026-12-25-deco-glass-material.md](./SESSION-2026-12-25-deco-glass-material.md)
 
 ## 📦 前序状态（2026-12-25 凌晨（三） · **Passkey 曲线参数化：ES384/ES512** · main `fb548525`）

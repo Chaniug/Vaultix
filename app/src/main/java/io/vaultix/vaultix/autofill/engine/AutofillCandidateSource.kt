@@ -10,10 +10,10 @@
  */
 package io.vaultix.vaultix.autofill.engine
 
-import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.ItemRepository
 import io.vaultix.domain.VaultRepository
 import io.vaultix.model.VaultItem
+import io.vaultix.vaultix.autofill.AutofillConfigCache
 import io.vaultix.vaultix.autofill.match.AutofillRequestContextPolicy
 import io.vaultix.vaultix.autofill.match.BitwardenLikeAutofillMatcher
 import io.vaultix.vaultix.autofill.match.MatchConfig
@@ -37,7 +37,6 @@ class AutofillCandidateSource @Inject constructor(
     private val vaultRepository: VaultRepository,
     private val itemRepository: ItemRepository,
     private val activeVaultStore: ActiveVaultStore,
-    private val preferences: VaultixPreferences,
 ) {
 
     /**
@@ -108,9 +107,9 @@ class AutofillCandidateSource @Inject constructor(
      * - [AutofillRequestContextPolicy.allowExactPackageMatching]：`file://` 本地 H5 的
      *   精确包名例外（App 内嵌登录页，2026-11-18 对照 Bastion 补齐）。
      */
-    suspend fun matchConfigFor(parsed: ParsedStructure, webDomain: String?): MatchConfig = MatchConfig(
-        allowBaseDomainMatch = preferences.autofillBaseDomainMatch.first(),
-        exactDomainOnly = preferences.autofillExactDomainOnly.first(),
+    fun matchConfigFor(parsed: ParsedStructure, webDomain: String?): MatchConfig = MatchConfig(
+        allowBaseDomainMatch = AutofillConfigCache.autofillBaseDomainMatch,
+        exactDomainOnly = AutofillConfigCache.autofillExactDomainOnly,
         allowPackageMatch = AutofillRequestContextPolicy.allowPackageMatching(
             packageName = parsed.packageName,
             webDomain = webDomain,

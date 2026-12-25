@@ -98,6 +98,31 @@ class AutofillRequestContextPolicyTest {
     }
 
     @Test
+    fun firefoxFamilyAndChromium_knownForDomainlessFallback() {
+        // P0 名单对齐：BrowserUrlBars.URL_BARS 里的 Firefox 全渠道与原生 Chromium
+        // 必须同时进入 KNOWN_BROWSER_PACKAGES，否则缺域名时拿不到无域名降级。
+        val browsers = listOf(
+            "org.mozilla.firefox",
+            "org.mozilla.firefox_beta",
+            "org.mozilla.fenix",
+            "org.mozilla.fenix.nightly",
+            "org.mozilla.fennec_aurora",
+            "org.mozilla.fennec_fdroid",
+            "org.mozilla.focus",
+            "org.mozilla.klar",
+            "org.mozilla.rocket",
+            "org.mozilla.reference.browser",
+            "org.mozilla.fennec_dos",
+            "us.spotco.fennec_dos",
+            "org.chromium.chrome",
+        )
+        browsers.forEach { pkg ->
+            assertThat(AutofillRequestContextPolicy.isKnownBrowser(pkg)).isTrue()
+            assertThat(AutofillRequestContextPolicy.allowDomainlessFallback(pkg)).isTrue()
+        }
+    }
+
+    @Test
     fun blockedPackages_coversSystemAndSelf() {
         assertThat(AutofillRequestContextPolicy.isBlockedPackage("android", "io.vaultix.vaultix")).isTrue()
         assertThat(AutofillRequestContextPolicy.isBlockedPackage("com.android.settings", "io.vaultix.vaultix")).isTrue()

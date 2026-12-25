@@ -20,6 +20,7 @@ import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
+import android.widget.inline.InlinePresentationSpec
 import dagger.hilt.android.AndroidEntryPoint
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.VaultRepository
@@ -29,6 +30,7 @@ import io.vaultix.vaultix.autofill.engine.AutofillCredentialMapper
 import io.vaultix.vaultix.autofill.engine.AutofillDatasetFactory
 import io.vaultix.vaultix.autofill.engine.AutofillDatasets
 import io.vaultix.vaultix.autofill.engine.FillPlanner
+import io.vaultix.vaultix.autofill.engine.VaultCandidates
 import io.vaultix.vaultix.autofill.fillassist.FillAssistRepository
 import io.vaultix.vaultix.autofill.fillassist.FillAssistRules
 import io.vaultix.vaultix.autofill.match.AutofillFillTargetPolicy
@@ -41,16 +43,19 @@ import io.vaultix.vaultix.autofill.save.AutofillSaveMatcher
 import io.vaultix.vaultix.autofill.save.AutofillSaveIntents
 import io.vaultix.vaultix.autofill.save.PendingSaveStore
 import io.vaultix.vaultix.session.ActiveVaultStore
+import io.vaultix.vaultix.util.VaultixClipboard
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 
 /**
  * 系统自动填充服务（M2-a）。
@@ -76,9 +81,9 @@ class VaultixAutofillService : AutofillService() {
     @Inject
     lateinit var pendingFillStore: PendingFillStore
 
-    /** TOTP 密钥的短期暂存（#195）：Intent 里只有票据，密钥从这里换。 */
+    /** 安全剪贴板（自动复制 TOTP 用；IS_SENSITIVE + 按偏好自动清除）。 */
     @Inject
-    lateinit var totpTickets: TotpTicketStore
+    lateinit var clipboard: VaultixClipboard
 
     /** 填充辅助规则（站点级选择器）；拉不到时行为等同没有它。 */
     @Inject
@@ -96,25 +101,39 @@ class VaultixAutofillService : AutofillService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var activeJob: Job? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        // 冷路径一次性预加载热路径偏好（200ms 上限、失败降级默认），
+        // 之后由观测协程持续刷新，消除每次 onFillRequest 冷起 DataStore 的开销。
+        AutofillConfigCache.preload(prefs)
+        AutofillConfigCache.observe(scope, prefs)
+    }
+
     override fun onFillRequest(
         request: FillRequest,
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
+        val receivedAtNanos = System.nanoTime()
         val structure = request.fillContexts.lastOrNull()?.structure
         if (structure == null) {
             callback.onSuccess(null)
             return
         }
+        // 键盘内联建议规格（API 30+）：从本次 FillRequest 取首个 spec；
+        // 低版本 / 无内联请求时为 null，整条内联分支零开销。
+        val inlineSpec: InlinePresentationSpec? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            request.inlineSuggestionsRequest?.inlinePresentationSpecs?.firstOrNull()
+        } else {
+            null
+        }
+        // 新请求先取消上一笔（对齐 Bitwarden `AutofillProcessorImpl`）：Firefox 等浏览器
+        // 同一时刻会连发多笔 fillRequest，旧请求继续跑只会白耗 CPU/内存并抢数据库资源。
+        activeJob?.cancel()
         val job = scope.launch {
-            // 填充辅助开关（设置 → 自动填充 → 填充行为）。关掉后**完全不读规则表**：
-            // 识别退回纯启发式，行为与搬运 Fill Assist 之前一致。
-            // 上游同样以 `settingsRepository.isFillAssistEnabled` 门控
-            // （`AutofillParserImpl` 里 `isFillAssistEnabled` 为假就直接走启发式分支）。
-            //
-            // ⚠️ 开关是偏好流，只能挂起读取 —— 故整段解析都放在协程里（`onFillRequest`
-            // 本身不是挂起函数，同文件曾因此在编译期报「suspend 只能在协程里调用」）。
-            val fillAssistEnabled = runCatching { prefs.fillAssistEnabled.first() }.getOrDefault(true)
+            // 填充辅助开关（设置 → 自动填充 → 填充行为），读 onCreate 预热缓存。
+            // 关掉后**完全不读规则表**：识别退回纯启发式，行为与搬运 Fill Assist 之前一致。
+            val fillAssistEnabled = AutofillConfigCache.fillAssistEnabled
             // 填充辅助：按站点选择器精确识别字段（读内存/磁盘缓存，廉价）。
             val parsed = AssistStructureParser.parse(
                 structure = structure,
@@ -144,7 +163,17 @@ class VaultixAutofillService : AutofillService() {
             // 规则表刷新（6 小时节流、失败静默）：只影响**后续**填充，绝不阻塞本次。
             // 开关关闭时不刷新 —— 省掉无意义的联网与磁盘写。
             if (fillAssistEnabled) runCatching { fillAssistRepository.refreshIfStale() }
-            val response = runCatching { buildResponse(parsed) }.getOrNull()
+            val response = runCatching { buildResponse(parsed, inlineSpec) }
+                .onFailure { AutofillLogger.d("buildResponse failed: ${it.javaClass.simpleName}") }
+                .getOrNull()
+            // 内联建议最小响应延迟（对齐 Keyguard ea1476c9）：Gboard 等输入法会丢掉
+            // 紧随请求到达的 inline 响应。仅内联启用、按实际耗时抵扣，协程 delay
+            // 不持唤醒锁、不阻塞线程；非内联请求零延迟。
+            if (inlineSpec != null) {
+                val remaining = INLINE_MIN_RESPONSE_MS -
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - receivedAtNanos)
+                if (remaining > 0) delay(remaining)
+            }
             withContext(Dispatchers.Main) {
                 if (!cancellationSignal.isCanceled) callback.onSuccess(response)
             }
@@ -182,9 +211,9 @@ class VaultixAutofillService : AutofillService() {
      */
     private suspend fun handleSaveRequest(request: SaveRequest) {
         val structure = request.fillContexts.lastOrNull()?.structure ?: return
-        if (!prefs.autofillSavePrompt.first()) return
+        if (!AutofillConfigCache.autofillSavePrompt) return
 
-        val fillAssistEnabled = runCatching { prefs.fillAssistEnabled.first() }.getOrDefault(true)
+        val fillAssistEnabled = AutofillConfigCache.fillAssistEnabled
         val parsed = runCatching {
             AssistStructureParser.parse(
                 structure = structure,
@@ -246,7 +275,10 @@ class VaultixAutofillService : AutofillService() {
     /**
      * 解析 → 匹配 → 规划 → Dataset；任何异常都退化为「无响应」，不阻塞被填充的 App。
      */
-    private suspend fun buildResponse(parsed: ParsedStructure): FillResponse? {
+    private suspend fun buildResponse(
+        parsed: ParsedStructure,
+        inlineSpec: InlinePresentationSpec?,
+    ): FillResponse? {
         val ids = AutofillDatasets.allFillableIds(parsed)
         if (ids.isEmpty()) {
             // 页面上没有值得填充的字段（搜索框 / 昵称框 / 订阅框 …）→ **直接不响应**。
@@ -330,12 +362,13 @@ class VaultixAutofillService : AutofillService() {
                     //   于是这一路径**永远**不会收到保存提示，保存功能等于只对"已解锁用户"生效。
                     // 下面「无匹配」分支本来就挂了（那里还有一段解释），锁态分支是漏网的那个。
                     saveInfo = AutofillSaveInfo.build(parsed),
+                    inlineSpec = inlineSpec,
                 )
             }
         }
 
         val sources = candidates.singleActiveVault(unlocked)
-        val vault = candidates.collectCandidates(sources)
+        val vault = collectCandidatesOrEmpty(sources)
         // Edge 等浏览器不上报 webDomain → 用地址栏 / 结构文本兜底域名参与匹配。
         val webDomain = candidates.webDomainOf(parsed)
         val matched = candidates.matchLogins(vault.credentials, parsed, webDomain)
@@ -348,9 +381,10 @@ class VaultixAutofillService : AutofillService() {
             serverOrigin = vault.serverOrigin,
         )
 
-        val saveInfo = AutofillSaveInfo.build(parsed)
-        // 填充后自动复制验证码（对齐 Bitwarden：**无条件**复制，受 autoCopyTotp 开关门控）
-        val copyTotp = prefs.autoCopyTotp.first()
+        val saveInfo = buildSaveInfoOrNull(parsed)
+        // 随填充响应直接复制验证码（对齐 Bitwarden，受 autoCopyTotp 开关门控；
+        // 不再走 MODE_COPY_TOTP 认证回灌，避免 Firefox session 失效导致不填充）
+        val copyTotp = AutofillConfigCache.autoCopyTotp
         // 上限保护：FillResponse 经 Binder 传输有大小限制，条目多时不截断会导致
         // 整个响应失败（表现为「浏览器里一点反应都没有」）。
         val suggestions = plan.suggestions.take(MAX_DATASETS)
@@ -371,9 +405,8 @@ class VaultixAutofillService : AutofillService() {
                     context = this@VaultixAutofillService,
                     parsed = parsed,
                     suggestion = suggestion,
-                    copyTotpEnabled = copyTotp,
-                    totpTickets = totpTickets,
                     icon = icons[index],
+                    inlineSpec = inlineSpec,
                 )
                 if (dataset != null) {
                     b.addDataset(dataset)
@@ -399,7 +432,15 @@ class VaultixAutofillService : AutofillService() {
                 "unlocked=${unlocked.size} candidates=${vault.credentials.size} " +
                 "matched=${matched.size} datasets=$added",
         )
-        if (response != null) return response
+        if (response != null) {
+            AutofillDatasetFactory.copyTotpIfEnabled(
+                suggestions = suggestions,
+                enabled = copyTotp,
+                autoClearMs = { AutofillConfigCache.clipboardClearMs },
+                clipboard = clipboard,
+            )
+            return response
+        }
 
         AutofillLogger.d("noMatch domain=$webDomain candidates=${vault.credentials.size} → search fallback")
         // #308：FillResponse / Presentation 组装切主线程（契约见主分支注释）。
@@ -422,7 +463,28 @@ class VaultixAutofillService : AutofillService() {
                 title = getString(R.string.autofill_no_match_title),
                 subtitle = getString(R.string.autofill_no_match_subtitle),
                 saveInfo = saveInfo,
+                inlineSpec = inlineSpec,
             )
+        }
+    }
+
+    /**
+     * 读活跃库候选，设 2s 硬超时（对齐 Bitwarden `GET_CIPHERS_TIMEOUT_MS`）。
+     * 冷启动读库慢时降级为空候选：用户仍能拿到「打开 Vaultix」入口，而不是
+     * 让整笔请求被系统拖到取消（真机曾实测 2.55s `JobCancellationException`）。
+     */
+    private suspend fun collectCandidatesOrEmpty(sources: Set<String>): VaultCandidates =
+        withTimeoutOrNull(GET_CIPHERS_TIMEOUT_MS) {
+            candidates.collectCandidates(sources)
+        } ?: run {
+            AutofillLogger.d("collectCandidates timeout=${GET_CIPHERS_TIMEOUT_MS}ms → 降级空候选")
+            VaultCandidates(emptyList(), emptyList(), emptyList(), null)
+        }
+
+    /** 构造 SaveInfo 并对缺失原因留痕（早退分支不静默）。 */
+    private fun buildSaveInfoOrNull(parsed: ParsedStructure) = AutofillSaveInfo.build(parsed).also {
+        if (it == null) {
+            AutofillLogger.d("saveInfo skipped: 可见账号/密码框缺失 → 不挂保存提示")
         }
     }
 
@@ -487,5 +549,14 @@ class VaultixAutofillService : AutofillService() {
 
         /** 字段序列诊断串最多打几项（避免长页面把日志刷爆）。 */
         const val LOG_FIELD_SEQ_LIMIT = 12
+
+        /**
+         * 键盘内联建议的最小响应耗时（对齐 Keyguard `ea1476c9`）：Gboard 等输入法会丢掉
+         * 紧随请求到达的内联响应。仅内联请求生效，按实际耗时抵扣，非内联零延迟。
+         */
+        const val INLINE_MIN_RESPONSE_MS = 500L
+
+        /** 取活跃库候选的硬超时（对齐 Bitwarden `GET_CIPHERS_TIMEOUT_MS`）。 */
+        const val GET_CIPHERS_TIMEOUT_MS = 2_000L
     }
 }

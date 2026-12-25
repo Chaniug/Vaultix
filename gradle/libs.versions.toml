@@ -53,6 +53,7 @@ composeBom = "2026.06.01"
 # ExposedDropdownMenu 引用失效），属业务代码改造而非版本切换，需单独立项。
 material3 = "1.5.0-alpha16"
 
+androidxAutofill = "1.3.0"
 coreKtx = "1.20.0"
 lifecycle = "2.11.1"
 activityCompose = "1.13.1"
@@ -275,6 +276,8 @@ hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", v
 hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
 androidx-datastore = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+# 键盘内联自动填充建议（InlineSuggestionUi / UiVersions，API 30+；1.3.0 与 Bitwarden 对齐）
+androidx-autofill = { group = "androidx.autofill", name = "autofill", version.ref = "androidxAutofill" }
 
 # ---- 扫码：CameraX（相机）+ ZXing（QR 解码）----
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "cameraX" }
