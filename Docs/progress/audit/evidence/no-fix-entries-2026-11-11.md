@@ -61,8 +61,8 @@
 | C06 | 不做跨库条目（复制 / 多选 / 镜像） | C | `.ai/decisions/多库锁模型-定稿-part1.md` → `不做跨库条目` | 多库锁模型 D6 定稿：写隔离、读聚合不限，格式互转只在导出 | 用户提出明确的跨库整理需求 | 做跨库条目复制 |
 | C07 | 不写新旧信封兼容互转层 | C | `.ai/decisions/快速解锁房子化-两级钥匙层级-定稿-part3.md` → `一次性重登记，不写兼容层` | 定稿选择一次性重登记；兼容层会永久保留两套钥匙语义 | 出现无法要求用户重登记的存量数据场景 | 写信封兼容层 |
 | C08 | `retrofit 3` / `okhttp 5` / `coil3` 跨 major | C | `Docs/progress/audit/project-audit-2026-11-11.md` → `建议不排期` | retrofit 3 POM 反而依赖 okhttp 4.12.0；okhttp 5 带 okio 3.18.1（项目锁 3.18.2）；coil3 是新坐标 + API 变更，无明确收益 | 上游安全公告，或出现只有新 major 能修的 bug | 升级 retrofit 3；迁移 coil3；升级 okhttp 5 |
-| C09 | `Docs/00~18` 设计期蓝图滞后，不盲改 / 不盲删 | C | `Docs/progress/next-steps.md` → `README 已有已知标记` | 它们是设计期蓝图不是现状描述，README 已标记滞后；盲改会抹掉决策上下文，盲删会断掉 `.ai/archive/` 里的引用 | 先定「哪几份还算真源」并逐份回溯，单独立项 | 批量更新 Docs 根目录设计文档；删除滞后文档 |
-| C10 | 6 个 `SESSION-*.md` 超 300 行不盲拆 | C | `Docs/progress/next-steps.md` → `SESSION-*.md` | 记忆明确「存量未回溯合并 ⇒ 不能盲删」，按段回溯是独立工程 | 完成逐段回溯，且 8.9 分篇约束要求严格合规 | 直接对半拆 SESSION 文档 |
+| C09 | `Docs/00~18` 设计期蓝图滞后，不盲改 / 不盲删 | C | `.ai/archive/next-steps-历史流水-2026-11至12.md` → `README 已有已知标记` | 它们是设计期蓝图不是现状描述，README 已标记滞后；盲改会抹掉决策上下文，盲删会断掉 `.ai/archive/` 里的引用 | 先定「哪几份还算真源」并逐份回溯，单独立项 | 批量更新 Docs 根目录设计文档；删除滞后文档 |
+| C10 | 6 个 `SESSION-*.md` 超 300 行不盲拆 | C | `.ai/archive/next-steps-历史流水-2026-11至12.md` → `SESSION-*.md` | 记忆明确「存量未回溯合并 ⇒ 不能盲删」，按段回溯是独立工程 | 完成逐段回溯，且 8.9 分篇约束要求严格合规 | 直接对半拆 SESSION 文档 |
 | C11 | 覆盖率「不足 80%」不当成违规 | C | `Docs/progress/audit/project-audit-2026-11-11.md` → `先建基线再逐步提` | Kover 未接 CI、无基线数字，阈值 80% 无从证明；这是「要建」不是「要修」 | S5 基线接入 CI 并稳定一个季度后，再按季上调 | 一步把覆盖率阈值设成 80% |
 | C12 | Baseline Profile / 配置缓存 / Kover 属「要建」 | C | `Docs/progress/audit/project-audit-2026-11-11.md` → `均为可交付工程` | 三者是缺失的能力，不是被写坏的代码；不能混进「违规整改」清单 | 已按 P1/P3/S5 建成后，条目转为 D 类「不要回退」 | 把质量基建缺失列为代码违规 |
 | D01 | `android:allowBackup="false"` | D | `app/src/main/AndroidManifest.xml` → `android:allowBackup="false"` | #186 由 true 改 false，同时关掉云备份与 D2D 迁移两条明文外泄通路；KDoc 写了「为什么不是只加排除规则」 | 用户明确要求云备份，且已设计加密备份方案 | 恢复 allowBackup；加备份排除规则替代 |
