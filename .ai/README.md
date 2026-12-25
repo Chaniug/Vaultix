@@ -2,7 +2,21 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 凌晨（四） · **装饰玻璃材质抽公共（顶栏圆钮 + ⋮ 菜单分组/按钮）+ dev 构建提速分析** · main `ad0a9ad6`）
+## 🔄 最新状态（2026-12-25 · **深色玻璃发亮发灰：Haze 内置预设的明暗响应改按 App 主题钉死** · main `3712ae0c`）
+
+- 用户截图反馈深色下 ⋮ 菜单面板 / 底栏是**亮灰白玻璃**，白字灰字几乎看不清。
+  根因：Haze 2.1.0 `GlassStyle.regular` / `clear` 的 Light/Dark 响应按**系统** `Configuration.uiMode`
+  选（`GlassSystemAppearance`），而本 App 主题模式只换 `MaterialTheme`、不改 uiMode ⇒
+  手动深色 + 系统浅色时拿到 Light 档 `whitePoint 0.55`（Dark −0.22），把近黑底上的玻璃整体提亮。
+- 修：`LiquidGlass.kt` 新增 `GlassStyleScope.pinGlassToneToAppTheme(dark, material)`，
+  照抄 Haze 预设两档的 `contrast` / `whitePoint` / `chromaMultiplier` 按 App `dark` 写回；
+  接进 `rememberHazeGlassStyle`（Frosted / Liquid 两分支）与 `LiquidGlassSheet`（remember 键加 `darkTheme`）。
+  「跟随系统」时与 Haze 自选结果逐值相同，不改既有观感。
+- 测试：`LiquidGlassDockRulesTest` 规则 15（helper 接线 + 两档常量）；`functionBody` 正则放宽任意接收者前缀。
+  本地 compile / 全量单测 / detekt 绿。
+  真源：[SESSION-2026-12-25-glass-tone-app-theme.md](./SESSION-2026-12-25-glass-tone-app-theme.md)
+
+## 📦 前序状态（2026-12-25 凌晨（四） · **装饰玻璃材质抽公共（顶栏圆钮 + ⋮ 菜单分组/按钮）+ dev 构建提速分析** · main `ad0a9ad6`）
 
 - 用户要「顶栏 3 个圆钮 / ⋮ 菜单里的库状态与 3 颗按钮复用液态玻璃材质，并与底栏类似不突兀」：
   - 新增 `ui/glass/GlassDecoMaterial.kt`：`glassDecoDisc`（圆盘）与 `glassDecoPill(shape)`（任意形状），
