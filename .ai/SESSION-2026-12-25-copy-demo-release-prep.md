@@ -65,6 +65,11 @@
 - **过时文档整改**：`Docs/progress/next-steps.md` 原 510 行 / 90KB 流水整体归档到
   `.ai/archive/next-steps-历史流水-2026-11至12.md`（相对链接已重映射），入口精简为 38 行最新状态 + 待办 + 归档索引；
   `dark-glass-color-options-2026-12-25.html` 末尾补「最终定稿：顶栏 A + 面板 B」。
+- **CI 修复（2026-12-25 晚）**：精简 `next-steps.md` 后 `check_no_fix_register.py` 的 C09/C10 锚点消失
+  ⇒ 锚点改指 `.ai/archive/next-steps-历史流水-2026-11至12.md`（原话仍在），不往精简入口塞回过期短语；
+  `ConversionViewModelTest > 转换失败_写自检不过单独归因` 在 CI 复发 `UncaughtExceptionsBeforeTest`
+  （本地三次全绿，CI #604 同型复发）⇒ `tearDown` 统一取消 helper 创建的每个 `viewModelScope`
+  （ViewModel 的 scope 不属于 `runTest` 的 TestScope），提交 `934abc12`，两条 CI 全绿。
 - **发版铁律**：`VERSION` 当前 `0.15.3`，与已发布 tag `v0.15.3` 同号。
   **push `rele` = 直接发正式版**（读 VERSION → `git tag -f` → 混淆构建 → 发 Latest）⇒
   发版前必须先 bump VERSION，否则覆盖已发布版；只许用户点头后推 `rele`，日常只推 `main`。
