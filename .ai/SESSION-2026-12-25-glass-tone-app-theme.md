@@ -69,3 +69,9 @@
 
 测试：`LiquidGlassDockRulesTest` 规则 16（纯黑换容器色 + 非纯黑回落 surface）；
 本地 `:app:testFullDebugUnitTest` 16/16 + 全量单测通过、`:app:detekt` 通过。
+
+### 续的验证与产物
+
+- 本地：`:app:compileFullDebugKotlin` / `:app:testFullDebugUnitTest`（全量）/ `:app:detekt` 通过；文档门禁 2 项通过。
+- CI：`Android CI (Debug)` run `51693141943` **success**；`preview` 更新为 `Vaultix-0b21b10.apk`（7.53 MB，同签名）。
+- 提交链：`73ef10ec`（纯黑面板填充）→ `0b21b106`（文档）。
