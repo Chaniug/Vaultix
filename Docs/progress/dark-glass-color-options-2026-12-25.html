@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 深色玻璃配色方案对照（顶栏圆钮 + 「+」面板）</title>
+<style>
+  :root{
+    --bg:#F6F7FB; --panel:#FFFFFF; --ink:#1C2230; --muted:#5C6577; --line:#DDE2EC;
+    --primary:#3B5BC4; --tonal:#E7EBFA; --accent:#2A4291;
+  }
+  body.dark{ --bg:#12151D; --panel:#1B202B; --ink:#EDF0F7; --muted:#A6AFC2; --line:#333B4C;
+    --primary:#9DAFD8; --tonal:#2E3A63; --accent:#D8E0F2; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1480px;margin:0 auto;padding:26px 24px 64px}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.02em}
+  h2{font-size:18px;margin:30px 0 6px}
+  .lead{color:var(--muted);margin:0 0 14px;max-width:1100px}
+  .ctlbar{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:10px 14px;margin:14px 0 4px;position:sticky;top:0;z-index:20}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--primary)}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-top:14px}
+  @media(max-width:1300px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700}
+  .tag.old{background:#EEF0F5;color:#5C6577} body.dark .tag.old{background:#252B39;color:#A6AFC2}
+  .tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.alt{background:#E8F3ED;color:#1E6B52} body.dark .tag.alt{background:#21382E;color:#9BD8BB}
+  .desc{font-size:12px;color:var(--muted);min-height:54px}
+  code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:11px}
+  body.dark code{background:#232A3A}
+  .params{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin-top:auto}
+  /* 手机屏幕示意 */
+  .phone{border-radius:22px;background:#050505;padding:10px 10px 14px;box-shadow:0 6px 22px rgba(0,0,0,.28);
+    border:1px solid #26262a;color:#f2f2f4}
+  .phone.light{background:#F7F7F9;color:#1c1c20;border-color:#dcdce2}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px}
+  .brand{font-size:18px;font-weight:800;letter-spacing:.01em}
+  .btns{display:flex;gap:10px}
+  .disc{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:16px;font-weight:600;position:relative;overflow:hidden}
+  .disc::after{content:"";position:absolute;left:0;right:0;top:0;height:60%;
+    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0))}
+  .hero{height:76px;border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;margin-bottom:12px;position:relative;overflow:hidden}
+  .hero .plus{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .cap{font-size:11px;color:#9a9aa2;margin:10px 2px 6px}
+  .phone.light .cap{color:#6b6b75}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  .tile{height:74px;border-radius:16px;padding:9px;display:flex;flex-direction:column;justify-content:space-between;
+    position:relative;overflow:hidden}
+  .tile .ic{font-size:17px;opacity:.92}
+  .tile .lb{font-size:11px;font-weight:600;letter-spacing:.01em}
+  .tile::after{content:"";position:absolute;right:-8px;top:-8px;width:44px;height:44px;border-radius:50%;
+    background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,0))}
+  .gen{height:58px;border-radius:16px;padding:10px 12px;margin-top:10px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+  .gen .t{font-size:12px;font-weight:700}
+  .gen .s{font-size:10px;opacity:.78}
+  .table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12px;margin-top:10px}
+  .table th,.table td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+  .table th{background:#EEF1F8;color:var(--muted);font-weight:700} body.dark .table th{background:#232A3A}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix · 深色玻璃配色方案对照</h1>
+  <p class="lead">针对两处反馈：① 深色模式顶栏 3 个圆钮偏亮眼；② 「+」面板玻璃块色差小、暗淡压抑。
+    浅色模式保持现状不动。以下全是<b>实物配色示意</b>，选定后再落施工单，本阶段不改代码。</p>
+  <div class="ctlbar">
+    <span class="lbl">页面外观</span>
+    <button class="btn" onclick="document.body.classList.toggle('dark')">切换浅色 / 深色说明页</button>
+    <span class="lbl">手机示意统一为深色模式（浅色=现状，不动）</span>
+  </div>
+
+  <h2>一、顶栏 3 个圆钮（搜索 / 列表 / ⋮）</h2>
+  <p class="lead">现状：<code>GlassDecoMaterial.kt</code> 深色 <code>DECO_FILL_DARK=0.26</code>、<code>RIM=0.20</code>、
+    <code>EDGE=0.16</code>（白色不透明度）。纯黑底上 26% 白 = 亮灰圆钮；浅色 <code>0.24</code> 在白底上柔和，所以两端观感不一致。</p>
+  <div class="grid">
+    <div class="card">
+      <div class="ttl">现状 <span class="tag old">偏亮</span></div>
+      <div class="desc">深色 0.26 白填充，与纯黑背景对比过强，浅色好看但深色抢眼。</div>
+      <div class="phone">
+        <div class="topbar"><div class="brand">KDBX ▾</div><div class="btns">
+          <div class="disc" style="background:rgba(255,255,255,.26);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.16)">⌕</div>
+          <div class="disc" style="background:rgba(255,255,255,.26);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.16)">▤</div>
+          <div class="disc" style="background:rgba(255,255,255,.26);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.16)">⋮</div>
+        </div></div>
+        <div style="height:110px;border-top:1px solid #1e1e22"></div>
+      </div>
+      <div class="params">FILL .26 · RIM .20 · EDGE .16</div>
+    </div>
+    <div class="card rec">
+      <div class="ttl">方案 A · 温和降亮 <span class="tag rec">已拍板施工</span></div>
+      <div class="desc">只降深色档白填充与顶光，保留「玻璃珠」质感；浅色常量一字节不动。</div>
+      <div class="phone">
+        <div class="topbar"><div class="brand">KDBX ▾</div><div class="btns">
+          <div class="disc" style="background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.09)">⌕</div>
+          <div class="disc" style="background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.09)">▤</div>
+          <div class="disc" style="background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.09)">⋮</div>
+        </div></div>
+        <div style="height:110px;border-top:1px solid #1e1e22"></div>
+      </div>
+      <div class="params">FILL .11 · RIM .10 · EDGE .09 · 图标 #ECECEF 不变</div>
+    </div>
+    <div class="card">
+      <div class="ttl">方案 B · 烟灰玻璃</div>
+      <div class="desc">深色改用低亮冷灰底 + 柔顶光，更接近 iOS 暗色圆钮，存在感更低。</div>
+      <div class="phone">
+        <div class="topbar"><div class="brand">KDBX ▾</div><div class="btns">
+          <div class="disc" style="background:rgba(150,160,180,.10);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.07)">⌕</div>
+          <div class="disc" style="background:rgba(150,160,180,.10);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.07)">▤</div>
+          <div class="disc" style="background:rgba(150,160,180,.10);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.07)">⋮</div>
+        </div></div>
+        <div style="height:110px;border-top:1px solid #1e1e22"></div>
+      </div>
+      <div class="params">FILL 冷灰 .10 · RIM .07 · EDGE .07</div>
+    </div>
+    <div class="card">
+      <div class="ttl">方案 C · 极简描边</div>
+      <div class="desc">几乎透明，只留一圈细边和高光，最不抢眼但玻璃「厚度」最弱。</div>
+      <div class="phone">
+        <div class="topbar"><div class="brand">KDBX ▾</div><div class="btns">
+          <div class="disc" style="background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.13)">⌕</div>
+          <div class="disc" style="background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.13)">▤</div>
+          <div class="disc" style="background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 .8px rgba(255,255,255,.13)">⋮</div>
+        </div></div>
+        <div style="height:110px;border-top:1px solid #1e1e22"></div>
+      </div>
+      <div class="params">FILL .04 · RIM .05 · EDGE .13</div>
+    </div>
+  </div>
+
+  <h2>二、「+」面板玻璃块（深色配色）</h2>
+  <p class="lead">现状：<code>GlassTint.kt:nightGlassTint()</code> 把 9 个粉彩统一
+    <code>S ≥ 0.34</code>、<code>V ≤ 0.48</code>（注释写「亮度放到 0.58」，常量实际仍是 0.48），
+    色相被压成同一档灰调，块与块之间色差被抹平。浅色直接用粉彩原色，所以浅色透亮、深色压抑。</p>
+  <div class="grid">
+    <div class="card">
+      <div class="ttl">现状 <span class="tag old">色差小 · 压抑</span></div>
+      <div class="desc">所有块 V≤0.48、S 抬到 ≥0.34，蓝/绿/粉/紫趋于同一灰调莫兰迪，主卡也没有强调。</div>
+      <div class="phone">
+        <div class="hero" style="background:linear-gradient(135deg,rgba(81,98,137,.72),rgba(60,70,96,.55))">
+          <div class="plus" style="background:rgba(255,255,255,.12)">+</div><div><b>新建登录</b></div>
+        </div>
+        <div class="cap">其他类型</div>
+        <div class="tiles">
+          <div class="tile" style="background:linear-gradient(145deg,rgba(80,125,91,.78),rgba(56,88,65,.65))"><div class="ic">≡</div><div class="lb">私密笔记</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(125,81,96,.78),rgba(88,59,69,.65))"><div class="ic">▭</div><div class="lb">银行卡</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(122,98,70,.78),rgba(86,68,49,.65))"><div class="ic">♟</div><div class="lb">身份信息</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(76,113,128,.78),rgba(53,80,91,.65))"><div class="ic">⌘</div><div class="lb">SSH 密钥</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(73,122,112,.78),rgba(51,85,79,.65))"><div class="ic">⌁</div><div class="lb">Wi-Fi 网络</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(98,81,132,.78),rgba(69,57,92,.65))"><div class="ic">▦</div><div class="lb">二维码</div></div>
+        </div>
+        <div class="gen" style="background:linear-gradient(135deg,rgba(122,104,64,.78),rgba(88,75,48,.65))">
+          <div class="t">▮▮▮▮▮▮▮▮ —</div><div class="s">生成强密码 · 随机高强度 · 一键保存</div>
+        </div>
+      </div>
+      <div class="params">S'=(S×1.9).coerceIn(.34,.72) · V'=(V×.52).coerceAtMost(.48)</div>
+    </div>
+    <div class="card rec">
+      <div class="ttl">方案 A · M3 Fixed Dim 分层 <span class="tag rec">推荐</span></div>
+      <div class="desc">参考 Material 3 深色 Tonal Palette：按色相保留相对饱和度、亮度分档（主卡最亮），不再全压同一 V，透亮但不刺眼。</div>
+      <div class="phone">
+        <div class="hero" style="background:linear-gradient(135deg,rgba(108,142,224,.86),rgba(72,98,166,.72))">
+          <div class="plus" style="background:rgba(255,255,255,.18)">+</div><div><b>新建登录</b></div>
+        </div>
+        <div class="cap">其他类型</div>
+        <div class="tiles">
+          <div class="tile" style="background:linear-gradient(145deg,rgba(93,175,124,.80),rgba(62,122,87,.64))"><div class="ic">≡</div><div class="lb">私密笔记</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(214,139,163,.80),rgba(150,94,114,.64))"><div class="ic">▭</div><div class="lb">银行卡</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(201,154,99,.80),rgba(140,107,68,.64))"><div class="ic">♟</div><div class="lb">身份信息</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(95,163,204,.80),rgba(64,113,144,.64))"><div class="ic">⌘</div><div class="lb">SSH 密钥</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(85,176,165,.80),rgba(58,122,115,.64))"><div class="ic">⌁</div><div class="lb">Wi-Fi 网络</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(155,130,209,.80),rgba(107,90,146,.64))"><div class="ic">▦</div><div class="lb">二维码</div></div>
+        </div>
+        <div class="gen" style="background:linear-gradient(135deg,rgba(212,172,96,.84),rgba(149,120,66,.68))">
+          <div class="t">▮▮▮▮▮▮▮▮ —</div><div class="s">生成强密码 · 随机高强度 · 一键保存</div>
+        </div>
+      </div>
+      <div class="params">S'=(S×1.35).coerceIn(.22,.52) · V' 主卡 .70 / 常规 .62~.66 · 顶光 rim 提一档</div>
+    </div>
+    <div class="card">
+      <div class="ttl">方案 B · 薄色相 + 边缘光 <span class="tag alt">iOS Liquid Glass 思路</span></div>
+      <div class="desc">卡底用中性烟灰玻璃，色相只做薄 tint + 顶部高光折射，靠「色晕」而非整块填色区分，最通透、最护眼。</div>
+      <div class="phone">
+        <div class="hero" style="background:linear-gradient(145deg,rgba(120,160,255,.28),rgba(255,255,255,.07))">
+          <div class="plus" style="background:rgba(255,255,255,.12)">+</div><div><b>新建登录</b></div>
+        </div>
+        <div class="cap">其他类型</div>
+        <div class="tiles">
+          <div class="tile" style="background:linear-gradient(145deg,rgba(110,220,150,.24),rgba(255,255,255,.07))"><div class="ic">≡</div><div class="lb">私密笔记</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(255,150,180,.24),rgba(255,255,255,.07))"><div class="ic">▭</div><div class="lb">银行卡</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(245,185,115,.24),rgba(255,255,255,.07))"><div class="ic">♟</div><div class="lb">身份信息</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(120,190,245,.24),rgba(255,255,255,.07))"><div class="ic">⌘</div><div class="lb">SSH 密钥</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(105,225,210,.24),rgba(255,255,255,.07))"><div class="ic">⌁</div><div class="lb">Wi-Fi 网络</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(175,145,245,.24),rgba(255,255,255,.07))"><div class="ic">▦</div><div class="lb">二维码</div></div>
+        </div>
+        <div class="gen" style="background:linear-gradient(145deg,rgba(245,195,110,.26),rgba(255,255,255,.07))">
+          <div class="t">▮▮▮▮▮▮▮▮ —</div><div class="s">生成强密码 · 随机高强度 · 一键保存</div>
+        </div>
+      </div>
+      <div class="params">中性底 white .08 + 色相薄 tint .24 + 顶光 rim .18 + 细描边</div>
+    </div>
+    <div class="card">
+      <div class="ttl">方案 C · 低饱和卡底 + 强调色徽章 <span class="tag alt">1Password / Bitwarden 思路</span></div>
+      <div class="desc">卡片统一深灰蓝，色差由高饱和图标底/小色块承担：最省眼、色彩最鲜明，但「整块彩色玻璃」感会弱化。</div>
+      <div class="phone">
+        <div class="hero" style="background:linear-gradient(145deg,rgba(46,52,68,.92),rgba(32,36,48,.85))">
+          <div class="plus" style="background:#3B5BC4;color:#fff">+</div><div><b>新建登录</b></div>
+        </div>
+        <div class="cap">其他类型</div>
+        <div class="tiles" style="--b:rgba(44,49,62,.9)">
+          <div class="tile" style="background:var(--b);border:1px solid #3c4456"><div class="ic" style="width:28px;height:28px;border-radius:9px;background:#3E9E6B;display:flex;align-items:center;justify-content:center">≡</div><div class="lb">私密笔记</div></div>
+          <div class="tile" style="background:var(--b);border:1px solid #3c4456"><div class="ic" style="width:28px;height:28px;border-radius:9px;background:#C96F8F;display:flex;align-items:center;justify-content:center">▭</div><div class="lb">银行卡</div></div>
+          <div class="tile" style="background:var(--b);border:1px solid #3c4456"><div class="ic" style="width:28px;height:28px;border-radius:9px;background:#C28C4E;display:flex;align-items:center;justify-content:center">♟</div><div class="lb">身份信息</div></div>
+          <div class="tile" style="background:var(--b);border:1px solid #3c4456"><div class="ic" style="width:28px;height:28px;border-radius:9px;background:#4F93C4;display:flex;align-items:center;justify-content:center">⌘</div><div class="lb">SSH 密钥</div></div>
+          <div class="tile" style="background:var(--b);border:1px solid #3c4456"><div class="ic" style="width:28px;height:28px;border-radius:9px;background:#3FA699;display:flex;align-items:center;justify-content:center">⌁</div><div class="lb">Wi-Fi 网络</div></div>
+          <div class="tile" style="background:var(--b);border:1px solid #3c4456"><div class="ic" style="width:28px;height:28px;border-radius:9px;background:#8A70C8;display:flex;align-items:center;justify-content:center">▦</div><div class="lb">二维码</div></div>
+        </div>
+        <div class="gen" style="background:linear-gradient(145deg,rgba(52,48,44,.92),rgba(36,34,32,.85));border:1px solid #4a4338">
+          <div class="t">▮▮▮▮▮▮▮▮ —</div><div class="s">生成强密码 · 随机高强度 · 一键保存</div>
+        </div>
+      </div>
+      <div class="params">卡底 #2C313E + 图标徽章高饱和 + 主卡强调 #3B5BC4</div>
+    </div>
+  </div>
+
+  <h2>三、浅色模式 · 现状 / A / B 三档对照</h2>
+  <p class="lead">按你的要求，浅色也出「M3 fixed 分层（A）」与「iOS Liquid Glass 薄色相（B）」两版。
+    顶栏 3 圆钮浅色已定保持 <code>DECO_FILL_LIGHT=.24</code> 不动，三档只比「+」面板玻璃块。</p>
+  <div class="grid">
+    <div class="card">
+      <div class="ttl">浅色现状 <span class="tag old">粉彩原色直用</span></div>
+      <div class="desc">你此前认可的浅色观感；块间色相已分明，但主卡与辅助块明度层级弱、顶光不突出。</div>
+      <div class="phone light">
+        <div class="topbar"><div class="brand">KDBX ▾</div><div class="btns">
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">⌕</div>
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">▤</div>
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">⋮</div>
+        </div></div>
+        <div class="hero" style="background:linear-gradient(135deg,#D9E4FF,#E8EEFF);color:#1c2230">
+          <div class="plus" style="background:rgba(59,91,196,.18);color:#3B5BC4">+</div><div><b>新建登录</b></div>
+        </div>
+        <div class="cap">其他类型</div>
+        <div class="tiles">
+          <div class="tile" style="background:#C2EDCB;color:#1c3324"><div class="ic">≡</div><div class="lb">私密笔记</div></div>
+          <div class="tile" style="background:#FFD4DD;color:#3a2028"><div class="ic">▭</div><div class="lb">银行卡</div></div>
+          <div class="tile" style="background:#FBE1C4;color:#3a2b1c"><div class="ic">♟</div><div class="lb">身份信息</div></div>
+          <div class="tile" style="background:#CCE9FF;color:#1b2e3a"><div class="ic">⌘</div><div class="lb">SSH 密钥</div></div>
+          <div class="tile" style="background:#BCEEE6;color:#19322e"><div class="ic">⌁</div><div class="lb">Wi-Fi 网络</div></div>
+          <div class="tile" style="background:#E6D2FF;color:#2b2140"><div class="ic">▦</div><div class="lb">二维码</div></div>
+        </div>
+        <div class="gen" style="background:#FFE7B8;color:#3a2b1c"><div class="t">▮▮▮▮▮▮▮▮ —</div><div class="s">生成强密码 · 随机高强度 · 一键保存</div></div>
+      </div>
+      <div class="params">粉彩原色直用 · 无分层</div>
+    </div>
+    <div class="card rec">
+      <div class="ttl">浅色 A · M3 Fixed 分层 <span class="tag rec">与深色 A 成套</span></div>
+      <div class="desc">保留粉彩色相，主卡用品牌蓝提亮强调、常规块略抬饱和度并分档明度，加顶光 rim；比现状更有层级、更透亮。</div>
+      <div class="phone light">
+        <div class="topbar"><div class="brand">KDBX ▾</div><div class="btns">
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">⌕</div>
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">▤</div>
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">⋮</div>
+        </div></div>
+        <div class="hero" style="background:linear-gradient(145deg,#B7CCFF,#D6E2FF);color:#18223b;box-shadow:inset 0 1px 0 rgba(255,255,255,.85)">
+          <div class="plus" style="background:rgba(59,91,196,.22);color:#3B5BC4">+</div><div><b>新建登录</b></div>
+        </div>
+        <div class="cap">其他类型</div>
+        <div class="tiles">
+          <div class="tile" style="background:linear-gradient(145deg,#A9E7BA,#D2F3DA);color:#173324"><div class="ic">≡</div><div class="lb">私密笔记</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,#FFC0D2,#FFE0E8);color:#3e1e29"><div class="ic">▭</div><div class="lb">银行卡</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,#FDD3A2,#FFE9CE);color:#3d2916"><div class="ic">♟</div><div class="lb">身份信息</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,#AFDFFF,#D8EEFF);color:#172f3e"><div class="ic">⌘</div><div class="lb">SSH 密钥</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,#9FE9DC,#D1F4EE);color:#14352f"><div class="ic">⌁</div><div class="lb">Wi-Fi 网络</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,#D8BEFF,#EDE0FF);color:#2b1c46"><div class="ic">▦</div><div class="lb">二维码</div></div>
+        </div>
+        <div class="gen" style="background:linear-gradient(145deg,#FFD996,#FFF0CF);color:#3d2a12"><div class="t">▮▮▮▮▮▮▮▮ —</div><div class="s">生成强密码 · 随机高强度 · 一键保存</div></div>
+      </div>
+      <div class="params">主卡蓝 #B7CCFF 强调 · 常规 S+15%、明度分档 · 顶光 + 1px 高光边</div>
+    </div>
+    <div class="card">
+      <div class="ttl">浅色 B · 薄色相 + 边缘光 <span class="tag alt">与深色 B 成套</span></div>
+      <div class="desc">参考 iOS 浅色 Liquid Glass：中性白玻璃底 + 低饱和薄色相 tint + 明显顶光与边缘折射，像「有色玻璃片」而非彩色塑料片。</div>
+      <div class="phone light">
+        <div class="topbar"><div class="brand">KDBX ▾</div><div class="btns">
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">⌕</div>
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">▤</div>
+          <div class="disc" style="background:rgba(40,44,56,.24);box-shadow:inset 0 0 0 .8px rgba(40,44,56,.10);color:#222226">⋮</div>
+        </div></div>
+        <div class="hero" style="background:linear-gradient(145deg,rgba(120,160,255,.30),rgba(255,255,255,.86));color:#1a2440;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .8px rgba(120,160,255,.22)">
+          <div class="plus" style="background:rgba(59,91,196,.16);color:#3B5BC4">+</div><div><b>新建登录</b></div>
+        </div>
+        <div class="cap">其他类型</div>
+        <div class="tiles">
+          <div class="tile" style="background:linear-gradient(145deg,rgba(110,220,150,.24),rgba(255,255,255,.84));color:#1c3426;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .8px rgba(110,220,150,.18)"><div class="ic">≡</div><div class="lb">私密笔记</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(255,150,180,.24),rgba(255,255,255,.84));color:#3b212b;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .8px rgba(255,150,180,.18)"><div class="ic">▭</div><div class="lb">银行卡</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(245,185,115,.24),rgba(255,255,255,.84));color:#3b2b18;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .8px rgba(245,185,115,.18)"><div class="ic">♟</div><div class="lb">身份信息</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(120,190,245,.24),rgba(255,255,255,.84));color:#1a2f40;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .8px rgba(120,190,245,.18)"><div class="ic">⌘</div><div class="lb">SSH 密钥</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(105,225,210,.24),rgba(255,255,255,.84));color:#18352f;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .8px rgba(105,225,210,.18)"><div class="ic">⌁</div><div class="lb">Wi-Fi 网络</div></div>
+          <div class="tile" style="background:linear-gradient(145deg,rgba(175,145,245,.24),rgba(255,255,255,.84));color:#2c2045;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .8px rgba(175,145,245,.18)"><div class="ic">▦</div><div class="lb">二维码</div></div>
+        </div>
+        <div class="gen" style="background:linear-gradient(145deg,rgba(245,195,110,.26),rgba(255,255,255,.84));color:#3b2b16;box-shadow:inset 0 1px 0 rgba(255,255,255,.9)"><div class="t">▮▮▮▮▮▮▮▮ —</div><div class="s">生成强密码 · 随机高强度 · 一键保存</div></div>
+      </div>
+      <div class="params">白玻璃底 .84 + 色相薄 tint .24 + 顶光 + 色相细边 .18</div>
+    </div>
+  </div>
+  <p class="note">成套决策提示：<b>选 A 套餐</b> = 深色 A + 浅色 A（粉彩有彩色玻璃感、主卡品牌蓝强调，与项目已有 M3 fixed 路线一致）；
+    <b>选 B 套餐</b> = 深色 B + 浅色 B（更通透中性、边缘光主导，最贴近 iOS Liquid Glass，但彩色块感会弱一些）。</p>
+
+  <h2>四、主流配色参考依据</h2>
+  <table class="table">
+    <tr><th>方案来源</th><th>深色做法</th><th>可借鉴点</th></tr>
+    <tr><td>Material 3 Dark · Tonal / Fixed Dim Palette</td><td>不用「统一压暗浅色」，而是按角色给出分档亮度（fixed / fixedDim）与相对饱和度</td><td>方案 A：主卡最亮、常规块分档，保色相差而非全压一个 V</td></tr>
+    <tr><td>Apple iOS 18 / macOS Liquid Glass（暗色）</td><td>中性低亮底 + 高光 rim / 边缘折射，色相以薄 tint 叠加</td><td>方案 B：透亮靠边缘光与薄色相，避免大面积高亮眩光</td></tr>
+    <tr><td>1Password / Bitwarden 深色分类色</td><td>低饱和卡底 + 高饱和小徽章 / 图标底承载分类色</td><td>方案 C：色差由局部强调承担，最护眼</td></tr>
+    <tr><td>Vaultix 现有注释（AddActionSheet §33-62）</td><td>非玻璃路径已改用 M3 fixed accent roles 解决「深浅翻转」</td><td>与方案 A 同路线，玻璃路径此前漏了同步</td></tr>
+  </table>
+  <p class="note"><b>最终定稿（2026-12-25）：顶栏 A + 面板 B。</b>
+    顶栏深色 FILL .11 / RIM .10 / EDGE .09，浅色不动；面板走 B 套餐（iOS Liquid Glass 薄色相 + 边缘光），
+    <code>GLASS_CARD_LIQUID_THIN = true</code> 已落 <code>AddActionSheet.kt</code>（改回 false 即切回 A 版对照）。
+    本页保留 A/B 两版示意作为决策依据，<b>以当前代码为准</b>。</p>
+</div>
+</body>
+</html>

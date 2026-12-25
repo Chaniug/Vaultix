@@ -202,25 +202,28 @@ internal object VaultixBrandColor {
         errorContainer = Color(0xFFF6DEDB),
         onErrorContainer = Color(0xFF3A0B07),
 
-        background = Color(0xFFFDFCFB),
+        // 2026-12-25 方案 A「冷净白」：surface 家族由暖灰（#FDFCFB / G-R=0、B-R=-2）
+        // 转为冷中性白（B≥G≥R、G-R=+1），与品牌蓝同温；前景色与强调色不动，
+        // WCAG 文本/非文本对比度、饱和度与色相门禁全部由 VaultixBrandColorTest 逐对守住。
+        background = Color(0xFFFAFBFD),
         onBackground = Color(0xFF1A1B1A),
-        surface = Color(0xFFFDFCFB),
+        surface = Color(0xFFFAFBFD),
         onSurface = Color(0xFF1A1B1A),
-        surfaceVariant = Color(0xFFE2E1E0),
+        surfaceVariant = Color(0xFFE3E7F0),
         onSurfaceVariant = Color(0xFF45464A),
         outline = Color(0xFF75767B),
-        outlineVariant = Color(0xFFC6C6C5),
+        outlineVariant = Color(0xFFC4CAD6),
         inverseSurface = Color(0xFF303032),
         inverseOnSurface = Color(0xFFF2F1F0),
         scrim = Color(0xFF000000),
 
-        surfaceBright = Color(0xFFFDFCFB),
-        surfaceDim = Color(0xFFDAD9D8),
+        surfaceBright = Color(0xFFFAFBFD),
+        surfaceDim = Color(0xFFD9DDE6),
         surfaceContainerLowest = Color(0xFFFFFFFF),
-        surfaceContainerLow = Color(0xFFF6F5F4),
-        surfaceContainer = Color(0xFFF1F0EF),
-        surfaceContainerHigh = Color(0xFFEBEAE9),
-        surfaceContainerHighest = Color(0xFFE5E4E3),
+        surfaceContainerLow = Color(0xFFF5F7FB),
+        surfaceContainer = Color(0xFFEFF2F8),
+        surfaceContainerHigh = Color(0xFFE9EDF5),
+        surfaceContainerHighest = Color(0xFFE3E7F0),
     )
 
     /** 品牌深色色板（与 [Light] 同色相，饱和度同样压低）。 */
@@ -260,24 +263,26 @@ internal object VaultixBrandColor {
         errorContainer = Color(0xFF6E1D17),
         onErrorContainer = Color(0xFFF6DEDB),
 
-        background = Color(0xFF111110),
+        // 2026-12-25 方案 A「冷净白」深色同温：surface 家族转冷中性深灰（B≥G≥R），
+        // 前景色与强调色不动，明暗单调与 WCAG 门禁逐对守住。
+        background = Color(0xFF101216),
         onBackground = Color(0xFFE4E3E2),
-        surface = Color(0xFF111110),
+        surface = Color(0xFF101216),
         onSurface = Color(0xFFE4E3E2),
-        surfaceVariant = Color(0xFF45464A),
+        surfaceVariant = Color(0xFF434A59),
         onSurfaceVariant = Color(0xFFC6C6C5),
         outline = Color(0xFF8E8F94),
-        outlineVariant = Color(0xFF45464A),
+        outlineVariant = Color(0xFF434A59),
         inverseSurface = Color(0xFFE4E3E2),
         inverseOnSurface = Color(0xFF303032),
         scrim = Color(0xFF000000),
 
-        surfaceBright = Color(0xFF373736),
-        surfaceDim = Color(0xFF111110),
-        surfaceContainerLowest = Color(0xFF0B0B0A),
-        surfaceContainerLow = Color(0xFF1A1A19),
-        surfaceContainer = Color(0xFF1E1E1D),
-        surfaceContainerHigh = Color(0xFF282827),
-        surfaceContainerHighest = Color(0xFF333332),
+        surfaceBright = Color(0xFF373D4A),
+        surfaceDim = Color(0xFF101216),
+        surfaceContainerLowest = Color(0xFF0A0C10),
+        surfaceContainerLow = Color(0xFF191C23),
+        surfaceContainer = Color(0xFF1D212A),
+        surfaceContainerHigh = Color(0xFF262B36),
+        surfaceContainerHighest = Color(0xFF313744),
     )
 }

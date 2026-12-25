@@ -2,7 +2,63 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 · **深色玻璃发亮发灰：Haze 内置预设的明暗响应改按 App 主题钉死** · main `3712ae0c`）
+## 🔄 最新状态（2026-12-25 · **自动填充 P0 闭环 + 底栏四层契约与局部放大镜定稿** · main `934abc12` · 最新正式版 v0.15.3）
+
+- **自动填充**：P0 内联呈现（`androidx.autofill:autofill:1.3.0`）+ Firefox 全渠道名单对齐 +
+  TOTP 随 `FillResponse` 直填（去 `MODE_COPY_TOTP` 认证回灌）+ `AutofillConfigCache` 冷路径预热与
+  新请求取消旧请求。真机首笔 2.55s 取消 → 424ms，后续 33~110ms；设置页误报「未启用」/按钮点不动已修。
+- **底栏 / 玻璃**：深色玻璃 B 版（薄色相 + 边缘光）定稿；顶栏温和降亮、默认冷净白色板、按钮三态；
+  底栏稳定底色（Haze 官方 `containerColor` 定锚，四页均值差 18.8→4.1）；局部放大镜独立 L3 浮层，
+  四层尺寸契约以 `matchParentSize` 隔离测量，消除双弧线、拖动卡顿与上下摆动。
+- **文案 / 资产**：16 条文案优化 + 生成器紧凑钥匙徽记；演示库 `Docs/assets/Vaultix-Demo.kdbx`
+  （密码 `VaultixDemo2026!`）；README 英文版与真机截图替换；官网 `https://vaultix.valkjin.top`。
+- **CI / 清理**：DEV preview 回 `assembleFullDebug`（最快出包），`release.yml` 未动；
+  已清约 680MB Gradle 缓存与临时文件；`Docs/progress/next-steps.md` 精简为 38 行入口，历史流水归档。
+- **门禁 / 发版**：三关 + 静态门禁全绿（1001 例）；`VERSION=0.15.3` 与已发 `v0.15.3` 同号，
+  **发版前必须 bump VERSION 并经用户点头才推 `rele`**。
+- 真源：[SESSION-2026-12-25-autofill-stability.md](./SESSION-2026-12-25-autofill-stability.md)、
+  [SESSION-2026-12-25-glass-dock-lens.md](./SESSION-2026-12-25-glass-dock-lens.md)、
+  [SESSION-2026-12-25-copy-demo-release-prep.md](./SESSION-2026-12-25-copy-demo-release-prep.md)
+
+## 📦 前序状态（2026-12-25 · **通行密钥 credentialId 修复已真机闭环 + 自动填充无匹配提示文案缩短** · main `231f9601`）
+
+- **闭环**：用户把 Bitwarden 原始 credentialId（43 字符 / 32 字节 base64url）填回 KDBX 后
+  Firefox 通行密钥登录成功 ⇒ 与 keepassxc#13667 诊断逐项吻合（32 字节非 UUID → `b64.` 前缀 →
+  被 KeePassXC 转 null UUID）。⚠️ 上游 #13668 合入前别用 KeePassXC 重导那份 JSON。
+- **自动填充文案**：`autofill_no_match_subtitle` 由约 28.5 字宽（内联面板截断成半句）缩为
+  「新建条目并补全后再回来填充」（13 字宽）；标题 / 按钮不动。新增
+  `AutofillNoMatchCopyRulesTest`（2 例：副标题 ≤16 字宽 + 保留语义 + 标题 ≤12 + 走 string 资源）。
+- 真源：[SESSION-2026-12-25-passkey-credential-id-repair.md](./SESSION-2026-12-25-passkey-credential-id-repair.md)、
+  [SESSION-2026-12-25-autofill-no-match-copy.md](./SESSION-2026-12-25-autofill-no-match-copy.md)
+
+## 📦 前序状态（2026-12-25 · **通行密钥 credentialId 导入损坏识别 + 编辑修复（keepassxc#13667）** · main `246557d0`）
+
+- 用户反馈「KeePassXC 把 Bitwarden JSON 转 KDBX 后，Firefox 通行密钥在 Bitwarden 正常、手机 KDBX 登录失败」
+  ⇒ 根因是 KeePassXC 的 Bitwarden 导入把非 UUID 的 `credentialId`（`b64.<base64url>`，Firefox 32 字节凭证）
+  静默转成 null UUID（`KPEX_PASSKEY_CREDENTIAL_ID = AAAAAAAAAAAAAAAAAAAAAA`，keepassxc#13667，PR #13668 未合入）；
+  断言 rawId 与 RP 记录失配。同批核了 keepassxc#13785（PEM 不折行 / 缺 BE/BS）：对 Vaultix 无影响。
+- 新增 `passkey/PasskeyCredentialIdRepair`：`isDamaged()` 识别 null-UUID 占位（含带填充 / `b64.` / UUID 文本）；
+  `parseUserInput()` 把 `b64.xxx` / UUID / base64url / 标准 base64 归一为无填充 base64url。
+- 通行密钥页：列表行标红「凭证 ID 损坏，点开修复」；详情框告警 + 编辑入口（**仅 KDBX 库**）；
+  新增 `EditPasskeyCredentialIdDialog`（实时校验、拒绝占位/非法值）；`PasskeysViewModel.updateCredentialId`
+  走 `updateFido2Credentials` 写回 + Snackbar；载入日志 `damagedCredentialIds=N`、`PasskeyGetActivity` 签名前打点。
+- 测试：`PasskeyCredentialIdRepairTest` 7 例；本地 compile / 全量单测 / detekt / 硬编码与 passkey 保真门禁通过。
+  真源：[SESSION-2026-12-25-passkey-credential-id-repair.md](./SESSION-2026-12-25-passkey-credential-id-repair.md)
+
+## 📦 前序状态（2026-12-25 · **v0.15.3 稳定版已发布** · tag `v0.15.3` / rele `a1c8da5f` · main `87a8bc70`）
+
+- `Android Stable Release` run `51695854140` **success**；`Vaultix v0.15.3` 已为 **Latest**，
+  资产 `Vaultix-v0.15.3.apk`（7,863,078 B，混淆）+ `checksums-sha256.txt`；APK SHA-256 `6618c2b9…68c87f6`；
+  签名 `CN=Vaultix, O=Vaultix` 指纹 `7e6c8c07…c1fd8`（与 v0.15.2 同 ⇒ 可覆盖安装）。
+- 本轮包含 v0.15.2 之后的 20 个提交：深色 / 纯黑玻璃观感修复（Haze 明暗响应按 App 主题钉死、纯黑面板换
+  `surfaceContainerHigh`、深色玻璃砖近白墨 + 夜景 V≤0.48、底栏/面板配色光照重做）、顶栏透明 + 渐变色着色、
+  OLED 纯黑不再屏蔽顶部模糊并补齐三页顶部模糊、装饰玻璃抽公共、Passkey ES384/ES512、生物识别不可用原因细分、
+  底栏 Haze shape/按压像素修正、preview 走 release 优化档（42MB→7.5MB）。
+- 发版要点：`rele` 与 `main` 已分叉（v0.15.2 是网页合入的 `fd194585`，不在 main 父链）——
+  必须基于 `fd194585` 做 `--no-ff` 合并 `fc829f17` 得 `a1c8da5f` 再推 `rele`，快进会被拒。
+- 真源：[SESSION-2026-12-25-release-v0.15.3.md](./SESSION-2026-12-25-release-v0.15.3.md)
+
+## 📦 前序状态（2026-12-25 · **深色玻璃发亮发灰：Haze 内置预设的明暗响应改按 App 主题钉死** · main `3712ae0c`）
 
 - 用户截图反馈深色下 ⋮ 菜单面板 / 底栏是**亮灰白玻璃**，白字灰字几乎看不清。
   根因：Haze 2.1.0 `GlassStyle.regular` / `clear` 的 Light/Dark 响应按**系统** `Configuration.uiMode`
@@ -35,6 +91,8 @@
   **GitHub 缓存已在用**（`setup-gradle@v6` + `org.gradle.caching=true`，日志有 `Cache hit` 与 136 处 `FROM-CACHE`）——
   剩下的 R8 是缓存盲区；试过 `enableR8.fullMode=false`（本地 -50%）但不采纳（属性在 AGP8 已失效且降正式包优化）。
   可选提速（待拍板）：拆 job 并行 / lintVital 跳过（后者会让 push 链无 lint，不建议）。
+  ✅ **2026-12-25 已拍板回退**：用户要求 DEV 最快出包、RELEASE 不动 ⇒ `ci-debug.yml` 改回
+  `assembleFullDebug`（不跑 R8，体积回到约 42MB，签名仍与正式版一致）；`release.yml` 未动。
   真源：[SESSION-2026-12-25-deco-glass-material.md](./SESSION-2026-12-25-deco-glass-material.md)
 
 ## 📦 前序状态（2026-12-25 凌晨（三） · **Passkey 曲线参数化：ES384/ES512** · main `fb548525`）

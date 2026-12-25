@@ -22,21 +22,61 @@ import androidx.compose.ui.graphics.Color
  *
  * 消费：`AddActionSheet` 的玻璃卡片（`drawGlassCard`）的 5 个固定色相 + 主卡。
  */
-internal fun nightGlassTint(base: Color): Color {
-    // 2026-12-24 晚（用户「深色模式脏、暗、同一色系太接近」）：
-    // 旧实现 `coerceIn(0.34, 1f)` 把所有色相的饱和**全部抬到 0.34**、亮度全部压到 0.46，
-    // 结果 9 张卡变成同一块「灰蓝紫」、又发暗 —— 观感疲劳 + 脏。
-    // 改为保留相对差异：饱和度只做温和放大但仍按原色相 S 分层，亮度放到 0.58（比 0.46
-    // 明显提亮、夜里不刺眼），不再所有卡一个值。
-    // ⚠️ 改为纯 Kotlin HSV（不再走 android.graphics.Color），JVM 单测可直接验证。
+internal fun nightGlassTint(
+    base: Color,
+    /** 主卡（新建登录）单独提一档亮度做强调。 */
+    strong: Boolean = false,
+): Color {
+    // 2026-12-25 实机复核：统一 HSV clamp（S.coerceIn + V.coerceAtMost）无论怎么调刻度，
+    // 都会把 9 个低饱和粉彩压进同一个窄区间，叠 baseAlpha=0.74 后屏幕色差几乎为零。
+    // 改为 M3 Dark Tonal / Fixed Dim **按色相锚点直定目标 S/V**：保留原色相 H，
+    // 每类给独立且克制的饱和度与明度（源色 V 0.68~0.78，叠 0.74 后屏幕 ≈0.50~0.58），
+    // 色差一眼可辨、夜里不眩光；主卡再提 +0.08 做品牌蓝强调。
     val hsv = rgbToHsv(base.red, base.green, base.blue)
-    val s = (hsv[1] * NIGHT_GLASS_SATURATION_GAIN).coerceIn(
-        NIGHT_GLASS_SATURATION_MIN_DARK,
-        NIGHT_GLASS_SATURATION_MAX_DARK,
-    )
-    val v = (hsv[2] * NIGHT_GLASS_VALUE_GAIN).coerceAtMost(NIGHT_GLASS_VALUE_MAX)
-    return hsvToColor(hsv[0], s, v)
+    val anchor = NIGHT_TONE_ANCHORS.minByOrNull { a ->
+        val d = kotlin.math.abs(hsv[0] - a[0])
+        minOf(d, 360f - d)
+    } ?: return base
+    val v = if (strong) (anchor[2] + HERO_NIGHT_VALUE_BOOST).coerceAtMost(0.88f) else anchor[2]
+    return hsvToColor(hsv[0], anchor[1], v)
 }
+
+/**
+ * 深色玻璃色相锚点：(色相中心°, 目标 S, 目标 V)，按色相最近匹配。
+ * 覆盖「+」面板 9 个色相；纯 Kotlin 计算，JVM 单测可直接验证。
+ */
+private val NIGHT_TONE_ANCHORS = listOf(
+    floatArrayOf(33f, 0.62f, 0.76f),   // 身份信息 · 琥珀
+    floatArrayOf(42f, 0.60f, 0.78f),   // 密码生成器 · 暖金
+    floatArrayOf(130f, 0.58f, 0.68f),  // 私密笔记 · 薄荷绿
+    floatArrayOf(170f, 0.62f, 0.68f),  // Wi-Fi 网络 · 青绿
+    floatArrayOf(204f, 0.62f, 0.78f),  // SSH 密钥 · 天蓝
+    floatArrayOf(222f, 0.55f, 0.78f),  // 登录 / 新建登录 · 品牌蓝紫
+    floatArrayOf(270f, 0.48f, 0.76f),  // 二维码 · 淡紫
+    floatArrayOf(347f, 0.54f, 0.76f),  // 银行卡 · 樱粉
+)
+
+private const val HERO_NIGHT_VALUE_BOOST = 0.08f
+
+/**
+ * B 版「iOS Liquid Glass 薄色相」的色相源：保留粉彩原色相 H，把饱和度提到 0.58~0.78、
+ * 明度定 1.0，供低 alpha（≈0.24）薄叠在中性玻璃底上。深浅同构，色差由色相光晕而非整块填色承担。
+ */
+internal fun liquidThinTint(base: Color): Color {
+    val hsv = rgbToHsv(base.red, base.green, base.blue)
+    return hsvToColor(
+        hsv[0],
+        (hsv[1] * LIQUID_THIN_SATURATION_GAIN).coerceIn(
+            LIQUID_THIN_SATURATION_MIN,
+            LIQUID_THIN_SATURATION_MAX,
+        ),
+        1f,
+    )
+}
+
+private const val LIQUID_THIN_SATURATION_GAIN = 3.0f
+private const val LIQUID_THIN_SATURATION_MIN = 0.58f
+private const val LIQUID_THIN_SATURATION_MAX = 0.78f
 
 /** RGB(0..1) → HSV（H 0..360，S/V 0..1）；纯 Kotlin，供 [nightGlassTint] 与单测共用。 */
 private fun rgbToHsv(r: Float, g: Float, b: Float): FloatArray {
@@ -102,9 +142,3 @@ internal val GlassBubbleInkDark = Color(0xFFA9C0FF)
 internal val GlassButtonInkLight = Color(0xFF222226)
 internal val GlassButtonInkDark = Color(0xFFECECEF)
 
-/** 夜间 tint 变换的三个刻度（见 [nightGlassTint]）：粉彩色 S 低 V 高，压暗后仍保一点彩度。 */
-private const val NIGHT_GLASS_SATURATION_GAIN = 1.9f
-private const val NIGHT_GLASS_SATURATION_MIN_DARK = 0.34f
-private const val NIGHT_GLASS_SATURATION_MAX_DARK = 0.72f
-private const val NIGHT_GLASS_VALUE_GAIN = 0.52f
-private const val NIGHT_GLASS_VALUE_MAX = 0.48f

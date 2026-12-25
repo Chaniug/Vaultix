@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Vaultix · 默认固定色板与底栏按钮三态对比</title>
+<style>
+:root{--bg:#F6F7FB;--panel:#FFFFFF;--ink:#1C2230;--muted:#5C6577;--line:#DDE2EC;--primary:#3B5BC4;--tonal:#E7EBFA;--accent:#2A4291}
+body.dark{--bg:#12151D;--panel:#1B202B;--ink:#EDF0F7;--muted:#A6AFC2;--line:#333B4C;--primary:#9DAFD8;--tonal:#2E3A63;--accent:#D8E0F2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1360px;margin:0 auto;padding:26px 24px 64px}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:30px 0 6px}
+.lead{color:var(--muted);margin:0 0 14px;max-width:1080px}
+.ctlbar{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:14px 0}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+@media(max-width:1180px){.grid,.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.grid,.grid3{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+.ttl{font-weight:700;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700}
+.tag.old{background:#EEF0F5;color:#5C6577}.tag.rec{background:var(--tonal);color:var(--accent)}
+.desc{font-size:12px;color:var(--muted);min-height:40px}
+.phone{border-radius:22px;padding:14px 12px 12px;min-height:290px;display:flex;flex-direction:column;gap:9px;border:1px solid rgba(0,0,0,.06)}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 8px;font-size:13px;font-weight:700}
+.disc{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-left:4px}
+.hero{border-radius:14px;padding:11px 12px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:10px}
+.hero .plus{width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:18px}
+.row{border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.avatar{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+.row .t{font-size:12px;font-weight:700}.row .s{font-size:10px;opacity:.72}
+.dock{margin-top:auto;border-radius:999px;padding:7px 8px;display:flex;align-items:center;justify-content:space-around;box-shadow:0 6px 20px rgba(0,0,0,.10)}
+.dock .it{font-size:10px;text-align:center;padding:6px 10px;border-radius:999px;font-weight:600;min-width:44px}
+.dock .it .ic{display:block;font-size:14px;margin-bottom:1px}
+.params{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin-top:auto}
+.swatch{display:flex;gap:4px;align-items:center;margin-top:2px}
+.sw{width:20px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.08)}
+.note{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:14px}
+.states{display:flex;gap:8px;align-items:flex-end;justify-content:center;padding:16px 8px;border-radius:14px}
+.st{display:flex;flex-direction:column;align-items:center;gap:6px}
+.st .cap{font-size:11px;color:var(--muted)}
+.st .cell{width:62px;height:62px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700}
+.st .cell .i{font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Vaultix · 默认固定色板与底栏按钮三态对比</h1>
+<p class="lead">动态取色由系统壁纸决定，关掉/低版本时走 <code>VaultixBrandColor</code> 固定色板。当前默认色板有严格 WCAG 与饱和度门禁（primary ≤58%、容器 ≤40%、文本对比 ≥4.5:1），所以下面候选都保持这些底线，只调整「冷/暖基调」与「色相气质」。按钮三态则对比按动 / 停顿 / 未按的颜色深度层级。</p>
+<div class="ctlbar"><button class="btn" onclick="document.body.classList.toggle('dark')">切换说明页浅色 / 深色</button>
+<span style="font-size:12px;color:var(--muted)">手机示意固定为浅色默认态；三态示意同时给浅 / 深两档</span></div>
+
+<h2>一、默认固定色板（关动态取色时）</h2>
+<div class="grid">
+  <div class="card">
+    <div class="ttl">现状 · 暖白 + 低饱和蓝 <span class="tag old">当前</span></div>
+    <div class="desc">surface #FDFCFB 偏暖、primary #3B5BC4。对比度全部达标，但暖白与冷蓝略不协调，整体偏「米白 + 灰蓝」。</div>
+    <div class="phone" style="background:#FDFCFB;color:#1A1B1A">
+      <div class="topbar"><span>KDBX ▾</span><span><span class="disc" style="background:rgba(40,44,56,.16)">⌕</span><span class="disc" style="background:rgba(40,44,56,.16)">⋮</span></span></div>
+      <div class="hero" style="background:#E3E6F2;color:#1E2A5A"><span class="plus" style="background:#3B5BC4;color:#fff">+</span>新建登录</div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#3B5BC4;color:#fff">G</span><div><div class="t">GitHub</div><div class="s">demo@valkjin.top</div></div></div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#3F6B4A;color:#fff">B</span><div><div class="t">Bitwarden</div><div class="s">vault.example.com</div></div></div>
+      <div class="dock" style="background:rgba(255,255,255,.86)"><span class="it" style="background:rgba(59,91,196,.16);color:#3B5BC4"><span class="ic">🔒</span>密码</span><span class="it" style="color:#45464A"><span class="ic">⏱</span>验证码</span><span class="it" style="color:#45464A"><span class="ic">▭</span>卡包</span></div>
+    </div>
+    <div class="swatch"><span class="sw" style="background:#FDFCFB"></span><span class="sw" style="background:#F1F0EF"></span><span class="sw" style="background:#3B5BC4"></span><span class="sw" style="background:#E3E6F2"></span><span class="sw" style="background:#3F6B4A"></span></div>
+    <div class="params">surface #FDFCFB · primary #3B5BC4 · container #E3E6F2</div>
+  </div>
+
+  <div class="card rec">
+    <div class="ttl">方案 A · 冷净白 + 品牌蓝 <span class="tag rec">推荐</span></div>
+    <div class="desc">只把 surface 家族从暖灰转冷中性白（G≈B≥R），primary 保持品牌蓝、容器略提纯净度。色相/饱和度门禁全不动，观感更清爽、与玻璃材质更搭。</div>
+    <div class="phone" style="background:#FAFBFD;color:#1A1C22">
+      <div class="topbar"><span>KDBX ▾</span><span><span class="disc" style="background:rgba(40,44,56,.16)">⌕</span><span class="disc" style="background:rgba(40,44,56,.16)">⋮</span></span></div>
+      <div class="hero" style="background:#E6ECF9;color:#1E2A5A"><span class="plus" style="background:#3B5BC4;color:#fff">+</span>新建登录</div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#3B5BC4;color:#fff">G</span><div><div class="t">GitHub</div><div class="s">demo@valkjin.top</div></div></div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#3F6B4A;color:#fff">B</span><div><div class="t">Bitwarden</div><div class="s">vault.example.com</div></div></div>
+      <div class="dock" style="background:rgba(255,255,255,.86)"><span class="it" style="background:rgba(59,91,196,.18);color:#3B5BC4"><span class="ic">🔒</span>密码</span><span class="it" style="color:#465066"><span class="ic">⏱</span>验证码</span><span class="it" style="color:#465066"><span class="ic">▭</span>卡包</span></div>
+    </div>
+    <div class="swatch"><span class="sw" style="background:#FAFBFD"></span><span class="sw" style="background:#EFF2F7"></span><span class="sw" style="background:#3B5BC4"></span><span class="sw" style="background:#E6ECF9"></span><span class="sw" style="background:#3F6B4A"></span></div>
+    <div class="params">surface #FAFBFD · primary #3B5BC4 · container #E6ECF9</div>
+  </div>
+
+  <div class="card">
+    <div class="ttl">方案 B · 石墨蓝灰（现成 SLATE 档）</div>
+    <div class="desc">切到项目已有的 SLATE 强调色（#4C6176），搭配冷中性 surface。最克制、最像专业工具，隐私/安全气质强，但品牌蓝的辨识度变弱。</div>
+    <div class="phone" style="background:#FAFBFD;color:#1A1C22">
+      <div class="topbar"><span>KDBX ▾</span><span><span class="disc" style="background:rgba(40,44,56,.16)">⌕</span><span class="disc" style="background:rgba(40,44,56,.16)">⋮</span></span></div>
+      <div class="hero" style="background:#E1E8EF;color:#192E43"><span class="plus" style="background:#4C6176;color:#fff">+</span>新建登录</div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#4C6176;color:#fff">G</span><div><div class="t">GitHub</div><div class="s">demo@valkjin.top</div></div></div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#3F6B4A;color:#fff">B</span><div><div class="t">Bitwarden</div><div class="s">vault.example.com</div></div></div>
+      <div class="dock" style="background:rgba(255,255,255,.86)"><span class="it" style="background:rgba(76,97,118,.18);color:#4C6176"><span class="ic">🔒</span>密码</span><span class="it" style="color:#465066"><span class="ic">⏱</span>验证码</span><span class="it" style="color:#465066"><span class="ic">▭</span>卡包</span></div>
+    </div>
+    <div class="swatch"><span class="sw" style="background:#FAFBFD"></span><span class="sw" style="background:#EFF2F7"></span><span class="sw" style="background:#4C6176"></span><span class="sw" style="background:#E1E8EF"></span><span class="sw" style="background:#3F6B4A"></span></div>
+    <div class="params">SLATE 现成档 · 零新色值 · 白字对比 6.40:1</div>
+  </div>
+
+  <div class="card">
+    <div class="ttl">方案 C · 松石青（现成 TEAL 档）</div>
+    <div class="desc">切到项目已有的 TEAL 强调色（#337C84），密码管理器里少见、辨识度最高。冷色与冷净白很搭，但青绿与 tertiary 绿较近，需靠层级拉开。</div>
+    <div class="phone" style="background:#FAFBFD;color:#1A1C22">
+      <div class="topbar"><span>KDBX ▾</span><span><span class="disc" style="background:rgba(40,44,56,.16)">⌕</span><span class="disc" style="background:rgba(40,44,56,.16)">⋮</span></span></div>
+      <div class="hero" style="background:#E1EEEF;color:#193E43"><span class="plus" style="background:#337C84;color:#fff">+</span>新建登录</div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#337C84;color:#fff">G</span><div><div class="t">GitHub</div><div class="s">demo@valkjin.top</div></div></div>
+      <div class="row" style="background:#FFFFFF"><span class="avatar" style="background:#3F6B4A;color:#fff">B</span><div><div class="t">Bitwarden</div><div class="s">vault.example.com</div></div></div>
+      <div class="dock" style="background:rgba(255,255,255,.86)"><span class="it" style="background:rgba(51,124,132,.18);color:#337C84"><span class="ic">🔒</span>密码</span><span class="it" style="color:#465066"><span class="ic">⏱</span>验证码</span><span class="it" style="color:#465066"><span class="ic">▭</span>卡包</span></div>
+    </div>
+    <div class="swatch"><span class="sw" style="background:#FAFBFD"></span><span class="sw" style="background:#EFF2F7"></span><span class="sw" style="background:#337C84"></span><span class="sw" style="background:#E1EEEF"></span><span class="sw" style="background:#3F6B4A"></span></div>
+    <div class="params">TEAL 现成档 · 零新色值 · 白字对比 4.82:1</div>
+  </div>
+</div>
+
+<h2>二、底栏按钮三态颜色深度（未按 / 按动 / 停顿选中）</h2>
+<p class="lead">当前实现已有三态，但「按动」与「未按」在玻璃底栏上只差 22% 的 <code>surfaceContainerHighest</code>，且图标/文字只有「选中 / 未选中」两档颜色，按动时不够明确。对比下面两种加强方式：</p>
+<div class="grid3">
+  <div class="card">
+    <div class="ttl">现状 · 轻按压反馈 <span class="tag old">当前</span></div>
+    <div class="desc">未按透明、按动 22% 中性灰、选中 18% 主色渐层；图标只有 primary / onSurfaceVariant 两档。</div>
+    <div class="states" style="background:#F3F5FA">
+      <div class="st"><div class="cell" style="background:transparent;color:#45464A"><span class="i">⏱</span>未按</div><span class="cap">透明底</span></div>
+      <div class="st"><div class="cell" style="background:rgba(224,224,227,.22);color:#45464A"><span class="i">⏱</span>按动</div><span class="cap">22% 中性灰</span></div>
+      <div class="st"><div class="cell" style="background:rgba(59,91,196,.18);color:#3B5BC4"><span class="i">🔒</span>选中</div><span class="cap">18% 主色</span></div>
+    </div>
+    <div class="params">按动 → 选中色深跳跃明显，但按动本身偏弱</div>
+  </div>
+
+  <div class="card rec">
+    <div class="ttl">方案 A · 三层渐进（图标同步加深） <span class="tag rec">推荐</span></div>
+    <div class="desc">按动给 12% 主色底 + 图标提亮到主色；选中 22% 主色底 + 图标主色。按动是「选中前的半档」，三态层级连续、不抢选中。</div>
+    <div class="states" style="background:#F3F5FA">
+      <div class="st"><div class="cell" style="background:transparent;color:#6B7180"><span class="i">⏱</span>未按</div><span class="cap">图标 0.72</span></div>
+      <div class="st"><div class="cell" style="background:rgba(59,91,196,.12);color:#3B5BC4"><span class="i">⏱</span>按动</div><span class="cap">12% 主色</span></div>
+      <div class="st"><div class="cell" style="background:rgba(59,91,196,.22);color:#3B5BC4"><span class="i">🔒</span>选中</div><span class="cap">22% 主色</span></div>
+    </div>
+    <div class="params">M3 StateTokens 口径：pressed state layer + 主色渐进</div>
+  </div>
+
+  <div class="card">
+    <div class="ttl">方案 B · 按动瞬时更浓</div>
+    <div class="desc">按动 26% 主色 + 图标反白，选中 18% 主色。瞬时反馈最强，适合「点下去立刻知道按中了」，但按动比停顿更浓，略反直觉。</div>
+    <div class="states" style="background:#F3F5FA">
+      <div class="st"><div class="cell" style="background:transparent;color:#6B7180"><span class="i">⏱</span>未按</div><span class="cap">图标 0.72</span></div>
+      <div class="st"><div class="cell" style="background:rgba(59,91,196,.26);color:#1E2A5A"><span class="i">⏱</span>按动</div><span class="cap">26% + 加深</span></div>
+      <div class="st"><div class="cell" style="background:rgba(59,91,196,.18);color:#3B5BC4"><span class="i">🔒</span>选中</div><span class="cap">18% 主色</span></div>
+    </div>
+    <div class="params">按压权重 &gt; 选中权重，反馈最直接</div>
+  </div>
+</div>
+
+<div class="note"><b>依据</b>：Haze 2.1 官方 <code>GlassStyle.material3()</code> 用稳定 containerColor 定锚、<code>ambientResponse</code> 默认 0.15；M3 <code>StateTokens.PressedStateLayerOpacity = 0.10</code>，iOS 26 / FlClash 的「手指位置点亮玻璃」口径。色板维持 <code>VaultixBrandColorTest</code> 的 WCAG 与饱和度门禁，不改语义 error 色。</div>
+</div>
+</body>
+</html>

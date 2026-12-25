@@ -282,8 +282,11 @@ class LiquidGlassDockRulesTest {
             if (!dock.contains("DOCK_TRACKING_QUANTUM")) {
                 add("位置上报没量化，逐事件写 state 会重现按压期重组")
             }
-            if (!dock.contains("event.changes.firstOrNull { it.pressed }")) {
-                add("手势循环没持续读取手指位置（还钉在按下点）")
+            if (!dock.contains("event.changes.firstOrNull { it.id == pointerId }")) {
+                add("手势循环没按首指持续读取位置（多指会跳指或钉在按下点）")
+            }
+            if (!dock.contains("dx >= slopPx && dx > dy")) {
+                add("斜向滑动缺水平主导判定，会误触发拖动切 Tab")
             }
             if (!dock.contains("onPress(nx, ny)")) add("移动位置没回传宿主")
             if (!dock.contains("if (pressing) GlassPressInSpec else GlassPressOutSpec")) {
@@ -482,8 +485,19 @@ class LiquidGlassDockRulesTest {
         )
         val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
         assertTrue("液态玻璃必须用中性白 tint", hazeStyle.contains("tint("))
+        // 2026-12-25：交互不做整材质缩放 —— 以手指为轴收缩会在中央「+」玻璃珠与底栏间
+        // 露出细小错位光圈（点左偏左、点右偏右）。透镜放大只由折射倍率与折射带表达。
+        assertTrue("Haze 分支不得启用交互材质缩放", !glass.contains("interactionTransformTarget"))
         assertTrue("tint 取 LIQUID_TINT_ALPHA_LIGHT / DARK 常量", hazeStyle.contains("LIQUID_TINT_ALPHA_LIGHT"))
-        assertTrue("液态玻璃底色必须透明（旧冷灰 style.fill 已弃用）", hazeStyle.contains("backgroundColor(Color.Transparent)"))
+        // 2026-12-25：对齐 Haze 2.1 `GlassStyle.material3()` 口径，底色改由材质给定
+        // （中性白 .62 / 中性黑 .55 半透明定锚），不再透明听任捕获内容决定明暗 ——
+        // 否则卡包 / 设置等留白页底栏会掉成灰板（真机 209.7 vs 密码页 228.5）。
+        assertTrue("液态玻璃必须用稳定半透明底色定锚", hazeStyle.contains("backgroundColor(liquidBaseColor(dark))"))
+        assertTrue(
+            "稳定底色常量必须在位",
+            glass.contains("LIQUID_BASE_ALPHA_LIGHT = 0.62f") &&
+                glass.contains("LIQUID_BASE_ALPHA_DARK = 0.55f"),
+        )
         assertTrue("必须设顶部光源 BiasAlignment", hazeStyle.contains("lightPosition("))
     }
 
@@ -667,6 +681,29 @@ class LiquidGlassDockRulesTest {
             }
         }
         return i
+    }
+
+    /**
+     * 局部放大镜中央「+」槽：正圆 + 不透明底盖住底层玻璃珠的多层 rim，
+     * 避免放大后出现上下两道不明弧线；槽位映射与坐标口径由纯函数钉住。
+     */
+    @Test
+    fun `放大镜中央加号槽正圆且不透明底遮蔽底层玻璃珠`() {
+        val dock = dockSource()
+        assertTrue("中央加号槽必须为正圆透镜", dock.contains("DOCK_LENS_ADD_SIZE = 72.dp"))
+        assertTrue("必须区分中央加号槽", dock.contains("val isAddSlot = tab == null"))
+        assertTrue("透镜必须先铺不透明底遮蔽底层玻璃珠 rim", dock.contains("drawRect(color = baseColor)"))
+        assertTrue("槽位映射必须走纯函数", dock.contains("dockSlotTabIndex(slot)"))
+        assertTrue("横向坐标必须走纯函数", dock.contains("dockLensOffsetX(boxWidth, state.x.floatValue)"))
+        assertTrue("透镜位置必须在 placement lambda 读以避免逐帧重组",
+            dock.contains(".offset {") && dock.contains("derivedStateOf"))
+        assertTrue("L3 透镜必须抽成 DockLensOverlay 并用 matchParentSize 隔离测量",
+            dock.contains("private fun BoxScope.DockLensOverlay(") &&
+                dock.contains("Box(modifier = Modifier.matchParentSize())"))
+        val dragElse = "} else {\n" +
+            "                        onPress(nx, ny)\n" +
+            "                        onPressPx(change.position)"
+        assertTrue("拖动期间不得逐帧写宿主 focus / Haze Press", dock.contains(dragElse))
     }
 
     /** 跳过 `//` 到行尾，补换行保住行号。 */

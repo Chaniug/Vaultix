@@ -23,10 +23,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,37 +159,26 @@ class VaultListViewModel @Inject constructor(
         )
 
     /**
-     * 首个「已解锁但**尚未**能快速解锁」的库（banner 对象；null = 不显示）。
+     * 首个「已解锁但**尚未**纳入快速解锁」的库（banner 对象；null = 不显示）。
      *
-     * ⚠️ 2026-11-01 修 #222：此前先 `firstOrNull { it.id in unlocked }` 挑出**第一个已解锁
-     * 的库**、再只问它一个能不能快解。若那个库早已启用（`available == true`），结果就是
-     * `null` —— 排在它后面的新库**永远查不到**。用户看到的现象正是
-     * 「新加的库不会自动关联快速解锁，也没有任何提示」。
-     * ⇒ 现在对**每个**已解锁的库各问一次，取第一个真正还不能快解的；
-     * 且仍用 Flow 组合（而不是一次性读取）保持响应性：任一库启用后横幅会自动消失。
+     * 2026-12-25 审计修正（对齐 #243 定稿 + `UnlockViewModel.candidateVaultIds` 的一次快照）：
+     * - 旧实现对每个已解锁库各订阅一次 `fingerprintQuickUnlockAvailable(id)`，而它内部
+     *   `fingerprintLockAvailable()` 含一次 Keystore 往返（冷启动可达数百毫秒）⇒ N 库 N 次；
+     *   且只认指纹门锁，忽略 PIN 门锁，与房子化「门锁全局、房间按库」口径不一致。
+     * - 现在只读一次全局 `quickUnlockEntryAvailable()`（指纹 KEK 可用 || PIN 门锁已装），
+     *   再与内存里的 `quickUnlockScope()` 求差：任一库启用后 Flow 重发，横幅自动消失。
      */
     val quickUnlockSuggest: StateFlow<VaultSummary?> =
         combine(
             vaultRepository.observeVaults(),
             vaultRepository.observeUnlockedVaultIds(),
             preferences.isQuickUnlockPromptDismissed(),
-        ) { vaults, unlocked, dismissed ->
+            vaultRepository.quickUnlockEntryAvailable(),
+            preferences.quickUnlockScope(),
+        ) { vaults, unlocked, dismissed, entryAvailable, scope ->
             // 「以后再说」⇒ 整批不提示（对**未来新库**的永久静音已由 #222 P2 修掉）。
-            if (dismissed) emptyList() else vaults.filter { it.id in unlocked }
-        }.flatMapLatest { candidates ->
-            if (candidates.isEmpty()) {
-                flowOf(null)
-            } else {
-                // 房子化：banner 语义 = 「该库未纳入快速解锁范围」
-                //（指纹门锁全局开关 && 该库房间信封是否存在）。
-                val availability = candidates.map { vault ->
-                    vaultRepository.fingerprintQuickUnlockAvailable(vault.id)
-                        .map { available -> vault to available }
-                }
-                combine(availability) { pairs ->
-                    pairs.firstOrNull { (_, available) -> !available }?.first
-                }
-            }
+            if (dismissed || !entryAvailable) null
+            else vaults.firstOrNull { it.id in unlocked && it.id !in scope }
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),

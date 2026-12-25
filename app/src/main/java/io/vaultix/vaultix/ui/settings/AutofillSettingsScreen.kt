@@ -37,6 +37,7 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -165,7 +166,7 @@ fun AutofillSettingsScreen(
         ) {
             AutofillStatusCard(
                 status = status,
-                onGoToSettings = { openSystemAutofillSettings(context) },
+                onGoToSettings = { openSystemAutofillSettings(context, status.systemEnabled) },
             )
 
             // ---- 系统设置 ----
@@ -175,7 +176,7 @@ fun AutofillSettingsScreen(
                     icon = { Icon(Icons.Filled.Password, contentDescription = null) },
                     title = stringResource(R.string.setting_autofill),
                     subtitle = stringResource(R.string.setting_autofill_desc),
-                    onClick = { openSystemAutofillSettings(context) },
+                    onClick = { openSystemAutofillSettings(context, status.systemEnabled) },
                 )
             }
 
@@ -483,19 +484,24 @@ private fun requestAddTile(context: Context, onUnsupported: () -> Unit) {
 }
 
 /** 打开系统自动填充设置：优先请求直接把 Vaultix 设为服务，失败回退到服务列表。 */
-private fun openSystemAutofillSettings(context: Context) {
-    // 直接请求把 Vaultix 设为自动填充服务（Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, API 26）。
+private fun openSystemAutofillSettings(context: Context, enabled: Boolean) {
+    // 已启用时 REQUEST_SET_AUTOFILL_SERVICE 解析到的 AutofillPickerTrampolineActivity
+    // 会直接 finish 不弹 UI（真机实测「点击不动」），故直接退到系统「密码与安全」页。
+    if (enabled && startSystemSettings(context, Intent(Settings.ACTION_SECURITY_SETTINGS))) return
+    // 未启用时直接请求把 Vaultix 设为自动填充服务（API 26）。
     val direct = Intent("android.settings.REQUEST_SET_AUTOFILL_SERVICE").apply {
         data = Uri.parse("package:${context.packageName}")
     }
-    try {
-        context.startActivity(direct)
-    } catch (_: ActivityNotFoundException) {
-        // 部分 OEM 不支持直接请求，退到自动填充服务选择列表
-        //（Settings.ACTION_AUTOFILL_SERVICE_SETTINGS, API 28）。
-        context.startActivity(Intent("android.settings.AUTOFILL_SERVICE_SETTINGS"))
-    }
+    if (startSystemSettings(context, direct)) return
+    // 兜底链逐级降级：部分 ROM 没有 AUTOFILL_SERVICE_SETTINGS，再退到安全设置页。
+    if (startSystemSettings(context, Intent("android.settings.AUTOFILL_SERVICE_SETTINGS"))) return
+    startSystemSettings(context, Intent(Settings.ACTION_SECURITY_SETTINGS))
 }
+
+private fun startSystemSettings(context: Context, intent: Intent): Boolean = runCatching {
+    context.startActivity(intent)
+    true
+}.getOrDefault(false)
 
 /**
  * 打开「启用本应用为 Credential Provider」的系统界面。
@@ -515,6 +521,6 @@ private fun openCredentialProviderSettings(context: Context) {
             if (sent) return
         }
     }
-    openSystemAutofillSettings(context)
+    openSystemAutofillSettings(context, AutofillStatusChecker.check(context).systemEnabled)
 }
 

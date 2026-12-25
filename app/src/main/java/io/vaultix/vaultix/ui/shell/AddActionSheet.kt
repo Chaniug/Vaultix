@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -141,6 +142,7 @@ import io.vaultix.vaultix.ui.common.choiceIcon
 import io.vaultix.vaultix.ui.common.itemTypeLabelRes
 import io.vaultix.vaultix.ui.common.labelRes
 import io.vaultix.vaultix.ui.common.paletteFor
+import io.vaultix.vaultix.ui.glass.liquidThinTint
 import io.vaultix.vaultix.ui.glass.nightGlassTint
 import io.vaultix.vaultix.ui.glass.rememberGlassDarkTone
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -910,7 +912,7 @@ private val GLASS_TILE_WATERMARK_SIZE = 38.dp
 private const val GLASS_TILE_WATERMARK_ALPHA = 0.14f
 private const val GLASS_TILE_ICON_INK = 0.78f
 /** 深色玻璃上的图标/文字墨：近实白（见 [glassTileIconInk]）。 */
-private const val GLASS_TILE_ICON_INK_DARK = 0.92f
+private const val GLASS_TILE_ICON_INK_DARK = 0.98f
 
 /**
  * 玻璃档生成器剪影的墨色：跟随主题前景（`onSurface`），不再用卡片色相染色 ——
@@ -1012,15 +1014,18 @@ private fun GlassCard(
 //   LOGIN 蓝紫 226° → IDENTITY 改暖琥珀 32°（原 226 与登录撞色）；
 //   NOTE 薄荷 166°、CARD 樱粉 352°、SSH 天蓝 205°、WIFI 青绿 178°、BARCODE 紫 270°、
 //   GENERATOR 金橙 42°；色相环均匀分布，深色下每张卡都是可辨的不同颜色的玻璃。
-private val GLASS_TINT_HERO = Color(0xFFD9E4FF) // 新建登录 · 淡蓝（主键）
-private val GLASS_TINT_LOGIN = Color(0xFFD9E4FF) // 登录 · 淡蓝
-private val GLASS_TINT_NOTE = Color(0xFFC2EDCB) // 安全笔记 · 薄荷绿
-private val GLASS_TINT_CARD = Color(0xFFFFD4DD) // 银行卡 · 樱粉
-private val GLASS_TINT_IDENTITY = Color(0xFFFBE1C4) // 身份信息 · 淡琥珀（原与登录同蓝紫，拉开色相）
-private val GLASS_TINT_SSH = Color(0xFFCCE9FF) // SSH 密钥 · 天蓝
-private val GLASS_TINT_WIFI = Color(0xFFBCEEE6) // WiFi 网络 · 青绿
-private val GLASS_TINT_BARCODE = Color(0xFFE6D2FF) // 条码/二维码 · 淡紫
-private val GLASS_TINT_GENERATOR = Color(0xFFFFE7B8) // 生成密码 · 暖金
+// 2026-12-25「A 套餐 · M3 fixed 分层」：主卡用品牌蓝压深一档做强调，
+// 常规块在 S≤0.22 / V≥0.88 的粉彩纪律内把饱和度推到上沿、拉开色相差；
+// 深色档由 nightGlassTint 保留相对差异并提亮到 ≤0.60（不再塌成同一灰调）。
+private val GLASS_TINT_HERO = Color(0xFFB7CCFF) // 新建登录 · 品牌蓝强调（主键）
+private val GLASS_TINT_LOGIN = Color(0xFFC6D4FA) // 登录 · 淡蓝紫
+private val GLASS_TINT_NOTE = Color(0xFFBCE9C9) // 安全笔记 · 薄荷绿
+private val GLASS_TINT_CARD = Color(0xFFFFCBD9) // 银行卡 · 樱粉
+private val GLASS_TINT_IDENTITY = Color(0xFFFBE3C8) // 身份信息 · 淡琥珀
+private val GLASS_TINT_SSH = Color(0xFFC6E6FB) // SSH 密钥 · 天蓝
+private val GLASS_TINT_WIFI = Color(0xFFBDEEE6) // WiFi 网络 · 青绿
+private val GLASS_TINT_BARCODE = Color(0xFFDEC9F9) // 条码/二维码 · 淡紫
+private val GLASS_TINT_GENERATOR = Color(0xFFFFE2AE) // 生成密码 · 暖金
 
 /** 每类条目在玻璃卡片上的专属色（见 [GLASS_TINT_HERO] 的说明）。 */
 private fun glassTintFor(type: VaultItemType): Color = when (type) {
@@ -1051,7 +1056,19 @@ internal fun glassTintFor(choice: FormTypeChoice): Color = when (choice) {
  * `strong = true`（主卡）底更实、光更亮，保住主键重量。
  */
 private fun DrawScope.drawGlassCard(tint: Color, dark: Boolean, strong: Boolean = false) {
-    val tone = if (dark) nightGlassTint(tint) else tint
+    // B 版「iOS Liquid Glass」：中性玻璃底 + 薄色相 tint + 顶光/色相细边；
+    // 改回 false 即回到 A 版（M3 fixed 分层彩玻璃），两种配方共用同一套入口。
+    if (GLASS_CARD_LIQUID_THIN) {
+        val ink = when {
+            strong && dark -> GLASS_HERO_NIGHT_TONE
+            strong -> GLASS_HERO_DAY_TONE
+            dark -> GLASS_TILE_NIGHT_TONE
+            else -> GLASS_TILE_DAY_TONE
+        }
+        drawLiquidThinCard(tint = tint, dark = dark, strong = strong, ink = ink)
+        return
+    }
+    val tone = if (dark) nightGlassTint(tint, strong = strong) else tint
     val ink = when {
         strong && dark -> GLASS_HERO_NIGHT_TONE
         strong -> GLASS_HERO_DAY_TONE
@@ -1136,6 +1153,92 @@ private fun DrawScope.drawGlassCard(tint: Color, dark: Boolean, strong: Boolean 
     )
 }
 
+/**
+ * B 版「iOS Liquid Glass 薄色相 + 边缘光」绘制。
+ *
+ * 与 A 版（整块彩色底）的区别：中性玻璃底（深色白 .08 / 浅色白 .84）先铺一层，
+ * 再薄叠高饱和色相 tint（≈.24），靠顶光、镜面光斑与色相细边体现厚度与色差，
+ * 而不是靠大面积填色 —— 深浅同构、更通透护眼。
+ */
+private fun DrawScope.drawLiquidThinCard(
+    tint: Color,
+    dark: Boolean,
+    strong: Boolean,
+    ink: GlassCardTone,
+) {
+    val hue = liquidThinTint(tint)
+    drawRect(
+        color = Color.White.copy(
+            alpha = if (dark) LIQUID_THIN_BASE_DARK else LIQUID_THIN_BASE_LIGHT,
+        ),
+    )
+    val tintAlpha = when {
+        strong -> LIQUID_THIN_TINT_HERO
+        dark -> LIQUID_THIN_TINT_DARK
+        else -> LIQUID_THIN_TINT_LIGHT
+    }
+    drawRect(color = hue.copy(alpha = tintAlpha))
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = (ink.sheen * GLASS_SPECULAR_ALPHA_FACTOR).coerceAtMost(1f)),
+                Color.White.copy(alpha = ink.sheen * GLASS_SPECULAR_MID_FACTOR),
+                Color.Transparent,
+            ),
+            center = Offset(size.width * GLASS_SPECULAR_CENTER_X, size.height * GLASS_SPECULAR_CENTER_Y),
+            radius = size.maxDimension * GLASS_SPECULAR_RADIUS_FACTOR,
+        ),
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = ink.sheen), Color.Transparent),
+            startY = 0f,
+            endY = size.height * GLASS_TILE_TOP_SHEEN_END,
+        ),
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            colorStops = arrayOf(
+                GLASS_TILE_BOTTOM_SHADE_START to Color.Transparent,
+                1f to Color.Black.copy(alpha = ink.bottomShade * 0.5f),
+            ),
+        ),
+    )
+    val strokeWidth = GLASS_TILE_STROKE.toPx() * GLASS_TILE_STROKE_GROW
+    val inset = strokeWidth / 2f
+    val outlineSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+    val corner = CornerRadius(GLASS_CARD_CORNER.toPx() - inset)
+    drawRoundRect(
+        color = hue.copy(alpha = LIQUID_THIN_RIM_ALPHA),
+        topLeft = Offset(inset, inset),
+        size = outlineSize,
+        cornerRadius = corner,
+        style = Stroke(width = strokeWidth),
+    )
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = ink.rimTop),
+                Color.Transparent,
+                Color.White.copy(alpha = ink.rimBottom),
+            ),
+        ),
+        topLeft = Offset(inset, inset),
+        size = outlineSize,
+        cornerRadius = corner,
+        style = Stroke(width = strokeWidth),
+    )
+}
+
+/** B 版薄色相配方开关；改回 false 即回到 A 版（M3 fixed 分层彩玻璃）。 */
+private const val GLASS_CARD_LIQUID_THIN = true
+private const val LIQUID_THIN_BASE_DARK = 0.08f
+private const val LIQUID_THIN_BASE_LIGHT = 0.84f
+private const val LIQUID_THIN_TINT_DARK = 0.24f
+private const val LIQUID_THIN_TINT_LIGHT = 0.22f
+private const val LIQUID_THIN_TINT_HERO = 0.30f
+private const val LIQUID_THIN_RIM_ALPHA = 0.22f
+
 /** 一套玻璃卡片的叠层配方（日 / 夜 × 普通 / 主卡 共 4 套，见 [drawGlassCard]）。 */
 private class GlassCardTone(
     val baseAlpha: Float,
@@ -1147,7 +1250,7 @@ private class GlassCardTone(
 
 /** 日间 · 类型卡：柔和的粉彩底 + 顶部柔光。 */
 private val GLASS_TILE_DAY_TONE = GlassCardTone(
-    baseAlpha = 0.78f, sheen = 0.46f, bottomShade = 0.09f, rimTop = 0.80f, rimBottom = 0.16f,
+    baseAlpha = 0.78f, sheen = 0.52f, bottomShade = 0.09f, rimTop = 0.88f, rimBottom = 0.16f,
 )
 
 /** 日间 · 主卡：比类型卡再实一点、亮一点。 */
@@ -1163,7 +1266,7 @@ private val GLASS_HERO_DAY_TONE = GlassCardTone(
  * 底部压暗减到 0.06（不再把下半截染脏）、顶部柔光略提（0.24）给「玻璃受光」。
  */
 private val GLASS_TILE_NIGHT_TONE = GlassCardTone(
-    baseAlpha = 0.74f, sheen = 0.24f, bottomShade = 0.06f, rimTop = 0.46f, rimBottom = 0.12f,
+    baseAlpha = 0.74f, sheen = 0.30f, bottomShade = 0.06f, rimTop = 0.54f, rimBottom = 0.12f,
 )
 
 /** 夜间 · 主卡：比类型卡重半档。 */
@@ -1255,9 +1358,7 @@ private fun AddGeneratorTile(glass: Boolean, onClick: () -> Unit, modifier: Modi
             GlyphGenerator(
                 accent = glyph.onContainer,
                 line = glyph.onContainerVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(GLASS_GENERATOR_GLYPH_HEIGHT),
+                modifier = Modifier.height(GLASS_GENERATOR_GLYPH_HEIGHT),
             )
             Spacer(Modifier.height(Spacing.xs))
             Text(
@@ -1393,37 +1494,87 @@ private fun GlyphLine(width: Dp, color: Color) {
     )
 }
 
-/** 生成器剪影：一排**高低错落**的字符块 + 尾巴一短横，读作「刚生成的一串密码」。 */
+/**
+ * 生成器徽记（候选 A 紧凑版）：实心钥匙 + 右上星芒，底槽自适应内容宽度（44dp），
+ * 不再铺满整行、也不拖长辅助线 —— 用户 2026-12-25「图案横条有一点长」。
+ */
 @Composable
 private fun GlyphGenerator(accent: Color, line: Color, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(accent.copy(alpha = 0.14f))
-            .padding(horizontal = Spacing.sm),
-        contentAlignment = Alignment.CenterStart,
+            .size(width = GEN_GLYPH_BOX_WIDTH, height = GEN_GLYPH_BOX_HEIGHT)
+            .clip(RoundedCornerShape(GEN_GLYPH_BOX_RADIUS))
+            .background(accent.copy(alpha = GEN_GLYPH_BOX_ALPHA)),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 命名参数：detekt MagicNumber 只对未命名位置参数报错。
-            repeat(times = 12) { index ->
-                // 奇偶高低错落（11dp / 8dp）—— 等高的 12 根柱子太像条形码。
-                val barHeight = if (index % 2 == 0) 11.dp else 8.dp
-                Box(
-                    modifier = Modifier
-                        .width(5.dp)
-                        .height(barHeight)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(accent),
-                )
-            }
-            Spacer(Modifier.width(2.dp))
-            GlyphLine(width = 16.dp, color = line)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val u = size.minDimension / GEN_GLYPH_GRID
+            drawGeneratorGlyph(ink = accent, spark = line, u = u)
         }
     }
 }
+
+/** 24 网格内的钥匙 + 星芒剪影（Canvas 自绘，与同面板其余 6 个剪影同一语言）。 */
+private fun DrawScope.drawGeneratorGlyph(ink: Color, spark: Color, u: Float) {
+    val keyHead = Offset(GEN_KEY_HEAD_X * u, GEN_KEY_CENTER_Y * u)
+    drawCircle(
+        color = ink,
+        radius = GEN_KEY_HEAD_RADIUS * u,
+        center = keyHead,
+        style = Stroke(width = GEN_KEY_STROKE * u),
+    )
+    drawLine(
+        color = ink,
+        start = Offset(GEN_KEY_HEAD_X * u + GEN_KEY_HEAD_RADIUS * u, GEN_KEY_CENTER_Y * u),
+        end = Offset(GEN_KEY_TIP_X * u, GEN_KEY_CENTER_Y * u),
+        strokeWidth = GEN_KEY_STROKE * u,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = ink,
+        start = Offset(GEN_KEY_TOOTH_ONE_X * u, GEN_KEY_CENTER_Y * u),
+        end = Offset(GEN_KEY_TOOTH_ONE_X * u, (GEN_KEY_CENTER_Y + GEN_KEY_TOOTH_LEN) * u),
+        strokeWidth = GEN_KEY_STROKE * u,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = ink,
+        start = Offset(GEN_KEY_TOOTH_TWO_X * u, GEN_KEY_CENTER_Y * u),
+        end = Offset(
+            GEN_KEY_TOOTH_TWO_X * u,
+            (GEN_KEY_CENTER_Y + GEN_KEY_TOOTH_LEN * GEN_KEY_TOOTH_TWO_SCALE) * u,
+        ),
+        strokeWidth = GEN_KEY_STROKE * u,
+        cap = StrokeCap.Round,
+    )
+    // 右上四角星芒：点出「新生成」
+    val sx = GEN_SPARK_X * u
+    val sy = GEN_SPARK_Y * u
+    val r = GEN_SPARK_RADIUS * u
+    drawLine(color = spark, start = Offset(sx - r, sy), end = Offset(sx + r, sy),
+        strokeWidth = GEN_SPARK_STROKE * u, cap = StrokeCap.Round)
+    drawLine(color = spark, start = Offset(sx, sy - r), end = Offset(sx, sy + r),
+        strokeWidth = GEN_SPARK_STROKE * u, cap = StrokeCap.Round)
+}
+
+private val GEN_GLYPH_BOX_WIDTH = 44.dp
+private val GEN_GLYPH_BOX_HEIGHT = 20.dp
+private val GEN_GLYPH_BOX_RADIUS = 8.dp
+private const val GEN_GLYPH_BOX_ALPHA = 0.14f
+private const val GEN_GLYPH_GRID = 24f
+private const val GEN_KEY_HEAD_X = 8.5f
+private const val GEN_KEY_CENTER_Y = 13.5f
+private const val GEN_KEY_HEAD_RADIUS = 3.6f
+private const val GEN_KEY_STROKE = 2.1f
+private const val GEN_KEY_TIP_X = 19.5f
+private const val GEN_KEY_TOOTH_ONE_X = 16f
+private const val GEN_KEY_TOOTH_TWO_X = 19.5f
+private const val GEN_KEY_TOOTH_LEN = 2.8f
+private const val GEN_KEY_TOOTH_TWO_SCALE = 0.8f
+private const val GEN_SPARK_X = 18.5f
+private const val GEN_SPARK_Y = 5.5f
+private const val GEN_SPARK_RADIUS = 3.2f
+private const val GEN_SPARK_STROKE = 1.6f
 
 @Composable
 private fun GlyphLogin(accent: Color, line: Color) {

@@ -13,7 +13,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 
-[**官网**](https://vaultix.valk.ccwu.cc) · [**下载 APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**预览版**](https://github.com/Chaniug/Vaultix/releases/tag/preview)
+[**官网**](https://vaultix.valkjin.top) · [**下载 APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**预览版**](https://github.com/Chaniug/Vaultix/releases/tag/preview) · [English](./README.en.md)
 
 </div>
 
@@ -38,14 +38,16 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 ## 📱 界面
 
 <p align="center">
-  <img src="./Docs/assets/screenshots/vaults.webp" width="200" alt="密码条目：分组、收藏、回收站" />
+  <img src="./Docs/assets/screenshots/vaults.webp" width="180" alt="密码条目：分组、类型徽章、站点图标" />
   &nbsp;
-  <img src="./Docs/assets/screenshots/totp.webp" width="200" alt="验证码：TOTP / HOTP / mOTP" />
+  <img src="./Docs/assets/screenshots/totp.webp" width="180" alt="验证码：倒计时环与下一个验证码" />
   &nbsp;
-  <img src="./Docs/assets/screenshots/wallet.webp" width="200" alt="卡包：支付卡与身份信息" />
+  <img src="./Docs/assets/screenshots/wallet.webp" width="180" alt="卡包：支付卡与身份信息" />
+  &nbsp;
+  <img src="./Docs/assets/screenshots/add-sheet.webp" width="180" alt="新建面板：薄色相液态玻璃" />
 </p>
 
-<p align="center"><sub>密码条目 · 验证码 · 卡包 —— 更多界面见 <a href="https://vaultix.valk.ccwu.cc/#screens">官网</a>（截图中的个人数据已做模糊处理）</sub></p>
+<p align="center"><sub>密码条目 · 验证码 · 卡包 · 新建面板 —— 更多界面见 <a href="https://vaultix.valkjin.top/#screens">官网</a>（演示库为虚构数据）</sub></p>
 
 ## ✨ 功能
 
@@ -147,8 +149,11 @@ Vaultix 是一个 Android 密码管理器。与多数同类不同的是，它**�
 git clone git@github.com:Chaniug/Vaultix.git
 cd Vaultix
 
-# 编译 debug 包（会先跑 detekt 质量门）
-./gradlew detekt :app:assembleFullDebug
+# 质量门与编译分开关跑（详见下方「质量门」；Windows 用 ./gradlew.bat）
+./gradlew detekt
+./gradlew :app:compileFullDebugKotlin
+./gradlew :app:testFullDebugUnitTest
+./gradlew :app:assembleFullDebug
 
 # 产物
 # app/build/outputs/apk/full/debug/app-full-debug.apk
@@ -304,7 +309,7 @@ base64 -w0 vaultix-release.jks
 
 当前稳定版与版本号以仓库根 [`VERSION`](./VERSION) 和
 [GitHub Releases](https://github.com/Chaniug/Vaultix/releases/latest) 为准；
-本文件不写死稳定版号（历史多次因多处硬编码而漂移）。早期开发中，API 与数据格式仍可能变动。
+本文件不写死稳定版号（历史多次因多处硬编码而漂移）。当前版本已可用于日常凭据管理；1.0 之前 API 与数据格式仍可能调整。
 
 | 里程碑 | 状态 |
 |---|---|
@@ -326,14 +331,16 @@ base64 -w0 vaultix-release.jks
 
 ## 🤝 参与
 
-Issue / PR 都欢迎。提 PR 前请确保：
+Issue / PR 都欢迎。提 PR 前请**分开单跑**以下三关（串进同一条 Gradle 调用可能触发 daemon 崩溃）：
 
 ```bash
-./gradlew detekt :app:assembleFullDebug   # 质量门 + 编译必须全绿
+./gradlew detekt                      # 静态检查（Windows 用 ./gradlew.bat）
+./gradlew :app:compileFullDebugKotlin # full flavor 编译
+./gradlew :app:testFullDebugUnitTest  # 全量单元测试
 ```
 
 代码风格、复杂度阈值、模块依赖规则见 [Docs/11-工程规范与构建体系.md](./Docs/11-工程规范与构建体系.md)
-与 [`config/detekt/detekt.yml`](./config/detekt/detekt.yml)。
+与 [`config/detekt/detekt.yml`](./config/detekt/detekt.yml)。安全问题请按 [SECURITY.md](./SECURITY.md) 私密报告。
 
 ## 📄 许可与溯源
 

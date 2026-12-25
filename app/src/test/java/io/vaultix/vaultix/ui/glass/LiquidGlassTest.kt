@@ -10,9 +10,12 @@ package io.vaultix.vaultix.ui.glass
 
 import android.os.Build
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import io.vaultix.vaultix.ui.shell.dockIdleFocus
+import io.vaultix.vaultix.ui.shell.dockLensOffsetX
 import io.vaultix.vaultix.ui.shell.dockSlotFocus
+import io.vaultix.vaultix.ui.shell.dockSlotTabIndex
 import org.junit.Test
 
 /**
@@ -222,6 +225,40 @@ class LiquidGlassTest {
         (0..4).forEach { slot ->
             assertThat(dockSlotFocus(slot)).isEqualTo((slot + 0.5f) / 5f)
         }
+    }
+
+    /**
+     * 局部放大镜槽位映射：5 个等分槽为「左 2 Tab + 中央 + + 右 2 Tab」。
+     * 旧实现把 slot 2 误算成 tabs[1]，导致透镜在「+」上显示验证码、松手误切验证码。
+     */
+    @Test
+    fun `放大镜槽位映射中央加号不指向任何Tab`() {
+        assertThat(dockSlotTabIndex(0)).isEqualTo(0)
+        assertThat(dockSlotTabIndex(1)).isEqualTo(1)
+        assertThat(dockSlotTabIndex(2)).isNull()
+        assertThat(dockSlotTabIndex(3)).isEqualTo(2)
+        assertThat(dockSlotTabIndex(4)).isEqualTo(3)
+        assertThat(dockSlotTabIndex(-1)).isNull()
+        assertThat(dockSlotTabIndex(5)).isNull()
+    }
+
+    /**
+     * 放大镜横向偏移必须与 DockRow 的 pointerInput 尺寸同口径：
+     * 外层已扣 Spacing.md，DockRow 再扣 Spacing.sm ⇒ 只补一次 Spacing.sm。
+     * x=0/1 恰好落在内容区左右缘，x=0.5 居中（offset 为 0）。
+     */
+    @Test
+    fun `放大镜横向坐标只补一层内边距且与槽中心对齐`() {
+        val boxWidth = 300.dp
+        val pad = 8.dp
+        assertThat(dockLensOffsetX(boxWidth, 0f)).isEqualTo(pad - boxWidth / 2f)
+        assertThat(dockLensOffsetX(boxWidth, 1f)).isEqualTo(boxWidth / 2f - pad)
+        assertThat(dockLensOffsetX(boxWidth, 0.5f)).isEqualTo(0.dp)
+        // 槽 0/4 中心偏移应严格对称，且不额外内缩 Spacing.md
+        assertThat(dockLensOffsetX(boxWidth, dockSlotFocus(0)).value)
+            .isWithin(0.01f).of(-dockLensOffsetX(boxWidth, dockSlotFocus(4)).value)
+        val expected = pad.value + (boxWidth.value - pad.value * 2) * dockSlotFocus(0) - boxWidth.value / 2f
+        assertThat(dockLensOffsetX(boxWidth, dockSlotFocus(0)).value).isWithin(0.01f).of(expected)
     }
 
     /** #278 触摸光晕：强度落在 (0,1)、半径为正，且默认按压位置的 focusY 也是正中。 */

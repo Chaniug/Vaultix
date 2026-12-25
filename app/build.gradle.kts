@@ -358,6 +358,7 @@ dependencies {
 
     // 平台能力
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.autofill)
     implementation(libs.androidx.credentials)
     implementation(libs.coil.compose)
 

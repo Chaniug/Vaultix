@@ -246,12 +246,12 @@ private val GLASS_BUTTON_DISC = 36.dp
 private val FAB_SIZE = 56.dp
 private val FAB_ICON_SIZE = 24.dp
 private const val GLASS_BUTTON_FILL_LIGHT = 0.24f
-private const val GLASS_BUTTON_FILL_DARK = 0.26f
+private const val GLASS_BUTTON_FILL_DARK = 0.11f
 private const val GLASS_BUTTON_RIM_LIGHT = 0.30f
-private const val GLASS_BUTTON_RIM_DARK = 0.20f
+private const val GLASS_BUTTON_RIM_DARK = 0.10f
 private val GLASS_BUTTON_EDGE_WIDTH = 0.8.dp
 private const val GLASS_BUTTON_EDGE_LIGHT = 0.10f
-private const val GLASS_BUTTON_EDGE_DARK = 0.16f
+private const val GLASS_BUTTON_EDGE_DARK = 0.09f
 
 /** 顶部柔光竖向渐变的范围：从盘顶到 72% 高度处淡到透明（`size.height × 该系数`）。 */
 private const val GLASS_BUTTON_SHEEN_EXTENT = 0.72f

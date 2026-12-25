@@ -28,6 +28,7 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
@@ -42,6 +43,7 @@ import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -58,6 +60,9 @@ import java.util.UUID
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversionViewModelTest {
 
+    /** 逐例收集由 helper 创建的 ViewModel，tearDown 统一取消其 viewModelScope。 */
+    private val createdViewModels = mutableListOf<ConversionViewModel>()
+
     @Before
     fun setUp() {
         // 每个测试独立 dispatcher / scheduler：不能用类字段共享同一个
@@ -69,6 +74,11 @@ class ConversionViewModelTest {
 
     @After
     fun tearDown() {
+        // ViewModel 的 viewModelScope 不属于 runTest 的 TestScope，测试结束不会自动取消；
+        // 残留协程在 Dispatchers.Default 跑完后再回写 Main，异常会累积到下一个 runTest
+        // 并报 UncaughtExceptionsBeforeTest（CI #604 及 2026-12-25 复发）。
+        createdViewModels.forEach { it.viewModelScope.cancel() }
+        createdViewModels.clear()
         Dispatchers.resetMain()
     }
 
@@ -118,7 +128,7 @@ class ConversionViewModelTest {
 
     @Test
     fun `未选文件或空密码时预览按钮不可用`() {
-        val viewModel = ConversionViewModel(mockk())
+        val viewModel = ConversionViewModel(mockk()).also(createdViewModels::add)
 
         assertThat(viewModel.state.value.canPreviewJson).isFalse()
 
@@ -270,7 +280,7 @@ class ConversionViewModelTest {
 
     @Test
     fun `未选文件或导出密码不齐时转换按钮不可用`() {
-        val viewModel = ConversionViewModel(mockk())
+        val viewModel = ConversionViewModel(mockk()).also(createdViewModels::add)
 
         assertThat(viewModel.state.value.canConvertToJson).isFalse()
 
@@ -305,7 +315,7 @@ class ConversionViewModelTest {
 
     @Test
     fun `默认库名非空_不用用户从零想名字`() {
-        val viewModel = ConversionViewModel(mockk())
+        val viewModel = ConversionViewModel(mockk()).also(createdViewModels::add)
         assertThat(viewModel.state.value.outputName).isNotEmpty()
     }
 
@@ -335,7 +345,7 @@ class ConversionViewModelTest {
         coEvery { repository.convertKdbxToJson(any(), any(), any()) } returns
             (jsonOutput ?: ConversionOutput(byteArrayOf(2), ConversionStats(1, 0, 0, 0, 0)))
         kdbxConvertThrows?.let { coEvery { repository.convertKdbxToJson(any(), any(), any()) } throws it }
-        return ConversionViewModel(repository)
+        return ConversionViewModel(repository).also(createdViewModels::add)
     }
 
     private fun samplePreview(): JsonImportPreview = JsonImportPreview(

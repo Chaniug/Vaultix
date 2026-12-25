@@ -17,6 +17,7 @@ import io.vaultix.vaultix.ui.common.FormTypeChoice
 import io.vaultix.vaultix.ui.common.labelRes
 import io.vaultix.vaultix.ui.glass.GlassButtonInkDark
 import io.vaultix.vaultix.ui.glass.GlassButtonInkLight
+import io.vaultix.vaultix.ui.glass.liquidThinTint
 import io.vaultix.vaultix.ui.glass.nightGlassTint
 import java.io.File
 import kotlin.math.max
@@ -59,9 +60,8 @@ class AddActionSheetGlassToneTest {
 
     @Test
     fun `夜间玻璃色不再同色系且亮度提亮`() {
-        // 2026-12-24 晚（用户「深色模式脏、不够亮；同一色系太接近」）：
-        // 夜间变换保留各种类别之间的饱和度差异（不再全部 coerceIn(0.34) 塌成同一块），
-        // 亮度上限从 0.46 提到 0.58。
+        // 2026-12-25 A 套餐：夜间变换保留各类别之间的饱和度差异（不再全部塌成同一块），
+        // 亮度上限 0.60（M3 fixed dim 分层，详见下方阈值说明）。
         val choices = listOf(
             FormTypeChoice.Real(VaultItemType.Login),
             FormTypeChoice.Real(VaultItemType.SecureNote),
@@ -75,16 +75,16 @@ class AddActionSheetGlassToneTest {
         assertWithMessage("夜间各类别饱和度不应全部相同（否则塌成同色系）")
             .that(nightSats.distinct().size).isAtLeast(3)
         val nightVals = choices.map { nightGlassTint(glassTintFor(it)) }.map { value(it) }
-        // 2026-12-24 深夜：用户「深色玻璃配色不自然，像字体颜色不对」。量化发现 V 0.58 的
-        // 中亮玻璃上 onSurface 0.78 的白字对比度只有 3.0~3.5:1（小字偏闷）—— 所以夜景玻璃
-        // 压回 V ≤ 0.50（更沉、更「深色彩玻璃」），同时把文字墨改近实白（0.92）拉回 ≥ 4.5:1。
-        // 断言改为「夜景亮度在 0.42~0.52 之间」：太暗（<0.42）读成脏、太亮（>0.52）文字发闷。
-        assertWithMessage("夜间玻璃亮度应在 0.42~0.52（太暗发脏、太亮文字发闷）")
-            .that(nightVals.max()).isAtMost(0.52f)
-        assertWithMessage("夜间玻璃亮度不应低于 0.42（会读成脏黑块）")
-            .that(nightVals.min()).isAtLeast(0.42f)
-        assertWithMessage("夜间各类别饱和度应拉开（≥0.30，否则又是同色系）")
-            .that(nightSats.max()).isAtLeast(0.30f)
+        // 2026-12-25 A 套餐「M3 fixed 分层」实机复核：统一 HSV clamp 无论调哪个刻度
+        // 都会把 9 个粉彩压进同一窄区间（实机几乎看不出色差）。改为按色相锚点直定
+        // 目标 S/V：源色 V 0.68~0.78，叠 baseAlpha=0.74 后屏幕实际 ≈0.50~0.58；
+        // 文字墨同步提到 0.98 近实白。此处断言的是**源色** V（未叠 alpha）。
+        assertWithMessage("夜间玻璃源色亮度应在 0.64~0.82（叠 alpha 后屏幕 ≈0.50~0.58）")
+            .that(nightVals.max()).isAtMost(0.82f)
+        assertWithMessage("夜间玻璃源色亮度不应低于 0.64（会读成脏黑块）")
+            .that(nightVals.min()).isAtLeast(0.64f)
+        assertWithMessage("夜间各类别饱和度应拉开（≥0.45，否则又是同色系）")
+            .that(nightSats.max()).isAtLeast(0.45f)
         // 色相：Identity 不再与 Login 同色相（原都 ~226°）
         val hueLogin = hueOf(glassTintFor(FormTypeChoice.Real(VaultItemType.Login)))
         val hueId = hueOf(glassTintFor(FormTypeChoice.Real(VaultItemType.Identity)))
@@ -165,5 +165,43 @@ class AddActionSheetGlassToneTest {
         assertWithMessage("副标题字符串应按需清理（dock_add_sub_ 已废弃）")
             .that(strings.contains("dock_add_sub_"))
             .isFalse()
+    }
+
+    @Test
+    fun `主卡品牌蓝强调与常规粉彩分层`() {
+        val mainRoot = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
+        val src = File(mainRoot, "java/io/vaultix/vaultix/ui/shell/AddActionSheet.kt").readText()
+        val hero = Regex("""GLASS_TINT_HERO\s*=\s*Color\(0xFF([0-9A-Fa-f]{6})\)""")
+            .find(src)?.groupValues?.get(1)
+        val login = Regex("""GLASS_TINT_LOGIN\s*=\s*Color\(0xFF([0-9A-Fa-f]{6})\)""")
+            .find(src)?.groupValues?.get(1)
+        assertWithMessage("主卡必须有独立色值做品牌蓝强调（不与常规登录卡同色）")
+            .that(hero != null && hero != login)
+            .isTrue()
+    }
+
+    @Test
+    fun `B版薄色相保留色相且拉开饱和度`() {
+        val choices = listOf(
+            FormTypeChoice.Real(VaultItemType.Login),
+            FormTypeChoice.Real(VaultItemType.SecureNote),
+            FormTypeChoice.Real(VaultItemType.Card),
+            FormTypeChoice.Real(VaultItemType.Identity),
+            FormTypeChoice.Real(VaultItemType.SshKey),
+            FormTypeChoice.Wifi,
+            FormTypeChoice.Barcode,
+        )
+        for (choice in choices) {
+            val base = glassTintFor(choice)
+            val thin = liquidThinTint(base)
+            assertWithMessage("$choice 薄色相应保留原色相")
+                .that(Math.abs(hueOf(base) - hueOf(thin))).isAtMost(2f)
+            assertWithMessage("$choice 薄色相饱和度应 ≥0.58（薄叠后仍可辨色）")
+                .that(saturation(thin)).isAtLeast(0.58f)
+        }
+        val mainRoot = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
+        val src = File(mainRoot, "java/io/vaultix/vaultix/ui/shell/AddActionSheet.kt").readText()
+        assertWithMessage("B 版薄色绘制函数应在位")
+            .that(src.contains("drawLiquidThinCard(")).isTrue()
     }
 }

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix · 文案审计与生成器图标/文案对照</title>
+<style>
+  :root{--bg:#F6F7FB;--panel:#FFFFFF;--ink:#1C2230;--muted:#5C6577;--line:#DDE2EC;--primary:#3B5BC4;--tonal:#E7EBFA;--accent:#2A4291}
+  body.dark{--bg:#12151D;--panel:#1B202B;--ink:#EDF0F7;--muted:#A6AFC2;--line:#333B4C;--primary:#9DAFD8;--tonal:#2E3A63;--accent:#D8E0F2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1360px;margin:0 auto;padding:26px 24px 64px}
+  h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:28px 0 6px}
+  .lead{color:var(--muted);margin:0 0 14px;max-width:1060px}
+  .ctlbar{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:14px 0}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:9px;font-size:12px;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+  @media(max-width:1180px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+  .card.rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,91,196,.14)}
+  .ttl{font-weight:700;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700}
+  .tag.old{background:#EEF0F5;color:#5C6577}.tag.rec{background:var(--tonal);color:var(--accent)}
+  .tag.warn{background:#FCECEC;color:#A33B3B}
+  .desc{font-size:12px;color:var(--muted);min-height:44px}
+  .demo{border-radius:18px;background:linear-gradient(145deg,rgba(245,195,110,.26),rgba(255,255,255,.07));
+    border:1px solid rgba(245,195,110,.30);padding:14px 16px;color:#fff;min-height:112px;
+    display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .demo svg{display:block}
+  .demo .t{font-size:15px;font-weight:700}.demo .s{font-size:11px;opacity:.82}
+  .params{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin-top:auto}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12px;margin-top:10px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#EEF1F8;color:var(--muted);font-weight:700}body.dark th{background:#232A3A}
+  code{background:#EEF1F8;border-radius:4px;padding:1px 5px;font-size:11px}body.dark code{background:#232A3A}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+  .kpi .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:140px}
+  .kpi .num{font-size:22px;font-weight:800;color:var(--primary)}.kpi .lb{font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vaultix · 文案审计与「生成器」图标 / 文案对照</h1>
+  <p class="lead">生成器图标与文案先给候选；随后是整体文案排查结果（啰嗦、模糊、语义冲突）。本阶段只做对照，不动代码。</p>
+  <div class="ctlbar"><button class="btn" onclick="document.body.classList.toggle('dark')">切换说明页浅色 / 深色</button>
+    <span style="font-size:12px;color:var(--muted)">卡片示意统一为当前定稿的 B 版（薄色相 + 边缘光）暖金卡</span></div>
+
+  <h2>一、「密码生成器」图标候选</h2>
+  <p class="lead">现状 <code>GlyphGenerator</code>（<code>AddActionSheet.kt:1500</code>）画 12 根高低交错竖条 + 横线，
+    在 20dp 高圆角条里读起来像「密码掩码 / 条形码」，看不出「生成」动作。</p>
+  <div class="grid">
+    <div class="card">
+      <div class="ttl">现状 <span class="tag old">像掩码</span></div>
+      <div class="desc">12 根奇偶高低竖条 + 16dp 横线，语义接近「已输入的密码」而非生成器。</div>
+      <div class="demo">
+        <svg width="150" height="22" viewBox="0 0 150 22">
+          <rect x="0" y="2" width="150" height="18" rx="6" fill="rgba(255,255,255,.10)"/>
+          <g fill="#F2F2F4">
+            <rect x="8" y="5" width="4" height="12" rx="2"/><rect x="15" y="7" width="4" height="8" rx="2"/>
+            <rect x="22" y="5" width="4" height="12" rx="2"/><rect x="29" y="7" width="4" height="8" rx="2"/>
+            <rect x="36" y="5" width="4" height="12" rx="2"/><rect x="43" y="7" width="4" height="8" rx="2"/>
+            <rect x="50" y="5" width="4" height="12" rx="2"/><rect x="57" y="7" width="4" height="8" rx="2"/>
+            <rect x="64" y="5" width="4" height="12" rx="2"/><rect x="71" y="7" width="4" height="8" rx="2"/>
+            <rect x="78" y="5" width="4" height="12" rx="2"/><rect x="85" y="7" width="4" height="8" rx="2"/>
+          </g>
+          <rect x="96" y="10" width="18" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+        </svg>
+        <div class="t">生成强密码</div><div class="s">随机高强度 · 一键保存</div>
+      </div>
+      <div class="params">12 柱 + 横线（现状）</div>
+    </div>
+    <div class="card rec">
+      <div class="ttl">候选 A · 钥匙 + 星芒 <span class="tag rec">已拍板 · 紧凑版</span></div>
+      <div class="desc">「造一把新钥匙」；按反馈把底槽从铺满整行收窄到 44dp，去掉长辅助线，只留一枚紧凑徽记。</div>
+      <div class="demo">
+        <svg width="150" height="22" viewBox="0 0 150 22">
+          <rect x="0" y="2" width="44" height="18" rx="6" fill="rgba(255,255,255,.10)"/>
+          <g fill="none" stroke="#F2F2F4" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="15" cy="12" r="3.4"/>
+            <path d="M18.4 12H30M25.5 12v2.6M30 12v2"/>
+            <path d="M32 5.5v5M29.5 8h5"/>
+          </g>
+        </svg>
+        <div class="t">密码生成器</div><div class="s">自定义长度与字符规则</div>
+      </div>
+      <div class="params">44×20dp 自适应底槽 + 钥匙 + 单星芒；去掉长辅助线</div>
+    </div>
+    <div class="card">
+      <div class="ttl">候选 B · 骰子 + 点阵</div>
+      <div class="desc">强调「随机」，辨识度高；但骰子在游戏语境更常见，与密码库的庄重感略疏。</div>
+      <div class="demo">
+        <svg width="150" height="22" viewBox="0 0 150 22">
+          <rect x="0" y="2" width="150" height="18" rx="6" fill="rgba(255,255,255,.10)"/>
+          <g fill="none" stroke="#F2F2F4" stroke-width="1.8">
+            <rect x="9" y="4.5" width="13" height="13" rx="3"/>
+          </g>
+          <g fill="#F2F2F4"><circle cx="13" cy="8.5" r="1.3"/><circle cx="18" cy="13.5" r="1.3"/><circle cx="18" cy="8.5" r="1.3"/></g>
+          <path d="M32 11h6m-3-3l3 3-3 3" fill="none" stroke="#F2F2F4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="48" y="10" width="26" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+        </svg>
+        <div class="t">密码生成器</div><div class="s">自定义长度与字符规则</div>
+      </div>
+      <div class="params">骰子 + 箭头；语义偏「随机」</div>
+    </div>
+    <div class="card">
+      <div class="ttl">候选 C · 刷新 + 锁</div>
+      <div class="desc">强调「重新生成」，动作感最强；但和「刷新」按钮容易混淆。</div>
+      <div class="demo">
+        <svg width="150" height="22" viewBox="0 0 150 22">
+          <rect x="0" y="2" width="150" height="18" rx="6" fill="rgba(255,255,255,.10)"/>
+          <path d="M23 7a7 7 0 1 0 1.5 7.5M23 4.5V8h3.5" fill="none" stroke="#F2F2F4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="none" stroke="#F2F2F4" stroke-width="1.6">
+            <rect x="37" y="9" width="11" height="9" rx="2"/><path d="M39.5 9V7a3 3 0 0 1 6 0v2"/>
+          </g>
+          <rect x="58" y="10" width="26" height="2" rx="1" fill="rgba(255,255,255,.55)"/>
+        </svg>
+        <div class="t">密码生成器</div><div class="s">自定义长度与字符规则</div>
+      </div>
+      <div class="params">循环箭头 + 小锁；语义偏「重新生成」</div>
+    </div>
+  </div>
+
+  <h2>二、「生成器」文案候选</h2>
+  <table>
+    <tr><th>方案</th><th>标题（glass_gen_title）</th><th>副标题（glass_gen_desc）</th><th>理由</th></tr>
+    <tr><td>现状</td><td>生成强密码</td><td>随机高强度 · 一键保存</td><td>动宾短语与同排 6 张名词卡不一致；「随机高强度」重复；点进去其实先生成、再保存</td></tr>
+    <tr><td><b>A 名词化（推荐）</b></td><td><b>密码生成器</b></td><td><b>自定义长度与字符规则</b></td><td>与「SSH 密钥 / Wi-Fi 网络」同为名词；副标题说清点进去能做什么，不虚报「一键保存」</td></tr>
+    <tr><td>B 极简</td><td>密码生成器</td><td>一键生成强密码</td><td>更短更直接，但不提可配置性</td></tr>
+    <tr><td>C 动作导向</td><td>生成密码</td><td>长度 · 大小写 · 符号</td><td>保留动词但把规则摊开，略长</td></tr>
+  </table>
+
+  <h2>三、全项目文案审计（1366 条字符串）</h2>
+  <div class="kpi">
+    <div class="box"><div class="num">1366</div><div class="lb">string 资源总数</div></div>
+    <div class="box"><div class="num">203</div><div class="lb">超过 20 字宽（易截断 / 啰嗦）</div></div>
+    <div class="box"><div class="num">102</div><div class="lb">完全同值组（多数可复用，少数语义冲突）</div></div>
+    <div class="box"><div class="num">31</div><div class="lb">失败 / 错误提示无下一步动作</div></div>
+  </div>
+
+  <h3>P1 · 啰嗦：长说明塞进空态 / 确认弹窗（建议拆句或删解释性从句）</h3>
+  <table>
+    <tr><th>资源名</th><th>现状</th><th>字宽</th><th>建议</th></tr>
+    <tr><td><code>passkeys_empty_body</code></td><td>通行密钥由网站 / App 创建后同步到对应的密码条目里（本库共 %1$d 个条目，其中 %2$d 个含通行密钥）。在系统设置里把 Vaultix 设为凭证提供方后，网站 / App 的登录页即可从 Vaultix 选择通行密钥登录。</td><td>95</td><td>「还没有通行密钥。在支持的网站或 App 里创建后会同步到这里。」设置引导放到按钮上，不塞进空态正文</td></tr>
+    <tr><td><code>export_confirm_body</code></td><td>将把当前库的全部条目导出为一个加密文件。\n\n· 文件用你设置的密码保护，请妥善保管该密码 —— 遗失后文件无法恢复；\n· 导出不影响服务器上的数据；\n· 导出完成后请把文件保存到安全的位置。</td><td>92.5</td><td>压成两条：①「用你设置的密码加密，遗失无法恢复」②「不影响云端数据」；第三条与第一条重复，删</td></tr>
+    <tr><td><code>folders_empty_body</code></td><td>文件夹用来把条目分类。这里建的文件夹会同步到你接的密码库里，Bitwarden 上叫「文件夹」，KDBX 文件里叫「分组」。</td><td>54.5</td><td>「把条目按文件夹分类。Bitwarden 叫文件夹，KDBX 叫分组。」</td></tr>
+    <tr><td><code>vault_remove_message</code></td><td>将从本机移除「%1$s」：本地条目缓存、待同步队列与本机解锁设置都会被删除；云端数据不受影响，可随时重新添加。</td><td>53</td><td>「从本机移除「%1$s」：本地缓存与解锁设置会清除；云端数据不受影响，可随时重新添加。」</td></tr>
+    <tr><td><code>permission_status_pending_desc</code></td><td>下面标了「授予 / 去设置」的项，开启后对应功能才能用；标「设备不支持」的项由设备硬件决定，无法在此开启。</td><td>51.5</td><td>「标「授予 / 去设置」的需手动开启；「设备不支持」由硬件决定。」</td></tr>
+    <tr><td><code>onboarding_body_fill</code></td><td>在系统设置里把 Vaultix 选为自动填充服务，之后登录网页就不用再翻 App 抄密码了。这一步现在可以跳过，之后在「设置 → 自动填充」里随时打开。</td><td>68</td><td>「把 Vaultix 设为系统自动填充服务，登录网页直接选条目。可跳过，之后在设置里开启。」</td></tr>
+  </table>
+
+  <h3>P1 · 模糊：失败 / 错误提示没告诉用户下一步</h3>
+  <table>
+    <tr><th>资源名</th><th>现状</th><th>建议</th></tr>
+    <tr><td><code>folder_op_failed</code></td><td>操作失败</td><td>文件夹操作失败，请重试</td></tr>
+    <tr><td><code>quick_unlock_report_failed</code></td><td>未成功</td><td>快速解锁未启用，请重试或改用主密码</td></tr>
+    <tr><td><code>error_unknown_no_detail</code></td><td>未知错误</td><td>出现未知错误，请稍后重试</td></tr>
+    <tr><td><code>action_unavailable</code></td><td>当前不可用</td><td>按场景给原因（如「需要 Android 12+」），避免万能占位</td></tr>
+    <tr><td><code>attachment_task_failed</code></td><td>上传失败</td><td>附件上传失败（与 <code>vault_sync_badge_failed</code> 同步上传区分）</td></tr>
+  </table>
+
+  <h3>P0 · 语义冲突：同值不同场景（102 组里最该拆的）</h3>
+  <table>
+    <tr><th>文案</th><th>共用资源</th><th>问题与建议</th></tr>
+    <tr><td><code>选择</code></td><td><code>add_kdbx_browse</code>（浏览 KDBX 文件）<br><code>action_resolve</code>（同步冲突选版本）</td><td><b>必须拆开</b>：前者改「浏览文件」，后者改「选择此版本」</td></tr>
+    <tr><td><code>上传失败</code></td><td><code>vault_sync_badge_failed</code><br><code>attachment_task_failed</code></td><td>前者「同步上传失败」，后者「附件上传失败」</td></tr>
+    <tr><td><code>移除</code></td><td><code>vault_remove_confirm</code><br><code>totp_remove_action</code></td><td>前者「移除密码库」，后者「删除验证码」，避免误删</td></tr>
+    <tr><td><code>注销</code></td><td><code>add_cloud_onedrive_switch</code> 旁的 <code>cloud_accounts_remove</code><br><code>cloud_accounts_remove_confirm</code></td><td>菜单项与确认按钮同值，确认按钮应带账号名或「确认移除账号」</td></tr>
+  </table>
+  <p class="note">其余 ~98 组重复属于「同一语义在多个页面复用资源」（如「密码」「文件夹」「同步失败」），本身不是缺陷，不必强拆。</p>
+</div>
+</body>
+</html>

@@ -59,7 +59,7 @@
     <string name="add_kdbx_create_location_hint">下一步会让你选择保存位置：可以是手机本地，也可以是 OneDrive 或 WebDAV 上的文件夹。</string>
     <string name="add_kdbx_file">数据库文件</string>
     <string name="add_kdbx_pick_file">尚未选择文件</string>
-    <string name="add_kdbx_browse">选择</string>
+    <string name="add_kdbx_browse">浏览文件</string>
     <string name="add_kdbx_add_keyfile">此库还需要密钥文件（keyfile）</string>
     <string name="add_kdbx_keyfile">密钥文件</string>
     <string name="add_kdbx_clear_keyfile">移除密钥文件</string>
@@ -173,7 +173,7 @@
     <!-- 网盘同步状态角标（2026-10-01）：编辑只落本地缓存、云端要等一次同步 ⇒
          没有这个角标时，用户改完条目、界面一切正常，而云端文件还是旧的。 -->
     <string name="vault_sync_badge_pending">待上传</string>
-    <string name="vault_sync_badge_failed">上传失败</string>
+    <string name="vault_sync_badge_failed">同步上传失败</string>
     <string name="vault_sync_badge_conflict">有冲突</string>
     <string name="vault_sync_badge_remote_changed">云端有更新</string>
     <!-- 菜单「同步」项的四色状态点（2026-11-04）：圆点 + 状态词 + 读屏描述。
@@ -203,7 +203,6 @@
     <string name="vault_item_count_only">%1$d 个条目</string>
     <!-- ⋮ 菜单的动作分组标题（2026-09-30 方案 B）：把"去哪"与"做什么"分开。
          「锁定」不归任何一组，单独用分隔线隔开（破坏性动作不挨着常用动作）。 -->
-    <string name="items_menu_group_navigate">前往</string>
 
     <!-- ===== 文件夹管理（#199）=====
          入口 = 条目页 ⋮ 菜单「前往」组。是一整页而不是弹窗：新建 / 改名 / 删除
@@ -213,7 +212,7 @@
     <string name="folders_add">新建文件夹</string>
     <string name="folders_item_count">%1$d 个条目</string>
     <string name="folders_empty_title">还没有文件夹</string>
-    <string name="folders_empty_body">文件夹用来把条目分类。这里建的文件夹会同步到你接的密码库里，Bitwarden 上叫「文件夹」，KDBX 文件里叫「分组」。</string>
+    <string name="folders_empty_body">把条目按文件夹分类。Bitwarden 叫文件夹，KDBX 叫分组。</string>
     <string name="folders_locked_body">这个库还没解锁，解锁后才能查看和管理文件夹。</string>
 
     <string name="folder_name_new_title">新建文件夹</string>
@@ -234,7 +233,7 @@
     <string name="folder_created">文件夹已新建</string>
     <string name="folder_renamed">文件夹已重命名</string>
     <string name="folder_deleted">文件夹已删除</string>
-    <string name="folder_op_failed">操作失败</string>
+    <string name="folder_op_failed">文件夹操作失败，请重试</string>
 
     <string name="folder_action_rename">重命名</string>
     <string name="folder_action_delete">删除文件夹</string>
@@ -245,8 +244,8 @@
     <string name="vault_more_actions">更多操作</string>
     <string name="vault_remove_menu">移除密码库</string>
     <string name="vault_remove_title">移除密码库</string>
-    <string name="vault_remove_message">将从本机移除「%1$s」：本地条目缓存、待同步队列与本机解锁设置都会被删除；云端数据不受影响，可随时重新添加。</string>
-    <string name="vault_remove_confirm">移除</string>
+    <string name="vault_remove_message">从本机移除「%1$s」：本地缓存与解锁设置会清除；云端数据不受影响，可随时重新添加。</string>
+    <string name="vault_remove_confirm">移除密码库</string>
     <string name="vault_removed">已移除密码库</string>
     <string name="vault_syncing">正在同步…</string>
     <string name="vault_sync_failed">同步失败：%1$s</string>
@@ -287,7 +286,6 @@
     <string name="unlock_password">主密码</string>
     <string name="unlock_password_label_fallback">或使用主密码</string>
     <!-- 指纹入口（大号图标下方的短提示；原长文案见 quick_unlock_banner_text） -->
-    <string name="unlock_fingerprint_hint">轻触指纹快速解锁</string>
     <!-- 查看层锁（主页锁按钮）：密钥仍在内存，只需一次认证 -->
     <!-- 2026-11-15：只留一句。眉题 / 状态徽标 / 页脚说明这类解释性文字会把
          「密码库」这个主角挤没（用户反馈「文案不需要这么多」）；装饰一律走纯视觉。 -->
@@ -317,7 +315,7 @@
          ⚠️ 与上一行不是重复：`error_unknown` 是"出错了：X"的模板，需要一句话填进去；
          这一条是**那句话本身**。取消删除这类动作用它，因为上下文已经说清了
          "删除没成功"，再叠一层"出错了："就是双重前缀。 -->
-    <string name="error_unknown_no_detail">未知错误</string>
+    <string name="error_unknown_no_detail">出现未知错误，请稍后重试</string>
 
     <!-- 两步验证（Bastion 同款经典 OAuth 2FA 流程） -->
     <string name="two_factor_title">两步验证</string>
@@ -423,7 +421,7 @@
          设备硬件决定的项用户无论怎么做都消不掉；但也不能判成"一切就绪"（页面会自相矛盾）。 -->
     <string name="permission_status_unsupported">有 %1$d 项设备不支持</string>
     <string name="permission_status_unsupported_desc">这些能力由设备硬件决定，无法在这页开启；对应功能会保持不可用。</string>
-    <string name="permission_status_pending_desc">下面标了「授予 / 去设置」的项，开启后对应功能才能用；标「设备不支持」的项由设备硬件决定，无法在此开启。</string>
+    <string name="permission_status_pending_desc">标「授予 / 去设置」的需手动开启；「设备不支持」由硬件决定。</string>
 
     <!-- 相机 -->
     <string name="permission_camera_title">相机</string>
@@ -595,7 +593,7 @@
     <string name="autofill_unlock_subtitle">解锁后回到输入框即可填充</string>
     <string name="autofill_unlock_action">打开 Vaultix 解锁</string>
     <string name="autofill_no_match_title">没有匹配的登录条目</string>
-    <string name="autofill_no_match_subtitle">可先去 Vaultix 新建登录条目并补全信息，注册完成后再回来填充</string>
+    <string name="autofill_no_match_subtitle">新建条目并补全后再回来填充</string>
     <string name="autofill_no_match_action">打开 Vaultix 新建 / 搜索</string>
     <string name="autofill_locked_title">Vaultix 已锁定</string>
     <!-- 填充面板品牌头（不可点击，只做归属感；见 layout/autofill_header.xml） -->
@@ -765,7 +763,7 @@
          失败**仍逐条列**（理由见 QuickUnlockDialogs.ReportDialog 的 KDoc）。 -->
     <string name="quick_unlock_report_enrolled">已纳入 %1$d 个库</string>
     <string name="quick_unlock_report_skipped">跳过 %1$d 个</string>
-    <string name="quick_unlock_report_failed">未成功</string>
+    <string name="quick_unlock_report_failed">以下库未纳入快速解锁</string>
 
     <!-- ===== 2026-10-21 §3.4：控制器内的提示与错误文案（原先硬编码在 Kotlin 里）=====
          ⚠️ 这一组是**输入校验 / 前置条件**两类，和上面「配置结果」的统计口径不同：
@@ -1324,7 +1322,7 @@
     <string name="sync_ago_days">%1$d 天前</string>
     <string name="sync_ago_on_date">%1$d月%2$d日</string>
     <!-- 冲突提示条的动作按钮：打开冲突三选项对话框（不是"重试"——重试解不了冲突）。 -->
-    <string name="action_resolve">选择</string>
+    <string name="action_resolve">选择此版本</string>
     <!-- ⚠️ 2026-11-10 晚：这条**只**留给"云端库的来源解析不出来"（畸形 origin）。
          本地 KDBX 点同步不再用它 —— 那时它读起来像"用户漏配了一项"，
          而真相是"这个文件本来就不需要云端"。那种情况用 `kdbx_sync_local_only`。 -->
@@ -1566,7 +1564,7 @@
     <string name="attachment_task_pending">等待上传</string>
     <string name="attachment_task_running">正在上传…</string>
     <string name="attachment_task_done">已上传</string>
-    <string name="attachment_task_failed">上传失败</string>
+    <string name="attachment_task_failed">附件上传失败</string>
 
     <!-- 通用字段复制提示 -->
     <string name="copy_field">已复制</string>
@@ -1620,7 +1618,7 @@
     <string name="totp_bind_message">将把该验证码合并进所选密码条目，并删除这条独立验证码。</string>
     <string name="totp_bind_confirm">绑定并删除独立项</string>
     <string name="totp_removed">已删除验证码</string>
-    <string name="totp_remove_action">移除</string>
+    <string name="totp_remove_action">删除验证码</string>
     <string name="totp_action_edit">编辑</string>
     <string name="totp_saved">已保存验证码</string>
     <string name="totp_bound_done">已绑定到密码条目</string>
@@ -1663,12 +1661,12 @@
     <string name="passkeys_screen_title">通行密钥</string>
     <string name="passkeys_search_hint">搜索依赖方或账号</string>
     <string name="passkeys_empty_title">还没有通行密钥</string>
-    <string name="passkeys_empty_body">通行密钥由网站 / App 创建后同步到对应的密码条目里（本库共 %1$d 个条目，其中 %2$d 个含通行密钥）。在系统设置里把 Vaultix 设为凭证提供方后，网站 / App 的登录页即可从 Vaultix 选择通行密钥登录。</string>
+    <string name="passkeys_empty_body">还没有通行密钥。在支持的网站或 App 里创建后会同步到这里。</string>
     <string name="passkeys_add_title">保存通行密钥</string>
     <!-- 首帧加载中：条目流还没发首帧，此时不能显示「还没有通行密钥」（那是假状态） -->
     <string name="passkeys_loading_body">正在读取通行密钥…</string>
     <string name="passkeys_detail_title">通行密钥详情</string>
-    <string name="passkeys_readonly_hint">通行密钥仅可查看与删除，不可编辑</string>
+    <string name="passkeys_readonly_hint">密钥与账号信息只读；凭证 ID 可在 KDBX 库中修正（修复导入损坏）</string>
     <string name="passkey_field_rp_id">依赖方 ID</string>
     <string name="passkey_field_rp_name">依赖方名称</string>
     <string name="passkey_field_credential_id">凭证 ID</string>
@@ -1769,7 +1767,7 @@
     <string name="export_password_mismatch">两次输入的密码不一致</string>
     <string name="export_password_too_weak">密码至少需要 8 个字符</string>
     <string name="export_confirm_title">确认导出</string>
-    <string name="export_confirm_body">将把当前库的全部条目导出为一个加密文件。\n\n· 文件用你设置的密码保护，请妥善保管该密码 —— 遗失后文件无法恢复；\n· 导出不影响服务器上的数据；\n· 导出完成后请把文件保存到安全的位置。</string>
+    <string name="export_confirm_body">将把当前库的全部条目导出为加密文件。\n\n· 用你设置的密码加密，遗失后无法恢复；\n· 不影响云端数据。</string>
     <string name="export_in_progress">正在导出…</string>
     <string name="export_success">导出成功</string>
     <string name="export_failed">导出失败：%1$s</string>
@@ -1895,7 +1893,7 @@
     <string name="cloud_accounts_remove_title">注销这个网盘账号？</string>
     <string name="cloud_accounts_remove_impact">这个账号正被 %1$d 个库使用。注销后这些库都会变成"需要重新连接"（库本身和网盘上的文件都不会删除）。</string>
     <string name="cloud_accounts_remove_no_impact">这个账号还没有被任何库使用。注销只是删除保存在本机的凭据，网盘上的文件不受影响。</string>
-    <string name="cloud_accounts_remove_confirm">注销</string>
+    <string name="cloud_accounts_remove_confirm">确认移除账号</string>
 
     <!-- ===== 网盘账号页：ViewModel 侧文案（2026-10-20 审计 §3.4 从 Kotlin 迁入）===== -->
     <!--
@@ -2053,7 +2051,7 @@
     <string name="onboarding_body_two_vaults">接一个 Bitwarden 账号，或者打开电脑上现有的 KDBX 文件。两个都是主要入口，先接哪个都行，之后随时补另一个。</string>
 
     <string name="onboarding_title_fill">让它替你在浏览器里填密码</string>
-    <string name="onboarding_body_fill">在系统设置里把 Vaultix 选为自动填充服务，之后登录网页就不用再翻 App 抄密码了。这一步现在可以跳过，之后在「设置 → 自动填充」里随时打开。</string>
+    <string name="onboarding_body_fill">把 Vaultix 设为系统自动填充服务，登录网页直接选条目。可跳过，之后在设置里开启。</string>
     <string name="onboarding_fill_setup">去开启自动填充</string>
     <string name="onboarding_fill_setup_done">已前往系统设置，回来后可在此确认</string>
 
@@ -2065,6 +2063,20 @@
     <string name="passkey_delete_action">删除密钥</string>
     <string name="passkey_delete_title">删除这把通行密钥？</string>
     <string name="passkey_delete_message">删除后它无法再用于登录，此操作不可撤销。密码库里的其它数据不受影响。</string>
+
+    <!-- ===== 2026-12-25 通行密钥凭证 ID 损坏提示与修复（keepassxc#13667：Bitwarden 导入把非 UUID credentialId 写成 null UUID） ===== -->
+    <string name="passkey_credential_id_damaged_badge">凭证 ID 损坏，点开修复</string>
+    <string name="passkey_credential_id_damaged_warning">这条通行密钥的凭证 ID 是损坏的占位值（KeePassXC 导入 Bitwarden JSON 时的已知问题），登录必然失败。请粘贴 Bitwarden 导出里的原始 credentialId 来修复。</string>
+    <string name="passkey_edit_credential_id">编辑凭证 ID</string>
+    <string name="passkey_edit_credential_id_title">修复凭证 ID</string>
+    <string name="passkey_edit_credential_id_hint">粘贴 Bitwarden 导出 JSON 中该通行密钥的 credentialId（如 b64.xxxx）。b64. 前缀会自动去掉，并统一保存为无填充 base64url。</string>
+    <string name="passkey_edit_credential_id_placeholder">b64.xxxx 或 base64url</string>
+    <string name="passkey_edit_credential_id_error_placeholder">这还是损坏后的占位值，请粘贴 Bitwarden 导出里的原始 credentialId</string>
+    <string name="passkey_edit_credential_id_error_invalid">不是有效的 credentialId（应为 base64url 或 UUID 文本）</string>
+    <string name="passkey_edit_credential_id_updated">凭证 ID 已更新</string>
+    <string name="passkey_edit_credential_id_duplicate">该条目下已存在相同凭证 ID</string>
+    <string name="passkey_edit_credential_id_failed">更新凭证 ID 失败：%1$s</string>
+    <string name="passkey_edit_credential_id_failed_generic">更新凭证 ID 失败</string>
 
     <string name="totp_remove_bound">清空验证码</string>
     <string name="totp_remove_entry">删除条目</string>
@@ -2099,8 +2111,8 @@
     <string name="dock_add_generate_password">生成密码</string>
     <string name="glass_tile_private_note">私密笔记</string>
     <string name="glass_tile_wifi">Wi-Fi 网络</string>
-    <string name="glass_gen_title">生成强密码</string>
-    <string name="glass_gen_desc">随机高强度 · 一键保存</string>
+    <string name="glass_gen_title">密码生成器</string>
+    <string name="glass_gen_desc">自定义长度与字符规则</string>
     <string name="dock_add_wifi">WiFi 网络</string>
     <string name="dock_add_barcode">二维码</string>
 </resources>

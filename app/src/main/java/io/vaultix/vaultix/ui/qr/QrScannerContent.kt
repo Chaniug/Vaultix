@@ -16,6 +16,7 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
@@ -152,10 +154,40 @@ fun QrScannerContent(
             ScannerTopBar(
                 onBack = onBack,
                 onPickGallery = pickFromGallery,
-                camera = camera,
-                torchOn = torchOn,
-                onToggleTorch = { torchOn = !torchOn },
             )
+            // 2026-12-25：手电筒从顶栏移到屏幕底部拇指可达区（56dp 触控面），
+            // 单手握持扫码时不用再勉强够顶部的小按钮。
+            if (camera?.cameraInfo?.hasFlashUnit() == true) {
+                Surface(
+                    onClick = { torchOn = !torchOn },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = Spacing.xl)
+                        .size(56.dp),
+                    shape = CircleShape,
+                    color = if (torchOn) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+                    },
+                    shadowElevation = 6.dp,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (torchOn) Icons.Filled.FlashlightOff else Icons.Filled.FlashlightOn,
+                            contentDescription = stringResource(
+                                if (torchOn) R.string.qr_torch_off else R.string.qr_torch_on,
+                            ),
+                            tint = if (torchOn) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                }
+            }
         } else {
             PermissionRationale(
                 onRequest = { launcher.launch(Manifest.permission.CAMERA) },
@@ -251,9 +283,6 @@ private fun SourceCard(
 private fun ScannerTopBar(
     onBack: () -> Unit,
     onPickGallery: () -> Unit,
-    camera: Camera?,
-    torchOn: Boolean,
-    onToggleTorch: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
         Row(
@@ -271,22 +300,6 @@ private fun ScannerTopBar(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).padding(horizontal = Spacing.sm),
             )
-            // 闪光灯只在设备真有闪光灯时显示（camera 还没就绪时先隐藏，就绪后自然出现）。
-            if (camera?.cameraInfo?.hasFlashUnit() == true) {
-                IconButton(onClick = onToggleTorch) {
-                    Icon(
-                        imageVector = if (torchOn) Icons.Filled.FlashlightOff else Icons.Filled.FlashlightOn,
-                        contentDescription = stringResource(
-                            if (torchOn) R.string.qr_torch_off else R.string.qr_torch_on,
-                        ),
-                        tint = if (torchOn) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                }
-            }
             IconButton(onClick = onPickGallery) {
                 Icon(
                     Icons.Filled.Image,
