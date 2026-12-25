@@ -43,9 +43,9 @@ import androidx.compose.ui.unit.dp
  * - 真模糊只留给「大面积、需要透出滚动内容」的面：底栏胶囊、顶栏背景、`LiquidGlassSheet`。
  *
  * 因此这里复用底栏 Haze 玻璃的**同一套光学参数口径**（[LiquidGlass] 常量）做**静态装饰**：
- * 中性白薄 tint（浅 0.14 / 深 0.10，不再用主题冷灰 `surfaceContainerHigh` —— 那会把小圆盘
- * 染灰）→ 顶部柔光（顶光亮、下缘暗）→ 边缘高光 rim（浅 0.58 / 深 0.42）→ 边缘暗线
- * （浅 0.12 / 深 0.24）。参数与底栏同源，所以放在一起不突兀。
+ * 中性白薄 tint（浅 0.24 / 深 0.11，不再用主题冷灰 `surfaceContainerHigh` —— 那会把小圆盘
+ * 染灰）→ 顶部柔光（浅 0.30 / 深 0.10）→ 边缘细线（浅 0.10 / 深 0.09）。
+ * 参数口径与底栏同源，深色经「温和降亮」后与纯黑背景不抢眼；浅色维持用户认可的观感。
  *
  * ⚠️ 2026-12-22 的教训仍成立：**不要用 `Modifier.border(CircleShape)` 或 `Modifier.shadow`**
  * （真机上圆角路径会呈八边形）——这里全部 `drawBehind` + `drawCircle` / `drawRoundRect` 抗锯齿绘制。
@@ -121,7 +121,7 @@ fun Modifier.glassDecoPill(
 
 /**
  * 装饰玻璃几何 —— **与 `GlassIconButton` 的 `GLASS_BUTTON_*` 逐项同值**（一条测试钉住）：
- * 描边 0.8dp、柔光覆盖 72% 高度、填充浅 0.24 / 深 0.26、rim 浅 0.30 / 深 0.20。
+ * 描边 0.8dp、柔光覆盖 72% 高度、填充浅 0.24 / 深 0.11、rim 浅 0.30 / 深 0.10。
  *
  * 为什么同值：用户 2026-12-25「材质需要和底栏的液态玻璃类似，避免突兀」——
  * 底栏是 Haze Glass 真模糊，这几块是小面积装饰（不模糊），但**光学配方必须同源**。
@@ -129,8 +129,10 @@ fun Modifier.glassDecoPill(
 private val DECO_EDGE_WIDTH = 0.8.dp
 private const val DECO_SHEEN_EXTENT = 0.72f
 private const val DECO_FILL_LIGHT = 0.24f
-private const val DECO_FILL_DARK = 0.26f
+// 2026-12-25「温和降亮」：深色纯黑底上 0.26 白填充对比过强（顶栏 3 圆钮偏亮眼），
+// 降到 0.11 并同步收 rim / edge；浅色 0.24 用户认可，一字节不动。
+private const val DECO_FILL_DARK = 0.11f
 private const val DECO_RIM_LIGHT = 0.30f
-private const val DECO_RIM_DARK = 0.20f
+private const val DECO_RIM_DARK = 0.10f
 private const val DECO_EDGE_LIGHT = 0.10f
-private const val DECO_EDGE_DARK = 0.16f
+private const val DECO_EDGE_DARK = 0.09f

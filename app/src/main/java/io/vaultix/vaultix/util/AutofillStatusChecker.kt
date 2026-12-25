@@ -61,22 +61,22 @@ object AutofillStatusChecker {
     /**
      * 系统是否把 Vaultix 选为当前自动填充服务。
      *
-     * 两步判定，缺一不可：
-     * 1. `AutofillManager.hasEnabledAutofillServices()` —— 系统里到底有没有启用任何服务。
-     *    这一步单独用不够：它只回答「有」，选的是 Google 还是 Vaultix 分不出来。
-     * 2. 读 `Settings.Secure:autofill_service` 按自身服务类名子串匹配 —— 回答「是不是我」。
+     * **权威判据是 `Settings.Secure:autofill_service`**（2026-12-25 真机修正）：
+     * 荣耀 MagicOS / Android 16 实测 `autofill_service` 已明确等于
+     * `io.vaultix.vaultix/io.vaultix.vaultix.autofill.VaultixAutofillService`，
+     * 但 `hasEnabledAutofillServices()` 仍返回 false —— 让它一票否决会误报「未启用」，
+     * 并进一步导致「前往系统设置」跳到已是默认的 trampoline 后静默无反应。
      *
-     * **读不到值时的取向**：部分 ROM 对第三方 App 隐藏该设置项，此时返回「已启用」而
-     * 非「未启用」。理由：第 1 步已确认系统启用了某个自动填充服务，而用户既然装了
-     * Vaultix 又进了这个设置页，选的通常就是它；反过来，把「读不到」报成「未启用」会
-     * 让用户对着一张红卡反复去系统设置里确认，属于误导。
+     * 故：raw 非空时只按自身服务类名匹配；raw 读不到（部分 ROM 隐藏该设置项）时，
+     * 才退回 `hasEnabledAutofillServices()` 兜底（连 manager 都拿不到则按已启用处理，
+     * 避免把用户挡在红卡外反复确认）。
      */
     private fun isSystemEnabled(context: Context): Boolean {
-        val manager = context.getSystemService(AutofillManager::class.java) ?: return false
-        if (!manager.hasEnabledAutofillServices()) return false
         val raw = runCatching {
             Settings.Secure.getString(context.contentResolver, SETTING_AUTOFILL_SERVICE)
         }.getOrNull()
-        return raw.isNullOrBlank() || raw.contains(SERVICE_NAME)
+        if (!raw.isNullOrBlank()) return raw.contains(SERVICE_NAME)
+        val manager = context.getSystemService(AutofillManager::class.java) ?: return true
+        return manager.hasEnabledAutofillServices()
     }
 }
