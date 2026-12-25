@@ -192,21 +192,20 @@ fun MainShellScreen(
     // #281：两档材质都要模糊 ⇒ 门槛只剩系统能力；API<31 无 RenderEffect，不白拷全屏源。
     val glassSourceActive = isLiquidGlassBlurSupported()
 
-    // 默认动作执行器：保住「在验证码页按 + 就是新建验证码」这条既有高频路径。
-    // 面板的 Filled 主按钮调它，其余类型走 runTypedAdd。（挤成单行：主函数贴着 LongMethod≤150）
-    val runDefaultAdd: (VaultixNavItem) -> Unit = { tab ->
-        when (tab.addTarget) {
-            VaultixAddTarget.Login -> { currentTab = VaultixNavItem.Passwords; passwordsAddRequest++ }
-            VaultixAddTarget.Totp -> { currentTab = VaultixNavItem.Authenticator; totpAddRequest++ }
-            VaultixAddTarget.Card -> { currentTab = VaultixNavItem.CardWallet; cardAddRequest++ }
-        } }
-
     // 用户从面板选了具体类型：切到密码 Tab，把类型透传给新建表单。
-    // `ItemFormDialog` 的 `fallbackFormType` 会按库类型兜底（KDBX 只收 Login/SecureNote），
-    // 所以这里不需要、也不该再维护一份库类型过滤。
+    // `ItemFormDialog` 的 `fallbackFormType` 会按库类型兜底（KDBX 只收 Login/SecureNote）。
     fun runTypedAdd(choice: FormTypeChoice) {
         pendingNewType = choice; currentTab = VaultixNavItem.Passwords; passwordsAddRequest++
     }
+
+    // 默认动作执行器：保住「在验证码页按 + 就是新建验证码」这条既有高频路径。
+    // 2026-12-25：Login 主卡改用 runTypedAdd 显式复位类型，避免上次「私密笔记」取消后残留。
+    val runDefaultAdd: (VaultixNavItem) -> Unit = { tab ->
+        when (tab.addTarget) {
+            VaultixAddTarget.Login -> runTypedAdd(FormTypeChoice.Real(VaultItemType.Login))
+            VaultixAddTarget.Totp -> { currentTab = VaultixNavItem.Authenticator; totpAddRequest++ }
+            VaultixAddTarget.Card -> { currentTab = VaultixNavItem.CardWallet; cardAddRequest++ }
+        } }
 
     // 「+」的新语义：先打开动作面板，不再直接分发。
     val openAddSheet: (VaultixNavItem) -> Unit = { _ -> showAddSheet = true }

@@ -482,6 +482,9 @@ class LiquidGlassDockRulesTest {
         )
         val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
         assertTrue("液态玻璃必须用中性白 tint", hazeStyle.contains("tint("))
+        // 2026-12-25：交互不做整材质缩放 —— 以手指为轴收缩会在中央「+」玻璃珠与底栏间
+        // 露出细小错位光圈（点左偏左、点右偏右）。透镜放大只由折射倍率与折射带表达。
+        assertTrue("Haze 分支不得启用交互材质缩放", !glass.contains("interactionTransformTarget"))
         assertTrue("tint 取 LIQUID_TINT_ALPHA_LIGHT / DARK 常量", hazeStyle.contains("LIQUID_TINT_ALPHA_LIGHT"))
         // 2026-12-25：对齐 Haze 2.1 `GlassStyle.material3()` 口径，底色改由材质给定
         // （中性白 .62 / 中性黑 .55 半透明定锚），不再透明听任捕获内容决定明暗 ——
