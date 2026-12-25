@@ -78,6 +78,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -147,6 +148,30 @@ internal fun dockSlotFocus(slot: Int): Float = (slot + DOCK_SLOT_CENTER) / DOCK_
 
 /** 松手后光源回到正中（正好是中央「+」的槽中心）。 */
 internal fun dockIdleFocus(): Float = dockSlotFocus(DOCK_ADD_SLOT)
+
+/**
+ * 槽号 → 对应 Tab 下标；中央「+」槽返回 null。
+ *
+ * 5 个等分槽为「左 2 Tab + 中央 + + 右 2 Tab」，因此 slot 2 不是任何 Tab。
+ * 旧实现 `if (slot < 2) slot else slot - 1` 把 slot 2 误算成 tabs[1]，
+ * 导致透镜在「+」上显示验证码图标、松手误切验证码 Tab。抽成纯函数钉住。
+ */
+internal fun dockSlotTabIndex(slot: Int): Int? = when (slot) {
+    in 0 until DOCK_ADD_SLOT -> slot
+    DOCK_ADD_SLOT -> null
+    in DOCK_ADD_SLOT + 1 until DOCK_SLOTS -> slot - 1
+    else -> null
+}
+
+/**
+ * 透镜相对外层 `BoxWithConstraints` 中心（TopCenter）的水平偏移。
+ *
+ * 外层已扣掉 `Spacing.md`，`DockRow` 再扣 `Spacing.sm` ⇒ 内容区左缘在 `Spacing.sm`，
+ * 宽度 `boxWidth - 2 * Spacing.sm`（与 `pointerInput` 的 size.width 完全同口径）。
+ * 旧实现额外减了一层 `Spacing.md`，使靠边槽位向内偏 12dp。
+ */
+internal fun dockLensOffsetX(boxWidth: Dp, x: Float, padX: Dp = Spacing.sm): Dp =
+    padX + (boxWidth - padX * 2).coerceAtLeast(1.dp) * x - boxWidth / 2f
 
 /**
  * 按压时整项的缩放（2026-12-24）：轻微放大 → 松手 spring 回弹恢复。
@@ -429,7 +454,9 @@ fun VaultixBottomDock(
         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
         onAdd(tab)
     }
-    val lens = rememberDockLensHandlers(tabs, handleSelect)
+    val lens = rememberDockLensHandlers(tabs, selected, handleSelect, handleAdd)
+    // 非液态玻璃档不显示透镜 ⇒ 不传手势回调，避免每次按下都写 state 引起无谓重组。
+    val lensHandlers = if (liquidGlass) lens.handlers else DockLensHandlers()
 
     // 外层留白：bottom 20dp 让胶囊明显抬离系统手势条，底部透出内容（酷安观感）。
     BoxWithConstraints(
@@ -494,7 +521,7 @@ fun VaultixBottomDock(
                         onSelect = handleSelect,
                         onAdd = handleAdd,
                         onTabReselect = onTabReselect,
-                        lens = lens.handlers,
+                        lens = lensHandlers,
                     )
                 }
             }
@@ -516,7 +543,7 @@ fun VaultixBottomDock(
                         onSelect = handleSelect,
                         onAdd = handleAdd,
                         onTabReselect = onTabReselect,
-                        lens = lens.handlers,
+                        lens = lensHandlers,
                         glass = true,
                         onPress = { x, y ->
                             pressedFocus = x
@@ -560,7 +587,7 @@ fun VaultixBottomDock(
                         onSelect = handleSelect,
                         onAdd = handleAdd,
                         onTabReselect = onTabReselect,
-                        lens = lens.handlers,
+                        lens = lensHandlers,
                     )
                 }
             }
@@ -1163,13 +1190,10 @@ private fun DockLens(
     )
     if (alpha <= DOCK_LENS_MIN_ALPHA) return
     val slot = (x * DOCK_SLOTS).toInt().coerceIn(0, DOCK_SLOTS - 1)
-    val tabIndex = if (slot < DOCK_ADD_SLOT) slot else slot - 1
-    val tab = tabs.getOrNull(tabIndex)
+    val tab = dockSlotTabIndex(slot)?.let(tabs::getOrNull)
     val scheme = MaterialTheme.colorScheme
-    val padX = Spacing.md + Spacing.sm
-    val dockW = (boxWidth - padX * 2).coerceAtLeast(1.dp)
     // align(TopCenter) 的自身左上角在 boxWidth/2，offset 把中心移到原始指针位置
-    val offsetX = padX + dockW * x - boxWidth / 2f
+    val offsetX = dockLensOffsetX(boxWidth, x)
     val shape = RoundedCornerShape(percent = 50)
     Box(
         modifier = modifier
@@ -1239,26 +1263,51 @@ private class DockLensState(
     val handlers: DockLensHandlers,
 )
 
-/** 放大镜位置只取原始指针坐标，绝不经过 focusX 的 spring（避免跨 Tab 鬼畜与 idle 起跳）。 */
+/**
+ * 放大镜位置只取原始指针坐标，绝不经过 focusX 的 spring（避免跨 Tab 鬼畜与 idle 起跳）。
+ *
+ * 三处防竞态：
+ * - `pendingX` 与 `lensX` 分离：淡出未完成时再次按下，旧透镜留在原位淡完，新透镜在
+ *   120ms 后出现于新按下点，不会瞬移；
+ * - `settleJob` 每次开始/结束都取消：180ms 内连续拖动不会让上一笔的定时器熄灭新透镜；
+ * - 拖到中央「+」槽走 [onAdd]，不再误用 `tabs[1]` 切到验证码。
+ */
 @Composable
 private fun rememberDockLensHandlers(
     tabs: List<VaultixNavItem>,
+    selected: VaultixNavItem,
     onSelect: (VaultixNavItem) -> Unit,
+    onAdd: (VaultixNavItem) -> Unit,
 ): DockLensState {
     var lensX by remember { mutableFloatStateOf(0.5f) }
+    var pendingX by remember { mutableFloatStateOf(0.5f) }
     var lensVisible by remember { mutableStateOf(false) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val handlers = DockLensHandlers(
-        onStart = { lensX = it; lensVisible = false },
-        onShow = { lensVisible = true },
-        onMove = { lensX = it },
+        onStart = {
+            settleJob?.cancel()
+            settleJob = null
+            pendingX = it
+            lensVisible = false
+        },
+        onShow = {
+            settleJob?.cancel()
+            settleJob = null
+            lensX = pendingX
+            lensVisible = true
+        },
+        onMove = { pendingX = it; lensX = it },
         onEnd = { x, dragged ->
+            settleJob?.cancel()
+            settleJob = null
             if (dragged) {
                 val slot = (x * DOCK_SLOTS).toInt().coerceIn(0, DOCK_SLOTS - 1)
                 lensX = dockSlotFocus(slot)
-                val tabIndex = if (slot < DOCK_ADD_SLOT) slot else slot - 1
-                tabs.getOrNull(tabIndex)?.let(onSelect)
-                scope.launch {
+                pendingX = lensX
+                val tab = dockSlotTabIndex(slot)?.let(tabs::getOrNull)
+                if (tab != null) onSelect(tab) else onAdd(selected)
+                settleJob = scope.launch {
                     delay(DOCK_LENS_SETTLE_MS)
                     lensVisible = false
                 }
@@ -1285,9 +1334,11 @@ private suspend fun PointerInputScope.awaitDockGesture(
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        val pointerId = down.id
         var lastX = (down.position.x / size.width).coerceIn(0f, 1f)
         var lastY = (down.position.y / size.height).coerceIn(0f, 1f)
         val downX = down.position.x
+        val downY = down.position.y
         var dragged = false
         onPress(lastX, lastY)
         onPressPx(down.position)
@@ -1297,33 +1348,43 @@ private suspend fun PointerInputScope.awaitDockGesture(
             delay(DOCK_LENS_HOLD_MS)
             lens.onShow()
         }
-        while (true) {
-            val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull { it.pressed }
-            if (change == null) break
-            val nx = (change.position.x / size.width).coerceIn(0f, 1f)
-            val ny = (change.position.y / size.height).coerceIn(0f, 1f)
-            if (!dragged && abs(change.position.x - downX) >= slopPx) {
-                dragged = true
-                if (holdJob.isActive) {
-                    holdJob.cancel()
-                    lens.onShow()
+        try {
+            while (true) {
+                val event = awaitPointerEvent()
+                // 只跟随首指：多指时绝不切到第二根手指，避免坐标突变导致透镜乱跳。
+                val change = event.changes.firstOrNull { it.id == pointerId }
+                if (change == null || !change.pressed) break
+                val dx = abs(change.position.x - downX)
+                val dy = abs(change.position.y - downY)
+                val nx = (change.position.x / size.width).coerceIn(0f, 1f)
+                val ny = (change.position.y / size.height).coerceIn(0f, 1f)
+                // 水平主导才判拖动切 Tab：斜向/竖向滑动列表不会误触发透镜与切页。
+                if (!dragged && dx >= slopPx && dx > dy) {
+                    dragged = true
+                    if (holdJob.isActive) {
+                        holdJob.cancel()
+                        lens.onShow()
+                    }
+                    change.consume()
                 }
-                change.consume()
+                val moved = abs(nx - lastX) >= DOCK_TRACKING_QUANTUM ||
+                    abs(ny - lastY) >= DOCK_TRACKING_QUANTUM
+                if (moved) {
+                    lastX = nx
+                    lastY = ny
+                    onPress(nx, ny)
+                    onPressPx(change.position)
+                    if (dragged) {
+                        lens.onMove(nx)
+                        change.consume()
+                    }
+                }
             }
-            val moved = abs(nx - lastX) >= DOCK_TRACKING_QUANTUM ||
-                abs(ny - lastY) >= DOCK_TRACKING_QUANTUM
-            if (moved) {
-                lastX = nx
-                lastY = ny
-                onPress(nx, ny)
-                onPressPx(change.position)
-                if (dragged) lens.onMove(nx)
-            }
+        } finally {
+            holdJob.cancel()
+            lens.onEnd(lastX, dragged)
+            onPressPx(null)
+            onPress(DOCK_NO_PRESS, DOCK_SLOT_CENTER)
         }
-        holdJob.cancel()
-        lens.onEnd(lastX, dragged)
-        onPressPx(null)
-        onPress(DOCK_NO_PRESS, DOCK_SLOT_CENTER)
     }
 }

@@ -282,8 +282,11 @@ class LiquidGlassDockRulesTest {
             if (!dock.contains("DOCK_TRACKING_QUANTUM")) {
                 add("位置上报没量化，逐事件写 state 会重现按压期重组")
             }
-            if (!dock.contains("event.changes.firstOrNull { it.pressed }")) {
-                add("手势循环没持续读取手指位置（还钉在按下点）")
+            if (!dock.contains("event.changes.firstOrNull { it.id == pointerId }")) {
+                add("手势循环没按首指持续读取位置（多指会跳指或钉在按下点）")
+            }
+            if (!dock.contains("dx >= slopPx && dx > dy")) {
+                add("斜向滑动缺水平主导判定，会误触发拖动切 Tab")
             }
             if (!dock.contains("onPress(nx, ny)")) add("移动位置没回传宿主")
             if (!dock.contains("if (pressing) GlassPressInSpec else GlassPressOutSpec")) {
