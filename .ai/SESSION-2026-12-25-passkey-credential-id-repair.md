@@ -61,3 +61,15 @@ KeePassXC 条目「高级属性」把 `KPEX_PASSKEY_CREDENTIAL_ID` 改回 Bitwar
 - `Android CI (Debug)` run `51726611159` **success**；`AI docs consistency` run `51726610438` success。
 - `preview` 更新为 `Vaultix-10e2673.apk`（7.54 MB，`v0.15.3-dev-10e2673`，同签名可覆盖安装）。
 - 代码提交 `246557d0`，文档 `10e2673f`（均 main；未动 rele / 未发新版）。
+
+## 6. 真机闭环（用户确认 2026-12-25 13:33）
+
+用户把 Bitwarden 导出里的原始 `credentialId` 填回 KDBX 的 `KPEX_PASSKEY_CREDENTIAL_ID`
+后，Firefox 通行密钥在手机上登录成功。
+
+该值 **43 字符、解码为 32 字节**（无填充 base64url）——正是 Firefox 生成的 32 字节随机
+credentialId（非 16 字节 UUID ⇒ Bitwarden 以 `b64.` 前缀存储 ⇒ 被 KeePassXC 导入误转成
+null UUID `AAAAAAAAAAAAAAAAAAAAAA` 的那一档），与诊断逐项吻合。
+
+⚠️ 上游 keepassxc#13668 合并前，**别用 KeePassXC 重新导入那份 Bitwarden JSON**（会把这条
+再次写坏）；后续遇到同类「能列候选但登录失败」可直接用本轮加的列表标红 + 编辑入口修。

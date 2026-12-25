@@ -2,7 +2,18 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 · **通行密钥 credentialId 导入损坏识别 + 编辑修复（keepassxc#13667）** · main `246557d0`）
+## 🔄 最新状态（2026-12-25 · **通行密钥 credentialId 修复已真机闭环 + 自动填充无匹配提示文案缩短** · main `231f9601`）
+
+- **闭环**：用户把 Bitwarden 原始 credentialId（43 字符 / 32 字节 base64url）填回 KDBX 后
+  Firefox 通行密钥登录成功 ⇒ 与 keepassxc#13667 诊断逐项吻合（32 字节非 UUID → `b64.` 前缀 →
+  被 KeePassXC 转 null UUID）。⚠️ 上游 #13668 合入前别用 KeePassXC 重导那份 JSON。
+- **自动填充文案**：`autofill_no_match_subtitle` 由约 28.5 字宽（内联面板截断成半句）缩为
+  「新建条目并补全后再回来填充」（13 字宽）；标题 / 按钮不动。新增
+  `AutofillNoMatchCopyRulesTest`（2 例：副标题 ≤16 字宽 + 保留语义 + 标题 ≤12 + 走 string 资源）。
+- 真源：[SESSION-2026-12-25-passkey-credential-id-repair.md](./SESSION-2026-12-25-passkey-credential-id-repair.md)、
+  [SESSION-2026-12-25-autofill-no-match-copy.md](./SESSION-2026-12-25-autofill-no-match-copy.md)
+
+## 📦 前序状态（2026-12-25 · **通行密钥 credentialId 导入损坏识别 + 编辑修复（keepassxc#13667）** · main `246557d0`）
 
 - 用户反馈「KeePassXC 把 Bitwarden JSON 转 KDBX 后，Firefox 通行密钥在 Bitwarden 正常、手机 KDBX 登录失败」
   ⇒ 根因是 KeePassXC 的 Bitwarden 导入把非 UUID 的 `credentialId`（`b64.<base64url>`，Firefox 32 字节凭证）
