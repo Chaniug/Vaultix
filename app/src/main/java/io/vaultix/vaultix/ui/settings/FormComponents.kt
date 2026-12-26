@@ -28,6 +28,8 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import io.vaultix.vaultix.ui.common.passwordTransformation
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import io.vaultix.vaultix.ui.common.PrimaryActionButton
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -115,11 +116,7 @@ internal fun PasswordField(
         label = label,
         imeAction = imeAction,
         keyboardType = KeyboardType.Password,
-        visualTransformation = if (visible) {
-            VisualTransformation.None
-        } else {
-            PasswordVisualTransformation()
-        },
+        visualTransformation = passwordTransformation(visible),
         trailingIcon = {
             IconButton(onClick = { onToggleVisible(!visible) }) {
                 Icon(

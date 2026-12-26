@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>底栏布局量化契约 · 标准化与可插拔设计 · 2026-12-26</title>
+<style>
+  :root {
+    --bg:#f7f8fb; --card:#fff; --ink:#1e2430; --ink2:#5b6476; --ink3:#8b94a6;
+    --line:#e4e8f0; --brand:#2f5fe0; --brand-soft:#eaf0ff; --ok:#0f9d6e;
+    --ok-soft:#e8f8f2; --warn:#d97706; --warn-soft:#fff6e8; --l0:#eef2ff; --l1:#e6f4ff; --l2:#e9f9f3; --l3:#fff4e6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 28px 56px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1220px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.02em}
+  .sub{color:var(--ink2);margin:0 0 24px}
+  h2{font-size:17px;margin:28px 0 14px;display:flex;align-items:center;gap:10px}
+  h2 span{font-size:12px;color:var(--ink3);font-weight:400}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+  .lead{color:var(--ink2);margin:0 0 12px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--ink2);font-weight:600;background:#fafbfe}
+  code{font:12px/1.5 "SFMono-Regular",Consolas,monospace;background:#f0f2f7;border:1px solid #e3e7f0;border-radius:5px;padding:1px 5px;color:#33407a}
+  .code{display:block;margin:10px 0 0;padding:12px 14px;background:#1f2432;color:#e6ebf7;border-radius:9px;font:12px/1.65 "SFMono-Regular",Consolas,monospace;white-space:pre;overflow-x:auto}
+  .code em{color:#ffb86c;font-style:normal}
+  .tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;background:var(--brand-soft);color:var(--brand)}
+  .tag.ok{background:var(--ok-soft);color:var(--ok)}
+  .tag.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill{border-radius:10px;padding:12px 14px;border:1px solid var(--line);background:#fafbfe}
+  .pill b{display:block;margin-bottom:4px}
+  .pill small{color:var(--ink2);font-size:12px}
+  /* 量化底栏示意 */
+  .canvas{position:relative;height:250px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#f8f9fc,#eef1f7);overflow:hidden;margin-top:8px}
+  .dim{position:absolute;font:11px/1.3 "SFMono-Regular",Consolas,monospace;color:var(--brand);background:rgba(255,255,255,.86);border:1px solid #cdd9ff;border-radius:5px;padding:1px 6px;white-space:nowrap}
+  .l0{position:absolute;left:12px;right:12px;top:6px;bottom:20px;border:1px dashed #9fb2f5;border-radius:14px;background:rgba(238,242,255,.35)}
+  .l1{position:absolute;left:0;right:0;top:0;bottom:0;height:60px;border:1px solid #8cc7f0;border-radius:30px;background:rgba(230,244,255,.68)}
+  .l2{position:absolute;left:8px;right:8px;top:0;height:60px;display:flex;align-items:center}
+  .slot{flex:1;text-align:center;font-size:11px;color:var(--ink2);line-height:1.3}
+  .slot .box{display:block;margin:0 auto 3px;width:34px;height:34px;border-radius:10px;background:rgba(233,249,243,.9);border:1px solid #8fd9bf}
+  .slot.add .box{width:52px;height:52px;border-radius:50%;background:rgba(255,244,230,.95);border:1px solid #f0b870;line-height:52px;font-size:22px;color:#c9760a}
+  .l3{position:absolute;left:122px;top:-6px;width:78px;height:56px;border-radius:28px;background:rgba(255,244,230,.42);border:1px solid #e59c3c;box-shadow:0 0 0 2px rgba(229,156,60,.18)}
+  .l3-label{position:absolute;left:122px;top:-30px;font:11px "SFMono-Regular",Consolas,monospace;color:#b46a08;white-space:nowrap}
+  .cut{position:absolute;left:8px;right:8px;top:0;height:60px;pointer-events:none}
+  .note{font-size:12px;color:var(--ink2);margin-top:10px}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--ok-soft);color:var(--ok)}
+  .badge.warn{background:var(--warn-soft);color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>底栏布局量化契约 <span class="tag">标准化 · 可插拔 · 规范先行</span></h1>
+  <p class="sub">2026-12-26 · 由本轮透镜三轮真机返工抽象而来 · 目标：尺寸/坐标单一真源，新增样式不改几何与手势</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">先看一个事实：刚才三轮返工，根因都是「契约缺位」</h2>
+    <table>
+      <tr><th>返工</th><th>表象</th><th>真实根因</th><th>规范化后如何自动避免</th></tr>
+      <tr><td>第 1 轮</td><td>三枚图标挤在透镜里</td><td>全宽行被 78dp 透镜的 <code>maxConstraints</code> 钳制</td><td>几何契约规定 L3 容器 = L2 内容区等宽，禁止把全宽行塞进小 Box</td></tr>
+      <tr><td>第 2 轮</td><td>放大行整体错位半屏</td><td><code>Box</code> 默认居中 + 手工 <code>offset</code> 双重平移</td><td>禁止手工 offset；L2 挖洞与 L3 裁切强制消费同一个 <code>lensRect</code></td></tr>
+      <tr><td>第 3 轮</td><td>文本门禁本地假红</td><td>CRLF 与 <code>\n</code> 期望串不一致</td><td>验证契约统一换行口径，本地与 CI 同一判据</td></tr>
+    </table>
+    <p class="note">→ 所以你判断得对：**把这些量化成规范，问题是在设计阶段就被挡住的，而不是靠真机一轮轮试出来。**</p>
+  </div>
+
+  <h2>一、量化布局图 <span>所有尺寸来自现有 <code>UiSize</code> / <code>Spacing</code> 令牌，无新魔术数</span></h2>
+  <div class="card">
+    <div class="canvas">
+      <div class="l0">
+        <div class="l1"></div>
+        <div class="l2">
+          <div class="slot"><span class="box"></span>密码</div>
+          <div class="slot"><span class="box"></span>验证码</div>
+          <div class="slot add"><span class="box">+</span></div>
+          <div class="slot"><span class="box"></span>卡包</div>
+          <div class="slot"><span class="box"></span>设置</div>
+        </div>
+        <div class="l3"></div>
+      </div>
+      <div class="l3-label">L3 78×56dp · lift 6dp</div>
+      <div class="dim" style="left:14px;top:1px">L1 高 60dp · Pill</div>
+      <div class="dim" style="left:14px;top:80px">L0 start/end 12dp · top 6dp · bottom 20dp ⇒ 总高 86dp</div>
+      <div class="dim" style="left:20px;top:114px">L2 padX 8dp ⇒ rowWidth = containerWidth − 16dp</div>
+      <div class="dim" style="left:20px;top:148px">5 等分槽 = rowWidth / 5；中央玻璃珠 52×52dp（+ 图标 26dp）</div>
+      <div class="dim" style="left:20px;top:182px">Tab 图标 22dp · labelMedium · min 56×48dp</div>
+    </div>
+    <p class="note">同坐标系约定：<b>L2 与 L3 共用 <code>rowWidth</code> 与 <code>lensRect</code></b>，L3 不再有自己的平移量；透镜中心 y 恒为 <code>60/2 − 6 = 24dp</code>（常规 56dp 与中央 72dp 正圆一致）。</p>
+  </div>
+
+  <h2>二、量化契约表 <span>单一真源 <code>DockGeometry</code> 的字段与不变量</span></h2>
+  <div class="card">
+    <table>
+      <tr><th>层 / 项</th><th>量化值</th><th>来源</th><th>不变量（违者单测红）</th></tr></tr>
+      <tr><td>L0 外留白</td><td>start/end 12dp · top 6dp · bottom 20dp</td><td><code>Spacing.md</code> / <code>UiSize.TightGap</code> / <code>UiSize.SecondaryIcon</code></td><td>总高恒 86dp；不随透镜尺寸变化</td></tr>
+      <tr><td>L1 胶囊</td><td>60dp · <code>VaultixCorner.Pill</code></td><td><code>DockBarHeight</code></td><td>只画光学底，不画图标 / 不画 L3 轮廓</td></tr>
+      <tr><td>L2 内容区</td><td><code>rowWidth = containerWidth − 2×8dp</code>；5 等分</td><td><code>Spacing.sm</code></td><td>槽中心 = <code>rowWidth × dockSlotFocus(slot)</code></td></tr>
+      <tr><td>L2 中央「+」</td><td>52×52dp 玻璃珠 + 26dp 图标</td><td><code>DOCK_BUBBLE_SIZE</code></td><td>透镜覆盖中央槽时，底层 rim 在透镜区被挖掉</td></tr>
+      <tr><td>L3 透镜尺寸</td><td>常规 78×56dp · 中央 72×72dp 正圆</td><td><code>DOCK_LENS_WIDTH/HEIGHT/ADD_SIZE</code></td><td>仅跨槽切换尺寸；绝不参与 L0/L1/L2 测量</td></tr>
+      <tr><td>L3 相对位置</td><td>lift 6dp；中心 y = 24dp</td><td><code>DOCK_LENS_LIFT</code></td><td>常规槽与中央槽中心 y 相同</td></tr>
+      <tr><td>L3 出现/消失</td><td>按住 120ms 或位移 ≥8dp；落位 180ms</td><td><code>DOCK_LENS_HOLD_MS/DRAG_SLOP_DP/SETTLE_MS</code></td><td>快速单点不闪；拖动期不写宿主 focus</td></tr>
+      <tr><td>L3 放大与裁切</td><td>1.35×；<code>ClipOp.Difference</code> 互补双行</td><td><code>DOCK_LENS_CONTENT_SCALE</code></td><td>L2 挖洞矩形 == L3 裁切矩形（同一函数）</td></tr>
+      <tr><td>L3 材质</td><td>primary 0.10 alpha + 1dp 白 rim + 1.5dp 棱镜</td><td><code>DOCK_LENS_PRISM_*</code></td><td>无 <code>drawRect(color = baseColor)</code> 实底</td></tr>
+      <tr><td>全局令牌</td><td>Spacing 4/8/12/16/24/32dp；UiSize 图标 16/18/20/24dp、TouchTarget 48dp</td><td><code>Spacing.kt</code> / <code>UiSize.kt</code></td><td>底栏新增尺寸必须取自令牌或 <code>DockGeometry</code></td></tr>
+    </table>
+  </div>
+
+  <h2>三、单一真源 + 可插拔架构 <span>新增透镜样式不改几何、不改手势、不改 L2</span></h2>
+  <div class="grid g3">
+    <div class="card">
+      <h3 style="margin:0 0 6px">① <code>DockGeometry</code>（纯数据）</h3>
+      <p class="lead">唯一拥有尺寸与坐标计算权；L0/L1/L2/L3 全部只读它。</p>
+      <div class="code">@Immutable
+data class DockGeometry(
+    val containerWidth: Dp,
+) {
+    val rowWidth get() = containerWidth - 2 * Spacing.sm
+    val slotWidth get() = rowWidth / DOCK_SLOTS
+    val lensCenterY get() = DockBarHeight / 2f - DOCK_LENS_LIFT
+    fun slotCenterX(slot: Int) = rowWidth * dockSlotFocus(slot)
+    fun lensSize(slot: Int): DpSize = ...
+    fun lensRect(x: Float, density: Density): Rect = ...
+}</div>
+      <p class="note">把现有 <code>dockSlotFocus</code> / <code>dockSlotTabIndex</code> / <code>dockLensOffsetX</code> / <code>dockLensRectInRowPx</code> 收编于此，逐项单测钉住。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px">② 层契约（职责边界）</h3>
+      <p class="lead">每层允许读什么、禁止做什么写进规范并用源码门禁检查。</p>
+      <table>
+        <tr><th>L0</th><td>定位留白；禁止 L3 参与测量</td></tr>
+        <tr><th>L1</th><td>Haze 光学底；禁止画图标</td></tr>
+        <tr><th>L2</th><td>常态行 + 按 <code>lensRect</code> 挖洞；禁止写 state</td></tr>
+        <tr><th>L3</th><td>透明光学层 + 放大行；禁止手工 offset / 实底</td></tr>
+      </table>
+      <p class="note">可插拔的边界就是这四层：只要不越界，换透镜材质不会影响手势与布局。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px">③ <code>DockLensStyle</code>（策略）</h3>
+      <p class="lead">材质/内容表现做成可替换实现，由档位注入。</p>
+      <div class="code">interface DockLensStyle {
+    fun DrawScope.drawOptics(rect: Rect, alpha: Float)
+    val contentScale: Float
+    val showMagnifiedRow: Boolean
+}
+// ClearLens（当前 A′） / FrostedLens / NoneLens
+// 由 dockMaterialOf(liquidGlass) + blurAvailable 注入</div>
+      <p class="note">想试「槽间淡出」或「纯折射」时只加一个实现，L2 挖洞与几何契约一行不动。</p>
+    </div>
+  </div>
+
+  <h2>四、不变量门禁 <span>把「踩过的坑」变成开机即查的机检</span></h2>
+  <div class="card">
+    <table>
+      <tr><th>门禁</th><th>判据</th><th>挡住的问题</th></tr>
+      <tr><td>互补性</td><td>L2 与 L3 都调用 <code>geometry.lensRect(...)</code>，不得出现第二处矩形计算</td><td>挖洞与放大行错位</td></tr>
+      <tr><td>等宽性</td><td>L3 容器宽度 == L2 <code>rowWidth</code>，放大行不得被 &lt; rowWidth 的约束包裹</td><td>78dp 钳制导致图标挤成一团</td></tr>
+      <tr><td>零重组</td><td><code>state.x</code> 仅出现在 <code>drawBehind</code> / <code>drawWithContent</code> / <code>derivedStateOf</code></td><td>拖动卡顿、Haze 每帧重采样</td></tr>
+      <tr><td>测量隔离</td><td><code>DockLensOverlay</code> 用 <code>matchParentSize()</code></td><td>72dp 正圆撑高底栏、上下摆动</td></tr>
+      <tr><td>无实底</td><td>透明档策略不含 <code>drawRect(color = baseColor)</code></td><td>透镜遮住背景、双弧线复发</td></tr>
+      <tr><td>文本门禁</td><td><code>stripComments</code> 统一 <code>\r\n → \n</code></td><td>本地 CRLF 假红、CI 与本地不一致</td></tr>
+    </table>
+  </div>
+
+  <div class="card" style="background:var(--brand-soft);border-color:#d0dcff;color:#243c86">
+    <b>下一步请你拍板</b>
+    <p style="margin:6px 0 0">这套契约可以分两步落：第一步只做 <b>等价重构</b>（把现有尺寸与坐标收编进 <code>DockGeometry</code> + 补齐不变量单测，视觉零变化）；第二步再把 <code>DockLensStyle</code> 做成可插拔策略。你希望一步到位重构，还是先落第一步稳住几何真源？也可以先只看这份契约、暂不动代码。</p>
+  </div>
+</div>
+</body>
+</html>

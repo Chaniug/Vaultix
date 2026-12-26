@@ -19,6 +19,8 @@
  */
 package io.vaultix.vaultix.ui.addvault
 
+import io.vaultix.vaultix.ui.common.passwordTransformation
+
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,7 +86,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -636,8 +637,6 @@ private fun RepeatPasswordField(
     )
 }
 
-private fun passwordTransformation(visible: Boolean): VisualTransformation =
-    if (visible) VisualTransformation.None else PasswordVisualTransformation()
 
 /** 明文/密文切换按钮（两处密码框共用，保证图标与无障碍文案一致）。 */
 @Composable

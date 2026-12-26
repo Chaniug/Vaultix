@@ -8,6 +8,9 @@
  */
 package io.vaultix.vaultix.ui.items
 
+import io.vaultix.vaultix.ui.rules.stripComments
+import io.vaultix.vaultix.ui.rules.functionBody
+
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -281,66 +284,27 @@ class ItemsRowStyleTest {
     // ----------------------------------------------------------------- helpers
 
     /** 读一个私有 `val NAME = N.dp` 的数值；读不到返回 -1 让断言明确失败。 */
-    private fun constDp(name: String): Float =
-        Regex("""private val """ + Regex.escape(name) + """\s*=\s*([\d.]+)\.dp""")
-            .find(itemsSource())?.groupValues?.get(1)?.toFloatOrNull() ?: -1f
-
-    /** 取顶层函数的**函数体**（大括号配平，跳过字符串里的括号）。 */
-    private fun functionBody(text: String, name: String): String {
-        val start = Regex("""fun\s+""" + Regex.escape(name) + """\s*\(""")
-            .find(text) ?: return ""
-        val brace = text.indexOf('{', start.range.last)
-        if (brace < 0) return ""
-        return text.substring(brace, balancedBraceEnd(text, brace))
-    }
-
-    /** 从 `{` 起配平，返回右括号**之后**的下标。 */
-    private fun balancedBraceEnd(text: String, start: Int): Int {
-        var depth = 0
-        var i = start
-        var inString = false
-        while (i < text.length) {
-            val c = text[i]
-            if (c == '"' && (i == 0 || text[i - 1] != '\\')) {
-                inString = !inString
-            } else if (!inString) {
-                if (c == '{') depth++
-                if (c == '}' && --depth == 0) return i + 1
-            }
-            i++
+    /** 解析间距常量：既支持 `.dp` 字面量，也支持 `Spacing.*` / `UiSize.*` 令牌。 */
+    private fun constDp(name: String): Float {
+        val source = itemsSource()
+        val literal = Regex("""private val """ + Regex.escape(name) + """\s*=\s*([\d.]+)\.dp""")
+            .find(source)?.groupValues?.get(1)?.toFloatOrNull()
+        if (literal != null) return literal
+        val token = Regex("""private val """ + Regex.escape(name) + """\s*=\s*\w+\.(\w+)""")
+            .find(source)?.groupValues?.get(1)
+        return when (token) {
+            "HairGap" -> 2f
+            "xs" -> 4f
+            "TightGap" -> 6f
+            "sm" -> 8f
+            "RowVerticalPadding" -> 10f
+            "md" -> 12f
+            "lg" -> 16f
+            "TouchTarget" -> 48f
+            else -> -1f
         }
-        return text.length
     }
 
-    /**
-     * 去掉行注释与块注释，**保留换行**。
-     *
-     * 与 `LiquidGlassDockRulesTest.stripComments` 同一套写法：KDoc 里常写反例，
-     * 不剥掉会把说明文字当成真实调用。本文件扫描的三个函数体里没有含注释符的
-     * 字符串字面量，故省掉「字符串字面量原样复制」那一步。
-     */
-    private fun stripComments(text: String): String {
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            when {
-                text.startsWith("//", i) -> {
-                    while (i < text.length && text[i] != '\n') i++
-                }
-                text.startsWith("/*", i) -> {
-                    i += 2
-                    while (i + 1 < text.length && !(text[i] == '*' && text[i + 1] == '/')) {
-                        if (text[i] == '\n') out.append('\n')
-                        i++
-                    }
-                    i += 2
-                }
-                else -> {
-                    out.append(text[i])
-                    i++
-                }
-            }
-        }
-        return out.toString()
-    }
+
+
 }

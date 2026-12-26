@@ -1,5 +1,7 @@
 package io.vaultix.vaultix.ui.unlock
 
+import io.vaultix.vaultix.ui.common.passwordTransformation
+
 import android.content.Context
 import android.os.PowerManager
 import androidx.compose.foundation.background
@@ -57,7 +59,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -505,11 +506,7 @@ private fun PasswordForm(
         onValueChange = viewModel::onPasswordChange,
         label = { Text(stringResource(R.string.unlock_password)) },
         singleLine = true,
-        visualTransformation = if (state.passwordVisible) {
-            VisualTransformation.None
-        } else {
-            PasswordVisualTransformation()
-        },
+        visualTransformation = passwordTransformation(state.passwordVisible),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Done,

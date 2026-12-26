@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import io.vaultix.vaultix.ui.common.SubpageShell
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -17,18 +19,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -61,7 +60,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -90,11 +88,6 @@ import io.vaultix.vaultix.ui.common.capabilityTint
 import io.vaultix.vaultix.ui.common.paletteFor
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.DialogTextButton
-import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
-import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
-import io.vaultix.vaultix.ui.glass.subpageTopBarColors
-import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
-import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.vaultlist.SyncNotice
 import io.vaultix.vaultix.ui.security.VaultSecurityViewModel
 import io.vaultix.vaultix.ui.common.AddVaultTypeDialog
@@ -175,32 +168,12 @@ fun VaultManagementScreen(
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
-    val topBlur = rememberSubpageTopBlur()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.subpageTopBarBackground(topBlur),
-                colors = subpageTopBarColors(topBlur),
-                title = { Text(stringResource(R.string.group_vaults)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .subpageTopBlurSource(topBlur)
-                .verticalScroll(rememberScrollState())
-                .padding(topBarContentPadding(padding))
-                .padding(bottom = Spacing.xxl),
-        ) {
+    SubpageShell(
+        title = stringResource(R.string.group_vaults),
+        onBack = onBack,
+        contentModifier = Modifier
+            .padding(bottom = Spacing.xxl),
+    ) {
             // ⚠️ 2026-11-10：这一行 `Spacing.sm` 是**必需**的，不是凑数。
             //   二级页的 Scaffold 已消费掉顶栏让出的 inset，内容是贴顶栏下沿开始画的；
             //   而本页首元素要么是不带外边距的 SettingsGroupCard，要么是裸 Text
@@ -287,7 +260,6 @@ fun VaultManagementScreen(
                     onClick = onOpenCloudAccounts,
                 )
             }
-        }
     }
 
     // ---- 对话框 ----

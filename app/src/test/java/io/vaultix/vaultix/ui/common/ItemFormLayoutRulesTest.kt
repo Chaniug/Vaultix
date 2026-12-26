@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.common
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -211,17 +213,4 @@ class ItemFormLayoutRulesTest {
         )
     }
 
-    /**
-     * 剥掉注释行（`//` 与 KDoc / 块注释）：断言全是**代码原文**。
-     *
-     * 2026-12-19 起必须连 KDoc 一起剥：方案 B 的注释里正在解释「原 `TypeFieldsDivider`
-     * 为什么被取代」，不剥的话「不得再出现旧写法」这类断言会被自己的注释判红。
-     */
-    private fun stripComments(text: String): String = text
-        .lines()
-        .filterNot {
-            val head = it.trim()
-            head.startsWith("//") || head.startsWith("*") || head.startsWith("/*")
-        }
-        .joinToString("\n")
 }

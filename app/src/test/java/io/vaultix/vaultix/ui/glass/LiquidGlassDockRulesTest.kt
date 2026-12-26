@@ -8,7 +8,16 @@
  */
 package io.vaultix.vaultix.ui.glass
 
+import io.vaultix.vaultix.ui.rules.stripComments
+import io.vaultix.vaultix.ui.rules.functionBodyWithReceiver
+
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
+import io.vaultix.vaultix.ui.shell.DefaultDockLayoutSpec
+import io.vaultix.vaultix.ui.shell.DockGeometry
+import io.vaultix.vaultix.ui.shell.dockLensRectInRowPx
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,8 +42,12 @@ class LiquidGlassDockRulesTest {
 
     private fun glassSource(name: String): String = stripComments(File(glassDir, name).readText())
 
+    /** 汇总底栏所有分层源文件（Spec / Geometry / Style / 主壳），供架构门禁统一检查。 */
     private fun dockSource(): String =
-        stripComments(File(uiDir, "shell/VaultixBottomDock.kt").readText())
+        File(uiDir, "shell").listFiles { f -> f.isFile && f.extension == "kt" }
+            .orEmpty()
+            .sortedBy { it.name }
+            .joinToString("\n") { stripComments(it.readText()) }
 
     // ------------------------------------------------------------------ 规则 1
 
@@ -59,7 +72,7 @@ class LiquidGlassDockRulesTest {
             "drawInsetShadow",
         )
             .mapNotNull { name ->
-                val body = functionBody(source, name)
+                val body = functionBodyWithReceiver(source, name)
                 when {
                     body.isEmpty() -> "$name：找不到函数体"
                     body.contains("drawRect(") -> "$name：出现 drawRect"
@@ -111,7 +124,7 @@ class LiquidGlassDockRulesTest {
      */
     @Test
     fun `玻璃层不许写死高度_尺寸必须由内容测量`() {
-        val layer = functionBody(glassSource("LiquidGlass.kt"), "LiquidGlassLayer")
+        val layer = functionBodyWithReceiver(glassSource("LiquidGlass.kt"), "LiquidGlassLayer")
         assertTrue("LiquidGlassLayer 函数体没找到", layer.isNotEmpty())
         assertTrue(
             "玻璃层出现固定高度：层 B 只能 fillMaxWidth() + 内容测量，" +
@@ -189,7 +202,7 @@ class LiquidGlassDockRulesTest {
      */
     @Test
     fun `降级档只画填充与内描边_不叠镜面装饰`() {
-        val body = functionBody(glassSource("LiquidGlass.kt"), "drawGlass")
+        val body = functionBodyWithReceiver(glassSource("LiquidGlass.kt"), "drawGlass")
         assertTrue("drawGlass 函数体没找到", body.isNotEmpty())
         assertTrue(
             "降级档必须 `if (!blurAvailable)` 后提前 return，" +
@@ -246,16 +259,16 @@ class LiquidGlassDockRulesTest {
             if (!optics.contains("sdfNormal")) add("折射法线没走 SDF 梯度")
             if (!optics.contains("uClarity")) add("缺中心通透提亮 uniform")
             if (!optics.contains("uLens")) add("缺按压透镜 uniform")
-            val body = functionBody(glass, "drawGlass")
+            val body = functionBodyWithReceiver(glass, "drawGlass")
             if (body.isEmpty()) add("drawGlass 函数体没找到")
             if (!body.contains("drawOpticalBody(")) add("drawGlass 没接通透厚度")
             if (!body.contains("drawSurfaceSweep(")) add("drawGlass 没接表面流光")
-            val sweep = functionBody(glass, "drawSurfaceSweep")
+            val sweep = functionBodyWithReceiver(glass, "drawSurfaceSweep")
             if (!sweep.contains("press.focusX")) add("表面光斑没跟随手指 X")
             if (!sweep.contains("press.focusY")) add("表面光斑没跟随手指 Y")
             // 新绘制层不许自带 API 门槛；门槛只在 Optics 里，否则 31-32 又丢效果。
             listOf("drawOpticalBody", "drawSurfaceSweep").forEach { name ->
-                if (functionBody(glass, name).contains("SDK_INT")) {
+                if (functionBodyWithReceiver(glass, name).contains("SDK_INT")) {
                     add("$name 里有 SDK_INT 门槛，31-32 会丢效果")
                 }
             }
@@ -330,7 +343,7 @@ class LiquidGlassDockRulesTest {
             if (!glass.contains("val opticsEnabled = material == DockMaterial.Liquid")) {
                 add("LiquidGlassLayer 没按材质决定是否走 AGSL")
             }
-            if (!functionBody(glass, "drawGlass").contains("drawInsetShadow(")) {
+            if (!functionBodyWithReceiver(glass, "drawGlass").contains("drawInsetShadow(")) {
                 add("drawGlass 没接 #281 的内阴影")
             }
             if (!dock.contains("dockMaterialOf(liquidGlass)")) add("底栏没按开关选材质")
@@ -371,7 +384,7 @@ class LiquidGlassDockRulesTest {
      */
     @Test
     fun `真模糊两档不画整圈细描边`() {
-        val body = functionBody(glassSource("LiquidGlass.kt"), "drawGlass")
+        val body = functionBodyWithReceiver(glassSource("LiquidGlass.kt"), "drawGlass")
         assertTrue("drawGlass 函数体没找到", body.isNotEmpty())
         val afterFallbackReturn = body.substringAfter("return", "")
         assertTrue(
@@ -410,7 +423,7 @@ class LiquidGlassDockRulesTest {
             "drawSurfaceSweep",
             "drawSpecularRim",
             "drawFocusSheen",
-        ).joinToString("\n") { name -> functionBody(glass, name) }
+        ).joinToString("\n") { name -> functionBodyWithReceiver(glass, name) }
         // ⚠️ 拆成两个小函数：detekt `CyclomaticComplexMethod ≤14`，一条条堆 if 会把
         //    **用例本身**判红（本轮实测 18），与本文件 stripComments 拆小函数同理。
         val missing = lightingDrawIssues(drawn) + lightingWiringIssues(glass, dock)
@@ -473,7 +486,7 @@ class LiquidGlassDockRulesTest {
     @Test
     fun `Haze分支不叠自绘overlay且液态玻璃走中性白tint`() {
         val glass = glassSource("LiquidGlass.kt")
-        val layer = functionBody(glass, "LiquidGlassLayer")
+        val layer = functionBodyWithReceiver(glass, "LiquidGlassLayer")
         val hazePart = layer.substringBefore("rememberHazeGlassStyle(").let { layer } // full body
         assertTrue(
             "Haze 路径必须调 rememberHazeGlassStyle（抽出的 GlassStyle 构建）",
@@ -483,7 +496,7 @@ class LiquidGlassDockRulesTest {
             "Haze 分支不得再叠自绘 drawGlassOverlay（Haze 自带 rim ⇒ 双层高光边 = 脏）",
             !layer.contains("drawGlassOverlay("),
         )
-        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        val hazeStyle = functionBodyWithReceiver(glass, "rememberHazeGlassStyle")
         assertTrue("液态玻璃必须用中性白 tint", hazeStyle.contains("tint("))
         // 2026-12-25：交互不做整材质缩放 —— 以手指为轴收缩会在中央「+」玻璃珠与底栏间
         // 露出细小错位光圈（点左偏左、点右偏右）。透镜放大只由折射倍率与折射带表达。
@@ -516,7 +529,7 @@ class LiquidGlassDockRulesTest {
     fun `Haze样式用传入shape且按压位置用像素`() {
         val glass = glassSource("LiquidGlass.kt")
         val dock = dockSource()
-        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        val hazeStyle = functionBodyWithReceiver(glass, "rememberHazeGlassStyle")
         assertTrue("rememberHazeGlassStyle 必须接收 shape 参数", glass.contains("cornerShape: RoundedCornerShape"))
         assertTrue("rememberHazeGlassStyle 必须使用传入的 cornerShape", hazeStyle.contains("shape(cornerShape)"))
         assertTrue("不得再写死 RoundedCornerShape(percent = 50)", !hazeStyle.contains("RoundedCornerShape(percent = 50)"))
@@ -545,7 +558,7 @@ class LiquidGlassDockRulesTest {
     fun `Haze玻璃明暗响应按App主题钉死_不认系统uiMode`() {
         val glass = glassSource("LiquidGlass.kt")
         val sheet = glassSource("GlassSheet.kt")
-        val tone = functionBody(glass, "pinGlassToneToAppTheme")
+        val tone = functionBodyWithReceiver(glass, "pinGlassToneToAppTheme")
         val missing = listOf("contrast(", "whitePoint(", "chromaMultiplier(")
             .filterNot { tone.contains(it) }
         assertTrue(
@@ -567,13 +580,13 @@ class LiquidGlassDockRulesTest {
             glass.contains("CLEAR_DARK_WHITE_POINT = -0.18f") &&
                 glass.contains("CLEAR_LIGHT_WHITE_POINT = 0.17f"),
         )
-        val hazeStyle = functionBody(glass, "rememberHazeGlassStyle")
+        val hazeStyle = functionBodyWithReceiver(glass, "rememberHazeGlassStyle")
         val callsInStyle = Regex("pinGlassToneToAppTheme\\(").findAll(hazeStyle).count()
         assertTrue(
             "rememberHazeGlassStyle 的 Frosted / Liquid 两个分支都要钉（实际 $callsInStyle 处）",
             callsInStyle == 2,
         )
-        val sheetBody = functionBody(sheet, "LiquidGlassSheet")
+        val sheetBody = functionBodyWithReceiver(sheet, "LiquidGlassSheet")
         assertTrue(
             "LiquidGlassSheet 的 Haze 样式也要钉（菜单 / 面板不走底栏那条路）",
             sheetBody.contains("pinGlassToneToAppTheme("),
@@ -612,115 +625,129 @@ class LiquidGlassDockRulesTest {
 
     // ----------------------------------------------------------------- helpers
 
-    /** 取一个顶层 / 扩展函数的**函数体**（大括号配平，跳过字符串里的括号）。 */
-    private fun functionBody(text: String, name: String): String {
-        // 允许任意接收者前缀（`DrawScope.` / `GlassStyleScope.` / 全限定名）。
-        val start = Regex("""fun\s+(?:[\w.]+\.)?""" + Regex.escape(name) + """\s*\(""")
-            .find(text) ?: return ""
-        val brace = text.indexOf('{', start.range.last)
-        if (brace < 0) return ""
-        return text.substring(brace, balancedBraceEnd(text, brace))
-    }
 
-    /** 从 `{` 起配平，返回右括号**之后**的下标。 */
-    private fun balancedBraceEnd(text: String, start: Int): Int {
-        var depth = 0
-        var i = start
-        var inString = false
-        while (i < text.length) {
-            val c = text[i]
-            if (c == '"' && (i == 0 || text[i - 1] != '\\')) {
-                inString = !inString
-            } else if (!inString) {
-                if (c == '{') depth++
-                if (c == '}' && --depth == 0) return i + 1
-            }
-            i++
-        }
-        return text.length
-    }
+
+
 
     /**
-     * 去掉行注释与块注释，**保留换行**（行号才不会错位）。
-     *
-     * 与 `DialogStyleRulesTest.stripComments` 同一套写法：KDoc 里常写
-     * `` `drawRect(...)` `` 举反例，不剥掉会把说明文字当成真实调用。
-     * 拆成小函数是为了过 detekt `CyclomaticComplexMethod ≤14`。
-     */
-    private fun stripComments(text: String): String {
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            i = when {
-                text[i] == '"' -> copyStringLiteral(text, i, out)
-                text.startsWith("//", i) -> skipLineComment(text, i, out)
-                text.startsWith("/*", i) -> skipBlockComment(text, i, out)
-                else -> {
-                    out.append(text[i])
-                    i + 1
-                }
-            }
-        }
-        return out.toString()
-    }
-
-    /** 原样复制字符串字面量（含转义对），返回它之后的下标。 */
-    private fun copyStringLiteral(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        out.append(text[i])
-        i++
-        while (i < text.length) {
-            val c = text[i]
-            out.append(c)
-            i++
-            if (c == '\\' && i < text.length) {
-                out.append(text[i])
-                i++
-            } else if (c == '"') {
-                return i
-            }
-        }
-        return i
-    }
-
-    /**
-     * 局部放大镜中央「+」槽：正圆 + 不透明底盖住底层玻璃珠的多层 rim，
-     * 避免放大后出现上下两道不明弧线；槽位映射与坐标口径由纯函数钉住。
+     * 局部放大镜透明化（2026-12-26，A′）：中央「+」槽正圆 + L2 在透镜区挖洞 +
+     * L3 无实底 + 互补双行裁切。槽位映射与坐标口径由纯函数钉住。
      */
     @Test
-    fun `放大镜中央加号槽正圆且不透明底遮蔽底层玻璃珠`() {
+    fun `放大镜统一椭圆胶囊透明且底层在透镜区挖洞`() {
         val dock = dockSource()
-        assertTrue("中央加号槽必须为正圆透镜", dock.contains("DOCK_LENS_ADD_SIZE = 72.dp"))
-        assertTrue("必须区分中央加号槽", dock.contains("val isAddSlot = tab == null"))
-        assertTrue("透镜必须先铺不透明底遮蔽底层玻璃珠 rim", dock.contains("drawRect(color = baseColor)"))
-        assertTrue("槽位映射必须走纯函数", dock.contains("dockSlotTabIndex(slot)"))
-        assertTrue("横向坐标必须走纯函数", dock.contains("dockLensOffsetX(boxWidth, state.x.floatValue)"))
-        assertTrue("透镜位置必须在 placement lambda 读以避免逐帧重组",
-            dock.contains(".offset {") && dock.contains("derivedStateOf"))
+        assertTrue("所有槽统一椭圆胶囊透镜、不再切正圆",
+            dock.contains("val lensWidth: Dp = 76.dp") &&
+                dock.contains("val lensHeight: Dp = 64.dp") &&
+                dock.contains("fun lensSize(isAddSlot: Boolean): DpSize = DpSize(lensWidth, lensHeight)"))
+        assertTrue("透镜圆角必须与底栏胶囊同源（50% 两端半圆）",
+            dock.contains("val lensCornerPercent: Float = 0.50f") &&
+                dock.contains("lensCapsulePath(rect, Spec.lensCornerPercent)"))
+        assertTrue("透镜纵向居中，探出量由尺寸差决定", dock.contains("val lensLift: Dp = 0.dp"))
+        assertTrue("必须区分中央加号槽", dock.contains("fun isAddSlot(slot: Int): Boolean = slot == spec.addSlotIndex"))
+        assertTrue("透镜不得铺不透明实底", !dock.contains("drawRect(color = baseColor)"))
+        assertTrue("L2 必须在透镜区挖洞以根治双弧线",
+            dock.contains("clipPath(lensCapsulePath(rect, Spec.lensCornerPercent), ClipOp.Difference)"))
+        assertTrue("L3 必须绘制完整主色行与常态行互补裁切",
+            dock.contains("DockLensTabsRow(") && dock.contains("rememberDockLensRectInRow("))
+        assertTrue("槽位映射必须走纯函数", dock.contains("dockSlotTabIndex("))
+        assertTrue("透镜矩形必须由纯函数计算", dock.contains("dockLensRectInRowPx("))
+        assertTrue("透镜位置必须在绘制期读 State 以避免逐帧重组",
+            dock.contains("state.x.floatValue") && dock.contains("derivedStateOf"))
         assertTrue("L3 透镜必须抽成 DockLensOverlay 并用 matchParentSize 隔离测量",
             dock.contains("private fun BoxScope.DockLensOverlay(") &&
-                dock.contains("Box(modifier = Modifier.matchParentSize())"))
+                dock.contains(".matchParentSize()"))
         val dragElse = "} else {\n" +
             "                        onPress(nx, ny)\n" +
             "                        onPressPx(change.position)"
         assertTrue("拖动期间不得逐帧写宿主 focus / Haze Press", dock.contains(dragElse))
     }
 
-    /** 跳过 `//` 到行尾，补换行保住行号。 */
-    private fun skipLineComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        while (i < text.length && text[i] != '\n') i++
-        out.append('\n')
-        return i
+    /** 规范化架构门禁：配置集中、几何单一真源、视觉可插拔、挖洞与裁切同源。 */
+    @Test
+    fun `底栏布局量化契约与可插拔架构不被破坏`() {
+        val dock = dockSource()
+        assertTrue("尺寸与外观必须集中在 DockLayoutSpec",
+            dock.contains("data class DockLayoutSpec(") &&
+                dock.contains("val DefaultDockLayoutSpec = DockLayoutSpec()"))
+        assertTrue("几何计算必须收编在 DockGeometry", dock.contains("data class DockGeometry("))
+        assertTrue("L2 与 L3 必须共用 DockGeometry.lensRect（不得各算各的）",
+            dock.contains("geometry.lensRect(state.x.floatValue, density)"))
+        assertTrue("透镜材质必须可插拔", dock.contains("interface DockLensStyle") &&
+            dock.contains("fun dockLensStyleOf("))
+        assertTrue("低版本必须同时关闭 lens 手势与透镜",
+            dock.contains("val lensEnabled = liquidGlass && blurAvailable"))
+        assertTrue("淡出期 L2 挖洞必须与 L3 alpha 同步",
+            dock.contains("state.alpha.floatValue <= Spec.lensMinAlpha"))
+        assertTrue("中央玻璃珠宽高必须同取自 Spec.bubbleSize，不得口径分叉",
+            dock.contains(".width(Spec.bubbleSize)") &&
+                dock.contains(".height(if (glass) Spec.bubbleSize"))
     }
 
-    /** 跳过 `/* … */`，把其中的换行补回去。 */
-    private fun skipBlockComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start + 2
-        while (i + 1 < text.length && !(text[i] == '*' && text[i + 1] == '/')) {
-            if (text[i] == '\n') out.append('\n')
-            i++
-        }
-        return i + 2
+    /** 透镜矩形在 DockRow 内容区坐标系内的口径：中心 x = rowWidth*x，y 与槽位尺寸无关。 */
+    @Test
+    fun `透镜矩形在行坐标系内与槽位中心对齐`() {
+        val regular = dockLensRectInRowPx(
+            rowWidthPx = 1000f, horizontalInsetPx = 60f, x = 0.5f, centerYPx = 120f,
+            lensSizePx = Size(300f, 200f),
+        )
+        assertEquals(350f, regular.left)
+        assertEquals(650f, regular.right)
+        assertEquals(20f, regular.top)
+        assertEquals(220f, regular.bottom)
+        val add = dockLensRectInRowPx(
+            rowWidthPx = 1000f, horizontalInsetPx = 60f, x = 0.5f, centerYPx = 120f,
+            lensSizePx = Size(200f, 200f),
+        )
+        assertEquals(regular.center.y, add.center.y)
     }
+
+    /** 2026-12-26 参考图口径：上下略探出底栏，左右靠边时贴屏幕即止、绝不飞出屏幕。 */
+    @Test
+    fun `透镜骑在底栏上且左右不飞出屏幕`() {
+        val rowW = 1000f
+        val inset = 60f // L2 内容区左缘到屏幕左缘的距离
+        val size = Size(300f, 288f) // 高 > 底栏 240f ⇒ 上下各探出 24f
+        for (x in listOf(0f, 0.01f, 0.1f, 0.5f, 0.9f, 0.99f, 1f)) {
+            val r = dockLensRectInRowPx(
+                rowWidthPx = rowW, horizontalInsetPx = inset, x = x,
+                centerYPx = 120f, lensSizePx = size,
+            )
+            assertTrue("x=$x 左缘飞出屏幕", r.left >= -inset)
+            assertTrue("x=$x 右缘飞出屏幕", r.right <= rowW + inset)
+            assertEquals("x=$x 上沿须探出底栏", -24f, r.top)
+            assertEquals("x=$x 下沿须探出底栏", 264f, r.bottom)
+        }
+        val leftmost = dockLensRectInRowPx(rowW, inset, 0f, 120f, size)
+        val rightmost = dockLensRectInRowPx(rowW, inset, 1f, 120f, size)
+        assertEquals(-inset, leftmost.left)
+        assertEquals(rowW + inset, rightmost.right)
+    }
+
+    /** 2026-12-26 宽度链与溢出不变量：改任何尺寸前先过这一关，避免容器/按钮/透镜挤出界。 */
+    @Test
+    fun `底栏宽度链与溢出不变量不被破坏`() {
+        val dock = dockSource()
+        val spec = DefaultDockLayoutSpec
+        // 以 360dp 宽屏（1080px @3x）为基准：L0 = 360 - 2*12 = 336dp，L2 = 336 - 2*8 = 320dp
+        val geometry = DockGeometry(containerWidth = 360.dp - spec.outerPaddingX * 2, spec = spec)
+        assertEquals(320.dp, geometry.rowWidth)
+        assertEquals(64.dp, geometry.slotWidth)
+
+        // ① 水平探出上限必须恰等于 L2 内容区左缘到屏幕的距离（贴屏幕即止，不飞出）
+        assertEquals(spec.outerPaddingX + spec.rowPaddingX, geometry.lensHorizontalInset)
+        // ② 透镜上下探出量必须 ≤ L0 上留白（否则透镜顶缘会冲出 L0 容器压到内容）
+        val overflowY = (spec.lensHeight - spec.barHeight) / 2f
+        assertTrue("透镜上探不得超出 L0 上留白", overflowY <= spec.outerPaddingTop)
+        // ③ 中央玻璃珠、选中 pill 必须落在单槽内，不得挤压相邻 Tab
+        assertTrue("玻璃珠必须 ≤ 槽宽", spec.bubbleSize <= geometry.slotWidth)
+        assertTrue("选中 pill 必须 ≤ 槽宽 - 2*4dp inset", spec.bubbleSize <= geometry.slotWidth - 8.dp)
+        // ④ L0 总高恒定，不随透镜尺寸变化（配合 DockLensOverlay.matchParentSize 隔离测量）
+        assertEquals(86.dp, spec.totalHeight)
+        assertTrue(spec.lensHeight > spec.barHeight)
+        assertTrue("L3 必须与 L2 同宽同坐标系",
+            dock.contains(".matchParentSize()") && dock.contains(".padding(horizontal = Spec.rowPaddingX)"))
+    }
+
+
 }

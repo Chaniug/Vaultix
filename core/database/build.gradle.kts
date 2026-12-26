@@ -6,12 +6,6 @@ plugins {
 
 android {
     namespace = "io.vaultix.database"
-    compileSdk = 37
-    defaultConfig { minSdk = 26 }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
 }
 
 // Room 导出的 schema 用于后续迁移校验（version 升级时必须提供 Migration）

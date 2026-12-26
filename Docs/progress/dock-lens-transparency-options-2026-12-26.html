@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>底栏透镜透明度 · 方案可视化对比 · 2026-12-26</title>
+<style>
+  :root {
+    --bg: #f7f8fb;
+    --card: #ffffff;
+    --ink: #1e2430;
+    --ink-2: #5b6476;
+    --ink-3: #8b94a6;
+    --line: #e4e8f0;
+    --brand: #2f5fe0;
+    --brand-soft: #eaf0ff;
+    --warn: #d97706;
+    --warn-soft: #fff6e8;
+    --ok: #0f9d6e;
+    --ok-soft: #e8f8f2;
+    --page: #f3f5fa;
+    --dock-bg: rgba(252, 253, 255, 0.86);
+    --dock-line: rgba(255, 255, 255, 0.92);
+    --dock-ink: #2d3442;
+    --dock-muted: #6b7486;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 28px 56px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 1220px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--ink-2); margin: 0 0 24px; }
+  .tag {
+    display: inline-block; padding: 2px 9px; border-radius: 99px;
+    font-size: 11px; font-weight: 600; letter-spacing: .02em;
+    background: var(--brand-soft); color: var(--brand); vertical-align: middle;
+  }
+  .diag {
+    display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px 22px; margin-bottom: 26px;
+  }
+  .diag h2 { font-size: 15px; margin: 0 0 10px; }
+  .diag p { margin: 0 0 8px; color: var(--ink-2); }
+  code {
+    font: 12px/1.5 "SFMono-Regular", Consolas, monospace;
+    background: #f0f2f7; border: 1px solid #e3e7f0; border-radius: 5px;
+    padding: 1px 5px; color: #33407a;
+  }
+  .code-line {
+    display: block; margin: 10px 0 4px; padding: 8px 12px;
+    background: #1f2432; color: #e6ebf7; border-radius: 8px;
+    font: 12px/1.6 "SFMono-Regular", Consolas, monospace;
+  }
+  .code-line em { color: #ffb86c; font-style: normal; }
+  .sec-title { font-size: 17px; margin: 28px 0 14px; display: flex; align-items: center; gap: 10px; }
+  .sec-title span { color: var(--ink-3); font-size: 12px; font-weight: 400; }
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; display: flex; flex-direction: column;
+  }
+  .panel.pick { border-color: #bfd0ff; box-shadow: 0 6px 24px rgba(47,95,224,.08); }
+  .panel h3 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .panel .lead { color: var(--ink-2); font-size: 12.5px; margin: 0 0 14px; min-height: 38px; }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
+    background: var(--ok-soft); color: var(--ok);
+  }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.neutral { background: #eef1f6; color: var(--ink-2); }
+
+  /* ── 手机底栏示意 ───────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 208px; border-radius: 14px; overflow: hidden;
+    background: linear-gradient(180deg, #f8f9fc 0%, #eef1f7 100%);
+    border: 1px solid #e2e6ef; margin-bottom: 14px;
+  }
+  /* 页面背景内容：故意放在透镜正下方，用来判断"透不透" */
+  .bg-date {
+    position: absolute; left: 14px; top: 84px;
+    font-size: 28px; font-weight: 700; letter-spacing: -0.03em;
+    color: #c6cddb; white-space: nowrap;
+  }
+  .bg-word {
+    position: absolute; left: 18px; top: 124px;
+    font-size: 22px; font-weight: 800; letter-spacing: -0.02em;
+    color: #cdd4e2; white-space: nowrap;
+  }
+  .bg-chip {
+    position: absolute; right: 14px; top: 18px;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: #dde3ee;
+  }
+  .bg-dark {
+    position: absolute; left: 0; top: 0; width: 52px; height: 150px;
+    background: #262c38; border-radius: 0 0 10px 0;
+  }
+  .bg-dark::after {
+    content: ""; position: absolute; left: 12px; top: 24px;
+    width: 26px; height: 26px; border-radius: 7px; background: #3b4556;
+  }
+  .dock {
+    position: absolute; left: 12px; right: 12px; bottom: 14px; height: 56px;
+    border-radius: 28px; display: flex; align-items: center;
+    background: var(--dock-bg);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid var(--dock-line);
+    box-shadow: 0 4px 16px rgba(32, 44, 70, .08);
+    padding: 0 6px;
+  }
+  .slot {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px; color: var(--dock-muted);
+    font-size: 10.5px; font-weight: 600;
+  }
+  .slot .ico { font-size: 15px; line-height: 1; }
+  .slot.active { color: var(--brand); }
+  .slot.add .ico {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 20px; font-weight: 400;
+    background: rgba(255,255,255,.72);
+    border: 1px solid rgba(255,255,255,.95);
+    box-shadow: inset 0 1px 2px rgba(255,255,255,.9), 0 1px 4px rgba(30,40,70,.07);
+    color: var(--brand);
+  }
+  /* 透镜：位于密码与验证码之间（滑动中途） */
+  .lens {
+    position: absolute; left: 52px; top: 130px;
+    width: 78px; height: 56px; border-radius: 28px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; z-index: 4;
+    font-size: 11px; font-weight: 700;
+  }
+  .lens .ico { font-size: 17px; line-height: 1; }
+  /* 现状：不透明实底 */
+  .lens--solid {
+    background: #f0f2f7;
+    background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,.30));
+    border: 1px solid rgba(255,255,255,.95);
+    box-shadow: 0 4px 14px rgba(30,40,70,.16);
+    color: var(--brand);
+  }
+  /* 透明玻璃透镜 */
+  .lens--glass {
+    background: rgba(255,255,255,.12);
+    -webkit-backdrop-filter: blur(5px) saturate(1.35);
+    backdrop-filter: blur(5px) saturate(1.35);
+    border: 1px solid rgba(255,255,255,.86);
+    box-shadow: 0 3px 12px rgba(30,40,70,.10), inset 0 1px 3px rgba(255,255,255,.55);
+    color: var(--brand);
+  }
+  .lens--faded .lens-content { opacity: .14; }
+  .lens--refract {
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.32), rgba(255,255,255,.04) 70%);
+    -webkit-backdrop-filter: blur(2px) saturate(1.5) contrast(1.08);
+    backdrop-filter: blur(2px) saturate(1.5) contrast(1.08);
+    border: 1px solid rgba(120,160,255,.45);
+    box-shadow: 0 3px 12px rgba(30,40,70,.10);
+  }
+  .lens .tag-mini {
+    position: absolute; bottom: -19px; left: 0; right: 0; text-align: center;
+    font-size: 10px; font-weight: 600; color: var(--ink-3); white-space: nowrap;
+  }
+  .callout {
+    margin-top: 8px; padding: 9px 11px; border-radius: 9px;
+    font-size: 12px; color: var(--ink-2); background: #f5f7fb; border: 1px solid #e8ecf4;
+  }
+  .callout b { color: var(--ink); }
+  .callout.warn { background: var(--warn-soft); border-color: #f6dfb8; color: #8a5a12; }
+  .callout.warn b { color: #7c4a06; }
+  ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 12.5px; }
+  li { margin-bottom: 5px; }
+  .foot {
+    margin-top: 26px; padding: 18px 22px; border-radius: 14px;
+    background: var(--brand-soft); border: 1px solid #d0dcff; color: #243c86;
+  }
+  .foot h3 { margin: 0 0 6px; font-size: 14px; }
+  .foot p { margin: 0; font-size: 13px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; border: 1px solid #d6dce8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>底栏透镜「透明 vs 显示」差异定位 <span class="tag">方案阶段 · 未动代码</span></h1>
+  <p class="sub">2026-12-26 · 对照两张真机截图与 <code>VaultixBottomDock.kt</code> 的 L3 透镜实现</p>
+
+  <div class="diag">
+    <div>
+      <h2>先问一个问题：差别在「材质」还是「内容出现时机」？</h2>
+      <p>把两张图并排看，参考图里透镜下方的「2026年12月14日」和左侧深色面板<b>透得过来</b>；我们的图里透镜是一块<b>实白圆片</b>，底下的背景大字完全被盖住。</p>
+      <p>所以第一层差异是<b>材质底</b>，不是图标文字的显隐——参考图在按钮之间时，放大的图标文字其实仍然亮着，只是底色透明，让它读起来「像透明的」。</p>
+      <span class="code-line">// DockLens.drawBehind（第 1264 行）<br><em>drawRect(color = baseColor)</em>  <span style="color:#8b96ad">// ← 不透明 surfaceContainerHigh，实白底的来源</span></span>
+    </div>
+    <div>
+      <h2>为什么当初要铺这块实底？</h2>
+      <p>不是忘了做透明，是<b>为了修另一个 bug</b>：中央「+」槽原本是 72dp 正圆透镜叠在 52dp 玻璃珠上，两层不同形状的 rim 错位，放大后上下出现两道多余弧线（<code>6e1ec278</code>）。</p>
+      <p>当时用「不透明底先盖住底层玻璃珠」收掉了双弧线，代价就是<span class="tag" style="background:var(--warn-soft);color:var(--warn)">全槽位都变成白色实体片</span>，而且这条规则已被单测钉死：</p>
+      <code>LiquidGlassDockRulesTest：放大镜中央加号槽正圆且不透明底遮蔽底层玻璃珠</code>
+      <p style="margin-top:8px">⇒ 改成透明，必须同时给出「双弧线」的替代解法，并同步改这条断言。</p>
+    </div>
+  </div>
+
+  <div class="sec-title">现状 vs 参考效果 <span>把背景大字放在透镜正下方，透不透一眼可见</span></div>
+  <div class="grid grid-2">
+    <div class="panel">
+      <h3>现状：不透明白底 <span class="badge warn">遮住背景</span></h3>
+      <p class="lead">78×56dp 透镜铺 <code>baseColor</code> 实底 + 42%→30% 白渐变 + 1dp 白 rim + 8dp 阴影。</p>
+      <div class="phone">
+        <div class="bg-dark"></div><div class="bg-chip"></div>
+        <div class="bg-date">2026年12月14日</div><div class="bg-word">Vaultix</div>
+        <div class="dock">
+          <div class="slot"><span class="ico">🔒</span>密码</div>
+          <div class="slot active"><span class="ico">🛡</span>验证码</div>
+          <div class="slot add"><span class="ico">+</span></div>
+          <div class="slot"><span class="ico">💳</span>卡包</div>
+          <div class="slot"><span class="ico">⚙</span>设置</div>
+        </div>
+        <div class="lens lens--solid"><span class="ico">🛡</span>验证码<span class="tag-mini">日期 / Vaultix 被完全盖住</span></div>
+      </div>
+      <div class="callout warn"><b>观感：</b>滑动经过时像有一块白色实体片压在底栏上，只显示放大的图标文字，看不到底下内容。</div>
+    </div>
+
+    <div class="panel">
+      <h3>参考图：透明玻璃透镜 <span class="badge">背景透出</span></h3>
+      <p class="lead">透镜无实底，只留极淡填充 / 边缘折射高光；放大的图标文字浮在透明玻璃上，背后内容照常可见。</p>
+      <div class="phone">
+        <div class="bg-dark"></div><div class="bg-chip"></div>
+        <div class="bg-date">2026年12月14日</div><div class="bg-word">Vaultix</div>
+        <div class="dock">
+          <div class="slot"><span class="ico">🔒</span>密码</div>
+          <div class="slot active"><span class="ico">🛡</span>验证码</div>
+          <div class="slot add"><span class="ico">+</span></div>
+          <div class="slot"><span class="ico">💳</span>卡包</div>
+          <div class="slot"><span class="ico">⚙</span>设置</div>
+        </div>
+        <div class="lens lens--glass"><span class="ico">🛡</span>验证码<span class="tag-mini">日期 / 深色面板隐约透出</span></div>
+      </div>
+      <div class="callout"><b>观感：</b>透镜像一块有厚度的透明玻璃，图标文字是「浮」上去的，不是「印在白片上」。</div>
+    </div>
+  </div>
+
+  <div class="sec-title">三个可落地方案 <span>按改动代价从低到高排列</span></div>
+  <div class="grid grid-3">
+    <div class="panel pick">
+      <h3>方案 A · 透明底 + 保留放大内容 <span class="badge">推荐</span></h3>
+      <p class="lead">最贴近参考图：去掉 <code>drawRect(baseColor)</code>，改低 alpha 通透填充 + 轻模糊 + 折射 rim；图标文字仍随槽位放大显示。</p>
+      <div class="phone">
+        <div class="bg-dark"></div><div class="bg-chip"></div>
+        <div class="bg-date">2026年12月14日</div><div class="bg-word">Vaultix</div>
+        <div class="dock">
+          <div class="slot"><span class="ico">🔒</span>密码</div>
+          <div class="slot active"><span class="ico">🛡</span>验证码</div>
+          <div class="slot add"><span class="ico">+</span></div>
+          <div class="slot"><span class="ico">💳</span>卡包</div>
+          <div class="slot"><span class="ico">⚙</span>设置</div>
+        </div>
+        <div class="lens lens--glass"><span class="ico">🛡</span>验证码</div>
+      </div>
+      <ul>
+        <li><b>改：</b>L3 <code>DockLens.drawBehind</code> 一处；四层尺寸契约、零重组、手势全不动。</li>
+        <li><b>双弧线配套：</b>中央「+」槽按按压态把底层 52dp 玻璃珠的 rim 强度降到 0（或让 72dp 透镜与玻璃珠同心同形），不再靠实底遮蔽。</li>
+        <li><b>测试：</b>改 <code>LiquidGlassDockRulesTest</code> 中「不透明底」断言为「透明底 + 中央槽消弧线规则」。</li>
+      </ul>
+      <div class="callout"><b>风险低：</b>纯绘制层改动，不影响手势 / 布局 / 性能；真机调 1~2 个 alpha 值即可定稿。</div>
+    </div>
+
+    <div class="panel">
+      <h3>方案 B · A + 槽间内容淡出 <span class="badge neutral">贴合「途中透明」</span></h3>
+      <p class="lead">在 A 的透明玻璃基础上，手指处于两槽过渡带时放大内容淡出，靠近槽中心才淡入；滑动途中更「空」。</p>
+      <div class="phone">
+        <div class="bg-dark"></div><div class="bg-chip"></div>
+        <div class="bg-date">2026年12月14日</div><div class="bg-word">Vaultix</div>
+        <div class="dock">
+          <div class="slot"><span class="ico">🔒</span>密码</div>
+          <div class="slot active"><span class="ico">🛡</span>验证码</div>
+          <div class="slot add"><span class="ico">+</span></div>
+          <div class="slot"><span class="ico">💳</span>卡包</div>
+          <div class="slot"><span class="ico">⚙</span>设置</div>
+        </div>
+        <div class="lens lens--glass lens--faded"><div class="lens-content"><span class="ico">🛡</span>验证码</div></div>
+      </div>
+      <ul>
+        <li><b>改：</b>A 的全部 + 按距槽中心的归一化距离算内容 alpha（绘制期读，不增重组）。</li>
+        <li><b>手感：</b>经过按钮之间只剩透明玻璃轮廓，落到按钮上才「浮现」对应图标文字。</li>
+        <li><b>注意：</b>若参考图在两按钮之间仍显示图标文字，B 会比参考更「空」，需真机比一比。</li>
+      </ul>
+      <div class="callout warn"><b>风险中：</b>内容与手势槽位不同步时容易闪；需先确认参考图到底是「底透明」还是「内容淡出」。</div>
+    </div>
+
+    <div class="panel">
+      <h3>方案 C · 真折射放大（不重绘内容） <span class="badge warn">高代价</span></h3>
+      <p class="lead">真正把背景像素放大折射进透镜，不手工重绘图标文字；最接近 iOS 26 原生 held lens 的光学实现。</p>
+      <div class="phone">
+        <div class="bg-dark"></div><div class="bg-chip"></div>
+        <div class="bg-date">2026年12月14日</div><div class="bg-word">Vaultix</div>
+        <div class="dock">
+          <div class="slot"><span class="ico">🔒</span>密码</div>
+          <div class="slot active"><span class="ico">🛡</span>验证码</div>
+          <div class="slot add"><span class="ico">+</span></div>
+          <div class="slot"><span class="ico">💳</span>卡包</div>
+          <div class="slot"><span class="ico">⚙</span>设置</div>
+        </div>
+        <div class="lens lens--refract"><span class="tag-mini" style="color:var(--brand)">直接放大底层像素</span></div>
+      </div>
+      <ul>
+        <li><b>改：</b>需要离屏采样 / PixelCopy 或把底栏渲染成纹理喂给 AGSL，L3 独立浮层架构要重做。</li>
+        <li><b>冲突：</b>与 <code>8.4-part3</code>「iOS 26 透镜折射 ❌ 不做（逐帧回读打穿帧率）」红线相悖。</li>
+        <li><b>收益：</b>光学最真，但为本轮「底色透明」这个诉求付出的代价明显过高。</li>
+      </ul>
+      <div class="callout warn"><b>不建议：</b>除非目标是整体重做透镜光学引擎，否则不碰这条链路。</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:#f0f2f7"></i>不透明实底</span>
+    <span><i style="background:rgba(255,255,255,.45)"></i>透明玻璃（背景透出）</span>
+    <span><i style="background:#262c38"></i>透出验证用深色面板</span>
+  </div>
+
+  <div class="sec-title">调研：三个最新项目怎么实现透镜 <span>2026-12 源码实读，结论与上表方案 A 有出入</span></div>
+  <div class="diag" style="grid-template-columns: 1fr 1fr;">
+    <div>
+      <h2>共同点：没有一家铺不透明白底</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+        <tr style="border-bottom:1px solid var(--line);"><th style="text-align:left;padding:6px 4px;">项目</th><th style="text-align:left;padding:6px 4px;">透镜底色</th><th style="text-align:left;padding:6px 4px;">图标怎么放大</th></tr>
+        <tr style="border-bottom:1px solid var(--line);"><td style="padding:6px 4px;"><b>jk_bottom_navigation 1.1.0</b><br><span style="color:var(--ink-3)">2026-12-18 · MIT</span></td><td style="padding:6px 4px;">透镜区把底栏底色<b>挖洞</b>，只留 <code>accent 0.22</code> tint（随 hold 淡出）</td><td style="padding:6px 4px;">同一行图标画两遍，用 <code>ClipOp.Difference</code> 精确互补</td></tr>
+        <tr style="border-bottom:1px solid var(--line);"><td style="padding:6px 4px;"><b>LiquidGlassBar</b><br><span style="color:var(--ink-3)">2026 · GPL-3.0</span></td><td style="padding:6px 4px;">未按下 <code>0.1 alpha</code>，按住淡出，按压仅 <code>0.03</code> 黑</td><td style="padding:6px 4px;"><code>alpha=0</code> 图标镜像层 + <code>CombinedBackdrop</code> 采样</td></tr>
+        <tr><td style="padding:6px 4px;"><b>shayann07/liquidglass 1.0.0</b><br><span style="color:var(--ink-3)">2026 · Maven Central</span></td><td style="padding:6px 4px;">lens 内部 = 底栏本身 + 0.11 原始内容 + 1% 白</td><td style="padding:6px 4px;">item 行画两遍：bar 上常态色、lens 内选中色，像素对齐</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>决定性的一招：在透镜区「挖洞」</h2>
+      <p><code>LensTabBar.kt:478-490</code> 画底栏时，先把透镜区域从底栏底色与 1dp 边线里减掉：</p>
+      <span class="code-line">clipPath(lensPath, ClipOp.Difference) {<br>&nbsp;&nbsp;drawPath(barPath, fill)<br>&nbsp;&nbsp;drawPath(barPath, edge, style = Stroke(1.dp.toPx()))<br>}<br><em>// 底栏的 rim 在透镜下根本不存在 ⇒ 双弧线从根上不会发生</em></span>
+      <p>再用 <code>bentBarEdge()</code> 把底栏轮廓在透镜处<b>向内弯折</b>画成一条连续高光，而不是在透镜上叠第二个不同形状的圈。我们当初用「不透明底盖住玻璃珠」来消双弧线，其实是绕了远路。</p>
+    </div>
+  </div>
+
+  <div class="grid grid-3" style="margin-top:16px;">
+    <div class="panel pick">
+      <h3>可借鉴 ① · 互补双行 <span class="badge">图标跨边缘不硬切</span></h3>
+      <p class="lead"><code>LensTabBar.kt:494-556</code>：常态图标行减掉透镜区，主色放大行只画透镜区内；因此图标一半在透镜里是主色、一半在外是常态色。</p>
+      <span class="code-line">clipPath(capsule(contentRect()), ClipOp.Difference) { drawContent() }<br><em>// 透镜内</em><br>clipPath(capsule(r)) {<br>&nbsp;&nbsp;withTransform({ scale(g, g, Offset(full.center.x, size.height / 2f)) }) { drawContent() }<br>}</span>
+      <div class="callout"><b>对比我们：</b>我们现在按槽号重绘整块 1.35× 图标文字，透镜压在两槽之间时图标会「整块跳变」；互补双行才会像真的玻璃扫过去。</div>
+    </div>
+    <div class="panel pick">
+      <h3>可借鉴 ② · 先模糊再折射 <span class="badge">透而不挖洞</span></h3>
+      <p class="lead"><code>lens_backdrop.dart:196-208</code>：透镜滤镜 = 折射 shader 包在底栏同一层模糊之外，共用 <code>backdropKey</code>。</p>
+      <span class="code-line">ui.ImageFilter.compose(<br>&nbsp;&nbsp;outer: ui.ImageFilter.shader(_shader),<br>&nbsp;&nbsp;inner: ui.ImageFilter.blur(sigmaX: _blurSigma, ...),<br>)<br>..backdropKey = _key</span>
+      <div class="callout"><b>shader 出口：</b><code>alpha = smoothstep(0, 0.8*dpr, depth) * hold</code> —— 透镜是带 alpha 的光学层，不是实色矩形；且弯曲的是已磨砂页面，不会在底栏上挖出清晰洞。</div>
+    </div>
+    <div class="panel pick">
+      <h3>可借鉴 ③ · 无磨砂时才实色 <span class="badge">降级口径</span></h3>
+      <p class="lead"><code>LensTabBar.kt:428-431</code>：有 backdrop 时底栏 <code>fillAlpha = 0.62</code>（浅）/ <code>0.58</code>（深）；只有 Impeller 不可用时才 <code>0.95</code> 靠自己撑住。</p>
+      <span class="code-line">val fillAlpha = if (!backdrop) 0.95f<br>&nbsp;&nbsp;else if (dark) 0.58f else 0.62f</span>
+      <div class="callout"><b>配合我们的架构：</b>项目已有 Haze 模糊链路（L1），L3 透镜不必再自铺实底；只需底栏底色在透镜区挖洞 + 透明折射层。</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <h3>修正后的推荐：方案 A′（替代原方案 A）</h3>
+    <p>学完三个项目，原「去实底 + 仍按槽重绘图标」只解决了透明度，没解决图标跨边缘的硬切与双弧线根因。推荐按 <b>A′ = 透镜区挖洞 + 互补双行裁切 + 折射层带 alpha</b> 来改：同时得到透明质感、真实图标边界裁切，并且可以撤掉 <code>drawRect(color = baseColor)</code> 与钉死它的单测断言。方案 B（槽间内容淡出）可作为 A′ 之上的可选叠加。</p>
+    <p style="margin-top:8px"><b>请拍板：</b>直接按 A′ 落施工单吗？还是先只做「挖洞 + 去实底」的最小改动（保留现有图标重绘）分步验证？</p>
+  </div>
+</div>
+</body>
+</html>

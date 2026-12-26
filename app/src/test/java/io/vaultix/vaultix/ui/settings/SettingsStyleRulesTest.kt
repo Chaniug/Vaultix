@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -263,66 +265,7 @@ class SettingsStyleRulesTest {
         return text.substring(open)
     }
 
-    /**
-     * 去掉行注释与块注释（保留换行，行号才不会错位）。
-     *
-     * ⚠️ 不追求完美的词法分析：KDoc 里出现引号中文是**正常**的（注释不是界面文案），
-     * 所以必须先剥注释再判字面量，否则满屏误报。
-     *
-     * 拆成三个小函数是为了过 detekt `CyclomaticComplexMethod`（≤14）—— 单函数
-     * 把"字符串态 / 行注释 / 块注释 / 转义"四种情形全写进一个 when 会有 20 的分支数。
-     */
-    private fun stripComments(text: String): String {
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            i = when {
-                text[i] == '"' -> copyStringLiteral(text, i, out)
-                text.startsWith("//", i) -> skipLineComment(text, i, out)
-                text.startsWith("/*", i) -> skipBlockComment(text, i, out)
-                else -> {
-                    out.append(text[i])
-                    i + 1
-                }
-            }
-        }
-        return out.toString()
-    }
 
-    /** 原样复制一个字符串字面量（含转义对），返回它之后的下标。 */
-    private fun copyStringLiteral(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        out.append(text[i])
-        i++
-        while (i < text.length) {
-            val c = text[i]
-            out.append(c)
-            i++
-            if (c == '\\' && i < text.length) {
-                out.append(text[i])
-                i++
-            } else if (c == '"') {
-                return i
-            }
-        }
-        return i
-    }
 
-    /** 跳过 `//` 到行尾，补一个换行保住行号。 */
-    private fun skipLineComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        while (i < text.length && text[i] != '\n') i++
-        out.append('\n')
-        return i
-    }
 
-    /** 跳过 `/* … */`，把其中的换行补回去。 */
-    private fun skipBlockComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start + 2
-        while (i + 1 < text.length && !(text[i] == '*' && text[i + 1] == '/')) {
-            if (text[i] == '\n') out.append('\n')
-            i++
-        }
-        return i + 2
-    }
 }

@@ -7,12 +7,12 @@
 
 ---
 
-## 当前状态（2026-12-25 · main `6e1ec278` · 最新正式版 **v0.15.3**）
+## 当前状态（2026-12-25 · main `3164cf56` / rele `6a9685c5` · 最新正式版 **v0.15.4**）
 
 | 项 | 值 |
 |---|---|
-| 分支 | `main` 已与 `origin/main` 对齐；`rele` 停在 `a1c8da5f`（v0.15.3）；**日常只推 main，发版须用户点头并先 bump VERSION** |
-| 版本 | 仓库 `VERSION` = `0.15.3`，已发 tag `v0.15.3`；下次发版前必须 bump（否则 `git tag -f` 覆盖已发布版） |
+| 分支 | `main` 已与 `origin/main` 对齐；`rele` 停在 `6a9685c5`（v0.15.4）；**日常只推 main，发版须用户点头并先 bump VERSION** |
+| 版本 | 仓库 `VERSION` = `0.15.4`，已发 tag `v0.15.4` / Latest；下次发版前必须 bump（否则 `git tag -f` 覆盖已发布版） |
 | 今日闭环 | 自动填充 P0 内联呈现 + Firefox TOTP 直填 + 冷启动预热/取消旧请求 + 设置页误报修复；深色玻璃 B 版定稿、默认冷净白色板、按钮三态、底栏稳定底色与按住局部放大镜（含中央「+」正圆去双弧线、状态下沉消除拖动卡顿）；16 条文案优化；演示 KDBX 库与展示截图替换；README 英文版与官网口径统一 |
 | 门禁 | detekt / `compileFullDebugKotlin` / `testFullDebugUnitTest`（1001 例）三关分开单跑全绿；静态门禁（生产安全 / 孤儿字符串 / UI 硬编码 / 文档链接）全绿 |
 | CI | DEV/preview 走 `assembleFullDebug`（最快出包，约 42MB）；`release.yml` 未动，正式版仍 R8 混淆（约 7.9MB） |
@@ -22,7 +22,7 @@
 
 | 项 | 说明 |
 |---|---|
-| 发版（待用户拍板） | bump `VERSION` → 合并 `main` 进 `rele` → 推 `rele` 触发 `Android Stable Release`；当前 `VERSION` 与已发布 `v0.15.3` 同号，**不可直接推 rele** |
+| 发版（已完成） | v0.15.4 已发布；下次发版先 bump `VERSION` 再合入 `rele`，`git tag -f` 会覆盖同号已发布版 |
 | 自动填充 P1（可选） | 字段识别补齐（Bitwarden PM-47903 `contentDescription` 信号 + 原生 WebView/GeckoView 身份裁决 + `FLAG_DELAY_SAVE`）；见 `Docs/progress/autofill-inline-p0-workorder.md` |
 | 身份地址字段（可选） | `FieldHint` 补 `ADDRESS_STREET`/`CITY`/`STATE`/`COUNTRY`，守住「孤立 EMAIL 不触发」门槛 |
 | 曝光漏斗第二步（已暂停） | 用户要求「先把本职项目内容完善好，再考虑推广」；IzzyOnDroid 材料 / 官网英文版 / 社区发帖暂缓 |

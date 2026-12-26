@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>底栏透镜 · 椭圆/胶囊方案对比 · 2026-12-26</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1e2430;--muted:#626d80;--line:#e3e8f0;--accent:#2c6be0;--ok:#17835c}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 18px 60px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1160px;margin:auto}
+h1{font-size:23px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 16px}
+.diag{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 18px;margin-bottom:20px}
+.diag b{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 14px}
+.pane.rec{border:2px solid var(--accent)}
+.pane h2{font-size:14px;margin:2px 4px 3px;display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:10px;padding:2px 7px;border-radius:999px;background:#eef3ff;color:var(--accent);font-weight:700}
+.pane>p{font-size:11.5px;color:var(--muted);margin:0 4px 10px}
+.stage{height:150px;border-radius:14px;background:#0a0c10;display:flex;align-items:center;justify-content:center;padding:0 8px;position:relative;overflow:hidden}
+.dock{width:100%;height:60px;border-radius:999px;background:#1a1d24;border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-around;position:relative;padding:0 4px;box-sizing:border-box}
+.tab{color:#c6c6c5;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9px;opacity:.75;z-index:0}
+.tab .ic{font-size:16px;line-height:1}
+.tab.add .ic{font-size:20px;color:#9dafd8}
+.lens{position:absolute;top:50%;transform:translateY(-50%);background:rgba(157,175,216,.10);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;z-index:2;color:#9dafd8}
+.lens .ic{font-size:17px;line-height:1}
+.lens .lb{font-size:9px}
+.lens.rect{border-radius:33% / 33%;width:84px;height:77px;left:8px}
+.lens.a{border-radius:999px;width:91px;height:77px;left:5px}
+.lens.b{border-radius:999px;width:101px;height:77px;left:0px}
+.lens.c{border-radius:999px;width:91px;height:82px;left:5px}
+.note{font-size:11.5px;color:var(--muted);margin:10px 4px 0;padding-top:8px;border-top:1px solid var(--line)}
+.note b{color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-top:18px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600}
+.foot{margin-top:18px;background:#eef3ff;border:1px solid #cfdcf7;border-radius:12px;padding:14px 18px}
+code{background:#f1f4fa;padding:1px 5px;border-radius:4px;font:12px ui-monospace,Consolas,monospace}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>底栏透镜 · 椭圆 / 胶囊方案对比</h1>
+<p class="sub">全部沿用已定稿的透明玻璃、图标互补裁切、上下略探出、左右贴屏幕不飞出 · 方案阶段未改代码</p>
+
+<div class="diag">
+<b>为什么「椭圆 / 胶囊」比现在的圆角矩形更对：</b>底栏胶囊本身是 <b>50% 两端半圆</b>，
+而当前透镜用 <code>lensCornerPercent = 0.33</code>（33% 圆角矩形）——一屏里出现了两套圆角语言，
+所以看起来「像贴上去的一块方片」。把透镜圆角改回 50%、并让宽度明显大于高度，
+它就成为<b>底栏同一形状的缩小版</b>：同一条圆角曲线、同一套透明光学层，只换尺度。
+</div>
+
+<div class="grid">
+
+<div class="pane">
+<h2>现状 <span style="font-size:11px;color:#c46b12">33% 圆角</span></h2>
+<p>70×64dp · 宽高比 1.09 · 圆角矩形</p>
+<div class="stage"><div class="dock">
+<div class="tab"><span class="ic">🔒</span>密码</div><div class="tab"><span class="ic">🛡</span>验证码</div><div class="tab add"><span class="ic">＋</span></div><div class="tab"><span class="ic">💳</span>卡包</div><div class="tab"><span class="ic">⚙</span>设置</div>
+<div class="lens rect"><span class="ic">🔒</span><span class="lb">密码</span></div>
+</div></div>
+<p class="note"><b>问题：</b>宽高几乎 1:1，圆角却是 33%，既不像底栏胶囊、也不像正圆，属于「第三套形状」。</p>
+</div>
+
+<div class="pane rec">
+<h2>方案 A <span class="badge">推荐</span></h2>
+<p>76×64dp · 宽高比 1.19 · 50% 胶囊</p>
+<div class="stage"><div class="dock">
+<div class="tab"><span class="ic">🔒</span>密码</div><div class="tab"><span class="ic">🛡</span>验证码</div><div class="tab add"><span class="ic">＋</span></div><div class="tab"><span class="ic">💳</span>卡包</div><div class="tab"><span class="ic">⚙</span>设置</div>
+<div class="lens a"><span class="ic">🔒</span><span class="lb">密码</span></div>
+</div></div>
+<p class="note"><b>做法：</b>圆角 33%→50%（与底栏同源），宽 70→76dp、高 64dp 不变（上下仍各探出 2dp）。比现在只宽 6dp，保持「小一圈」的定调，是底栏的迷你镜像。</p>
+</div>
+
+<div class="pane">
+<h2>方案 B</h2>
+<p>84×64dp · 宽高比 1.31 · 50% 胶囊</p>
+<div class="stage"><div class="dock">
+<div class="tab"><span class="ic">🔒</span>密码</div><div class="tab"><span class="ic">🛡</span>验证码</div><div class="tab add"><span class="ic">＋</span></div><div class="tab"><span class="ic">💳</span>卡包</div><div class="tab"><span class="ic">⚙</span>设置</div>
+<div class="lens b"><span class="ic">🔒</span><span class="lb">密码</span></div>
+</div></div>
+<p class="note"><b>做法：</b>更修长的椭圆，覆盖约 1.3 个槽，图标跨透镜边缘「半常态半主色」的裁切更明显，更贴近参考图里「AI 影像」那枚横向胶囊。</p>
+</div>
+
+<div class="pane">
+<h2>方案 C</h2>
+<p>76×68dp · 宽高比 1.12 · 50% 胶囊</p>
+<div class="stage"><div class="dock">
+<div class="tab"><span class="ic">🔒</span>密码</div><div class="tab"><span class="ic">🛡</span>验证码</div><div class="tab add"><span class="ic">＋</span></div><div class="tab"><span class="ic">💳</span>卡包</div><div class="tab"><span class="ic">⚙</span>设置</div>
+<div class="lens c"><span class="ic">🔒</span><span class="lb">密码</span></div>
+</div></div>
+<p class="note"><b>做法：</b>上下各探出 4dp（≤ L0 上留白 6dp），「浮在底栏之上」的 held lens 手感最强，但仍比旧版 72dp 探出小一半。</p>
+</div>
+
+</div>
+
+<div class="card">
+<b>量化对照（全部保留现有边界不变量）</b>
+<table>
+<tr><th>项</th><th>现状</th><th>A（推荐）</th><th>B</th><th>C</th></tr>
+<tr><td>透镜宽 × 高</td><td>70 × 64dp</td><td><b>76 × 64dp</b></td><td>84 × 64dp</td><td>76 × 68dp</td></tr>
+<tr><td>宽高比</td><td>1.09（近方）</td><td><b>1.19（椭圆）</b></td><td>1.31（修长椭圆）</td><td>1.12</td></tr>
+<tr><td>圆角</td><td>33% 矩形</td><td><b>50% / 与底栏同源</b></td><td>50%</td><td>50%</td></tr>
+<tr><td>上下探出</td><td>各 2dp</td><td><b>各 2dp</b></td><td>各 2dp</td><td>各 4dp</td></tr>
+<tr><td>横向兜底</td><td colspan="4">统一：贴屏幕即止（`outerPaddingX + rowPaddingX = 20dp`），不飞出屏幕</td></tr>
+<tr><td>改动范围</td><td>—</td><td colspan="3">仅 `DockLayoutSpec` 三个数值 + 单测断言；几何、挖洞、裁切、光学层全部自动跟随</td></tr>
+</table>
+</div>
+
+<div class="foot">
+<b>为什么推荐 A：</b>它只把圆角从 33% 改回 50%、宽加 6dp，就完成了「透镜与底栏同形」这件事——
+改动最小、不破坏已验真的「小一圈 / 上下探出 2dp / 贴屏幕不飞出」全部契约，
+而且 1.19 的宽高比和底栏 336×60 的胶囊气质一致，不会像 B 那样滑到最左时盖住太多相邻槽。
+<p style="margin:6px 0 0">想要更明显的横向椭圆选 <b>B</b>，想更「浮起来」选 <b>C</b>。拍板后我只改 Spec 三个数并跑三关 + 真机对照。</p>
+</div>
+</div></body></html>

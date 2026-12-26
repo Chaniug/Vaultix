@@ -48,12 +48,9 @@ fun versionCodeOf(name: String): Int {
 android {
     namespace = "io.vaultix.vaultix"
     // 本机 SDK 已安装 android-37（无 android-36），且与 Bastion 对齐
-    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.vaultix.vaultix"
-        minSdk = 26
-        targetSdk = 37
         versionCode = versionCodeOf(vaultixVersionName)
         // 版本号来源优先级：
         //   ① CI 注入的 -PversionName（如 0.3.0-dev-abc1234），用于发布产物；
@@ -253,10 +250,6 @@ android {
         }
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
 
     buildFeatures {
         compose = true

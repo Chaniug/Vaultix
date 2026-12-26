@@ -8,12 +8,6 @@ plugins {
 
 android {
     namespace = "io.vaultix.crypto"
-    compileSdk = 37
-    defaultConfig { minSdk = 26 }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
 }
 
 // Argon2id 黄金向量用例跑 Bitwarden 默认参数（m=64MiB, p=4），纯 JVM 上由 BouncyCastle

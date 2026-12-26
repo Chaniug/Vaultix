@@ -60,6 +60,12 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import io.vaultix.vaultix.ui.common.passwordTransformation
+
+import androidx.compose.foundation.layout.padding
+
+import io.vaultix.vaultix.ui.common.SubpageShell
+
 import android.content.res.Resources
 import androidx.annotation.StringRes
 
@@ -68,18 +74,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Person
@@ -98,12 +100,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -116,7 +115,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,11 +126,6 @@ import io.vaultix.vaultix.remote.CloudAccount
 import io.vaultix.vaultix.remote.CloudAccountKind
 import io.vaultix.vaultix.ui.common.PrimaryActionButton
 import io.vaultix.vaultix.ui.common.rememberFragmentActivity
-import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
-import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
-import io.vaultix.vaultix.ui.glass.subpageTopBarColors
-import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
-import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
@@ -159,34 +152,14 @@ fun CloudAccountsScreen(
     //   这是**为 detekt 复杂度服务的**：本函数此前评 16（上限 14），挪出这段后回到 14。
     NoticeSnackbar(state.notice, snackbarHostState, viewModel::consumeNotice)
 
-    val topBlur = rememberSubpageTopBlur()
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.subpageTopBarBackground(topBlur),
-                colors = subpageTopBarColors(topBlur),
-                title = { Text(stringResource(R.string.cloud_accounts_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .subpageTopBlurSource(topBlur)
-                .verticalScroll(rememberScrollState())
-                .padding(topBarContentPadding(padding))
-                .imePadding()
-                .padding(horizontal = Spacing.xl),
-        ) {
+    SubpageShell(
+        title = stringResource(R.string.cloud_accounts_title),
+        onBack = onBack,
+        snackbarHostState = snackbarHostState,
+        contentModifier = Modifier
+            .imePadding()
+            .padding(horizontal = Spacing.xl),
+    ) {
             Text(
                 text = stringResource(R.string.cloud_accounts_subtitle),
                 style = MaterialTheme.typography.bodySmall,
@@ -279,7 +252,6 @@ fun CloudAccountsScreen(
                 ErrorText(cloudErrorText(error))
             }
             Spacer(Modifier.height(Spacing.xxl))
-        }
     }
 
     // 注销确认：★ 必须写出**影响面** —— 凭据是账号级的，删了同账号所有库都打不开。
@@ -701,7 +673,7 @@ private fun WebDavFields(
         onValueChange = viewModel::onPasswordChange,
         label = { Text(stringResource(R.string.add_cloud_password)) },
         singleLine = true,
-        visualTransformation = state.password.visualTransformation(state.passwordVisible),
+        visualTransformation = passwordTransformation(state.passwordVisible),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
             IconButton(onClick = { viewModel.onPasswordVisibleChange(!state.passwordVisible) }) {
@@ -793,8 +765,6 @@ private fun CloudAccountKind.subtitleRes(): Int = when (this) {
     CloudAccountKind.WEBDAV -> R.string.cloud_accounts_kind_webdav
 }
 
-private fun String.visualTransformation(visible: Boolean): VisualTransformation =
-    if (visible) VisualTransformation.None else PasswordVisualTransformation()
 
 /**
  * 把一条一次性提示（资源 id）弹成 snackbar，弹完通知 ViewModel 消费掉。
