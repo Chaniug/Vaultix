@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultix 复用排查报告 · 2026-12-26</title>
+<style>
+:root{--bg:#f7f8fb;--card:#fff;--ink:#1e2430;--muted:#606b7d;--line:#e4e8f0;--accent:#2c6be0;--ok:#17835c;--warn:#c46b12;--danger:#c33d3d;--tag:#eef3ff}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 60px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:auto}
+h1{font-size:24px;margin:0 0 6px;letter-spacing:-.3px}
+h2{font-size:16px;margin:26px 0 10px;display:flex;align-items:baseline;gap:10px}
+h2 span{font-size:12px;color:var(--muted);font-weight:400}
+.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+.hero{border-left:4px solid var(--accent)}
+.hero b{color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;background:#fafbfe}
+tr:last-child td{border-bottom:none}
+code{background:#f1f4fa;padding:1px 5px;border-radius:4px;font:12px/1.4 ui-monospace,Consolas,monospace;color:#2b3a55}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.t-p0{background:#fdeaea;color:var(--danger)}
+.t-p1{background:#fff2e3;color:var(--warn)}
+.t-p2{background:var(--tag);color:var(--accent)}
+.t-no{background:#e7f6ef;color:var(--ok)}
+.bar{display:inline-block;height:7px;background:var(--accent);border-radius:4px;vertical-align:middle;margin-right:6px}
+ul{margin:6px 0 0;padding-left:20px}
+li{margin:4px 0}
+.muted{color:var(--muted)}
+.foot{margin-top:22px;padding:16px 18px;background:#eef3ff;border:1px solid #cfdcf7;border-radius:12px}
+.foot h3{margin:0 0 6px;font-size:15px;color:var(--accent)}
+small{color:var(--muted)}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Vaultix 重复工作排查报告</h1>
+<p class="sub">只读排查 · 566 份手写 Kotlin 源文件、12 份 Gradle 配置、8 份 workflow、240 份测试文件 · 2026-12-26</p>
+
+<div class="card hero">
+<b>结论：有 4 处真正意义上的「同一件事抄了 N 遍」，值得收编；另有 3 处同类能力各自实现，可按需收敛。同时识别出 3 处「看着像重复但不该合并」。</b>
+<p style="margin:6px 0 0">判据不是「文本像不像」，而是<b>改一处是否必须同步改 N 处</b>。最高收益的两处都在测试与二级页骨架——它们今天已经造成过真实代价（CRLF 假红、三轮返工），且改动面清晰、视觉零风险。</p>
+</div>
+
+<h2>一、真重复：同一份基础设施被抄 N 遍 <span>改一处要改 N 处</span></h2>
+<div class="card">
+<table>
+<tr><th>#</th><th>重复内容</th><th>实证规模</th><th>现状代价</th><th>复用落点</th><th>优先级</th></tr>
+<tr>
+<td>1</td>
+<td><b>Kotlin 源码文本解析工具</b><br><code>stripComments</code> / <code>copyStringLiteral</code> / <code>skipLineComment</code> / <code>skipBlockComment</code> / <code>functionBody</code> / <code>balancedBraceEnd</code> / <code>codeOnly</code></td>
+<td><span class="bar" style="width:100%"></span><b>15 个 *RulesTest 各抄一份</b>；4 种实现，其中 7 份逐字相同；配套函数 8~9 处重复</td>
+<td>今天修 CRLF 假红只修了 <code>LiquidGlassDockRulesTest</code> 一份，<b>其余 14 份在本地 <code>core.autocrlf=true</code> 下仍有假红隐患</b>；新增规则测试还要再抄一遍</td>
+<td>抽 <code>ui/rules/SourceInspector.kt</code> 单处提供去注释 / 抽函数体 / 纯代码；门禁禁测试私自定义 <code>stripComments</code></td>
+<td><span class="tag t-p0">P0</span></td>
+</tr>
+<tr>
+<td>2</td>
+<td><b>二级页面 Scaffold 骨架</b><br><code>rememberSubpageTopBlur()</code> + <code>Scaffold</code> + <code>TopAppBar</code>(背景/配色/返回钮) + <code>Column</code>(录源/滚动/<code>topBarContentPadding</code>)</td>
+<td><span class="bar" style="width:82%;background:var(--warn)"></span><b>10 个文件逐行一致</b>；另有 15 个文件调用 <code>rememberSubpageTopBlur()</code></td>
+<td>顶栏模糊、返回按钮、内容留白任一调整都要同步改 10 个文件；历史上同族改动多次漏页</td>
+<td>抽 <code>ui/common/SubpageShell.kt</code>（仅收这一个具体 Composable，<b>不造 PageLayoutSpec 抽象层</b>）</td>
+<td><span class="tag t-p0">P0</span></td>
+</tr>
+<tr>
+<td>3</td>
+<td><b>Gradle 模块公共配置</b><br><code>compileSdk=37</code> / <code>minSdk=26</code> / <code>JavaVersion.VERSION_17</code> / <code>JvmTarget.JVM_17</code></td>
+<td><span class="bar" style="width:72%;background:var(--warn)"></span><b>10 / 10 个模块 build.gradle.kts 逐字重复</b></td>
+<td>升级 compileSdk / minSdk / JDK 要改 10 处，漏一处就出现模块编译口径分叉</td>
+<td>根 <code>build.gradle.kts</code> 的 <code>subprojects {}</code> 或 <code>build-logic</code> convention plugin</td>
+<td><span class="tag t-p1">P1</span></td>
+</tr>
+<tr>
+<td>4</td>
+<td><b>CI 签名/版本脚本</b><br>wrapper 版本解析、<code>keytool</code> 生成 keystore、签名指纹写 <code>$GITHUB_OUTPUT</code></td>
+<td><span class="bar" style="width:35%;background:var(--accent)"></span><b>3 段 6~8 行块</b>在 <code>ci-debug.yml</code>(1211 行) 与 <code>release.yml</code>(616 行) 完全一致</td>
+<td>签名/版本口径变更需两处同步；发版链路与 debug 链路最容易漂移</td>
+<td><code>.github/actions/android-*</code> composite action，两处共用</td>
+<td><span class="tag t-p2">P2</span></td>
+</tr>
+</table>
+</div>
+
+<h2>二、同类能力各自实现 <span>可以收敛，但收益低于第一类</span></h2>
+<div class="card">
+<table>
+<tr><th>#</th><th>能力</th><th>分布</th><th>说明与落点</th><th>优先级</th></tr>
+<tr><td>5</td><td><b>密码输入框配置</b></td><td>9 文件 / 13 处 <code>PasswordVisualTransformation()</code>；<code>AddVaultScreen ↔ UnlockScreen</code> 的 39 个重复块核心就是这段</td><td><code>FormComponents.PasswordField</code> 已存在、仅 2 处使用；<code>AddKdbxScreen</code> 另有私有 <code>passwordTransformation</code>。统一为共用 <code>PasswordInput</code> 并复用同一个 transformation helper</td><td><span class="tag t-p1">P1</span></td></tr>
+<tr><td>6</td><td><b>编解码 / 摘要</b></td><td>15 文件 / 22 处 <code>MessageDigest.getInstance</code>；<code>sha256</code> 至少 4 处独立实现；<code>decodeHex</code> 2 处</td><td>跨 core/common、core/crypto、data/kdbx、app 四个层级。<b>必须按模块依赖方向收敛</b>，不能一刀切合并；优先统一 <code>data:kdbx</code> 内的两份 <code>decodeHex</code></td><td><span class="tag t-p2">P2</span></td></tr>
+<tr><td>7</td><td><b>小尺度文案 / 展示映射</b></td><td><code>barcodeFormatLabelRes</code> 2 处等价；<code>EmptyHint</code> 2 处 + 已有 <code>EmptyState</code>；<code>SubmitButton</code> 2 处；<code>SectionLabel</code> 2 处；<code>relativeLuminance</code>/<code>contrast</code> 测试工具各 3 处</td><td>单处 2~10 行，合并风险低；<code>EmptyHint</code> 应直接并入 <code>ui/common/EmptyState.kt</code></td><td><span class="tag t-p2">P2</span></td></tr>
+</table>
+</div>
+
+<h2>三、看着像重复，但不该合并 <span>避免误伤</span></h2>
+<div class="card">
+<table>
+<tr><th>对象</th><th>为什么不动</th></tr>
+<tr><td><code>SyncOutcome</code> ×2<br><small>data/bitwarden/sync · data/repository/kdbx</small></td><td><b>同名不同义</b>：前者是全量同步结果（Success/Skipped/Blocked/RetryableError/FatalError），后者是 KDBX 编排决策（AlreadyInSync/Uploaded/NeedsUserDecision/NoCloudSource/RemoteNewerNeedsReload/Failed）。合并会污染两套独立状态机；最多考虑给 KDBX 那份改名消歧义</td></tr>
+<tr><td><code>PasswordField</code> ×2<br><small>FormComponents · AddKdbxScreen</small></td><td>抽象层级不同：一个是通用表单字段，一个绑定 <code>AddKdbxViewModel</code> 的打开/新建两态文案。只应共享底层 <code>visualTransformation</code>，不该合并整个 Composable</td></tr>
+<tr><td>20+ 个 <code>Scaffold</code> 页面</td><td>上一轮量化体检已证伪全仓 <code>PageLayoutSpec</code>：全仓 305 dp 中匿名仅 82 处，<code>SettingsScreen</code> 仅 2 dp。真正重复的是上面第 2 项那一个具体骨架，不是页面整体</td></tr>
+</table>
+</div>
+
+<div class="foot">
+<h3>建议执行顺序</h3>
+<p style="margin:6px 0 0">先做 <b>1 + 2</b>（纯等价收编，视觉零变化，并顺手把 14 处 CRLF 假红隐患一次清零），跑三关 + 真机回归；再做 <b>3 + 5</b>（构建口径与密码输入统一）；<b>4 + 6 + 7</b> 按需要排期。全程不碰 <code>SyncOutcome</code>、不新增全仓抽象层。</p>
+<p style="margin:8px 0 0"><small>本报告为只读排查，未修改任何生产代码、测试或构建配置。</small></p>
+</div>
+</div></body></html>

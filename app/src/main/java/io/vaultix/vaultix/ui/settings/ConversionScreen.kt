@@ -28,6 +28,10 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import androidx.compose.foundation.layout.padding
+
+import io.vaultix.vaultix.ui.common.SubpageShell
+
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,16 +40,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileOpen
@@ -56,14 +56,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,11 +83,6 @@ import io.vaultix.vaultix.ui.common.PRIMARY_ACTION_HEIGHT
 import io.vaultix.vaultix.ui.common.queryDisplayName
 import io.vaultix.vaultix.ui.common.readAllBytes
 import io.vaultix.vaultix.ui.common.writeBytes
-import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
-import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
-import io.vaultix.vaultix.ui.glass.subpageTopBarColors
-import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
-import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import kotlinx.coroutines.Dispatchers
@@ -167,34 +159,14 @@ fun ConversionScreen(
         }
     }
 
-    val topBlur = rememberSubpageTopBlur()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.subpageTopBarBackground(topBlur),
-                colors = subpageTopBarColors(topBlur),
-                title = { Text(stringResource(R.string.conversion_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .subpageTopBlurSource(topBlur)
-                .verticalScroll(rememberScrollState())
-                .padding(topBarContentPadding(padding))
-                .imePadding()
-                .padding(bottom = Spacing.xxl),
-        ) {
+    SubpageShell(
+        title = stringResource(R.string.conversion_title),
+        onBack = onBack,
+        snackbarHostState = snackbarHostState,
+        contentModifier = Modifier
+            .imePadding()
+            .padding(bottom = Spacing.xxl),
+    ) {
             // ⚠️ 2026-11-10：这一行 `Spacing.sm` 是**必需**的，不是凑数。
             //   二级页的 Scaffold 已消费掉顶栏让出的 inset，内容是贴顶栏下沿开始画的；
             //   而本页首元素要么是不带外边距的 SettingsGroupCard，要么是裸 Text
@@ -249,7 +221,6 @@ fun ConversionScreen(
             state.error?.let { kind ->
                 ConversionErrorCard(kind = kind, detail = state.errorDetail)
             }
-        }
     }
 }
 

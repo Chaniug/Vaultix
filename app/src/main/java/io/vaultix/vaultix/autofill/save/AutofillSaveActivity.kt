@@ -12,6 +12,8 @@
  */
 package io.vaultix.vaultix.autofill.save
 
+import io.vaultix.vaultix.ui.common.passwordTransformation
+
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -47,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -260,11 +261,7 @@ private fun SaveBody(
             readOnly = true,
             label = { Text(stringResource(R.string.item_field_password)) },
             singleLine = true,
-            visualTransformation = if (revealPassword) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
+            visualTransformation = passwordTransformation(revealPassword),
             trailingIcon = {
                 IconButton(onClick = { revealPassword = !revealPassword }) {
                     Icon(

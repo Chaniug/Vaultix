@@ -256,10 +256,10 @@ private val ITEM_CARD_GAP = Spacing.sm
 private val GROUP_SECTION_GAP = 20.dp
 
 /** 组内条目间距：明显小于组间距，靠「近」读成整体。 */
-private val GROUP_ITEM_GAP = 4.dp
+private val GROUP_ITEM_GAP = Spacing.xs
 
 /** 分组头与首条之间的额外间距（头自身还有 `Spacing.xs` 的下内边距）。 */
-private val GROUP_HEADER_GAP = 2.dp
+private val GROUP_HEADER_GAP = UiSize.HairGap
 
 /** 分组折叠/展开的箭头动画时长（对齐 Bastion 的 200ms 补间）。 */
 private const val GROUP_ANIM_MS = 200
@@ -1147,7 +1147,7 @@ private fun ItemsPullToRefresh(
 }
 
 /** 下拉刷新细线的几何：2dp 高 · 扫光段占 35% · 一次滑过 1200ms（同 `VaultixMorphingProgressBar` 节奏）。 */
-private val PULL_LINE_HEIGHT = 2.dp
+private val PULL_LINE_HEIGHT = UiSize.HairGap
 private const val PULL_LINE_SEGMENT = 0.35f
 private const val PULL_LINE_SWEEP_MS = 1200
 
@@ -1861,7 +1861,7 @@ private fun GlassMenuGroup(
 
 /** 玻璃菜单面板的圆角 / 定位间隙 / 遮罩。 */
 private val MENU_GLASS_CORNER = 24.dp
-private val MENU_GLASS_ANCHOR_GAP = 6.dp
+private val MENU_GLASS_ANCHOR_GAP = UiSize.TightGap
 private const val MENU_GLASS_SCRIM_ALPHA = 0.32f
 
 /** 玻璃菜单分组的透明度缩放（2026-12-25：底色/柔光/描边改由公共装饰玻璃 glassDecoPill 画）。 */

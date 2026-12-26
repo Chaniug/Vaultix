@@ -1,5 +1,7 @@
 package io.vaultix.vaultix.ui.common
 
+import io.vaultix.vaultix.ui.common.passwordTransformation
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -90,7 +92,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1362,7 +1363,7 @@ private fun BarcodeFields(
         label = { FormFieldLabel(R.string.item_field_barcode_content) },
         leadingIcon = { FieldIcon(Icons.Filled.QrCode2) },
         singleLine = true,
-        visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+        visualTransformation = passwordTransformation(reveal),
         trailingIcon = {
             IconButton(onClick = { reveal = !reveal }) {
                 Icon(
@@ -1462,11 +1463,7 @@ private fun WifiFields(
         label = { FormFieldLabel(R.string.item_field_wifi_password) },
         leadingIcon = { FieldIcon(Icons.Filled.Key) },
         singleLine = true,
-        visualTransformation = if (revealPassword) {
-            VisualTransformation.None
-        } else {
-            PasswordVisualTransformation()
-        },
+        visualTransformation = passwordTransformation(revealPassword),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
             IconButton(onClick = { revealPassword = !revealPassword }) {
@@ -1597,11 +1594,7 @@ private fun LoginFields(
             label = { FormFieldLabel(R.string.item_field_password) },
             leadingIcon = { FieldIcon(Icons.Filled.Key) },
             singleLine = true,
-            visualTransformation = if (revealPassword) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
+            visualTransformation = passwordTransformation(revealPassword),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             trailingIcon = {
                 Row {
@@ -2290,11 +2283,7 @@ private fun FieldValueInput(
                 label = { FormFieldLabel(R.string.item_field_value) },
                 leadingIcon = { FieldIcon(Icons.Filled.Tune) },
                 singleLine = true,
-                visualTransformation = if (revealHidden) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
+                visualTransformation = passwordTransformation(revealHidden),
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { onRevealChange(!revealHidden) }) {

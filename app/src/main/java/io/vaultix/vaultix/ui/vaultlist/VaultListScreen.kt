@@ -1,5 +1,6 @@
 package io.vaultix.vaultix.ui.vaultlist
 
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -33,9 +34,14 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.delay
@@ -48,7 +54,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -101,7 +106,6 @@ import io.vaultix.vaultix.ui.common.syncLineToneOf
 import io.vaultix.vaultix.ui.common.vaultOriginLabel
 import io.vaultix.vaultix.ui.common.vaultSyncLineResOf
 import io.vaultix.vaultix.ui.settings.QuickUnlockHost
-import io.vaultix.vaultix.ui.shell.rememberBottomDockInset
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -129,15 +133,17 @@ private const val SWITCH_PRELUDE_MS = 240L
  *    （上一批 `repeat(4)` 就是这么红的）。
  */
 private const val SWITCH_BADGE_SCALE = 1.2f
-private const val BAR_ALPHA_IDLE = 0.4f
+/** 静止态不画上沿色条：三条常亮色线读作「未完成进度条」，只在切库时亮满表达「数据流入」。 */
+private const val BAR_ALPHA_IDLE = 0f
 private const val CARD_DIMMED_ALPHA = 0.42f
 
 /**
  * 库卡装饰参数（2026-11-09 23:32 用户「库列表缺少装饰、比较单调」）。
  *
  * 装饰只用 **Material 图标 + 同一套 tonal 颜色**，不引数据、不引位图：
- * - [CARD_TINT_ALPHA]：卡片底色取该库类型的 `container` 色，压到极淡。
- *   三张卡因此不是三块同色白板，而是「蓝 / 绿 / 紫」三档极浅的色块。
+ * - [CARD_TINT_ALPHA] / [CARD_TINT_ALPHA_DARK]：卡片底色取该库类型的 `container` 色，
+ *   压到极淡。浅色下三张卡是「蓝 / 青 / 蓝」三档极浅色块；深色下统一压到 10%，
+ *   三张卡回到「冷净白」同温的深灰基调，避免彩色 container 在暗底上泛出粉褐/闷色。
  * - [WATERMARK_ALPHA]：卡片右侧那枚类型图标。它和徽章**同一个图标、同一个 accent 色**，
  *   只是尺寸与透明度不同 —— 这是「一个系统的三种尺寸」，不是第二套装饰语言。
  * - [WATERMARK_OFFSET_X]：向右出血的距离，让图标被卡片圆角裁掉一部分，
@@ -154,13 +160,50 @@ private const val CARD_DIMMED_ALPHA = 0.42f
  *    用户实测「差别看不出来」）。要看出色相至少需要 20% 以上，这里取 22%。
  *
  * ⚠️ 四个值都是观感旋钮：嫌花就降 [WATERMARK_ALPHA]，嫌淡就升 [CARD_TINT_ALPHA]。
+ *
+ * ⚠️ 深色下另用 [CARD_TINT_ALPHA_DARK]：暗底上 22% 的 container 会把整张卡染成
+ *    明显的彩色块（2026-12-26 用户截图：动态取色下本地库卡片泛粉褐），故压到 10%。
  */
 private const val CARD_TINT_ALPHA = 0.22f
+private const val CARD_TINT_ALPHA_DARK = 0.10f
+
+/**
+ * 本地 KDBX 的**固定身份色**（深浅双档，与品牌固定色板的 tertiary 同值）。
+ *
+ * 2026-12-26 方案 A：本地库此前绑 `scheme.tertiary / tertiaryContainer`，
+ * 开启「动态取色」时该角色直接取系统壁纸第三色（用户真机为亮粉），
+ * 徽章变粉、卡片泛粉褐，且随壁纸漂移不可控。改为固定色板后：
+ * - 不再依赖动态取色，深浅各一套经 WCAG 校验的低饱和鼠尾草青；
+ * - 与云端 KDBX（secondary）、Bitwarden（primary）保持清楚的色相区分。
+ */
+private val LocalKdbxAccentLight = Color(0xFF3F6B4A)
+private val LocalKdbxContainerLight = Color(0xFFE4EDE6)
+private val LocalKdbxAccentDark = Color(0xFF9CC5A6)
+private val LocalKdbxContainerDark = Color(0xFF24462F)
+
+/** 背景 RGB 分量和低于该值即判为深色（浅色 #FAFBFD≈2.95，深色 #101216≈0.22）。 */
+private const val DARK_SCHEME_BG_SUM_THRESHOLD = 1.5f
+
+/**
+ * 从实际生效的 [ColorScheme] 判断深浅，而不是读 `isSystemInDarkTheme()`：
+ * VaultixTheme 的 `ThemeMode.DARK/LIGHT` 可以覆盖系统设置，只有 scheme 本身是唯一真源。
+ * 纯函数、无 Android 依赖，便于单测钉住。
+ */
+internal fun isDarkColorScheme(scheme: ColorScheme): Boolean =
+    scheme.background.red + scheme.background.green + scheme.background.blue <
+        DARK_SCHEME_BG_SUM_THRESHOLD
+
 private val WATERMARK_SIZE = 84.dp
-private const val WATERMARK_ALPHA = 0.07f
+private const val WATERMARK_ALPHA = 0.04f
 private val WATERMARK_OFFSET_X = 30.dp
 private val CARD_BORDER_WIDTH = 1.dp
 private const val CARD_BORDER_ALPHA = 0.55f
+/** 库卡纵向间距（12→14dp，配合去掉悬浮 FAB 后的列表节奏）。 */
+private val VAULT_CARD_GAP = 14.dp
+/** 列表末尾内联「添加密码库」虚线行的描边规格。 */
+private const val ADD_ROW_DASH_ON = 6f
+private const val ADD_ROW_DASH_OFF = 5f
+private const val ADD_ROW_STROKE_WIDTH_DP = 1f
 
 /**
  * 切库状态 + 「E 数据流」前置动画（P4-b，2026-11-09）。
@@ -286,26 +329,9 @@ fun VaultListScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
-        floatingActionButton = {
-            // 「+」= 添加库：Bitwarden 云端 或 本地 KDBX 文件（两种库类型二选一，
-            // 与产品定义「登录时二选一」一致）。offline 分发只保留 KDBX。
-            //
-            // ⚠️ **空态时不显示**（2026-09-14 用户反馈「加号按钮有点多余吧」）：
-            // 空库时页面上正中央就是两个接入按钮，右下角再来一个「+」既重复又把
-            // 首启页面的仪式感打散（底部浮着一个圆钮，像没做完的页面）。
-            // ⚠️ `null`（还不知道）时也不画：那一帧要么马上变成列表（按钮会突然冒出来），
-            //    要么变成空态（按钮会闪一下又消失）。两种都是"凭空出现又消失的控件"。
-            if (vaults?.isNotEmpty() == true) {
-                // 2026-11-09 23:32 用户「库列表缺少装饰、比较单调」⇒ 圆钮改 Extended FAB。
-                // 圆形「+」在这页里只是个孤零零的圆点（空态时还刻意不画），
-                // 带文字的胶囊既说明动作，也给出一个视觉锚点，把右下角那片空白收住。
-                ExtendedFloatingActionButton(
-                    onClick = { showAddDialog = true },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.vault_add_fab)) },
-                )
-            }
-        },
+        // 2026-12-26 方案 A：撤掉右下悬浮 ExtendedFAB，改为列表末尾的内联虚线行
+        // （[AddVaultInlineRow]）。悬浮钮在最后一张卡下方留下约 200dp 纯黑，且和
+        // 列表内容割裂；内联行既与卡片同宽、随滚动，也不用再为它预留 118dp 让位。
     ) { padding ->
         Box(
             modifier = Modifier
@@ -341,17 +367,12 @@ fun VaultListScreen(
                                 start = Spacing.lg,
                                 end = Spacing.lg,
                                 top = Spacing.sm,
-                                // ⚠️ 2026-10-19：原为字面量 `96.dp`，**小于**真实需要的高度。
-                                //    本页不在主壳的 Tab 里（`VaultListRoute`），但它自己的 Scaffold
-                                //    下面压着悬浮胶囊底栏的同一套占位 —— 胶囊 60 + 上留白 6 + 下留白 20
-                                //    = 86dp，**还要再加系统手势条**（4 键手势机约 32dp）⇒ 真实 ≈118dp。
-                                //    写死 96 的后果：最后一张库卡片永远被胶囊压住一截、点不到
-                                //    （本页是全 App 的落地页，`onSwitchVault` 也回这里）。
-                                //    ⇒ 一律调 [rememberBottomDockInset]，**别再写字面量**：
-                                //      手势条高度随机型 / 横竖屏变化，任何固定值都会在别的机型上再错一次。
-                                bottom = Spacing.sm + rememberBottomDockInset(),
+                                // 本页是独立路由 VaultListRoute，不在 MainShell 的 Tab 容器内，
+                                // 底下**没有**悬浮胶囊底栏 ⇒ 只需给系统手势条留呼吸（32dp）。
+                                // 旧版为悬浮 FAB 预留的 ~118dp 是过度让位，正是页面下方大片黑底的来源。
+                                bottom = Spacing.xl + Spacing.sm,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(VAULT_CARD_GAP),
                         ) {
                             // 库概览行（2026-11-09 23:32）：给列表一个「一共几个库、
                             // 几个还锁着」的锚点。它同时是「大标题 → 列表」之间的一段呼吸，
@@ -369,6 +390,10 @@ fun VaultListScreen(
                                     onSync = { viewModel.syncKdbxVault(vault.id) },
                                     syncEnabled = vault.syncStatus != null,
                                 )
+                            }
+                            // 添加入口归位到列表流末尾，与库卡同宽、同圆角，不再悬浮在黑底上。
+                            item(key = "vault-list-add") {
+                                AddVaultInlineRow(onClick = { showAddDialog = true })
                             }
                         }
                     }
@@ -691,7 +716,7 @@ private fun VaultCard(
             // 用 compositeOver 而不是半透明 containerColor，是为了保住原有的层次
             // （直接给 alpha 会透出 Scaffold 背景，卡片与底的关系反而消失）。
             containerColor = identity.container
-                .copy(alpha = CARD_TINT_ALPHA)
+                .copy(alpha = if (isDarkColorScheme(scheme)) CARD_TINT_ALPHA_DARK else CARD_TINT_ALPHA)
                 .compositeOver(scheme.surfaceContainerLow),
         ),
         border = BorderStroke(
@@ -793,6 +818,65 @@ private fun VaultListOverview(vaults: List<VaultSummary>) {
 }
 
 /**
+ * 列表末尾的「+ 添加密码库」内联行（2026-12-26 方案 A）。
+ *
+ * 替代原先右下悬浮的 ExtendedFloatingActionButton：
+ * - 与库卡同宽、同圆角、随滚动，不再在列表下方留下大片空白；
+ * - 虚线轮廓 + 低权重主色文字，表达「在这里新增一项」而不是「另一个悬浮动作」；
+ * - 静止态不抢库卡的视觉焦点，空库时本页走 [EmptyVaultState]，不会渲染这一行。
+ */
+@Composable
+private fun AddVaultInlineRow(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = VaultixCorner.Panel
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                drawOutline(outline, color = scheme.surfaceContainerLow.copy(alpha = 0.5f))
+                drawOutline(
+                    outline = outline,
+                    color = scheme.outlineVariant.copy(alpha = 0.85f),
+                    style = Stroke(
+                        width = ADD_ROW_STROKE_WIDTH_DP.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(
+                                ADD_ROW_DASH_ON * density,
+                                ADD_ROW_DASH_OFF * density,
+                            ),
+                        ),
+                    ),
+                )
+            },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = Spacing.lg, horizontal = Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            Text(
+                text = stringResource(R.string.vault_add_fab),
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.primary,
+            )
+        }
+    }
+}
+
+/**
  * 列表里的一行库卡：把「切换态 / 同步入口」这些条件从 `items` 的 lambda 里搬出来。
  *
  * ⚠️ 抽它是为了 [VaultListScreen] 的圈复杂度：lambda 里只要出现 `&&` / `if` / `?.`，
@@ -888,12 +972,16 @@ private fun vaultIdentityOf(vault: VaultSummary): VaultIdentity {
             shape = BadgeShapeCloudSynced,
         )
 
-        localKdbx -> VaultIdentity(
-            icon = Icons.Filled.Description,
-            accent = scheme.tertiary,
-            container = scheme.tertiaryContainer,
-            shape = BadgeShapeLocalKdbx,
-        )
+        localKdbx -> {
+            // ★ 固定色板，不读 scheme.tertiary：动态取色下该角色会被壁纸染成任意色（粉色实证）。
+            val dark = isDarkColorScheme(scheme)
+            VaultIdentity(
+                icon = Icons.Filled.Description,
+                accent = if (dark) LocalKdbxAccentDark else LocalKdbxAccentLight,
+                container = if (dark) LocalKdbxContainerDark else LocalKdbxContainerLight,
+                shape = BadgeShapeLocalKdbx,
+            )
+        }
 
         else -> VaultIdentity(
             icon = Icons.Filled.Cloud,

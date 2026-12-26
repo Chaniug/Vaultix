@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的密码库 · 页面布局优化方案 · 2026-12-26</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1e2430;--muted:#626d80;--line:#e3e8f0;--accent:#2c6be0;--ok:#17835c}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 18px 60px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1160px;margin:auto}
+h1{font-size:23px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 16px}
+.diag{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 18px;margin-bottom:20px}
+.diag b{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 11px 13px}
+.pane.rec{border:2px solid var(--accent)}
+.pane h2{font-size:14px;margin:2px 4px 3px;display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:10px;padding:2px 7px;border-radius:999px;background:#eef3ff;color:var(--accent);font-weight:700}
+.pane>p{font-size:11.5px;color:var(--muted);margin:0 4px 9px}
+.phone{background:#000;border-radius:22px;padding:12px 10px 14px;color:#e4e3e2;min-height:560px;position:relative;box-shadow:0 8px 22px rgba(0,0,0,.16);display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;font-size:10px;color:#b9bdc4;padding:0 6px 10px}
+.gear{text-align:right;font-size:17px;padding:0 6px}
+.bigtitle{font-size:21px;font-weight:600;margin:36px 8px 14px}
+.overview{font-size:11px;color:#a9aeb7;margin:0 8px 10px}
+.vc{border-radius:14px;padding:11px;margin-bottom:12px;position:relative;overflow:hidden;background:#191c23;border:1px solid rgba(255,255,255,.07)}
+.vc .bar{position:absolute;left:0;right:0;top:0;height:3px;background:#9dafd8;opacity:.4}
+.vc .bar.off{opacity:0}
+.vc .wm{position:absolute;right:-6px;top:50%;transform:translateY(-50%);opacity:.07;font-size:62px;pointer-events:none}
+.vc .wm.soft{opacity:.04}
+.row{display:flex;align-items:center;gap:10px;position:relative}
+.ico{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px}
+.ico.cloud{border-radius:11px;background:#2e3a63;color:#9dafd8}
+.ico.local{border-radius:13px;background:#24462f;color:#9cc5a6}
+.ico.sync{border-radius:50%;background:#2a3460;color:#aeb8dc}
+.txt{min-width:0;flex:1}
+.nm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb{font-size:10.5px;color:#a9aeb7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{color:#9aa0aa;font-size:15px;letter-spacing:1px}
+.fab{margin:auto 0 8px auto;background:#4c5a8a;color:#fff;border-radius:20px;padding:12px 16px;font-size:12px;display:inline-flex;align-items:center;gap:8px;width:max-content}
+.fab.quiet{background:#232836;color:#c6cfdf;border:1px solid rgba(255,255,255,.1)}
+.inline{margin:4px 0 0;border:1px dashed rgba(198,207,223,.28);border-radius:14px;padding:13px;color:#aeb8dc;font-size:12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.inline.solid{border-style:solid;background:#171b24}
+.gesture{height:4px;width:96px;background:#5a5f68;border-radius:3px;margin:16px auto 0}
+.note{font-size:11.5px;color:var(--muted);margin:10px 4px 0;padding-top:8px;border-top:1px solid var(--line)}
+.note b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-top:18px}
+.foot{margin-top:18px;background:#eef3ff;border:1px solid #cfdcf7;border-radius:12px;padding:14px 18px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>「我的密码库」页面布局优化方案</h1>
+<p class="sub">全部已套用已拍板的方案 A 配色（本地库固定青绿、深色卡片 tint 10%）· 方案阶段未改代码</p>
+
+<div class="diag">
+<b>量化诊断（对照你的截图）：</b>
+① <b>上下间距</b>：<code>LargeTopAppBar</code> 大标题占约 170dp，标题与「3 个密码库」之间有约 60px 呼吸，但最后一张卡到 FAB 之间空出 <b>约 200px 纯黑</b>，且 <code>LazyColumn</code> 底部还要预留 <code>rememberBottomDockInset()</code> ≈118dp —— 头重脚轻；
+② <b>按钮</b>：右下 <code>ExtendedFloatingActionButton</code> 悬在中下方（非贴底），蓝紫实心与冷灰基调不合、且「+ 添加密码库」和列表内容断裂；
+③ <b>展示风格</b>：每张卡静止态顶沿都有一条 <code>alpha=0.4</code> 的 3dp 色条（读起来像未完成的进度条），右侧 84dp 水印在暗底上偏重，卡片间距 12dp 略挤。
+</div>
+
+<div class="grid">
+
+<!-- 现状 -->
+<div class="pane">
+<h2>现状 <span style="font-size:11px;color:#c33d3d">失衡</span></h2>
+<p>大标题 + 悬浮 FAB + 静止色条 + 重水印</p>
+<div class="phone">
+<div class="status"><span>19:06</span><span>📶 5G 70%</span></div>
+<div class="gear">⚙</div>
+<div class="bigtitle">我的密码库</div>
+<div class="overview">3 个密码库</div>
+<div class="vc"><div class="bar"></div><span class="wm">☁</span><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc"><div class="bar"></div><span class="wm">▤</span><div class="row"><div class="ico local">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc"><div class="bar"></div><span class="wm">⟳</span><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div><div class="sb">已同步</div></div><div class="dots">⋮</div></div></div>
+<div class="fab">＋ 添加密码库</div>
+<div class="gesture"></div>
+</div>
+<p class="note"><b>问题：</b>中间 200px 黑底 + 悬浮按钮割裂；色条/水印让卡片偏"重"。</p>
+</div>
+
+<!-- A 推荐 -->
+<div class="pane rec">
+<h2>方案 A <span class="badge">推荐</span></h2>
+<p>内联添加行 + 静止隐色条 + 轻水印 + 节奏对齐</p>
+<div class="phone">
+<div class="status"><span>19:06</span><span>📶 5G 70%</span></div>
+<div class="gear">⚙</div>
+<div class="bigtitle" style="margin-top:24px;margin-bottom:12px">我的密码库</div>
+<div class="overview" style="margin-bottom:14px">3 个密码库</div>
+<div class="vc" style="margin-bottom:14px"><div class="bar off"></div><span class="wm soft">☁</span><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="margin-bottom:14px"><div class="bar off"></div><span class="wm soft">▤</span><div class="row"><div class="ico local">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="margin-bottom:14px"><div class="bar off"></div><span class="wm soft">⟳</span><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div><div class="sb">已同步</div></div><div class="dots">⋮</div></div></div>
+<div class="inline">＋ 添加密码库</div>
+<div class="gesture"></div>
+</div>
+<p class="note"><b>改动：</b>去掉悬浮 FAB，改为列表末尾与卡同宽的虚线内联行；静止态色条 alpha 0→0（仅切换时亮）；水印 7%→4%；卡片间距 12→14dp；底部留白从 ~118dp 收到 32dp。<b>空白消失、动作归位</b>。</p>
+</div>
+
+<!-- B -->
+<div class="pane">
+<h2>方案 B</h2>
+<p>保留悬浮按钮，但收敛规格与留白</p>
+<div class="phone">
+<div class="status"><span>19:06</span><span>📶 5G 70%</span></div>
+<div class="gear">⚙</div>
+<div class="bigtitle" style="margin-top:24px;margin-bottom:12px">我的密码库</div>
+<div class="overview" style="margin-bottom:14px">3 个密码库</div>
+<div class="vc" style="margin-bottom:14px"><div class="bar off"></div><span class="wm soft">☁</span><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="margin-bottom:14px"><div class="bar off"></div><span class="wm soft">▤</span><div class="row"><div class="ico local">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="margin-bottom:14px"><div class="bar off"></div><span class="wm soft">⟳</span><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div><div class="sb">已同步</div></div><div class="dots">⋮</div></div></div>
+<div style="flex:1"></div>
+<div class="fab quiet">＋ 添加密码库</div>
+<div class="gesture"></div>
+</div>
+<p class="note"><b>改动：</b>保留右下 FAB，但改低饱和冷灰轮廓、尺寸收紧、贴底 16dp；静止隐色条 + 水印降 4% + 间距 14dp。<b>改动最小</b>，但底部空白仍在。</p>
+</div>
+
+<!-- C -->
+<div class="pane">
+<h2>方案 C</h2>
+<p>极简：普通顶栏 + 无装饰卡 + 内联添加</p>
+<div class="phone">
+<div class="status"><span>19:06</span><span>📶 5G 70%</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 6px 18px"><span style="font-size:19px;font-weight:600">我的密码库</span><span style="font-size:17px">⚙</span></div>
+<div class="overview" style="margin-bottom:12px">3 个密码库</div>
+<div class="vc" style="margin-bottom:12px"><div class="bar off"></div><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="margin-bottom:12px"><div class="bar off"></div><div class="row"><div class="ico local">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="margin-bottom:12px"><div class="bar off"></div><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div><div class="sb">已同步</div></div><div class="dots">⋮</div></div></div>
+<div class="inline solid">＋ 添加密码库</div>
+<div style="flex:1"></div>
+<div class="gesture"></div>
+</div>
+<p class="note"><b>改动：</b>LargeTopAppBar → 普通 TopAppBar（标题行与设置钮同排，省 ~90dp）；彻底去水印/色条；卡片统一中性底；内联实心添加行。<b>最克制</b>，但失去大标题的页面仪式感与滚动折叠。</p>
+</div>
+
+</div>
+
+<div class="card">
+<b>量化参数对照</b>
+<table>
+<tr><th>项</th><th>现状</th><th>方案 A（推荐）</th><th>方案 B</th><th>方案 C</th></tr>
+<tr><td>顶栏</td><td>LargeTopAppBar · 折叠</td><td>保留，标题上边距 36→24dp</td><td>保留，24dp</td><td>普通 TopAppBar（省 ~90dp）</td></tr>
+<tr><td>卡片间距</td><td>12dp</td><td>14dp</td><td>14dp</td><td>12dp</td></tr>
+<tr><td>底部留白</td><td>~118dp（含 dock inset）</td><td>32dp（无需给悬浮钮让位）</td><td>~52dp（FAB 贴底 16dp）</td><td>32dp</td></tr>
+<tr><td>添加入口</td><td>右下悬浮 Extended FAB</td><td>列表末尾内联虚线行（同宽）</td><td>右下低饱和轮廓 FAB</td><td>列表末尾内联实心行</td></tr>
+<tr><td>上沿色条</td><td>静止 alpha 0.4</td><td>静止 0，仅切换时亮满</td><td>同 A</td><td>移除</td></tr>
+<tr><td>类型水印</td><td>84dp / alpha 0.07</td><td>84dp / alpha 0.04</td><td>同 A</td><td>移除</td></tr>
+</table>
+</div>
+
+<div class="foot">
+<b>为什么推荐 A：</b>它一次解决你点名的三处——「添加密码库」回到列表流里、不再悬在 200px 黑底上；底部 <code>rememberBottomDockInset()</code> 的 118dp 让位可以收掉，纵向节奏立刻紧凑；静止态隐去色条 + 水印减半后，卡片从"装饰偏重"回到"内容清楚"。且切库动画的上沿色条保留，动效语义不丢。
+<p style="margin:6px 0 0">想保留右下悬浮按钮就选 <b>B</b>；希望更彻底地去掉大标题与装饰就选 <b>C</b>。拍板后我把已选的配色 A + 布局一起落代码、补门禁并真机对照。</p>
+</div>
+</div></body></html>

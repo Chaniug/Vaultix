@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本地密码库深色配色方案 · 2026-12-26</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1e2430;--muted:#626d80;--line:#e3e8f0;--accent:#2c6be0;--ok:#17835c}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 18px 56px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1140px;margin:auto}
+h1{font-size:23px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 18px}
+.root{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 18px;margin-bottom:20px}
+.root b{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 14px}
+.pane.rec{border:2px solid var(--accent)}
+.pane h2{font-size:14px;margin:2px 4px 4px;display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:10px;padding:2px 7px;border-radius:999px;background:#eef3ff;color:var(--accent);font-weight:700}
+.pane p{font-size:12px;color:var(--muted);margin:2px 4px 10px}
+.phone{background:#000;border-radius:22px;padding:20px 12px 18px;color:#e4e3e2;box-shadow:0 8px 22px rgba(0,0,0,.18)}
+.title{font-size:17px;font-weight:600;margin:0 4px 14px}
+.count{font-size:11px;color:#9a9fa8;margin:0 4px 9px}
+.vc{border-radius:14px;padding:10px 11px 11px;margin-bottom:10px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.07)}
+.vc .wm{position:absolute;right:-6px;top:50%;transform:translateY(-50%);opacity:.09;pointer-events:none}
+.row{display:flex;align-items:center;gap:10px;position:relative}
+.ico{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px}
+.ico.cloud{border-radius:11px;background:#2e3a63;color:#9dafd8}
+.ico.docs{border-radius:13px;background:#f2c8ec;color:#d94cb5}
+.ico.docs.sage{border-radius:13px;background:#24462f;color:#9cc5a6}
+.ico.docs.slate{border-radius:13px;background:#2a3460;color:#aeb8dc}
+.ico.docs.neutral{border-radius:13px;background:#333844;color:#c6cfdf}
+.ico.sync{border-radius:50%;background:#2a3460;color:#aeb8dc}
+.txt{min-width:0;flex:1}
+.nm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb{font-size:10.5px;color:#a9aeb7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{color:#9aa0aa;font-size:15px;letter-spacing:1px;padding:0 2px}
+.note{font-size:11.5px;color:var(--muted);margin:10px 4px 0;padding-top:8px;border-top:1px solid var(--line)}
+.note b{color:var(--ink)}
+.foot{margin-top:20px;background:#eef3ff;border:1px solid #cfdcf7;border-radius:12px;padding:14px 18px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>本地密码库 · 深色模式配色对比</h1>
+<p class="sub">按你截图的 3 张卡片形态还原（纯黑 OLED 底 + 动态取色下的粉色第三强调色）· 方案阶段未改代码</p>
+
+<div class="root">
+<b>根因：本地库身份色绑错了语义角色。</b>
+<code>VaultListScreen.kt:891</code> 把本地 KDBX 的 <code>accent / container</code> 绑到 <code>scheme.tertiary / tertiaryContainer</code>。
+开启「动态取色」时，<code>tertiary</code> 直接取系统壁纸的第三色（你这里是粉色）；
+又经 <code>CARD_TINT_ALPHA = 0.22</code> 叠到 <code>surfaceContainerLow</code> 上 ⇒ 整张卡泛粉褐、徽章亮粉。
+固定蓝色板下它其实是绿色，所以这个颜色本质上是<b>不受应用控制的漂移色</b>。
+</div>
+
+<div class="grid">
+
+<!-- 现状 -->
+<div class="pane">
+<h2>现状 <span style="font-size:11px;color:#c33d3d">粉</span></h2>
+<p>tertiary 随壁纸漂移 + 22% 整卡着色</p>
+<div class="phone">
+<div class="title">我的密码库</div><div class="count">3 个密码库</div>
+<div class="vc" style="background:#1c2030"><span class="wm" style="font-size:64px">☁</span><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#33252e"><span class="wm" style="font-size:64px;color:#f2c8ec">▤</span><div class="row"><div class="ico docs">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#1b202c"><span class="wm" style="font-size:64px">⟳</span><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div></div><div class="dots">⋮</div></div></div>
+</div>
+<p class="note"><b>问题：</b>亮粉徽章 + 粉褐卡在冷中性深灰里发闷、突兀，且与「本地」语义无关。</p>
+</div>
+
+<!-- A -->
+<div class="pane rec">
+<h2>方案 A <span class="badge">推荐</span></h2>
+<p>本地库改固定冷青灰 + 深色卡 tint 压到 10%</p>
+<div class="phone">
+<div class="title">我的密码库</div><div class="count">3 个密码库</div>
+<div class="vc" style="background:#1a1f2c"><span class="wm" style="font-size:64px">☁</span><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#171d22"><span class="wm" style="font-size:64px;color:#9cc5a6">▤</span><div class="row"><div class="ico docs sage">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#1a1e28"><span class="wm" style="font-size:64px">⟳</span><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div></div><div class="dots">⋮</div></div></div>
+</div>
+<p class="note"><b>做法：</b>本地库不再读 <code>tertiary</code>，深浅各一套固定低饱和鼠尾草青（暗 <code>#24462F/#9CC5A6</code>）；深色下 <code>CARD_TINT_ALPHA</code> 0.22→0.10。<b>三张卡回到同一冷灰基色</b>，只靠徽章分身份，不再随壁纸漂移。</p>
+</div>
+
+<!-- B -->
+<div class="pane">
+<h2>方案 B</h2>
+<p>本地库并入主色蓝灰，与 Bitwarden 同色系</p>
+<div class="phone">
+<div class="title">我的密码库</div><div class="count">3 个密码库</div>
+<div class="vc" style="background:#1a1f2c"><span class="wm" style="font-size:64px">☁</span><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#1c2130"><span class="wm" style="font-size:64px;color:#aeb8dc">▤</span><div class="row"><div class="ico docs slate">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#1a1e28"><span class="wm" style="font-size:64px">⟳</span><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div></div><div class="dots">⋮</div></div></div>
+</div>
+<p class="note"><b>做法：</b>本地库用 <code>secondary/secondaryContainer</code> 或固定蓝灰，完全不引入新色相。<b>最统一</b>，但本地库与网盘 KDBX 的徽章色接近，只靠形状（圆角矩形 vs 正圆）区分。</p>
+</div>
+
+<!-- C -->
+<div class="pane">
+<h2>方案 C</h2>
+<p>所有卡片统一中性底，取消类型着色</p>
+<div class="phone">
+<div class="title">我的密码库</div><div class="count">3 个密码库</div>
+<div class="vc" style="background:#191c23"><span class="wm" style="font-size:64px">☁</span><div class="row"><div class="ico cloud">☁</div><div class="txt"><div class="nm">Bitwarden</div><div class="sb">walkjin@outlook.com</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#191c23"><span class="wm" style="font-size:64px;color:#9cc5a6">▤</span><div class="row"><div class="ico docs sage">▤</div><div class="txt"><div class="nm">Vaultix-Demo.kdbx</div><div class="sb">本地密码库</div></div><div class="dots">⋮</div></div></div>
+<div class="vc" style="background:#191c23"><span class="wm" style="font-size:64px">⟳</span><div class="row"><div class="ico sync">⟳</div><div class="txt"><div class="nm">valk.kdbx</div><div class="sb">OneDrive · Keepass/valk.kd…</div></div><div class="dots">⋮</div></div></div>
+</div>
+<p class="note"><b>做法：</b>卡片底色一律 <code>surfaceContainerLow</code>（深色下连水印也降到 4%），<code>CARD_TINT_ALPHA = 0</code>；身份只在 48dp 徽章表达。<b>最干净克制</b>，也最省维护。</p>
+</div>
+
+</div>
+
+<div class="foot">
+<b>为什么推荐 A：</b>它同时解决两件事——① 把「本地库」从不受控的 <code>tertiary</code>（动态取色 = 壁纸色）换成固定色板，粉色不再复发；② 深色下把整卡 tint 从 22% 压到 10%，三张卡回到「冷净白」同温基调，身份靠徽章与水印轻区分。
+<p style="margin:6px 0 0">如果你觉得连一点青绿都多余，选 <b>C</b> 更彻底；希望和 Bitwarden 完全同色系就选 <b>B</b>。拍板后我再落代码与门禁，不动其它页面。</p>
+</div>
+</div></body></html>

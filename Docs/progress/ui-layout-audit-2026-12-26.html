@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全项目页面级量化体检与优化决策 · 2026-12-26</title>
+<style>
+  :root{--bg:#f7f8fb;--card:#fff;--ink:#1e2430;--ink2:#5b6476;--ink3:#8b94a6;--line:#e4e8f0;--brand:#2f5fe0;--brand-soft:#eaf0ff;--ok:#0f9d6e;--ok-soft:#e8f8f2;--warn:#d97706;--warn-soft:#fff6e8}
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 28px 56px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.02em}
+  .sub{color:var(--ink2);margin:0 0 22px}
+  h2{font-size:17px;margin:26px 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin-bottom:16px}
+  .decision{background:var(--brand-soft);border-color:#d0dcff;color:#243c86}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--ink2);background:#fafbfe;font-weight:600}
+  code{font:12px/1.5 "SFMono-Regular",Consolas,monospace;background:#f0f2f7;border:1px solid #e3e7f0;border-radius:5px;padding:1px 5px;color:#33407a}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--brand-soft);color:var(--brand)}
+  .tag.ok{background:var(--ok-soft);color:var(--ok)}
+  .tag.warn{background:var(--warn-soft);color:var(--warn)}
+  .stat{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kpi{background:#fafbfe;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .kpi b{display:block;font-size:22px;color:var(--brand);line-height:1.3}
+  .kpi small{color:var(--ink2);font-size:12px}
+  .bar{height:7px;border-radius:4px;background:#e9edf6;overflow:hidden;display:inline-block;width:90px;vertical-align:middle;margin-right:6px}
+  .bar i{display:block;height:100%;background:var(--brand)}
+  .bar i.w{background:var(--warn)}
+  .bar i.g{background:var(--ok)}
+  ul{margin:8px 0 0;padding-left:18px;color:var(--ink2);font-size:13px}
+  li{margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>全项目页面级量化体检 <span class="tag">只读 · 2026-12-26</span></h1>
+  <p class="sub">口径：UI 层 166 个 Kotlin 文件 · 排除令牌定义文件 <code>UiSize.kt</code> / <code>Spacing.kt</code> / <code>VaultixTypography.kt</code> 的正常字面量</p>
+
+  <div class="card decision">
+    <b>最终决策：不做新一轮页面抽象，只修 1 处真实口径分叉并补门禁。</b>
+    <p style="margin:6px 0 0">两轮精确口径把「305 处 .dp」拆到底后，结论反转了：全仓 166 个文件里匿名尺寸只有 <b>82 处</b>，而 <code>AddActionSheet.kt</code> 的 25 处匿名尺寸<b>全部集中在字形/线条绘制区</b>（<code>GlyphLine(width=52.dp)</code>、<code>RoundedCornerShape(2.dp)</code> 等一次性几何），面板尺寸与明暗/玻璃色调早已是命名常量 + <code>GlassCardTone</code> 策略。给这些绘制细节套 Spec 是过度工程。真正被体检抓到的是上一轮规范化漏改的一处：<code>AddButton</code> 高度已取 <code>Spec.bubbleSize</code>、宽度却仍写死 <code>52.dp</code> ⇒ 改 Spec 会让按钮变椭圆。已修并补不变量门禁。</p>
+  </div>
+
+  <div class="stat">
+    <div class="kpi"><b>166</b><small>UI 层 Kotlin 文件</small></div>
+    <div class="kpi"><b>305</b><small>硬编码 .dp（含已收敛的底栏 9）</small></div>
+    <div class="kpi"><b>14</b><small>非令牌文件的 .sp（排版令牌 44 处正常）</small></div>
+    <div class="kpi"><b>20+</b><small>使用 Scaffold 的页面</small></div>
+  </div>
+
+  <h2>一、决定性口径：命名常量 ≠ 匿名硬编码 <span>这才是「会不会改一处漏一处」的真指标</span></h2>
+  <div class="card">
+    <p class="sub" style="margin-bottom:10px">全仓 <b>305 处 .dp</b> 中，绝大多数已收在文件头的 <code>private val</code> 命名常量里；真正散落在 Modifier / 绘制表达式中的匿名尺寸仅 <b>82 处</b>，分布如下：</p>
+    <table>
+      <tr><th>文件</th><th>总 dp/sp</th><th><b>匿名尺寸</b></th><th>行数</th><th>明暗/玻璃档信号</th><th>近 3 月提交</th><th>决策</th></tr>
+      <tr><td><code>shell/AddActionSheet.kt</code></td><td>59</td><td><span class="bar"><i style="width:100%"></i></span><b>25</b>（全仓 30%）</td><td>1744</td><td>18 / 16</td><td>28</td><td><span class="tag ok">不动 · 全在字形绘制区，抽象是过度工程</span></td></tr>
+      <tr><td><code>cardwallet/WalletCardFaces.kt</code></td><td>15</td><td>7</td><td>615</td><td>0 / 0</td><td>—</td><td><span class="tag ok">不动（卡面绘制专属）</span></td></tr>
+      <tr><td><code>cardwallet/CardBrandIcon.kt</code></td><td>7</td><td>6</td><td>269</td><td>0 / 0</td><td>—</td><td><span class="tag ok">不动（图标绘制专属）</span></td></tr>
+      <tr><td><code>shell/VaultixBottomDock.kt</code></td><td>9</td><td>6</td><td>1504</td><td>26 / 45</td><td>28</td><td><span class="tag ok">已完成 Spec/Geometry/Style 样板</span></td></tr>
+      <tr><td><code>common/AppPickerDialog.kt</code></td><td>5</td><td>5</td><td>—</td><td>0 / 0</td><td>—</td><td><span class="tag ok">不动（单文件对话框）</span></td></tr>
+      <tr><td><code>items/ItemsScreen.kt</code></td><td>21</td><td><b>1</b></td><td>3748</td><td>3 / 26</td><td>96</td><td><span class="tag ok">不动（已高度规范化）</span></td></tr>
+      <tr><td><code>detail/ItemDetailScreen.kt</code></td><td>10</td><td><b>0</b></td><td>3025</td><td>0 / 4</td><td>61</td><td><span class="tag ok">不动</span></td></tr>
+      <tr><td><code>common/ExpressiveTopBar.kt</code></td><td>6</td><td><b>0</b></td><td>751</td><td>0 / 7</td><td>17</td><td><span class="tag ok">不动</span></td></tr>
+      <tr><td><code>settings/SettingsScreen.kt</code></td><td>2</td><td><b>0</b></td><td>980</td><td>0 / 3</td><td>84</td><td><span class="tag ok">不动</span></td></tr>
+    </table>
+    <p style="margin:10px 0 0;color:var(--ink2);font-size:12.5px">⇒ 这解释了为什么之前看「21 dp / 96 次提交」会误判 ItemsScreen 危险：它的 21 处全部是命名常量，实际可维护性已经很好。真正值得动的只有 <code>AddActionSheet.kt</code>。</p>
+  </div>
+
+  <h2>二、页面级骨架重复度 <span>说明「结构重复」与「尺寸失控」是两件事</span></h2>
+  <div class="card">
+    <table>
+      <tr><th>骨架元素</th><th>使用页面数</th><th>判断</th></tr>
+      <tr><td><code>Scaffold(</code></td><td>20+</td><td>结构重复，但 Compose 的 Scaffold 本身就是标准骨架；靠 <code>ExpressiveTopBar</code> + <code>DockInsetSnackbarHost</code> 已把共性抽走</td></tr>
+      <tr><td><code>ExpressiveTopBar(</code></td><td>8</td><td>顶栏统一入口，硬编码仅 6 dp ⇒ 无需再包 PageLayoutSpec</td></tr>
+      <tr><td><code>rememberBottomDockInset()</code></td><td>5</td><td>底栏 inset 统一入口，已收敛</td></tr>
+      <tr><td><code>WindowInsets.navigationBars</code></td><td>7</td><td>集中在对话框/扫描页，属各自定义边界，不是「同规则写七处」</td></tr>
+    </table>
+    <p style="margin:10px 0 0;color:var(--ink2);font-size:12.5px">⇒ 页面级骨架并没有「数值分叉」的病征；真正需要量化的是<b>面板类多档外观组件</b>的尺寸与材质契约。</p>
+  </div>
+
+  <h2>三、优化必要性与范围</h2>
+  <div class="card">
+    <ul>
+      <li><b>不再做新增抽象</b>：深入代码后确认 AddActionSheet 的 25 处匿名尺寸全是一次性字形几何，其余页面匿名尺寸 ≤7 处；项目已由 <code>Spacing</code>/<code>UiSize</code>/<code>GlassCardTone</code>/<code>DockLayoutSpec</code> 分层覆盖，再包一层 Spec 只会增加维护面。</li>
+      <li><b>体检的实际产出</b>：抓出并修复 <code>AddButton</code> 宽高口径分叉（<code>.width(52.dp)</code> → <code>Spec.bubbleSize</code>），并把 <code>heightIn(min = 48.dp)</code> 收敛到 <code>UiSize.TouchTarget</code>；在 <code>LiquidGlassDockRulesTest</code> 补不变量门禁，防止口径再次分叉。</li>
+      <li><b>不建全仓 <code>PageLayoutSpec</code></b>：20+ Scaffold 页面已靠 <code>Spacing</code>/<code>UiSize</code>/<code>ExpressiveTopBar</code> 收敛；全仓抽象只会多一层薄壳，且现在底栏契约尚未经过多日真机验证。</li>
+      <li><b>验收口径</b>：等价重构（视觉零变化） + 不变量单测 + detekt/compile/test 三关 + 真机前后对照帧；不改手势、不改业务判据。</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

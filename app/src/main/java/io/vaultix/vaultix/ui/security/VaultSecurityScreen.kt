@@ -8,6 +8,10 @@
  */
 package io.vaultix.vaultix.ui.security
 
+import androidx.compose.foundation.layout.padding
+
+import io.vaultix.vaultix.ui.common.SubpageShell
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,12 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Key
@@ -32,12 +33,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -52,11 +50,6 @@ import io.vaultix.common.PasswordStrength
 import io.vaultix.model.VaultItem
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.PrimaryActionButton
-import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
-import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
-import io.vaultix.vaultix.ui.glass.subpageTopBarColors
-import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
-import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.settings.SettingsDivider
 import io.vaultix.vaultix.ui.settings.SettingsGroupCard
 import io.vaultix.vaultix.ui.settings.SettingsGroupTitle
@@ -91,46 +84,21 @@ fun VaultSecurityScreen(
     viewModel: VaultSecurityViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val topBlur = rememberSubpageTopBlur()
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.subpageTopBarBackground(topBlur),
-                colors = subpageTopBarColors(topBlur),
-                title = { Text(stringResource(R.string.security_center_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        val report = state.report
-        if (!state.isUnlocked || report == null || state.vaultId == null) {
-            LockedNotice(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .subpageTopBlurSource(topBlur)
-                    .verticalScroll(rememberScrollState())
-                    .padding(topBarContentPadding(padding)),
-                onUnlock = state.vaultId?.let { id -> { onUnlockVault(id) } },
-            )
-            return@Scaffold
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .subpageTopBlurSource(topBlur)
-                .verticalScroll(rememberScrollState())
-                .padding(topBarContentPadding(padding))
-                .padding(bottom = Spacing.xxl),
-        ) {
+    SubpageShell(
+        title = stringResource(R.string.security_center_title),
+        onBack = onBack,
+        contentModifier = Modifier
+            .padding(bottom = Spacing.xxl),
+    ) {
+            val report = state.report
+            if (!state.isUnlocked || report == null || state.vaultId == null) {
+                // 锁态 / 空态：SubpageShell 的 Column 已挂录源与滚动，这里不重复叠加。
+                LockedNotice(
+                    modifier = Modifier.fillMaxSize(),
+                    onUnlock = state.vaultId?.let { id -> { onUnlockVault(id) } },
+                )
+                return@SubpageShell
+            }
             SecurityHeroCard(
                 vaultName = state.vaultName,
                 report = report,
@@ -146,7 +114,6 @@ fun VaultSecurityScreen(
                     onOpenItem = onOpenItem,
                 )
             }
-        }
     }
 }
 

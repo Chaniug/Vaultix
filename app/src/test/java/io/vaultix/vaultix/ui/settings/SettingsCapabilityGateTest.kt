@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,9 +64,4 @@ class SettingsCapabilityGateTest {
         )
     }
 
-    /** 只剥整行 `//` 注释：断言全是代码原文。 */
-    private fun stripComments(text: String): String = text
-        .lines()
-        .filterNot { it.trim().startsWith("//") }
-        .joinToString("\n")
 }

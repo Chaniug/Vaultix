@@ -8,6 +8,9 @@
  */
 package io.vaultix.vaultix.ui.shell
 
+import io.vaultix.vaultix.ui.rules.stripComments
+import io.vaultix.vaultix.ui.rules.functionBody
+
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -153,14 +156,6 @@ class AddActionSheetStyleTest {
 
     // ----------------------------------------------------------------- helpers
 
-    /** 取一个顶层 / Composable 函数的**函数体**（大括号配平，跳过字符串里的括号）。 */
-    private fun functionBody(text: String, name: String): String {
-        val start = Regex("""fun\s+""" + Regex.escape(name) + """\s*\(""")
-            .find(text) ?: return ""
-        val brace = text.indexOf('{', start.range.last)
-        if (brace < 0) return ""
-        return text.substring(brace, balancedBraceEnd(text, brace))
-    }
 
     /** 取函数签名（`fun name(` 到函数体 `{` 之前），用于检查参数是否接线。 */
     private fun functionSignature(text: String, name: String): String {
@@ -171,82 +166,8 @@ class AddActionSheetStyleTest {
         return text.substring(start.range.first, brace)
     }
 
-    /** 从 `{` 起配平，返回右括号**之后**的下标。 */
-    private fun balancedBraceEnd(text: String, start: Int): Int {
-        var depth = 0
-        var i = start
-        var inString = false
-        while (i < text.length) {
-            val c = text[i]
-            if (c == '"' && (i == 0 || text[i - 1] != '\\')) {
-                inString = !inString
-            } else if (!inString) {
-                if (c == '{') depth++
-                if (c == '}' && --depth == 0) return i + 1
-            }
-            i++
-        }
-        return text.length
-    }
 
-    /**
-     * 去掉行注释与块注释，**保留换行**（行号才不会错位）。
-     *
-     * 与 `DialogStyleRulesTest.stripComments` 同一套写法：KDoc 里常写
-     * `` `onSurface` `` 举反例，也会复述被淘汰的旧做法，不剥掉会把说明文字当成真实调用。
-     * 拆成小函数是为了过 detekt `CyclomaticComplexMethod ≤14`。
-     */
-    private fun stripComments(text: String): String {
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            i = when {
-                text[i] == '"' -> copyStringLiteral(text, i, out)
-                text.startsWith("//", i) -> skipLineComment(text, i, out)
-                text.startsWith("/*", i) -> skipBlockComment(text, i, out)
-                else -> {
-                    out.append(text[i])
-                    i + 1
-                }
-            }
-        }
-        return out.toString()
-    }
 
-    /** 原样复制字符串字面量（含转义对），返回它之后的下标。 */
-    private fun copyStringLiteral(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        out.append(text[i])
-        i++
-        while (i < text.length) {
-            val c = text[i]
-            out.append(c)
-            i++
-            if (c == '\\' && i < text.length) {
-                out.append(text[i])
-                i++
-            } else if (c == '"') {
-                return i
-            }
-        }
-        return i
-    }
 
-    /** 跳过 `//` 到行尾，补换行保住行号。 */
-    private fun skipLineComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        while (i < text.length && text[i] != '\n') i++
-        out.append('\n')
-        return i
-    }
 
-    /** 跳过 `/* … */`，把其中的换行补回去。 */
-    private fun skipBlockComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start + 2
-        while (i + 1 < text.length && !(text[i] == '*' && text[i + 1] == '/')) {
-            if (text[i] == '\n') out.append('\n')
-            i++
-        }
-        return i + 2
-    }
 }

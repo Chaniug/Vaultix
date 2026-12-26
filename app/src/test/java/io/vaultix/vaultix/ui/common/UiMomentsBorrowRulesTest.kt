@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.common
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -134,13 +136,5 @@ class UiMomentsBorrowRulesTest {
             }
         }
         error("花括号不配平：从 $open 开始")
-    }
-
-    private fun stripComments(text: String): String {
-        val noBlocks = text.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
-        return noBlocks.lines().joinToString("\n") { line ->
-            val cut = line.indexOf("//")
-            if (cut >= 0) line.substring(0, cut) else line
-        }
     }
 }

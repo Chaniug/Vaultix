@@ -8,21 +8,22 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import androidx.compose.foundation.layout.padding
+
+import io.vaultix.vaultix.ui.common.SubpageShell
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BlurLinear
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Contrast
@@ -32,12 +33,9 @@ import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,11 +51,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
-import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
-import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
-import io.vaultix.vaultix.ui.glass.subpageTopBarColors
-import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
-import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.items.DisplayOptionsSheet
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.ThemeMode
@@ -83,39 +76,18 @@ fun AppearanceScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val topBlur = rememberSubpageTopBlur()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.subpageTopBarBackground(topBlur),
-                colors = subpageTopBarColors(topBlur),
-                title = { Text(stringResource(R.string.appearance_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .subpageTopBlurSource(topBlur)
-                .verticalScroll(rememberScrollState())
-                .padding(topBarContentPadding(padding))
-                .padding(bottom = Spacing.xxl),
-        ) {
+    SubpageShell(
+        title = stringResource(R.string.appearance_title),
+        onBack = onBack,
+        contentModifier = Modifier
+            .padding(bottom = Spacing.xxl),
+    ) {
             // 与其它设置二级页对齐顶栏下沿的 8dp 呼吸位（见 UnlockMethodScreen 说明）。
             Spacer(Modifier.height(Spacing.sm))
             DisplaySection(
                 viewModel = viewModel,
                 dynamicColor = state.dynamicColor,
             )
-        }
     }
 }
 

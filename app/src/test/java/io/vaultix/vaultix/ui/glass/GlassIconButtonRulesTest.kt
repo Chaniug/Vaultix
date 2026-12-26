@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.glass
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,31 +27,6 @@ class GlassIconButtonRulesTest {
     private val mainRoot: File = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
     private val uiDir = File(mainRoot, "java/io/vaultix/vaultix/ui")
     private fun src(rel: String): String = File(uiDir, rel).readText()
-
-    private fun stripComments(text: String): String = text
-        .replace(Regex("(?s)/\\*.*?\\*/"), "")
-        .replace(Regex("//[^\\n]*"), "")
-
-    @Test
-    fun `玻璃珠用null源避免录源子树内递归采样`() {
-        // 2026-12-25：装饰玻璃材质抽成公共 `glassDecoDisc`（与底栏 Haze 同参数口径）——
-        // 断言分两处读：按钮文件必须委托公共材质；公共材质文件必须 drawBehind + drawCircle + 无 border/shadow。
-        val button = stripComments(src("glass/GlassIconButton.kt"))
-        assertTrue("玻璃盘必须委托公共装饰材质 glassDecoDisc", button.contains("glassDecoDisc("))
-        assertTrue("不得再画第二条描边弧（drawArc 会与描边错位成双线）", !button.contains("drawArc("))
-        assertTrue(
-            "⚠️ 不要再 Modifier.border：它在真机上呈八边形（用户两次截图）",
-            !button.contains(".border("),
-        )
-
-        val deco = stripComments(src("glass/GlassDecoMaterial.kt"))
-        assertTrue("公共材质必须 drawBehind 直绘", deco.contains(".drawBehind"))
-        assertTrue("轮廓线必须 drawCircle（抗锯齿圆，border 会变八边形）", deco.contains("drawCircle("))
-        assertTrue("必须画顶部柔光渐变", deco.contains("Brush.verticalGradient("))
-        assertTrue("不得画 drawArc 双线", !deco.contains("drawArc("))
-        assertTrue("不要 Modifier.border", !deco.contains(".border("))
-        assertTrue("不要 Modifier.shadow", !deco.contains(".shadow("))
-    }
 
     @Test
     fun `档位自决读CompositionLocal且关闭回退裸按钮`() {

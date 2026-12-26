@@ -1,5 +1,7 @@
 package io.vaultix.vaultix.ui.glass
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import androidx.compose.ui.graphics.Color
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -143,18 +145,21 @@ class TopBarBlurTest {
             "settings/VaultManagementScreen.kt",
             "permissions/PermissionsScreen.kt",
         )
+        // 2026-12-26 P0-2：十个二级页统一走 SubpageShell，模糊链只需在真源里钉一次。
         for (rel in pages) {
             val text = readCode("io/vaultix/vaultix/ui/$rel")
-            assertTrue("$rel 缺少 rememberSubpageTopBlur", text.contains("rememberSubpageTopBlur()"))
-            assertTrue("$rel 顶栏缺模糊背景", text.contains("subpageTopBarBackground(topBlur)"))
-            assertTrue("$rel 顶栏缺透明色", text.contains("subpageTopBarColors(topBlur)"))
-            val sourceIdx = text.indexOf(".subpageTopBlurSource(topBlur)")
-            val scrollIdx = text.indexOf(".verticalScroll(rememberScrollState())", sourceIdx)
-            val padIdx = text.indexOf(".padding(topBarContentPadding(padding))", scrollIdx)
-            assertTrue("$rel 源必须在内容容器上", sourceIdx >= 0)
-            assertTrue("$rel 源必须在 verticalScroll 外（固定视口）", scrollIdx > sourceIdx)
-            assertTrue("$rel 让位 padding 必须在 verticalScroll 内（随滚动滚走）", padIdx > scrollIdx)
+            assertTrue("$rel 必须走 SubpageShell 统一骨架", text.contains("SubpageShell("))
         }
+        val shell = readCode("io/vaultix/vaultix/ui/common/SubpageShell.kt")
+        assertTrue("SubpageShell 缺少 rememberSubpageTopBlur", shell.contains("rememberSubpageTopBlur()"))
+        assertTrue("顶栏缺模糊背景", shell.contains("subpageTopBarBackground(topBlur)"))
+        assertTrue("顶栏缺透明色", shell.contains("subpageTopBarColors(topBlur)"))
+        val sourceIdx = shell.indexOf(".subpageTopBlurSource(topBlur)")
+        val scrollIdx = shell.indexOf(".verticalScroll(rememberScrollState())", sourceIdx)
+        val padIdx = shell.indexOf(".padding(topBarContentPadding(padding))", scrollIdx)
+        assertTrue("源必须在内容容器上", sourceIdx >= 0)
+        assertTrue("源必须在 verticalScroll 外（固定视口）", scrollIdx > sourceIdx)
+        assertTrue("让位 padding 必须在 verticalScroll 内（随滚动滚走）", padIdx > scrollIdx)
 
         val glass = read("io/vaultix/vaultix/ui/glass/TopBarBlur.kt")
         assertTrue(glass.contains("topBarContentPadding(padding: PaddingValues)"))
@@ -210,10 +215,6 @@ class TopBarBlurTest {
             (((color.green * 255).toInt() and 0xFF).toLong() shl 8) or
             ((color.blue * 255).toInt() and 0xFF).toLong()
 
-    /** 剥块注释与行注释后再做源码断言（避免 KDoc 里解释「不借 effectLayer」反而被字符串命中）。 */
-    private fun stripComments(text: String): String =
-        text.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
-            .replace(Regex("//[^\n]*"), "")
 
     private fun readCode(rel: String): String = stripComments(read(rel))
 }

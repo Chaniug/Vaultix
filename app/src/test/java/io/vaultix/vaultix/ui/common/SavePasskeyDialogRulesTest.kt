@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.common
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -130,55 +132,4 @@ class SavePasskeyDialogRulesTest {
         return text.substring(start)
     }
 
-    /** 去掉行注释与块注释、保留换行（与 `DialogStyleRulesTest` 同一套写法）。 */
-    private fun stripComments(text: String): String {
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            i = when {
-                text[i] == '"' -> copyStringLiteral(text, i, out)
-                text.startsWith("//", i) -> skipLineComment(text, i, out)
-                text.startsWith("/*", i) -> skipBlockComment(text, i, out)
-                else -> {
-                    out.append(text[i])
-                    i + 1
-                }
-            }
-        }
-        return out.toString()
-    }
-
-    private fun copyStringLiteral(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        out.append(text[i])
-        i++
-        while (i < text.length) {
-            val c = text[i]
-            out.append(c)
-            i++
-            if (c == '\\' && i < text.length) {
-                out.append(text[i])
-                i++
-            } else if (c == '"') {
-                return i
-            }
-        }
-        return i
-    }
-
-    private fun skipLineComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start
-        while (i < text.length && text[i] != '\n') i++
-        out.append('\n')
-        return i
-    }
-
-    private fun skipBlockComment(text: String, start: Int, out: StringBuilder): Int {
-        var i = start + 2
-        while (i + 1 < text.length && !(text[i] == '*' && text[i + 1] == '/')) {
-            if (text[i] == '\n') out.append('\n')
-            i++
-        }
-        return i + 2
-    }
 }

@@ -8,6 +8,8 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import io.vaultix.vaultix.ui.rules.stripComments
+
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -111,9 +113,5 @@ class ImportExportUiRulesTest {
         val conversion = codeOf("ConversionScreen.kt")
         assertTrue("格式转换页说明段也应走 SettingsSectionDesc", conversion.contains("SettingsSectionDesc("))
     }
-
-    /** 简化版注释剥离（块注释 + 行注释）。本测试只读源代码文本，不依赖精确词法。 */
-    private fun stripComments(text: String): String =
-        text.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
-            .replace(Regex("//[^\n]*"), "")
 }
+

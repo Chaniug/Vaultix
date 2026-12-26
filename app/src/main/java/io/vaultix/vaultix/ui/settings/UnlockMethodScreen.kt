@@ -8,15 +8,16 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import androidx.compose.foundation.layout.padding
+
+import io.vaultix.vaultix.ui.common.SubpageShell
+
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Shield
@@ -25,11 +26,9 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,11 +44,6 @@ import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.biometricUnavailableReason
 import io.vaultix.vaultix.ui.common.deviceCanAuthenticate
-import io.vaultix.vaultix.ui.glass.rememberSubpageTopBlur
-import io.vaultix.vaultix.ui.glass.subpageTopBarBackground
-import io.vaultix.vaultix.ui.glass.subpageTopBarColors
-import io.vaultix.vaultix.ui.glass.subpageTopBlurSource
-import io.vaultix.vaultix.ui.glass.topBarContentPadding
 import io.vaultix.vaultix.ui.theme.Spacing
 
 /**
@@ -108,32 +102,12 @@ fun UnlockMethodScreen(
     // ★ 2026-12-23：剪贴板自动清除对话框随该行从设置首页搬入本页。
     var showClipboardDialog by rememberSaveable { mutableStateOf(false) }
 
-    val topBlur = rememberSubpageTopBlur()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.subpageTopBarBackground(topBlur),
-                colors = subpageTopBarColors(topBlur),
-                title = { Text(stringResource(R.string.lock_and_security_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .subpageTopBlurSource(topBlur)
-                .verticalScroll(rememberScrollState())
-                .padding(topBarContentPadding(padding))
-                .padding(bottom = Spacing.xxl),
-        ) {
+    SubpageShell(
+        title = stringResource(R.string.lock_and_security_title),
+        onBack = onBack,
+        contentModifier = Modifier
+            .padding(bottom = Spacing.xxl),
+    ) {
             // ⚠️ 2026-11-10：这一行 `Spacing.sm` 是**必需**的，不是凑数。
             //   二级页的 Scaffold 已消费掉顶栏让出的 inset，内容是贴顶栏下沿开始画的；
             //   而本页首元素要么是不带外边距的 SettingsGroupCard，要么是裸 Text
@@ -270,7 +244,6 @@ fun UnlockMethodScreen(
                     top = Spacing.sm,
                 ),
             )
-        }
     }
 
     if (showAutoLockDialog) {

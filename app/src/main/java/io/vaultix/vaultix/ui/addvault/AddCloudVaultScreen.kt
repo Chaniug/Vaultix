@@ -33,6 +33,8 @@
  */
 package io.vaultix.vaultix.ui.addvault
 
+import io.vaultix.vaultix.ui.common.passwordTransformation
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -91,7 +93,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -488,7 +489,7 @@ private fun MasterPasswordField(
         onValueChange = viewModel::onMasterPasswordChange,
         label = { Text(stringResource(R.string.add_cloud_master_password)) },
         singleLine = true,
-        visualTransformation = state.masterPassword.visualTransformation(
+        visualTransformation = passwordTransformation(
             state.masterPasswordVisible,
         ),
         keyboardOptions = KeyboardOptions(
@@ -597,8 +598,6 @@ private fun BusyLine(visible: Boolean, label: String) {
     )
 }
 
-private fun String.visualTransformation(visible: Boolean): VisualTransformation =
-    if (visible) VisualTransformation.None else PasswordVisualTransformation()
 
 /**
  * 字节数 → 人能读的大小（拿不到就不显示，见 [EntryMeta]）。
