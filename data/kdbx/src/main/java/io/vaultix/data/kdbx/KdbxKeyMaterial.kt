@@ -38,6 +38,10 @@ import app.keemobile.kotpass.cryptography.format.KdfProvider
 import app.keemobile.kotpass.database.header.KdfParameters
 import io.vaultix.common.logging.VaultixLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** `transformedKey` / `compositeKey` / 摘要的固定字节长度。 */
 internal const val KEY_MATERIAL_BYTES = 32
@@ -167,7 +171,7 @@ internal class KdbxDerivedKeyBridge(
     }
 
     private fun deriveReal(kdfParameters: KdfParameters, realCompositeKey: ByteArray): ByteArray =
-        KotpassKdfBridge.defaultProvider().transformKey(kdfParameters, realCompositeKey)
+        KotpassKdfBridge.deriveShared(kdfParameters, realCompositeKey)
 }
 
 
@@ -199,14 +203,35 @@ object KdbxKeyMaterial {
         return KdbxOpener.verifyKeyMaterial(bytes, password, keyFileBytes)
     }
 
-    /** 用 `compositeKey` 开库：加速器摘要匹配跳过 Argon2；外部换盐时自动补算一次并在快照中返回。 */
-    @Suppress("TooGenericExceptionCaught") // 来源异常族无法穷举；取消单列重抛
+    private const val LONG_NS_PER_MS = 1_000_000L
+    private val openLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+    /**
+     * 用 `compositeKey` 开库：加速器摘要匹配跳过 Argon2；外部换盐时自动补算一次并在快照中返回。
+     * 按库 `openLocks` 单飞：并发重复点击 / 后台预开与前台切库同时到达时，后者进锁直接复用已开会话。
+     */
     suspend fun unlock(
         vaultId: String,
         source: KdbxFileSource,
         compositeKey: ByteArray,
         cachedTransformedKey: ByteArray? = null,
         expectedKdfDigest: ByteArray? = null,
+    ): Result<KdbxKeyMaterialUnlock> = openLocks.getOrPut(vaultId) { Mutex() }.withLock {
+        val existing = KdbxSessionStore.get(vaultId)?.takeIf { it.bridge != null }
+        if (existing != null) {
+            VaultixLog.d(TAG) { "同库单飞：复用已开钥匙坯会话 items=${existing.content.items.size}" }
+            return@withLock Result.success(existing.toUnlockResult(usedAccel = true))
+        }
+        openFreshWithBridge(vaultId, source, compositeKey, cachedTransformedKey, expectedKdfDigest)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // 来源异常族无法穷举；取消单列重抛
+    private suspend fun openFreshWithBridge(
+        vaultId: String,
+        source: KdbxFileSource,
+        compositeKey: ByteArray,
+        cachedTransformedKey: ByteArray?,
+        expectedKdfDigest: ByteArray?,
     ): Result<KdbxKeyMaterialUnlock> {
         val readStartNs = System.nanoTime()
         val bytes = try {
@@ -223,13 +248,13 @@ object KdbxKeyMaterial {
                 ),
             )
         }
-        val readMs = (System.nanoTime() - readStartNs) / 1_000_000
+        val readMs = (System.nanoTime() - readStartNs) / LONG_NS_PER_MS
         val startNs = System.nanoTime()
         val bridge = KdbxDerivedKeyBridge(compositeKey, cachedTransformedKey, expectedKdfDigest)
         val opened = KdbxOpener.openWithBridge(bytes, bridge, label = KEY_MATERIAL_LABEL)
         val session = opened.getOrElse { error ->
             VaultixLog.d(TAG) {
-                val costMs = (System.nanoTime() - startNs) / 1_000_000
+                val costMs = (System.nanoTime() - startNs) / LONG_NS_PER_MS
                 "钥匙坯开库失败 accelSkipped=false costMs=$costMs readMs=$readMs reason=${error::class.simpleName}"
             }
             return Result.failure(
@@ -239,25 +264,47 @@ object KdbxKeyMaterial {
         KdbxSessionStore.put(vaultId, session)
         val snap = bridge.snapshot()
         VaultixLog.d(TAG) {
-            val costMs = (System.nanoTime() - startNs) / 1_000_000
+            val costMs = (System.nanoTime() - startNs) / LONG_NS_PER_MS
             val accel = bridge.lastDecodeUsedAccelerator
             "钥匙坯开库成功 accelSkipped=$accel costMs=$costMs readMs=$readMs items=${session.content.items.size}"
         }
-        return Result.success(
-            KdbxKeyMaterialUnlock(
-                content = KdbxUnlockedContent(
-                    items = session.content.items,
-                    folders = session.content.folders,
-                    recycleBinCount = session.content.recycleBinCount,
-                    trashItems = session.content.trashItems,
-                    credentialLabel = session.credentialLabel,
-                ),
-                transformedKey = snap?.transformedKey,
-                kdfDigest = snap?.kdfDigest,
-                usedAccelerator = bridge.lastDecodeUsedAccelerator,
-            ),
-        )
+        return Result.success(session.toUnlockResult(bridge.lastDecodeUsedAccelerator, snap))
     }
+
+    private fun KdbxSession.toUnlockResult(
+        usedAccel: Boolean,
+        snap: KdbxKeyMaterialSnapshot? = bridge?.snapshot(),
+    ): KdbxKeyMaterialUnlock = KdbxKeyMaterialUnlock(
+        content = KdbxUnlockedContent(
+            items = content.items,
+            folders = content.folders,
+            recycleBinCount = content.recycleBinCount,
+            trashItems = content.trashItems,
+            credentialLabel = this@toUnlockResult.credentialLabel,
+        ),
+        transformedKey = snap?.transformedKey,
+        kdfDigest = snap?.kdfDigest,
+        usedAccelerator = usedAccel,
+    )
+
+    /** 只解析文件头算新盐加速器（不打开会话、不占 XML 明文），供闲时预热房间信封；摘要由调用方比对。 */
+    @Suppress("TooGenericExceptionCaught") // 解析与派生异常族无法穷举；取消单列重抛
+    suspend fun deriveFileAccelerator(bytes: ByteArray, compositeKey: ByteArray): Pair<ByteArray, ByteArray>? =
+        withContext(Dispatchers.IO) {
+            val params = KotpassKdfBridge.kdfParametersOf(bytes) ?: return@withContext null
+            val key = try {
+                KotpassKdfBridge.deriveShared(params, compositeKey)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                VaultixLog.d(TAG) { "预派生加速器异常 type=${error::class.simpleName}" }
+                return@withContext null
+            }
+            key to KdbxTransformKeyCache.kdfDigest(bytes)
+        }
+
+    /** 计算 `.kdbx` 文件 KDF 参数块摘要（供上层不解析库内容比对信封加速器是否新鲜）。 */
+    fun kdfDigestOf(bytes: ByteArray): ByteArray = KdbxTransformKeyCache.kdfDigest(bytes)
 
     /** 钥匙坯会话当前的加速器快照（保存后刷新房间信封用）；非钥匙坯会话或未解锁返回 null。 */
     fun snapshot(vaultId: String): KdbxKeyMaterialSnapshot? =

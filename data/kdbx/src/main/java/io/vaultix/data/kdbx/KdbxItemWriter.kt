@@ -117,7 +117,13 @@ internal object KdbxItemWriter {
         folderId: String?,
         item: VaultItem,
         extraFields: Map<String, EntryValue> = emptyMap(),
+        forcedUuid: UUID? = null,
     ): KdbxWriteResult {
+        // WAL 预写日志重放幂等：预分配固定 UUID 时，库内已有同 UUID 条目说明本次创建已生效过，
+        // 直接返回成功且不重复插入（杀后台恢复时绝不把同一条目重放成两条）。
+        if (forcedUuid != null && database.getEntry { it.uuid == forcedUuid } != null) {
+            return KdbxWriteResult(database, forcedUuid)
+        }
         // ★ 导入的条目带原始时间（M3）：KDBX 的 times 是我们能保真的；
         //   Bitwarden 服务端不接受客户端时间，只能在本地 DTO 暂存。
         //   没有 item.createdAt 时退回 now（与 Entry 默认一致）；
@@ -128,7 +134,7 @@ internal object KdbxItemWriter {
             existing = EntryFields.createDefault(), item = item, before = null,
         )
         val entry = Entry(
-            uuid = UUID.randomUUID(),
+            uuid = forcedUuid ?: UUID.randomUUID(),
             times = TimeData.create(now = created).copy(
                 lastAccessTime = modified,
                 lastModificationTime = modified,

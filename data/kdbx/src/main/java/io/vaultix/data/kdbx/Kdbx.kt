@@ -623,8 +623,15 @@ object Kdbx {
         vaultId: String,
         folderId: String?,
         item: VaultItem,
-    ): Result<KdbxPendingWrite> = mutate(vaultId) { database ->
-        KdbxItemWriter.createEntry(database = database, folderId = folderId, item = item)
+        encodeImmediately: Boolean = true,
+        forcedUuid: UUID? = null,
+    ): Result<KdbxPendingWrite> = mutate(vaultId, encodeImmediately = encodeImmediately) { database ->
+        KdbxItemWriter.createEntry(
+            database = database,
+            folderId = folderId,
+            item = item,
+            forcedUuid = forcedUuid,
+        )
     }
 
     /**
@@ -635,21 +642,40 @@ object Kdbx {
         vaultId: String,
         before: VaultItem,
         after: VaultItem,
-    ): Result<KdbxPendingWrite> = mutate(vaultId) { database ->
+        encodeImmediately: Boolean = true,
+    ): Result<KdbxPendingWrite> = mutate(vaultId, encodeImmediately = encodeImmediately) { database ->
         KdbxItemWriter.updateEntry(database = database, before = before, after = after)
     }
 
     /** **删除 = 移进回收站**（KDBX 语义）。 */
-    suspend fun moveItemToRecycleBin(vaultId: String, itemId: String): Result<KdbxPendingWrite> =
-        mutate(vaultId) { database -> KdbxItemWriter.moveToRecycleBin(database, itemId) }
+    suspend fun moveItemToRecycleBin(
+        vaultId: String,
+        itemId: String,
+        encodeImmediately: Boolean = true,
+    ): Result<KdbxPendingWrite> =
+        mutate(vaultId, encodeImmediately = encodeImmediately) { database ->
+            KdbxItemWriter.moveToRecycleBin(database, itemId)
+        }
 
     /** **从回收站恢复**（回原分组，原分组没了回根组）。 */
-    suspend fun restoreItemFromRecycleBin(vaultId: String, itemId: String): Result<KdbxPendingWrite> =
-        mutate(vaultId) { database -> KdbxItemWriter.restoreFromRecycleBin(database, itemId) }
+    suspend fun restoreItemFromRecycleBin(
+        vaultId: String,
+        itemId: String,
+        encodeImmediately: Boolean = true,
+    ): Result<KdbxPendingWrite> =
+        mutate(vaultId, encodeImmediately = encodeImmediately) { database ->
+            KdbxItemWriter.restoreFromRecycleBin(database, itemId)
+        }
 
     /** **永久删除**（写墓碑，不进回收站）。 */
-    suspend fun purgeItem(vaultId: String, itemId: String): Result<KdbxPendingWrite> =
-        mutate(vaultId) { database -> KdbxItemWriter.permanentDelete(database, itemId) }
+    suspend fun purgeItem(
+        vaultId: String,
+        itemId: String,
+        encodeImmediately: Boolean = true,
+    ): Result<KdbxPendingWrite> =
+        mutate(vaultId, encodeImmediately = encodeImmediately) { database ->
+            KdbxItemWriter.permanentDelete(database, itemId)
+        }
 
     // ------------------------------------------------------------ 分组（= 文件夹）
 
@@ -740,9 +766,10 @@ object Kdbx {
      */
     private suspend fun mutate(
         vaultId: String,
+        encodeImmediately: Boolean = true,
         mutator: (KeePassDatabase) -> KdbxWriteResult,
     ): Result<KdbxPendingWrite> = lockOf(vaultId).withLock {
-        mutateLocked(vaultId, mutator)
+        mutateLocked(vaultId, encodeImmediately = encodeImmediately, mutator = mutator)
     }
 
     /**
@@ -754,6 +781,7 @@ object Kdbx {
     @Suppress("TooGenericExceptionCaught") // 编码异常族无法穷举，且失败时必须就地恢复会话
     private suspend fun mutateLocked(
         vaultId: String,
+        encodeImmediately: Boolean = true,
         mutator: (KeePassDatabase) -> KdbxWriteResult,
     ): Result<KdbxPendingWrite> {
         val session = KdbxSessionStore.get(vaultId)
@@ -812,7 +840,14 @@ object Kdbx {
         //    而会话在 mutator 跑完时其实已经定稿。提前提交让 `sessionRevision`
         //    立刻推给 UI（列表/回收站瞬时刷新），不必等编码 / 自检 / 落盘 / 上传。
         // ★ 先留旧会话快照：落盘在更外层的 persist，那里失败时要把内存恢复原状。
-        val previousSessionToken = KdbxSessionStore.rememberForRollback(vaultId, session)
+        // WAL 延迟编码模式（encodeImmediately = false）：变更已先由调用方落加密 WAL，
+        // 这里只提交内存会话立即返回（bytes 留空占位，绝不在此触发 Argon2 全库编码），
+        // 由后台 KdbxSessionFlusher 对最新会话合并编码落盘后清 WAL。
+        val previousSessionToken = if (encodeImmediately) {
+            KdbxSessionStore.rememberForRollback(vaultId, session)
+        } else {
+            0L
+        }
         KdbxSessionStore.put(
             vaultId,
             KdbxSession(
@@ -823,6 +858,20 @@ object Kdbx {
                 bridge = session.bridge,
             ),
         )
+        if (!encodeImmediately) {
+            return Result.success(
+                KdbxPendingWrite(
+                    content = content,
+                    bytes = ByteArray(0),
+                    entryUuid = result.entryUuid,
+                    baseFingerprint = baseFingerprint,
+                    baselineAligned = baselineAligned,
+                    baselineKnown = baselineKnown,
+                    newFingerprint = KdbxEncoder.contentFingerprint(content),
+                    rollbackToken = 0L,
+                ),
+            )
+        }
         // ⚠️ 会话已先行提交 ⇒ 编码失败时 **persist 还没被调用**，没人会替我们回滚。
         //    必须就地退回旧会话并丢掉快照，否则又变成「内存删了、文件没动」。
         val bytes = try {

@@ -60,7 +60,10 @@ internal object KdbxRoomUnlocker {
                     onOpened(vaultId)
                     val needRefresh = !opened.usedAccelerator || decoded.transformedKey == null
                     if (needRefresh) {
-                        enrollment.refreshKeyMaterialRoom(vaultId)
+                        // 回填放进 NonCancellable：用户切走导致外层协程取消时，刚辛苦派生好的加速器也必须落进信封。
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            enrollment.refreshKeyMaterialRoom(vaultId)
+                        }
                     }
                     VaultixLog.d(TAG) {
                         "KV2 开房成功 accelSkipped=${opened.usedAccelerator} refreshedEnvelope=$needRefresh"

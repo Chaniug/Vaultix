@@ -96,6 +96,8 @@ class VaultRepositoryImpl @Inject constructor(
      * `TooManyFunctions` 上限），任何新增都会爆。见 [LocalUnlockEnrollment] 的 KDoc。
      */
     private val localUnlockEnrollment: LocalUnlockEnrollment,
+    private val walStore: io.vaultix.data.repository.kdbx.KdbxWalStore =
+        io.vaultix.data.repository.kdbx.InMemoryKdbxWalStore(),
     private val preferences: VaultixPreferences,
     /** KDBX 会话变化的可观察桥（见 [KdbxSessionFlow] 的说明）。 */
     private val kdbxSessions: KdbxSessionFlow,
@@ -590,6 +592,7 @@ class VaultRepositoryImpl @Inject constructor(
 
     override suspend fun removeVault(vaultId: String) {
         // 1) 内存会话清零（幂等；随后 keyOf 即 null，UI 观察的 unlocked 状态随之消失）
+        runCatching { walStore.clearVault(vaultId) }
         sessions.lock(vaultId)
         kdbxGroup.forget(vaultId)
         Kdbx.lock(vaultId)

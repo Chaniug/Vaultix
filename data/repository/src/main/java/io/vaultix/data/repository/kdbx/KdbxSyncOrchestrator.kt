@@ -588,8 +588,47 @@ class KdbxSyncOrchestrator(
             VaultixLog.d(TAG) { "对账通过：本机内容 == 远端内容，冲突不成立（$vaultId）" }
             return SyncOutcome.AlreadyInSync
         }
+        // ★ 2026-12-27 假冲突根治（用户拍板「先推后拉」）：
+        // 上面拿「含本地新改动的会话」与远端比，本地只要加了一条就永远不等，必然误报冲突。
+        // 正确的判据是「远端相对基线明文变没变」：若远端明文 == 基线指纹（只是 OneDrive eTag
+        // 元数据变了），把本地改动带新令牌条件写推上去即可，根本不需要用户选丢哪一边。
+        val pushedVersion = pushLocalWhenRemoteContentUnchanged(vaultId, source, remoteNow)
+        if (pushedVersion != null) {
+            return SyncOutcome.Uploaded(newVersionToken = pushedVersion)
+        }
         markStatus(vaultId, KdbxSyncTransitions.markConflict())
         return SyncOutcome.NeedsUserDecision(currentRemoteVersion = remoteNow)
+    }
+
+    /**
+     * 远端明文未变（等于基线指纹）⇒ 以 `remoteNow` 作 `If-Match` 条件写把本地最新会话推上去。
+     * 返回服务端给的新版本令牌；非「远端明文未变」或条件写失败返回 null（调用方走保守冲突）。
+     */
+    private suspend fun pushLocalWhenRemoteContentUnchanged(
+        vaultId: String,
+        source: KdbxFileSource,
+        remoteNow: String?,
+    ): String? {
+        val baseFp = Kdbx.baselineStateOf(vaultId)?.baselineFingerprint ?: return null
+        val remoteBytes = runCatching {
+            if (source is CachedKdbxFileSource) {
+                source.readRemoteCurrentWithToken(remoteNow)
+            } else {
+                source.readRemoteCurrent()
+            }
+        }.getOrNull() ?: return null
+        val remoteFp = io.vaultix.data.kdbx.KdbxContentProbe.fingerprintOf(vaultId, remoteBytes) ?: return null
+        if (remoteFp != baseFp) return null
+
+        VaultixLog.d(TAG) { "冲突排除：远端仅令牌变化明文未变（=基线），带新令牌条件写推本地改动" }
+        val saved = Kdbx.saveVia(
+            vaultId = vaultId,
+            source = source,
+            expectedVersion = remoteNow,
+            encodedBytes = source.pendingLocalBytes(),
+        ).getOrNull() ?: return null
+        markStatus(vaultId, KdbxSyncStatus.IN_SYNC, saved.writtenVersion)
+        return saved.writtenVersion
     }
 
     private suspend fun markStatus(

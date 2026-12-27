@@ -92,9 +92,12 @@ class KdbxSyncRepositoryImpl @Inject constructor(
      * 这里拦"一开始就不该拉"，协调器拦"下载那几秒里用户又改了"。
      */
     override suspend fun pull(vaultId: String): KdbxSyncReport {
-        // ⚠️ 本地有未上传的改动 ⇒ 拉下来会**永久丢掉**那笔改动，且没有任何报错。
-        //    ⇒ 转冲突，让用户在「用远端 / 用本地」之间拍板（绝不自动替他选）。
-        if (localChangedSinceLastSync(vaultId)) return KdbxSyncReport.Conflict(currentRemoteVersion = null)
+        // 2026-12-27 语义根治：本地有未上传改动 ≠ 冲突！不再在入口短路伪报 Conflict，
+        // 而是交给 sync() 决策（远端未变/仅 eTag 变 → 先推本地；远端明文真分叉才报冲突）。
+        if (localChangedSinceLastSync(vaultId)) {
+            val report = sync(vaultId, localChangedSinceLastSync = true)
+            if (report !is KdbxSyncReport.NeedsReload) return report
+        }
         return pullFromRemote(vaultId, discardLocalChanges = false)
     }
 

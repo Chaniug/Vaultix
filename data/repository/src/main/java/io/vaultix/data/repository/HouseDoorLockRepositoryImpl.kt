@@ -19,6 +19,7 @@ class HouseDoorLockRepositoryImpl @Inject constructor(
     private val vaultRepository: VaultRepository,
     private val enrollment: LocalUnlockEnrollment,
     private val reconciler: RoomReconciler,
+    private val preWarmer: KdbxRoomPreWarmer? = null,
 ) : HouseDoorLockRepository {
 
     override suspend fun hasFingerprintLock(): Boolean = houseKeyStore.hasFingerprintEnvelope()
@@ -94,6 +95,8 @@ class HouseDoorLockRepositoryImpl @Inject constructor(
 
     override suspend fun reconcileRooms() {
         reconciler.reconcileOnce()
+        // 进门后闲时温和预开有信封的 KDBX 房间会话（fire-and-forget，不拖慢进门放行）。
+        preWarmer?.schedule()
     }
 
     private fun PinOpen.toPinUnlockOutcome(): PinUnlockOutcome = when (this) {

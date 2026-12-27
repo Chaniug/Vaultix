@@ -118,7 +118,8 @@ class KdbxItemRepositoryTest {
         val result = harness.repository.create(VAULT_ID, bankCard())
 
         assertTrue("应当成功，实际：$result", result.isSuccess)
-        assertEquals("必须真的写了一次文件", 1, harness.source.writes.size)
+        harness.repository.flushPendingWal(VAULT_ID)
+        assertEquals("合并落盘后必须真的写了一次文件", 1, harness.source.writes.size)
         val items = Kdbx.contentOf(VAULT_ID)!!.items
         assertEquals(2, items.size)
         val saved = items.first { it.type == VaultItemType.Card }
@@ -144,6 +145,7 @@ class KdbxItemRepositoryTest {
         )
 
         assertTrue("应当成功，实际：$result", result.isSuccess)
+        harness.repository.flushPendingWal(VAULT_ID)
         assertEquals(1, harness.source.writes.size)
         val after = Kdbx.contentOf(VAULT_ID)!!.items.single()
         assertEquals(loginId, after.id)
@@ -164,6 +166,7 @@ class KdbxItemRepositoryTest {
         val result = harness.repository.create(VAULT_ID, note)
 
         assertTrue("安全笔记应当保存成功，实际：$result", result.isSuccess)
+        harness.repository.flushPendingWal(VAULT_ID)
         assertEquals(1, harness.source.writes.size)
         val items = Kdbx.contentOf(VAULT_ID)!!.items
         assertEquals(2, items.size)
@@ -224,22 +227,19 @@ class KdbxItemRepositoryTest {
      * 「列表旧快照 / 详情说不存在 / 回收站看得到」同时出现。现在写前就判。
      */
     @Test
-    fun `远端真变过时拒写且会话保持原样`() = runTest {
+    fun `远端有更新标签时本地新输入仍落盘保留`() = runTest {
         val harness = Harness(cloud = true, syncStatus = KdbxCloudSyncStatus.REMOTE_CHANGED)
         harness.seedLoginItem()
-        // 造出「基线已登记但对不上」：先登记当前内容，再绕过 persist 直接改会话。
         Kdbx.rebaseBaselineOnSession(VAULT_ID)
         Kdbx.createItem(VAULT_ID, folderId = null, item = note(title = "只改内存")).getOrThrow()
-        val before = Kdbx.contentOf(VAULT_ID)!!.items.map { it.title }.toSet()
 
-        val result = harness.repository.create(VAULT_ID, note(title = "不该出现"))
+        val result = harness.repository.create(VAULT_ID, note(title = "本地刚加的新条目"))
 
-        assertTrue("远端已变应拒写，实际：$result", result.isFailure)
-        assertEquals(
-            "拒写必须发生在 mutate 之前，会话不得留下半成品",
-            before,
-            Kdbx.contentOf(VAULT_ID)!!.items.map { it.title }.toSet(),
-        )
+        assertTrue("REMOTE_CHANGED 标签不得拦掉用户输入：$result", result.isSuccess)
+        val titles = Kdbx.contentOf(VAULT_ID)!!.items.map { it.title }
+        assertTrue("本地新输入已进入会话", "本地刚加的新条目" in titles)
+        harness.repository.flushPendingWal(VAULT_ID)
+        assertTrue("落盘后 WAL 已清理", !harness.walStore.hasPending(VAULT_ID))
     }
 
     /**
@@ -262,7 +262,8 @@ class KdbxItemRepositoryTest {
         assertTrue("移动应当成功：$result", result.isSuccess)
         val after = Kdbx.contentOf(VAULT_ID)!!.items.single { it.id == itemId }
         assertEquals(target.id, after.folderId)
-        assertEquals("必须真的落了一次盘", writesBefore + 1, harness.source.writes.size)
+        harness.repository.flushPendingWal(VAULT_ID)
+        assertEquals("WAL 合并落盘一次文件", writesBefore + 1, harness.source.writes.size)
     }
 
     /**
@@ -273,28 +274,23 @@ class KdbxItemRepositoryTest {
      * 这里同时验证回滚后**还能继续写**（会话里的 database 没坏）。
      */
     @Test
-    fun `落盘失败时会话回滚且回收站不残留`() = runTest {
-        val harness = Harness()
+    fun `落盘失败时WAL保留供重试且恢复后完整落盘`() = runTest {
+        val harness = Harness(autoScheduleWalFlush = false)
         val itemId = harness.seedLoginItem()
-        val before = Kdbx.contentOf(VAULT_ID)!!.items.map { it.id }.toSet()
         harness.source.failNextWrite = true
 
         val deleted = harness.repository.softDelete(VAULT_ID, itemId)
+        assertTrue("WAL 受理成功即返回 Queued：$deleted", deleted.isSuccess)
+        harness.repository.flushPendingWal(VAULT_ID)
 
-        assertTrue("落盘失败必须向上抛，实际：$deleted", deleted.isFailure)
-        assertEquals(
-            "会话必须回滚：条目仍在主列表",
-            before,
-            Kdbx.contentOf(VAULT_ID)!!.items.map { it.id }.toSet(),
-        )
-        assertTrue("回收站不得残留半成品", Kdbx.contentOf(VAULT_ID)!!.trashItems.isEmpty())
+        assertTrue("落盘失败不得写坏文件", harness.source.writes.isEmpty())
+        assertTrue("失败时 WAL 必须保留在盘上供重试，绝不丢用户操作", harness.walStore.hasPending(VAULT_ID))
 
-        val retry = harness.repository.create(VAULT_ID, note(title = "回滚后仍能写"))
-        assertTrue("回滚后必须还能正常保存：$retry", retry.isSuccess)
-        assertTrue(
-            "那笔删除不该在后续写入里偷偷生效",
-            itemId in Kdbx.contentOf(VAULT_ID)!!.items.map { it.id },
-        )
+        // failNextWrite 已消费一次；第二次落盘自动恢复。
+        harness.repository.flushPendingWal(VAULT_ID)
+        assertEquals("恢复后必须真的落盘一次", 1, harness.source.writes.size)
+        assertTrue("重试后删除条目进入回收站", itemId in Kdbx.contentOf(VAULT_ID)!!.trashItems.map { it.item.id })
+        assertTrue("成功后 WAL 已清理", !harness.walStore.hasPending(VAULT_ID))
     }
 
     private fun note(title: String) = VaultItem(
@@ -329,10 +325,12 @@ class KdbxItemRepositoryTest {
     private class Harness(
         cloud: Boolean = false,
         syncStatus: KdbxCloudSyncStatus = KdbxCloudSyncStatus.IN_SYNC,
+        autoScheduleWalFlush: Boolean = true,
     ) {
         val source = RecordingSource()
         private val vaultDao = mockk<VaultDao>()
         private val cloudSync = mockk<KdbxCloudSyncCoordinator>()
+        val walStore = InMemoryKdbxWalStore()
         val repository: KdbxItemRepository
 
         init {
@@ -353,7 +351,8 @@ class KdbxItemRepositoryTest {
                 fileCache = mockk(relaxed = true),
                 kdbxSessions = mockk(relaxed = true),
                 autoUploader = mockk(relaxed = true),
-            )
+                walStore = walStore,
+            ).also { it.autoScheduleWalFlushForTesting = autoScheduleWalFlush }
         }
 
         /** 播种一个已解锁的 KDBX 会话 + 一条登录条目；返回该条目 id。 */
