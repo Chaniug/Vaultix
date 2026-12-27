@@ -165,8 +165,12 @@ class VaultListViewModel @Inject constructor(
      * - 旧实现对每个已解锁库各订阅一次 `fingerprintQuickUnlockAvailable(id)`，而它内部
      *   `fingerprintLockAvailable()` 含一次 Keystore 往返（冷启动可达数百毫秒）⇒ N 库 N 次；
      *   且只认指纹门锁，忽略 PIN 门锁，与房子化「门锁全局、房间按库」口径不一致。
-     * - 现在只读一次全局 `quickUnlockEntryAvailable()`（指纹 KEK 可用 || PIN 门锁已装），
-     *   再与内存里的 `quickUnlockScope()` 求差：任一库启用后 Flow 重发，横幅自动消失。
+     * - 现在只读一次全局 `quickUnlockEntryAvailable()`（指纹 KEK 可用 || PIN 门锁已装）。
+     *
+     * ★ 2026-12-27「全局门锁覆盖全部库」：
+     * - 判定改为**房间信封真源**（`localUnlockEnrollment.observeEnrolledVaultIds()`），
+     *   不再读 `quickUnlockScope()` 镜像；横幅改为**只读**状态提示（不再有每库「启用」按钮）——
+     *   锁着的库开启快速解锁时记为待纳入，首次解锁成功后自动补封房间信封，横幅随之消失。
      */
     val quickUnlockSuggest: StateFlow<VaultSummary?> =
         combine(
@@ -174,11 +178,11 @@ class VaultListViewModel @Inject constructor(
             vaultRepository.observeUnlockedVaultIds(),
             preferences.isQuickUnlockPromptDismissed(),
             vaultRepository.quickUnlockEntryAvailable(),
-            preferences.quickUnlockScope(),
-        ) { vaults, unlocked, dismissed, entryAvailable, scope ->
-            // 「以后再说」⇒ 整批不提示（对**未来新库**的永久静音已由 #222 P2 修掉）。
+            localUnlockEnrollment.observeEnrolledVaultIds(),
+        ) { vaults, unlocked, dismissed, entryAvailable, enrolled ->
+            // 「知道了」⇒ 这次提示不再打扰（未来新增库时 `registerVaultRow` 会清掉标记）。
             if (dismissed || !entryAvailable) null
-            else vaults.firstOrNull { it.id in unlocked && it.id !in scope }
+            else vaults.firstOrNull { it.id in unlocked && it.id !in enrolled }
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),

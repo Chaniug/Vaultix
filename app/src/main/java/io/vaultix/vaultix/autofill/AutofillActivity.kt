@@ -628,13 +628,14 @@ class AutofillActivity : FragmentActivity() {
             )
         }
         val vaults = runCatching { vaultRepository.observeVaults().first() }.getOrDefault(emptyList())
-        // 一次读范围（DataStore，零 Keystore），与库列表在内存里求交。
-        // ⚠️ 只挑**已纳入范围**的锁定库，与解锁页的 `candidateVaultIds` 同一口径：
-        //    对只走主密码的库调 `unlockVaultFromRoom` 必然 NotEnrolled，
+        // ★ 2026-12-27：一次读**房间信封真源**（与解锁页 `candidateVaultIds` 同一口径），
+        //   不再读 `quickUnlockScope` 偏好镜像（镜像会漂移；锁着没信封的库是待纳入）。
+        // ⚠️ 只挑**已建房间信封**的锁定库：其余库调 `unlockVaultFromRoom` 必然 NotEnrolled，
         //    白跑一趟还多算一次失败，日志里会冒出一堆莫名其妙的"未打开"。
-        val scope = runCatching { prefs.quickUnlockScope().first() }.getOrDefault(emptySet())
+        val enrolled = runCatching { vaultRepository.quickUnlockEnrolledVaultIds() }
+            .getOrDefault(emptySet())
         val unlockable = vaults
-            .filter { !it.unlocked && it.id in scope }
+            .filter { !it.unlocked && it.id in enrolled }
             .map { it.id }
         val first = unlockable.firstOrNull() ?: return BiometricUnlockOutcome.Fallback
         // 门锁是全局的（房子化）：cipher 不再按库取，一次认证解门锁、逐库开房间。

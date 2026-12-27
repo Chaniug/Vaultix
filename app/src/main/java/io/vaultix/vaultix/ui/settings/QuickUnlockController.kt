@@ -74,8 +74,11 @@ private const val SEAL_NO_HOUSE_KEY = "seal:no_house_key"
  * |---|---|
  * | 指纹门锁信封 | `SecureCredentialStore`（`house_lock_fingerprint`，全局一把） |
  * | PIN 门锁信封 | `SecureCredentialStore`（`house_lock_pin`，全局一把） |
- * | **生效范围**（哪些库纳入） | `preferences.quickUnlockScope()`（房间信封的镜像） |
- * | **范围是否已被用户确认** | `preferences.isQuickUnlockScopeConfirmed()` |
+ * | **每库是否已纳入** | `HouseKeyStore.roomVaultIds()`（房间信封真源；`quickUnlockScope` 只是展示镜像） |
+ *
+ * ⚠️ 2026-12-27「全局门锁覆盖全部库」：不再有「生效范围勾选」与 `scope_confirmed` ——
+ *    门锁是唯一开关，任何解锁成功的库都会被自动补封房间信封；锁着没封上的库
+ *    叫「待首次解锁后自动纳入」（派生状态，不单独存标记）。
  *
  * **刻意不持久化「总开关」**：开关的 ON/OFF 由「范围 + 每库信封」推导。
  * 若另存一个开关字段，就会出现"开关说开着、信封却是空的"这种双源漂移 ——
@@ -277,10 +280,12 @@ class QuickUnlockController(
         val vaultId: String,
         val name: String,
         val kind: VaultKind,
-        /** 是否在生效范围内（用户勾选）。 */
-        val inScope: Boolean,
         /**
          * **房间信封是否已建**（房子化后的真源：每库一份，纯软件）。
+         *
+         * 2026-12-27「全库覆盖」：不再有每库的 `inScope` 勾选字段 —— 所有库都在
+         * 覆盖范围内；`roomReady == false` 且门锁在 ⇒ 该库是「待首次解锁后自动纳入」
+         * （缺房间但仍会被后续解锁自动补上）。
          *
          * ⚠️ 与下面两个「能力是否已就绪」分开：`ready` 是复合判定（门锁在 && 房间在），
          * 而勾库动作只关心房间在不在 —— 用 `ready` 去判"要不要重封"会在门锁被关掉时
@@ -383,6 +388,14 @@ class QuickUnlockController(
             val enrolledCount: Int = 0,
             /** 本次被跳过的库数（用户主动跳过 + PIN 段判定跳过）。 */
             val skippedCount: Int = 0,
+            /**
+             * 本次**待首次解锁后自动纳入**的库数（当前锁着的 Bitwarden 库）。
+             *
+             * 2026-12-27：开启快速解锁时锁着的库不再记成「失败」—— 它不需要用户
+             * 做任何配置，下次用它自己的主密码打开时会自动补封房间信封。
+             * 单列一个数字如实告知（不吞、不当成功），避免"结果页有红字但不知为何"。
+             */
+            val pendingCount: Int = 0,
             val failed: List<FailureItem> = emptyList(),
             val scopeOnly: Boolean = false,
             val lockOnly: Boolean = false,
@@ -541,8 +554,6 @@ class QuickUnlockController(
             )
             return
         }
-        preferences.confirmQuickUnlockScope(targets.toSet())
-
         // ★ 只开**还没装**的那把门锁（动作表第 2 条：装着的锁不重开，
         //   否则用户每次都要再按一次指纹，会以为锁坏了）。
         val methods = setOf(method)
@@ -550,8 +561,8 @@ class QuickUnlockController(
         val newSession = Session(
             methods = methods,
             targets = targets,
-            // ⚠️ 直接用快照的 rows：`pendingRooms()` 只看 `targets` 与各库的 `roomReady`，
-            //    与 `inScope` 无关（范围现在恒等于全部库）。
+            // 直接用快照的 rows：`pendingRooms()` 只看 `targets` 与各库的 `roomReady`
+            //（全库覆盖：所有库都在范围内，缺房间的库逐个待封）。
             rows = snapshot.rows,
             locksToOpen = locksToOpen,
         )
@@ -580,55 +591,6 @@ class QuickUnlockController(
         if (UnlockMethod.PIN in locksToOpen) {
             _dialog.value = Dialog.PinEntry()
         } else {
-            advanceToPasswordOrExecute()
-        }
-    }
-
-    /**
-     * 从**库列表页的引导横幅**一键启用某个库的快速解锁（指纹）。
-     *
-     * 语义 = 「把这个库纳入范围，然后立刻为它配指纹」。
-     *
-     * ⚠️ 范围**尚未被确认过**时不需要写范围：那时"所有库都在范围内"（见类 KDoc 的
-     * "已确认"标记），写一个只含本库的范围反而会把"默认全勾"缩成"只有这一个"。
-     *
-     * ⚠️ 已确认过时要**等 state 反映新范围之后**再登记：`setQuickUnlockScope` 是异步落盘，
-     * 紧接着读 `state` 还是旧范围。本方法的目标是显式指定的 [vaultId]，所以等待的判据用
-     * "rows 里出现了这个库"（而不是"它在范围内"）—— 后者在未确认时会一直为真，
-     * 反而可能在 rows 尚为空时就推进流程。
-     */
-    fun enableForVault(vaultId: String) {
-        scope.launch {
-            if (preferences.isQuickUnlockScopeConfirmed().first()) {
-                val current = preferences.quickUnlockScope().first()
-                if (vaultId !in current) {
-                    preferences.setQuickUnlockScope(current + vaultId)
-                }
-            }
-            val snapshot = state
-                .filter { ui -> ui.rows.any { it.vaultId == vaultId } }
-                .first()
-            // 指纹门锁没装 ⇒ 本次顺带把它装上（首启流程：先包门锁，再建房间）；
-            // 已装 ⇒ 只建这个库的房间信封，不再按一次指纹（动作表第 2 条）。
-            // 与向导共用同一个判定函数，别在这里另写一份 if。
-            val locksToOpen = locksToOpen(setOf(UnlockMethod.BIOMETRIC), snapshot)
-            val newSession = Session(
-                methods = setOf(UnlockMethod.BIOMETRIC),
-                targets = listOf(vaultId),
-                rows = snapshot.rows,
-                locksToOpen = locksToOpen,
-            )
-            roomSealingBlocker(
-                pending = newSession.pendingRooms(),
-                locksToOpen = locksToOpen,
-                ui = snapshot,
-                houseKeyReady = enrollment.isHouseKeyReady,
-            )?.let { blocker ->
-                _dialog.value = blocker
-                clearSession()
-                return@launch
-            }
-            session = newSession
             advanceToPasswordOrExecute()
         }
     }
@@ -1099,6 +1061,7 @@ class QuickUnlockController(
                 roomsRequested = session.roomsRequested,
                 locksOpened = session.locksToOpen.isNotEmpty(),
                 anySkipped = session.skipped.isNotEmpty(),
+                anyPending = pendingIds(session).isNotEmpty(),
                 anyRoomSealed = anyRoomSealed(committed),
             )
         ) {
@@ -1115,6 +1078,7 @@ class QuickUnlockController(
         //   PIN 输入 / KDBX 主密码 / 系统指纹认证是安全链条，仍保留（#243）。
         val silent = report.failed.isEmpty() &&
             report.skippedCount == 0 &&
+            report.pendingCount == 0 &&
             !report.scopeOnly &&
             !report.lockOnly &&
             report.enrolledCount > 0
@@ -1178,6 +1142,7 @@ class QuickUnlockController(
         return Dialog.Report(
             enrolledCount = enrolledIds(session, committed).size,
             skippedCount = skippedIds(session).size,
+            pendingCount = pendingIds(session).size,
             // ⚠️ extraFailures 放**前面**：它多为"设备不支持"这类前置原因，
             //    排在逐库失败之前读起来才是因果顺序。
             failed = extraFailures + collectFailures(session, committed, names),
@@ -1205,6 +1170,21 @@ class QuickUnlockController(
         val userSkipped = session?.skipped.orEmpty()
         val pin = session?.pinOutcomes.orEmpty().filterValues { it is PinEnrollOutcome.Skipped }.keys
         return userSkipped + pin
+    }
+
+    /**
+     * 结果页「待首次解锁后自动纳入」的库 id 集合（2026-12-27 全库覆盖）。
+     *
+     * 两种来源合并去重：
+     * - 备料阶段 `Pending`（Bitwarden 此刻锁着，会话密钥不在内存）；
+     * - PIN 阶段 `SessionUnavailable`（历史路径；同上语义，保持不漏）。
+     */
+    private fun pendingIds(session: Session?): Set<String> {
+        val prepared = session?.prepareOutcomes.orEmpty()
+            .filterValues { it is LocalUnlockPrepareOutcome.Pending }.keys
+        val pin = session?.pinOutcomes.orEmpty()
+            .filterValues { it is PinEnrollOutcome.SessionUnavailable }.keys
+        return prepared + pin
     }
 
     /**
@@ -1253,6 +1233,8 @@ class QuickUnlockController(
         when (outcome) {
             is LocalUnlockPrepareOutcome.Ready -> null
             LocalUnlockPrepareOutcome.Skipped -> null
+            // 锁着的 Bitwarden 库不是失败：计入 pendingCount（待首次解锁后自动纳入）。
+            LocalUnlockPrepareOutcome.Pending -> null
             LocalUnlockPrepareOutcome.InvalidCredentials -> text(R.string.quick_unlock_master_wrong)
             is LocalUnlockPrepareOutcome.SourceUnavailable -> QuickUnlockText.Detail(outcome.detail)
             is LocalUnlockPrepareOutcome.Failed -> QuickUnlockText.Detail(outcome.detail)
@@ -1285,7 +1267,8 @@ class QuickUnlockController(
     private fun pinFailureReason(outcome: PinEnrollOutcome): QuickUnlockText? = when (outcome) {
         is PinEnrollOutcome.PinTooShort -> text(R.string.quick_unlock_pin_too_short, outcome.minimum)
         PinEnrollOutcome.InvalidCredentials -> text(R.string.quick_unlock_master_wrong)
-        PinEnrollOutcome.SessionUnavailable -> text(R.string.quick_unlock_vault_locked)
+        // 同上：锁着的库是「待首次解锁后自动纳入」（计入 pendingCount），不是失败。
+        PinEnrollOutcome.SessionUnavailable -> null
         PinEnrollOutcome.HouseKeyMissing -> text(R.string.quick_unlock_need_unlock_first)
         is PinEnrollOutcome.Failed -> QuickUnlockText.Detail(outcome.detail)
         PinEnrollOutcome.Enrolled, PinEnrollOutcome.Skipped -> null
@@ -1297,18 +1280,19 @@ class QuickUnlockController(
         vaultRepository.observeVaults()
             .flatMapLatest { vaults ->
                 combine(
-                    preferences.quickUnlockScope(),
-                    preferences.isQuickUnlockScopeConfirmed(),
+                    // ★ 2026-12-27：已纳入 = **房间信封真源**（不再读 QUICK_UNLOCK_SCOPE
+                    //   镜像，也不再读已废弃的 scope_confirmed）。真源只有一份，就不会
+                    //   出现"镜像说已纳入、实际没信封打不开"。
+                    enrollment.observeEnrolledVaultIds(),
                     vaultRepository.fingerprintLockAvailable(),
                     vaultRepository.pinLockAvailable(),
                     // 待重装标记（批次 4）。为什么"读一次"就够、为什么不用
                     // 「探测信封能否解开」，见 rearmPendingOnce 的 KDoc。
                     rearmPendingOnce(),
-                ) { scopeIds, confirmed, biometricLock, pinLock, rearmPending ->
+                ) { enrolledIds, biometricLock, pinLock, rearmPending ->
                     assemble(
                         vaults = vaults,
-                        scopeIds = scopeIds,
-                        confirmed = confirmed,
+                        enrolledIds = enrolledIds,
                         biometricLock = biometricLock,
                         pinLock = pinLock,
                         biometricRearmPending = rearmPending,
@@ -1512,12 +1496,13 @@ internal fun newPinInvalid(current: QuickUnlockController.Dialog.PinEntry): Quic
  * 放在**文件级**而不是类里：`QuickUnlockController` 的函数数已卡 detekt
  * `TooManyFunctions` 的 40 上限（同 `normalizeServer` 的处理）。
  */
-private fun shouldRollbackLocks(
+internal fun shouldRollbackLocks(
     roomsRequested: Boolean,
     locksOpened: Boolean,
     anySkipped: Boolean,
+    anyPending: Boolean,
     anyRoomSealed: Boolean,
-): Boolean = roomsRequested && locksOpened && !anySkipped && !anyRoomSealed
+): Boolean = roomsRequested && locksOpened && !anySkipped && !anyPending && !anyRoomSealed
 
 /**
  * 撤掉 [locks] 里指定的门锁（回退用）。文件级理由同 [shouldRollbackLocks]。
@@ -1648,19 +1633,17 @@ internal fun roomSealingBlocker(
 
 internal fun assemble(
     vaults: List<VaultSummary>,
-    scopeIds: Set<String>,
-    confirmed: Boolean,
+    enrolledIds: Set<String>,
     biometricLock: Boolean,
     pinLock: Boolean,
     biometricRearmPending: Boolean = false,
 ): QuickUnlockController.UiState {
     val rows = vaults.map { vault ->
-        val roomReady = vault.id in scopeIds
+        val roomReady = vault.id in enrolledIds
         QuickUnlockController.VaultUi(
             vaultId = vault.id,
             name = vault.name,
             kind = vault.kind,
-            inScope = !confirmed || roomReady,
             roomReady = roomReady,
             biometricReady = biometricLock && roomReady,
             pinReady = pinLock && roomReady,

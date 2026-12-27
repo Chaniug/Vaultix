@@ -54,12 +54,13 @@ class VaultListViewModelQuickUnlockSuggestTest {
 
     private val vaultRepository = mockk<VaultRepository>(relaxed = true)
     private val preferences = mockk<VaultixPreferences>(relaxed = true)
+    private val enrollment = mockk<LocalUnlockEnrollment>(relaxed = true)
 
     private fun viewModel() = VaultListViewModel(
         vaultRepository = vaultRepository,
         preferences = preferences,
         syncOrchestrator = mockk<BitwardenSyncOrchestrator>(relaxed = true),
-        localUnlockEnrollment = mockk<LocalUnlockEnrollment>(relaxed = true),
+        localUnlockEnrollment = enrollment,
         kdbxSyncRepository = mockk<KdbxSyncRepository>(relaxed = true),
         legacyQuickUnlockCleanup = mockk<LegacyQuickUnlockCleanup>(relaxed = true),
         unlockRecovery = mockk<UnlockRecoveryRepository>(relaxed = true),
@@ -73,9 +74,9 @@ class VaultListViewModelQuickUnlockSuggestTest {
         unlocked = true,
     )
 
-    private fun stubBase(scope: Set<String>, dismissed: Boolean = false) {
+    private fun stubBase(enrolled: Set<String>, dismissed: Boolean = false) {
         every { vaultRepository.quickUnlockEntryAvailable() } returns flowOf(true)
-        every { preferences.quickUnlockScope() } returns flowOf(scope)
+        every { enrollment.observeEnrolledVaultIds() } returns flowOf(enrolled)
         every { preferences.isQuickUnlockPromptDismissed() } returns flowOf(dismissed)
     }
 
@@ -86,7 +87,7 @@ class VaultListViewModelQuickUnlockSuggestTest {
 
         every { vaultRepository.observeVaults() } returns flowOf(listOf(old, fresh))
         every { vaultRepository.observeUnlockedVaultIds() } returns flowOf(setOf("old", "fresh"))
-        stubBase(scope = setOf("old"))
+        stubBase(enrolled = setOf("old"))
 
         val vm = viewModel()
         val job = launch { vm.quickUnlockSuggest.collect {} }
@@ -104,7 +105,7 @@ class VaultListViewModelQuickUnlockSuggestTest {
 
         every { vaultRepository.observeVaults() } returns flowOf(listOf(a, b))
         every { vaultRepository.observeUnlockedVaultIds() } returns flowOf(setOf("a", "b"))
-        stubBase(scope = setOf("a", "b"))
+        stubBase(enrolled = setOf("a", "b"))
 
         val vm = viewModel()
         val job = launch { vm.quickUnlockSuggest.collect {} }
@@ -121,7 +122,7 @@ class VaultListViewModelQuickUnlockSuggestTest {
 
         every { vaultRepository.observeVaults() } returns flowOf(listOf(locked))
         every { vaultRepository.observeUnlockedVaultIds() } returns flowOf(emptySet())
-        stubBase(scope = emptySet())
+        stubBase(enrolled = emptySet())
 
         val vm = viewModel()
         val job = launch { vm.quickUnlockSuggest.collect {} }
@@ -138,7 +139,7 @@ class VaultListViewModelQuickUnlockSuggestTest {
 
         every { vaultRepository.observeVaults() } returns flowOf(listOf(fresh))
         every { vaultRepository.observeUnlockedVaultIds() } returns flowOf(setOf("fresh"))
-        stubBase(scope = emptySet(), dismissed = true)
+        stubBase(enrolled = emptySet(), dismissed = true)
 
         val vm = viewModel()
         val job = launch { vm.quickUnlockSuggest.collect {} }
@@ -156,7 +157,7 @@ class VaultListViewModelQuickUnlockSuggestTest {
         every { vaultRepository.observeVaults() } returns flowOf(listOf(only))
         every { vaultRepository.observeUnlockedVaultIds() } returns flowOf(setOf("only"))
         every { vaultRepository.quickUnlockEntryAvailable() } returns flowOf(false)
-        every { preferences.quickUnlockScope() } returns flowOf(emptySet())
+        every { enrollment.observeEnrolledVaultIds() } returns flowOf(emptySet())
         every { preferences.isQuickUnlockPromptDismissed() } returns flowOf(false)
 
         val vm = viewModel()
@@ -169,14 +170,14 @@ class VaultListViewModelQuickUnlockSuggestTest {
     }
 
     @Test
-    fun `库启用后_横幅自动消失`() = runTest(dispatcher) {
+    fun `库纳入后_提示自动消失`() = runTest(dispatcher) {
         val only = summary("only")
-        val scope = MutableStateFlow<Set<String>>(emptySet())
+        val enrolled = MutableStateFlow<Set<String>>(emptySet())
 
         every { vaultRepository.observeVaults() } returns flowOf(listOf(only))
         every { vaultRepository.observeUnlockedVaultIds() } returns flowOf(setOf("only"))
         every { vaultRepository.quickUnlockEntryAvailable() } returns flowOf(true)
-        every { preferences.quickUnlockScope() } returns scope
+        every { enrollment.observeEnrolledVaultIds() } returns enrolled
         every { preferences.isQuickUnlockPromptDismissed() } returns flowOf(false)
 
         val vm = viewModel()
@@ -184,8 +185,8 @@ class VaultListViewModelQuickUnlockSuggestTest {
         advanceUntilIdle()
         assertThat(vm.quickUnlockSuggest.value?.id).isEqualTo("only")
 
-        // 用户在设置页/横幅里启用成功 ⇒ 横幅应立即消失。
-        scope.value = setOf("only")
+        // 房间信封自动补封成功（真源变化）⇒ 只读提示应立即消失。
+        enrolled.value = setOf("only")
         advanceUntilIdle()
 
         assertThat(vm.quickUnlockSuggest.value).isNull()

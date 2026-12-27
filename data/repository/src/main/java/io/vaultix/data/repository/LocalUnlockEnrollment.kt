@@ -19,7 +19,9 @@ import io.vaultix.model.VaultKind
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -128,9 +130,11 @@ class LocalUnlockEnrollment @Inject constructor(
             ?: return LocalUnlockPrepareOutcome.Failed("本地不存在该库")
         return when (VaultKind.fromName(row.kind)) {
             VaultKind.BITWARDEN -> {
-                // 会话不在 ⇒ 没有密钥可包，如实报（不拿空信封糊过去）。
+                // 会话不在（该库此刻锁着）⇒ 没有密钥可包。这不是错误：
+                // 记为 `Pending`（待首次解锁后自动纳入），不拿空信封糊过去，
+                // 也不把「现在还打不开的库」混进失败列表（2026-12-27 全库覆盖）。
                 val key = sessions.keyOf(vaultId)
-                    ?: return LocalUnlockPrepareOutcome.Failed("该库未解锁，请先用主密码打开它")
+                    ?: return LocalUnlockPrepareOutcome.Pending
                 LocalUnlockPrepareOutcome.Ready(
                     Prepared(vaultId, row.displayName, buildFullKey(key)),
                 )
@@ -312,13 +316,15 @@ class LocalUnlockEnrollment @Inject constructor(
      * （用户点一下、按一次指纹即可）。**不在这里弹认证**：本类在 data 层，
      * 弹窗属于 UI 职责，越界会让仓储变成半个界面。
      *
-     * ## 三道守卫，各自对应一种"不该动"的真实状态
+     * ## 两道守卫，各自对应一种"不该动"的真实状态
      *
-     * 1. 房钥匙不在内存 —— 没钥匙可封；
-     * 2. 一把门锁都没装 —— 快速解锁从未启用，不能借"新增库"替用户擅自开启；
-     * 3. 范围为**空集** —— 空集在这个键里有确定含义（"一个库都不要"，
-     *    见 `VaultixPreferences.QUICK_UNLOCK_SCOPE` 的 KDoc），不是"未配置"。
-     *    用户手动取消全部勾选后，不该被一次新增库悄悄改回来。
+     * 1. 房钥匙不在内存 —— 没钥匙可封（冷启动未开门锁时，由解锁页认证成功后补）；
+     * 2. 一把门锁都没装 —— 快速解锁从未启用，不能借"新增库"替用户擅自开启。
+     *
+     * ⚠️ 2026-12-27 起**不再有**「范围为空的已确认」这道闸：模型已定为「全局门锁
+     *    覆盖全部库」，`QUICK_UNLOCK_SCOPE` 只是展示镜像，不可能再表达"一个都不要"。
+     *    删掉后还修掉一个 bug：用户删掉最后一个旧库（镜像清空）后新增库时，
+     *    旧逻辑会把它当成用户"选择排除全部库"而拒绝纳入。
      *
      * @param masterPasswordOf KDBX 库的主密码来源（`null` = 没有可用密码 ⇒ 该库这次不纳入）。
      *   Bitwarden 走会话密钥，不需要它。**为什么 KDBX 必须单独给**：
@@ -355,9 +361,10 @@ class LocalUnlockEnrollment @Inject constructor(
      * 「房钥匙在不在」这个前置由**调用方**保证（它有那个时序知识），本方法只做
      * 纯软件的两件事：备料 + 软封装。
      *
-     * ⚠️ 三道守卫里只剩两道（门锁存在 / 范围非空）—— 房钥匙那条搬到了调用方，
+     * ⚠️ 守卫里只剩「至少一把门锁存在」—— 房钥匙那条搬到了调用方，
      * 因为只有它知道刚刚有没有真的解开门锁。**不要**在这里再判一次
      * `isUnlocked`：那会重新把顺序倒回去（主密码路径下房钥匙仍是没封门锁的）。
+     * 范围镜像（`QUICK_UNLOCK_SCOPE`）也不参与判定（2026-12-27：模型是全库覆盖）。
      *
      * @param masterPasswordOf 见 [autoEnrollNewVault]。
      * @param force `true` = 即使已有信封也重封（自愈 `Damaged` / 凭据已轮换的那些）。
@@ -387,16 +394,10 @@ class LocalUnlockEnrollment @Inject constructor(
         //   重封一次才是自愈。
         if (!force && houseKeyStore.hasRoom(vaultId)) return@withContext true
         if (!houseKeyStore.hasAnyLock()) return@withContext false
-        // 空集有**两种**含义（见 `VaultixPreferences.QUICK_UNLOCK_SCOPE_CONFIRMED`）：
-        //   - 未确认过 ⇒ 语义是「全部库都在范围内」（向导默认全勾）⇒ 该封；
-        //   - 已确认过 ⇒ 用户明确说「一个库都不要」⇒ 不许替他改回来。
-        // 旧写法只看「是否空集」，把未配置的单库用户永久挡在门外：他没有别的库
-        // 可用，范围就永远是空集，于是这个库**永远**纳不进来（#243 的第二道死锁）。
-        if (preferences.quickUnlockScope().first().isEmpty() &&
-            preferences.isQuickUnlockScopeConfirmed().first()
-        ) {
-            return@withContext false
-        }
+        // ⚠️ 2026-12-27：**不再**看 `quickUnlockScope` / `isQuickUnlockScopeConfirmed`。
+        //   模型是「全局门锁覆盖全部库」：只要门锁在、房钥匙在、凭据在，就该封。
+        //   旧的「空集 + 已确认 = 用户一个都不要」闸删掉后，修掉的是：
+        //   删掉最后一个旧库（范围镜像被清空）后新增库时被误判成"用户全排除"而永远不纳入。
 
         val prepared = prepareForVaults(listOf(vaultId), masterPasswordOf)
             .values
@@ -410,14 +411,23 @@ class LocalUnlockEnrollment @Inject constructor(
     }
 
     /**
-     * 全部库的「生效范围候选」：返回**全部**库 id（含 KDBX），由 UI 决定勾选谁。
+     * 已经建好房间信封的库 id 集合（**真源**：`house_room::` 键前缀）。
      *
-     * ⚠️ 不在这里过滤"可纳入的"：KDBX 库并非不可纳入（只是要多输一次主密码），
-     *   过滤掉会让用户以为 KDBX 不支持快速解锁 —— 那是**假状态**。
+     * 2026-12-27 起 UI 与解锁页一律以它为准，不再读 `QUICK_UNLOCK_SCOPE` 偏好镜像
+     * （镜像会在回退门锁 / 异常清理等路径上漂移，出现"显示已纳入、实际打不开"）。
      */
-    suspend fun candidateVaultIds(): List<String> = withContext(Dispatchers.IO) {
-        vaultDao.observeAll().first().map { it.id }
+    suspend fun enrolledVaultIds(): Set<String> = withContext(Dispatchers.IO) {
+        houseKeyStore.roomVaultIds().toSet()
     }
+
+    /**
+     * 观察已建房间信封的库 id 集合：封 / 删 / 批量清空都会重发。
+     *
+     * `roomsVersion` 是事件信号（只增），实际集合每次重查真源 —— 信号与数据分两个
+     * 来源，就不会出现"版本变了但集合读的是旧缓存"。
+     */
+    fun observeEnrolledVaultIds(): Flow<Set<String>> =
+        houseKeyStore.roomsVersion.map { enrolledVaultIds() }
 
     /**
      * 删某库房间信封并从范围镜像剔除（`signOut` / `removeVault` 共用）。

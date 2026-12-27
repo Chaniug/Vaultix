@@ -735,13 +735,15 @@ class UnlockViewModel @Inject constructor(
     }
 
     /**
-     * 除 [target] 之外，本次还应当顺带开房间的库（**只挑已纳入范围的锁定库**）。
+     * 除 [target] 之外，本次还应当顺带开房间的库（**只挑已建房间信封的锁定库**）。
      *
-     * ## 为什么必须过滤成"已纳入范围"的
+     * ## 为什么必须过滤成"已建房间信封"的
      *
-     * 库列表里通常既有纳入了快速解锁的库，也有只走主密码的库。对后者调
+     * 库列表里可能有尚未封房间的库（待首次解锁后自动纳入）。对它们调
      * `unlockVaultFromRoom` 必然 NotEnrolled，白跑一趟还多算一次"失败"，
      * 结果页会报一堆莫名其妙的"未打开" —— 而用户根本没打算开它们。
+     * 判据 2026-12-27 起改为**房间信封真源**（`quickUnlockEnrolledVaultIds`），
+     * 不再读 `QUICK_UNLOCK_SCOPE` 偏好镜像（镜像会漂移）。
      *
      * ## 为什么不包含已解锁的库
      *
@@ -770,10 +772,10 @@ class UnlockViewModel @Inject constructor(
         withContext(ioContext) {
             runCatching {
                 val vaults = vaultRepository.observeVaults().first()
-                // 一次读范围（DataStore，零 Keystore），与库列表在内存里求交。
-                val scope = preferences.quickUnlockScope().first()
+                // 一次读房间信封真源（不是偏好镜像），与库列表在内存里求交。
+                val enrolled = vaultRepository.quickUnlockEnrolledVaultIds()
                 vaults
-                    .filter { it.id != target && !it.unlocked && it.id in scope }
+                    .filter { it.id != target && !it.unlocked && it.id in enrolled }
                     .map { it.id }
             }.getOrDefault(emptyList())
         }

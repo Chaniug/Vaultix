@@ -284,7 +284,7 @@ fun VaultListScreen(
      */
     var pendingConflict by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    // 启用引导：横幅的「启用」走共用控制器（`viewModel.quickUnlock.enableForVault`）；
+    // 待纳入提示（2026-12-27 起只读）：全局门锁已开，此库缺房间信封 ⇒ 下次解锁自动纳入。
     // 认证弹窗与「逐库问主密码」都由文件末尾的 QuickUnlockHost 承担。
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -354,8 +354,6 @@ fun VaultListScreen(
                         val suggest = quickUnlockSuggest
                         if (suggest != null && deviceCanAuthenticate(LocalContext.current)) {
                             QuickUnlockBanner(
-                                // 横幅「启用」= 把这个库纳入生效范围 + 立刻配指纹（与设置页同一控制器）。
-                                onEnable = { viewModel.quickUnlock.enableForVault(suggest.id) },
                                 onDismiss = viewModel::dismissQuickUnlockPrompt,
                             )
                         }
@@ -503,9 +501,15 @@ private fun VaultListDialogs(
  * 否则用户永远加不了本地 KDBX 库）。
  */
 
+/**
+ * 「待纳入快速解锁」只读提示（2026-12-27 全库覆盖后）。
+ *
+ * ⚠️ 不再有「启用」按钮：快速解锁是**全局门锁**，开关只在设置页（指纹 / PIN 两行）；
+ * 这个库只是缺房间信封（例如开启时它正锁着），下次解锁成功后会自动补封。
+ * 在这里再给一个逐库「启用」会把模型重新说成"每库一个开关"——正是本轮删掉的东西。
+ */
 @Composable
 private fun QuickUnlockBanner(
-    onEnable: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Surface(
@@ -516,11 +520,11 @@ private fun QuickUnlockBanner(
     ) {
         Column(modifier = Modifier.padding(Spacing.lg)) {
             Text(
-                text = stringResource(R.string.quick_unlock_enroll_title),
+                text = stringResource(R.string.quick_unlock_pending_title),
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = stringResource(R.string.quick_unlock_banner_text),
+                text = stringResource(R.string.quick_unlock_pending_text),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.xs),
@@ -529,12 +533,8 @@ private fun QuickUnlockBanner(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = Spacing.sm),
             ) {
-                TextButton(onClick = onEnable) {
-                    Text(stringResource(R.string.action_enable))
-                }
-                Spacer(Modifier.width(Spacing.sm))
                 TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_later))
+                    Text(stringResource(R.string.action_dismiss))
                 }
             }
         }

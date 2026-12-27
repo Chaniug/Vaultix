@@ -180,7 +180,7 @@ class UnlockViewModelTest {
 
     // ---- 候选库筛选（2026-09-29 提速修复，方案 C）----
     //
-    // 一次认证要顺带开的"其余库"只可能是**纳入了快速解锁范围**、且**当前锁着**、
+    // 一次认证要顺带开的"其余库"只可能是**已建房间信封（已纳入）**、且**当前锁着**、
     // 且**不是本次目标**的库。旧实现逐库订阅 `fingerprintQuickUnlockAvailable(id)`
     // （每库一次 Keystore 往返 ⇒ 用户感知"指纹过了却要等好几秒"）；
     // 现在只读一次范围快照，在内存里求交。下面三条钉死这个筛选语义。
@@ -393,9 +393,9 @@ class UnlockViewModelTest {
         //（那条路径见 `StaleRoomResealTest`）。
         val reseal = mockk<RoomResealRepository>(relaxed = true)
 
-        // 范围偏好：候选库筛选取快照（2026-09-29 提速修复）。
+        // 房间信封真源（2026-12-27 起候选库按真源筛，不再读 QUICK_UNLOCK_SCOPE 镜像）。
         val prefs = mockk<VaultixPreferences>(relaxed = true)
-        every { prefs.quickUnlockScope() } returns flowOf(scope)
+        coEvery { repository.quickUnlockEnrolledVaultIds() } returns scope
         // 目标库解析在无路由参数时要问默认库（2026-12-21 冷启动默认库修复）。
         every { prefs.defaultVaultId } returns flowOf(defaultVaultId)
 

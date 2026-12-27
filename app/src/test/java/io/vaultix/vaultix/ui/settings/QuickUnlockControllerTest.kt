@@ -53,14 +53,12 @@ class QuickUnlockControllerTest {
 
     private fun state(
         vaultIds: List<String> = listOf("a"),
-        scopeIds: Set<String> = emptySet(),
-        confirmed: Boolean = true,
+        enrolledIds: Set<String> = emptySet(),
         biometricLock: Boolean = false,
         pinLock: Boolean = false,
     ) = assemble(
         vaults = vaultIds.map(::summary),
-        scopeIds = scopeIds,
-        confirmed = confirmed,
+        enrolledIds = enrolledIds,
         biometricLock = biometricLock,
         pinLock = pinLock,
     )
@@ -88,31 +86,16 @@ class QuickUnlockControllerTest {
         assertTrue(ui.rows.none { it.roomReady })
     }
 
-    // ---- 范围语义 ----
+    // ---- 房间信封真源（2026-12-27：全库覆盖，不再有每库 inScope）----
 
     @Test
-    fun `从未确认过范围时所有库都在范围内`() {
-        // 「默认全勾」的落点：confirmed = false ⇒ 一个存储值都没读，也全在范围内。
-        val ui = state(vaultIds = listOf("a", "b"), confirmed = false)
+    fun `已纳入集合就是房间信封真源_不再有每库范围`() {
+        // 全局门锁覆盖全部库：`roomReady` 只看房间信封在不在（入参 enrolledIds 即真源）。
+        // 不存在"在范围内但没信封"或"范围外"的第三种状态。
+        val ui = state(vaultIds = listOf("a", "b"), enrolledIds = setOf("a"))
 
-        assertTrue(ui.rows.all { it.inScope })
-    }
-
-    @Test
-    fun `已确认过范围时范围就是存储值`() {
-        val ui = state(vaultIds = listOf("a", "b"), scopeIds = setOf("a"), confirmed = true)
-
-        assertTrue(ui.rows.first { it.vaultId == "a" }.inScope)
-        assertFalse(ui.rows.first { it.vaultId == "b" }.inScope)
-    }
-
-    @Test
-    fun `空范围在已确认后如实表示一个都不要`() {
-        // ⚠️ 与「从未确认」必须分开：空集已被"一个都不要"占用，
-        // 借它表示"还没配过"会让用户主动全不勾之后被显示成全勾（「空有三态」那条纪律）。
-        val ui = state(vaultIds = listOf("a", "b"), scopeIds = emptySet(), confirmed = true)
-
-        assertTrue(ui.rows.none { it.inScope })
+        assertTrue(ui.rows.first { it.vaultId == "a" }.roomReady)
+        assertFalse(ui.rows.first { it.vaultId == "b" }.roomReady)
     }
 
     @Test
@@ -121,8 +104,7 @@ class QuickUnlockControllerTest {
         // 不跟"选了指纹还是 PIN"有关 —— 这是动作表重排的核心（批次 2）。
         val ui = state(
             vaultIds = listOf("a", "b"),
-            scopeIds = setOf("a"),
-            confirmed = true,
+            enrolledIds = setOf("a"),
             biometricLock = true,
             pinLock = true,
         )
@@ -132,11 +114,36 @@ class QuickUnlockControllerTest {
     }
 
     @Test
+    fun `有库待首次解锁时_不回退新开的门锁`() {
+        // 开启快速解锁时锁着的 Bitwarden 库 = 待纳入（下次主密码解锁成功自动补封）：
+        // 这时虽然一个房间都没封成，但门锁不能回退，否则用户「开了开关却什么都没发生」。
+        assertFalse(
+            shouldRollbackLocks(
+                roomsRequested = true,
+                locksOpened = true,
+                anySkipped = false,
+                anyPending = true,
+                anyRoomSealed = false,
+            ),
+        )
+        // 对照：没有任何待纳入、也没封成房间 ⇒ 仍按「不半新半旧」回退。
+        assertTrue(
+            shouldRollbackLocks(
+                roomsRequested = true,
+                locksOpened = true,
+                anySkipped = false,
+                anyPending = false,
+                anyRoomSealed = false,
+            ),
+        )
+    }
+
+    @Test
     fun `每库的 ready 是门锁在且房间在的复合判定`() {
         // 门锁装着、房间没建 ⇒ 这个库**现在打不开**，但开关本身是 On。
         // 两者回答的不是同一个问题，别混（混了就会用 ready 去推开关）。
-        val withRoom = state(vaultIds = listOf("a"), scopeIds = setOf("a"), biometricLock = true)
-        val withoutRoom = state(vaultIds = listOf("a"), scopeIds = emptySet(), biometricLock = true)
+        val withRoom = state(vaultIds = listOf("a"), enrolledIds = setOf("a"), biometricLock = true)
+        val withoutRoom = state(vaultIds = listOf("a"), enrolledIds = emptySet(), biometricLock = true)
 
         assertTrue(withRoom.rows.single().biometricReady)
         assertTrue(withRoom.rows.single().pinReady == false) // PIN 门锁没装
@@ -147,7 +154,7 @@ class QuickUnlockControllerTest {
     @Test
     fun `两种门锁各自独立推导`() {
         // 只装了指纹锁 ⇒ 指纹 On、PIN Off。若某天两者被合并成一个状态，这条会立刻红。
-        val ui = state(vaultIds = listOf("a"), scopeIds = setOf("a"), biometricLock = true)
+        val ui = state(vaultIds = listOf("a"), enrolledIds = setOf("a"), biometricLock = true)
 
         assertEquals(QuickUnlockController.CapabilityState.On, ui.biometric)
         assertEquals(QuickUnlockController.CapabilityState.Off, ui.pin)
@@ -302,8 +309,7 @@ class QuickUnlockControllerTest {
         // UI 必须能拿到这个第三态，否则要么谎报「已生效」(#93)，要么谎报「已关闭」。
         val ui = assemble(
             vaults = listOf(summary("a")),
-            scopeIds = setOf("a"),
-            confirmed = true,
+            enrolledIds = setOf("a"),
             biometricLock = true,
             pinLock = false,
             biometricRearmPending = true,
@@ -320,8 +326,7 @@ class QuickUnlockControllerTest {
         // 是自相矛盾的两句话，用户只会更困惑。
         val ui = assemble(
             vaults = listOf(summary("a")),
-            scopeIds = setOf("a"),
-            confirmed = true,
+            enrolledIds = setOf("a"),
             biometricLock = false,
             pinLock = false,
             biometricRearmPending = true,
@@ -345,8 +350,7 @@ class QuickUnlockControllerTest {
         // 表现为 KDBX 库登记时**不问主密码** ⇒ 静默地建不出信封。
         val ui = assemble(
             vaults = listOf(summary("k", VaultKind.KDBX), summary("b", VaultKind.BITWARDEN)),
-            scopeIds = emptySet(),
-            confirmed = false,
+            enrolledIds = emptySet(),
             biometricLock = false,
             pinLock = false,
         )

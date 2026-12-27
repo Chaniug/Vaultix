@@ -784,10 +784,19 @@ class VaultRepositoryImpl @Inject constructor(
         masterPasswordOf = masterPasswordOf,
     )
 
-    /** 关指纹门锁（全局；信封删除 + 镜像同步，孤儿房间由 HouseKeyStore 连带清理）。 */
+    /**
+     * 关指纹门锁（全局；信封删除 + 镜像同步，孤儿房间由 HouseKeyStore 连带清理）。
+     *
+     * ⚠️ 最后一把门锁也没了 ⇒ 房间已被连带清空，范围镜像必须同批归零
+     *   （放这里而不是只靠控制器：回退门锁 `rollbackLocks` 直接调本方法，
+     *   不经过控制器，旧写法会留下"房间没了、镜像还在"的漂移）。
+     */
     override suspend fun disableFingerprintLock() {
         houseKeyStore.disableFingerprintLock()
         preferences.setFingerprintLockEnrolled(false)
+        if (!houseKeyStore.hasAnyLock()) {
+            runCatching { preferences.setQuickUnlockScope(emptySet()) }
+        }
     }
 
     // ---- 应用内 PIN 门锁（Argon2id，全局计数）----
@@ -812,10 +821,13 @@ class VaultRepositoryImpl @Inject constructor(
             else -> open.toFailureOutcome()
         }
 
-    /** 关 PIN 门锁（信封 + 计数 + 镜像；孤儿清理同指纹侧）。 */
+    /** 关 PIN 门锁（信封 + 计数 + 镜像；孤儿清理与范围镜像归零同 [disableFingerprintLock]）。 */
     override suspend fun disablePinLock() {
         houseKeyStore.disablePinLock()
         preferences.setPinLockEnrolled(false)
+        if (!houseKeyStore.hasAnyLock()) {
+            runCatching { preferences.setQuickUnlockScope(emptySet()) }
+        }
     }
 
     /**
@@ -853,13 +865,12 @@ class VaultRepositoryImpl @Inject constructor(
 
 
     /**
-     * 全部库的「生效范围候选」：返回**全部**库 id（含 KDBX），由 UI 决定勾选谁。
+     * 已建房间信封的库 id 集合（**真源** = `house_room::`，不是偏好镜像）。
      *
-     * ⚠️ 不在这里过滤"可纳入的"：KDBX 库并非不可纳入（只是要多输一次主密码），
-     * 过滤掉会让用户以为 KDBX 不支持快速解锁 —— 那是**假状态**。
+     * 2026-12-27 起解锁页候选库筛选与设置页覆盖统计都读它。
      */
-    override suspend fun quickUnlockCandidateVaultIds(): List<String> =
-        localUnlockEnrollment.candidateVaultIds()
+    override suspend fun quickUnlockEnrolledVaultIds(): Set<String> =
+        localUnlockEnrollment.enrolledVaultIds()
 
     // ---- 解锁扇出（1 次门锁 + N 次软件）----
 
@@ -1025,6 +1036,12 @@ class VaultRepositoryImpl @Inject constructor(
                 // （不带 Authorization），表现为「解锁成功但永远同步不了」。
                 authRepository.registerServer(server)
                 sessions.unlock(server, key)
+                // ★ 2026-12-27：主密码解锁成功 ⇒ 房钥匙若在内存，顺手补封该库的房间信封。
+                //   旧实现 Bitwarden 只在新增库（`registerVaultRow`）试过一次，解锁路径完全
+                //   没有 → 冷启动/首次登录后锁着的库永远"待纳入"。房钥匙不在内存时这里
+                //   如实跳过（`enrollJustAuthenticated` 自带守卫）；下次再过门锁 / 再输主密码
+                //   时会再走到这里，自动补上。
+                runCatching { localUnlockEnrollment.enrollJustAuthenticated(server) { null } }
                 return UnlockResult.Success
             }
             // 落到这里 = 本地解不开，退回下面的完整登录（会刷新本地账号密钥，自愈）。
@@ -1054,6 +1071,8 @@ class VaultRepositoryImpl @Inject constructor(
         val key = unpack.getOrElse { return UnlockResult.KeyUnavailable }
 
         sessions.unlock(server, key)
+        // 同本地解锁分支：登录成功 = 会话密钥进内存，房钥匙在内存就补封房间信封。
+        runCatching { localUnlockEnrollment.enrollJustAuthenticated(server) { null } }
         return UnlockResult.Success
     }
 

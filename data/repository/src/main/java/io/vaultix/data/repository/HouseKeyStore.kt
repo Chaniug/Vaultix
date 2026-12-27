@@ -204,6 +204,16 @@ class HouseKeyStore @Inject constructor(
     private val _isUnlockedFlow = MutableStateFlow(false)
 
     /**
+     * 房间信封集合的**变更序号**（只增不减）：封 / 删 / 批量清空都 +1。
+     *
+     * 为什么需要它：`roomVaultIds()` 是一次凭据枚举（非 Flow），上层想**观察**
+     * 「哪些库已纳入快速解锁」时没有别的信号源。2026-12-27 起快速解锁的 UI
+     * 一律以房间真源为准（不再读偏好镜像），这个版本号就是它的响应式入口。
+     */
+    private val _roomsVersion = MutableStateFlow(0L)
+    val roomsVersion: StateFlow<Long> = _roomsVersion.asStateFlow()
+
+    /**
      * 房钥匙内存态的可观察版本（「从不」档自动恢复协调用）。
      *
      * ⚠️ 仅供协调器观察，**不要**拿来替代「锁库」动作 —— 它只是 [isUnlocked]
@@ -608,6 +618,7 @@ class HouseKeyStore @Inject constructor(
         try {
             val sealed = crypto.encryptGcm(payload, key, aad = roomAad(vaultId))
             credentials.putString(roomStorageKey(vaultId), sealed.encode())
+            _roomsVersion.value += 1
         } finally {
             payload.fill(0)
         }
@@ -631,9 +642,10 @@ class HouseKeyStore @Inject constructor(
             )
     }
 
-    /** 删某库的房间信封（取消勾选该库）。幂等。 */
+    /** 删某库的房间信封（移除库 / 退出登录）。幂等。 */
     suspend fun removeRoom(vaultId: String) {
         withContext(Dispatchers.IO) { credentials.remove(roomStorageKey(vaultId)) }
+        _roomsVersion.value += 1
     }
 
     // ===== 内部 =====
@@ -679,8 +691,10 @@ class HouseKeyStore @Inject constructor(
     private suspend fun trimRoomsIfNoLocksRemain() {
         if (hasAnyLock()) return
         withContext(Dispatchers.IO) {
-            credentials.keysWithPrefix(ROOM_ENVELOPE_PREFIX).forEach { credentials.remove(it) }
+            val rooms = credentials.keysWithPrefix(ROOM_ENVELOPE_PREFIX)
+            rooms.forEach { credentials.remove(it) }
             credentials.remove(AUTO_ENVELOPE_KEY)
+            if (rooms.isNotEmpty()) _roomsVersion.value += 1
         }
         lock()
     }

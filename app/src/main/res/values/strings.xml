@@ -285,7 +285,7 @@
     <string name="unlock_switch_vault">换一个密码库</string>
     <string name="unlock_password">主密码</string>
     <string name="unlock_password_label_fallback">或使用主密码</string>
-    <!-- 指纹入口（大号图标下方的短提示；原长文案见 quick_unlock_banner_text） -->
+    <!-- 指纹入口（大号图标下方的短提示） -->
     <!-- 查看层锁（主页锁按钮）：密钥仍在内存，只需一次认证 -->
     <!-- 2026-11-15：只留一句。眉题 / 状态徽标 / 页脚说明这类解释性文字会把
          「密码库」这个主角挤没（用户反馈「文案不需要这么多」）；装饰一律走纯视觉。 -->
@@ -690,9 +690,10 @@
     <string name="quick_unlock_biometric_title">解锁 Vaultix</string>
     <string name="quick_unlock_biometric_subtitle">验证身份以打开密码库</string>
     <string name="quick_unlock_enroll_title">启用生物识别解锁</string>
-    <string name="quick_unlock_banner_text">锁定后可免主密码快速打开（生物识别或设备 PIN，不会再次要求两步验证）</string>
-    <string name="action_enable">启用</string>
-    <string name="action_later">以后再说</string>
+    <!-- 2026-12-27「全局门锁覆盖全部库」：库列表横幅改为只读状态（不再提供每库启用按钮）。
+         锁着的库开启快速解锁时会记为待纳入，首次解锁成功后自动补封房间信封。 -->
+    <string name="quick_unlock_pending_title">快速解锁已开启</string>
+    <string name="quick_unlock_pending_text">此库将在解锁后自动纳入快速解锁，无需再次配置</string>
     <string name="settings_quick_unlock">快速解锁</string>
     <!-- ⚠️ 自 2026-09-29 起**暂无代码引用**（「快速解锁」的行副标题已换成
          quick_unlock_summary_all / quick_unlock_summary_partial / quick_unlock_option_biometric_summary /
@@ -763,6 +764,7 @@
          失败**仍逐条列**（理由见 QuickUnlockDialogs.ReportDialog 的 KDoc）。 -->
     <string name="quick_unlock_report_enrolled">已纳入 %1$d 个库</string>
     <string name="quick_unlock_report_skipped">跳过 %1$d 个</string>
+    <string name="quick_unlock_report_pending">待首次解锁后自动纳入 %1$d 个</string>
     <string name="quick_unlock_report_failed">以下库未纳入快速解锁</string>
 
     <!-- ===== 2026-10-21 §3.4：控制器内的提示与错误文案（原先硬编码在 Kotlin 里）=====
@@ -779,7 +781,6 @@
     <string name="quick_unlock_pin_mismatch">两次输入的 PIN 不一致</string>
     <string name="quick_unlock_master_password_required">请输入主密码</string>
     <string name="quick_unlock_master_wrong">主密码不正确</string>
-    <string name="quick_unlock_vault_locked">密码库未解锁，请先用主密码登录一次</string>
     <string name="quick_unlock_biometric_cancelled">指纹验证已取消，该库本次未纳入</string>
     <string name="quick_unlock_no_device_auth">本设备未设置锁屏或生物识别，无法启用</string>
     <string name="quick_unlock_need_a_lock_first">请先启用一种解锁方式（指纹或 PIN）</string>
@@ -811,7 +812,7 @@
            有缺口时才报数字，且**把总数一起给出**（分母让缺口可判断）。
          ⚠️ 别把这两句合并成「已对 %1$d 个库生效」：那是这条反馈的原点。 -->
     <string name="quick_unlock_summary_all">已对所有密码库生效</string>
-    <string name="quick_unlock_summary_partial">已对 %1$d/%2$d 个库生效</string>
+    <string name="quick_unlock_summary_partial">已对 %1$d/%2$d 个库生效，其余待解锁后自动纳入</string>
     <!-- ===== 2026-09-29 批次 4：失效矩阵的「待重装」文案（定稿 §6）=====
          ⚠️ 必须同时说清**三件事**，少一件就是一个坑：
            ① 现状（需要重新启用，不是"已失效"—— 钥匙还在手上，能修好）；
