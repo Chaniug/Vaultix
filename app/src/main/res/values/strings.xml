@@ -1223,6 +1223,7 @@
     <!-- 新建保存到库（多库保存：仅新建时可选多个已解锁库，各库独立副本） -->
     <string name="save_target_label">保存到库</string>
     <string name="save_target_vault_locked">%1$s（未解锁）</string>
+    <string name="save_target_open_failed">房门未开或快速解锁不可用，请先切换到该库解锁后再保存</string>
     <string name="save_target_hint">可同时勾选多个已解锁的库；各库各存一份独立副本，之后修改/删除互不影响</string>
     <string name="save_target_name_separator">、</string>
     <string name="save_target_saved">已保存到「%1$s」</string>

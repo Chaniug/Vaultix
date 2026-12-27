@@ -8,6 +8,7 @@ import coil.ImageLoaderFactory
 import dagger.hilt.android.HiltAndroidApp
 import io.vaultix.common.logging.LogLevel
 import io.vaultix.common.logging.VaultixLog
+import io.vaultix.data.repository.KdbxItemRepository
 import io.vaultix.data.repository.kdbx.KdbxAutoUploader
 import io.vaultix.vaultix.di.KdbxCloudSyncInitializer
 import io.vaultix.vaultix.security.AutoLockController
@@ -90,6 +91,12 @@ class VaultixApplication : Application(), ImageLoaderFactory {
     @Inject
     lateinit var kdbxAutoUploader: KdbxAutoUploader
 
+    @Inject
+    lateinit var kdbxItemRepository: KdbxItemRepository
+
+    @Inject
+    lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
+
     /**
      * 本进程是否为「为自动填充 / 凭据提供商而拉起」。
      *
@@ -151,8 +158,11 @@ class VaultixApplication : Application(), ImageLoaderFactory {
         //      订阅前已解锁的由存量扫描覆盖，之后解锁的由订阅覆盖，无窗口。
         //   ⚠️ 只 launch、不等待；干净库 / 未解锁库分别由 drain 的 hasWork 与
         //      resumePendingUploadsNow 的会话判据直接收工，绝不空转写 FAILED。
+        neverAutoUnlock.start()
         kdbxAutoUploader.startUnlockObserver()
         kdbxAutoUploader.resumePendingUploads()
+        // KDBX 预写变更日志（WAL）恢复监听：任何路径解锁库后自动重放未落盘的加密 WAL，防杀后台丢输入。
+        kdbxItemRepository.startWalRecoveryObserver()
     }
 
     /**

@@ -85,6 +85,7 @@ class ItemsViewModel @Inject constructor(
     private val preferences: VaultixPreferences,
     /** 房钥匙内存态查询（只读）：用于切库秒开窗口显示进度而非「已锁定」空态；默认 null 兼容纯单测构造。 */
     private val doorLocks: HouseDoorLockRepository? = null,
+    private val houseKeyStore: io.vaultix.data.repository.HouseKeyStore? = null,
 ) : ViewModel() {
 
     /**
@@ -353,9 +354,10 @@ class ItemsViewModel @Inject constructor(
      * 解锁态直接来自 `observeVaults()`（它与 `isVaultUnlocked` 同源，KDBX / Bitwarden
      * 两种会话模型都覆盖）；未解锁库在表单里显示为不可选（不参与多库写入）。
      */
-    val saveTargets: StateFlow<List<SaveTargetVault>> = vaultRepository.observeVaults()
-        .map { it.toSaveTargetVaults() }
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+    val saveTargets: StateFlow<List<SaveTargetVault>> = io.vaultix.vaultix.ui.common.observeSaveTargetsFlow(
+        vaultRepository,
+        houseKeyStore,
+    ).stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     /**
      * 新建文件夹并回调新 id（2026-11-09，用户反馈「新建条目时选不到新建文件夹」）。
@@ -854,6 +856,7 @@ class ItemsViewModel @Inject constructor(
                     targetVaultIds = resolveSaveTargetIds(targetVaultIds, available, formVaultId),
                     formVaultId = formVaultId,
                     vaultNames = available.associate { it.id to it.name },
+                    ensureTargetReady = { id -> io.vaultix.vaultix.ui.common.openSaveTargetIfNeeded(doorLocks, id) },
                 )
             } finally {
                 // ⚠️ 顺序要紧：`saving` 必须在 catch 之后、finally 里复位 ——

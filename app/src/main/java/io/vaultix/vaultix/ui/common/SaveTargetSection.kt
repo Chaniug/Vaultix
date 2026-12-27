@@ -74,14 +74,14 @@ fun SaveTargetSection(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
             targets.forEach { vault ->
-                val pickable = vault.unlocked && vault.id !in blockedIds
+                val pickable = vault.selectable && vault.id !in blockedIds
                 FilterChip(
                     selected = pickable && vault.id in selectedIds,
                     enabled = pickable,
                     onClick = { onSelectionChange(toggleSaveTarget(selectedIds, vault.id, targets)) },
                     label = {
                         Text(
-                            text = if (vault.unlocked) {
+                            text = if (vault.selectable) {
                                 vault.name
                             } else {
                                 stringResource(R.string.save_target_vault_locked, vault.name)
@@ -162,7 +162,8 @@ fun multiVaultFailureMessage(context: Context, failed: List<VaultWriteFailure>):
         context.getString(
             R.string.save_target_vault_failed,
             failure.vaultName,
-            failure.reason?.takeIf { it.isNotBlank() } ?: unknown,
+            failure.reasonRes?.let { context.getString(it) }
+                ?: failure.reason?.takeIf { it.isNotBlank() } ?: unknown,
         )
     }
 }

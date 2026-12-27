@@ -60,6 +60,8 @@ class CardWalletViewModel @Inject constructor(
     private val activeVaultStore: ActiveVaultStore,
     private val itemRepository: ItemRepository,
     private val vaultRepository: VaultRepository,
+    private val doorLocks: io.vaultix.domain.HouseDoorLockRepository? = null,
+    private val houseKeyStore: io.vaultix.data.repository.HouseKeyStore? = null,
 ) : ViewModel() {
 
     /**
@@ -119,9 +121,10 @@ class CardWalletViewModel @Inject constructor(
      * 2026-12-19 21:09 用户实机反馈「卡包界面点击新建卡包，好像都没有选择库的选项」
      * —— 卡包是三种新建入口里唯一没接多库保存的（条目 / 验证码 / 通行密钥都已接）。
      */
-    val saveTargets: StateFlow<List<SaveTargetVault>> = vaultRepository.observeVaults()
-        .map { it.toSaveTargetVaults() }
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+    val saveTargets: StateFlow<List<SaveTargetVault>> = io.vaultix.vaultix.ui.common.observeSaveTargetsFlow(
+        vaultRepository,
+        houseKeyStore,
+    ).stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     /** 保存结果的可见提示（与验证码 / 条目表单同一口径：单库成功保持安静）。 */
     sealed interface SaveEvent {
@@ -175,6 +178,7 @@ class CardWalletViewModel @Inject constructor(
                     targetVaultIds = resolveSaveTargetIds(targetVaultIds, available, formVaultId),
                     formVaultId = formVaultId,
                     vaultNames = available.associate { it.id to it.name },
+                    ensureTargetReady = { id -> io.vaultix.vaultix.ui.common.openSaveTargetIfNeeded(doorLocks, id) },
                 )
             } finally {
                 _saving.value = false

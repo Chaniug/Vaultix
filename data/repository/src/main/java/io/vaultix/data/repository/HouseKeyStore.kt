@@ -250,8 +250,19 @@ class HouseKeyStore @Inject constructor(
             houseKey = null
             _isUnlockedFlow.value = false
         }
+        // Never 档自动恢复信封只在「非真锁（系统回收进程）」时允许存活：任何真锁一律同步焚毁。
+        runCatching { credentials.putStringDurable(NEVER_AUTO_UNLOCK_STORAGE_KEY, "") }
         pendingMaterials.clearAll()
     }
+
+    /** 复制当前内存房钥匙字节（仅供 Never 档专用 Keystore 信封封存）；未解锁返回 null。 */
+    fun copyHouseKeyBytes(): ByteArray? = synchronized(houseLockGuard) {
+        houseKey?.useBytes { it.copyOf() }
+    }
+
+    /** 把 Never 档 Keystore 信封解出的房钥匙按当前锁世代原子收编（锁纪元不符即作废擦除）。 */
+    fun adoptRecoveredHouseKey(bytes: ByteArray): Boolean =
+        adoptHouseKeyAtEpoch(bytes, lockEpoch.get())
 
     // ===== 门锁信封存在性（真源；偏好层镜像见 VaultixPreferences）=====
 
