@@ -22,7 +22,9 @@
 
 | 项 | 说明 |
 |---|---|
-| 统一门锁与钥匙坯（**已实施，待真机手验**） | 6 批代码已全部落盘：三门锁统一 + `KV2` 钥匙坯跳 Argon2 + 锁=全屋真锁 + `N1`/`N4`/`B1`/`2A`/`3A`；本地 `detekt`/编译/出包绿、9 模块 2229 例单测 0 失败；荣耀 `BKQ-AN00` 已覆盖安装（SHA-256 核证一致），待用户手验后决定 commit/push。见 `Docs/progress/unified-doorlock-keyring-rework.md` §5 与 `.ai/SESSION-2026-12-27-unified-doorlock-keyring.md` |
+| KDBX 本地优先保存与智能同步合并（**第一批已实施并本地提交装机；批 3（3B）已拍板待开工**） | 第一批（加密 WAL 秒写回 + 假冲突基线根治 + Base 快照 + 切库预开）已落地于本地 commit `cc5b1906` 并装机验证（未 push）；下一步批 3 为按 UUID 三方合并 + 3B 双卡对比 Sheet + `<History>` 后悔药。UI 对比 [`kdbx-sync-merge-conflict-ui-options-2026-12-27.html`](./kdbx-sync-merge-conflict-ui-options-2026-12-27.html)，施工单 [`kdbx-local-first-sync-merge-rework.md`](./kdbx-local-first-sync-merge-rework.md) |
+| 自动填充 Never/热路径与 Passkey/TOTP 修复（**已本地提交装机，待真机复验与 push 决策**） | `6924bf24`（Never 恢复信封 + 保存目标开库）与 `0e3cc8c7`（请求合并器 + TOTP 专用回调 + Passkey 修复 + fill-assist 异步非阻塞/主线程瘦身/图标 LRU）。主链已获 21:33~21:38 真机日志验证；冷启动剩余大头为荣耀 `iAwareF` 强停后重拉进程（~645ms 初始化段），后续可选 autofill 拉起时延后非必要后台子系统初始化。详档 [`.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md`](../../.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md) |
+| 统一门锁与钥匙坯（**已实施并推送 main**） | 5 个 commit 已推送 `origin/main`（`7ec9947f`~`b1714909`），GitHub `Android CI` 与 `AI docs consistency` **双绿**；真机已验收：切库不再弹指纹、不闪解锁页、切库仅几十至几百毫秒。详档见 [`.ai/SESSION-2026-12-27-unified-doorlock-keyring.md`](../../.ai/SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [`.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md`](../../.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md) |
 | 发版（已完成） | v0.15.4 已发布；下次发版先 bump `VERSION` 再合入 `rele`，`git tag -f` 会覆盖同号已发布版 |
 | 自动填充 P1（可选） | 字段识别补齐（Bitwarden PM-47903 `contentDescription` 信号 + 原生 WebView/GeckoView 身份裁决 + `FLAG_DELAY_SAVE`）；见 `Docs/progress/autofill-inline-p0-workorder.md` |
 | 身份地址字段（可选） | `FieldHint` 补 `ADDRESS_STREET`/`CITY`/`STATE`/`COUNTRY`，守住「孤立 EMAIL 不触发」门槛 |

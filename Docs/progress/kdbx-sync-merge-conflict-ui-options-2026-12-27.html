@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KDBX 保存与同步冲突体验对比 · 2026-12-27</title>
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --card: #ffffff;
+    --ink: #1c1b21;
+    --sub: #5c5a68;
+    --line: #e4e3ec;
+    --accent: #6750a4;
+    --accent-soft: #ede7f6;
+    --ok: #1b7a43;
+    --ok-soft: #e3f4e8;
+    --warn: #9a5b00;
+    --warn-soft: #fff1dc;
+    --danger: #b3261e;
+    --danger-soft: #fce8e6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 22px 48px;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  .wrap { max-width: 1380px; margin: 0 auto; }
+  h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: .3px; }
+  .lead { margin: 0 0 16px; color: var(--sub); font-size: 14px; line-height: 1.65; max-width: 1100px; }
+  .status-banner {
+    background: var(--ok-soft); color: #14532d; border: 1px solid #b7e2c4;
+    padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 16px;
+  }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 12px 16px; margin-bottom: 22px;
+  }
+  .ctrl-label { font-size: 13px; font-weight: 600; color: var(--sub); margin-right: 4px; }
+  .btn {
+    border: 1px solid var(--line); background: #f8f8fb; color: var(--ink);
+    padding: 8px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; font-weight: 600;
+  }
+  .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .spacer { flex: 1; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(330px, 1fr)); gap: 20px; align-items: start; }
+  .col-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+  .col-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+  .col-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-bottom: 8px; }
+  .tag-old { background: var(--danger-soft); color: var(--danger); }
+  .tag-a { background: var(--ok-soft); color: var(--ok); }
+  .tag-b { background: var(--accent-soft); color: var(--accent); }
+  .col-title { font-size: 17px; font-weight: 700; margin: 0 0 5px; }
+  .col-desc { font-size: 12.5px; color: var(--sub); line-height: 1.55; margin: 0; }
+  .phone-stage { background: #d9d9e3; padding: 16px 10px; display: flex; justify-content: center; }
+  .phone {
+    width: 368px; height: 748px; border-radius: 34px; padding: 8px; display: flex; flex-direction: column;
+    background: #141318; box-shadow: 0 14px 34px rgba(20,16,40,.18);
+    position: relative;
+  }
+  .screen {
+    width: 100%; height: 100%; border-radius: 27px; overflow: hidden;
+    position: relative; display: flex; flex-direction: column; flex: 1; height: 732px;
+  }
+  /* 主题变量 */
+  .theme-dark {
+    --p-bg: #101014; --p-surf: #18171f; --p-surf2: #23222d; --p-card: #1d1c26;
+    --p-ink: #ece9f2; --p-sub: #a5a0b4; --p-line: #2d2c3a; --p-pri: #c9bfff;
+    --p-pri-cont: #4b3f78; --p-on-pri-cont: #e9ddff;
+    --p-ok: #7de2a8; --p-ok-bg: rgba(52,168,104,.16);
+    --p-warn: #ffcc80; --p-warn-bg: rgba(255,183,77,.15);
+    --p-err: #ffb4ab; --p-err-bg: rgba(244,67,54,.14); --p-err-line: rgba(255,128,118,.45);
+  }
+  .theme-light {
+    --p-bg: #fbf9ff; --p-surf: #f3f0fa; --p-surf2: #ebe6f5; --p-card: #ffffff;
+    --p-ink: #1b1a22; --p-sub: #666174; --p-line: #e6e1ef; --p-pri: #5b4b9e;
+    --p-pri-cont: #e6deff; --p-on-pri-cont: #24155c;
+    --p-ok: #19743d; --p-ok-bg: rgba(27,122,67,.10);
+    --p-warn: #945200; --p-warn-bg: rgba(176,108,0,.11);
+    --p-err: #b3261e; --p-err-bg: rgba(179,38,30,.08); --p-err-line: rgba(179,38,30,.35);
+  }
+  .screen { background: var(--p-bg); color: var(--p-ink); }
+  .statusbar { height: 24px; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; font-size: 10px; color: var(--p-sub); flex-shrink: 0; }
+  .topbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; flex-shrink: 0; }
+  .top-title { font-size: 18px; font-weight: 700; flex: 1; }
+  .badge { font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+  .b-ok { background: var(--p-ok-bg); color: var(--p-ok); }
+  .b-warn { background: var(--p-warn-bg); color: var(--p-warn); }
+  .b-err { background: var(--p-err-bg); color: var(--p-err); }
+  .b-mut { background: var(--p-surf2); color: var(--p-sub); }
+  .body-scroll { flex: 1; position: relative; overflow: hidden; padding: 0 12px; }
+  .vault-strip { background: var(--p-surf); border-radius: 12px; padding: 9px 12px; margin-bottom: 10px; font-size: 11px; color: var(--p-sub); display: flex; justify-content: space-between; align-items: center; }
+  .sync-strip { border-radius: 12px; padding: 9px 12px; margin-bottom: 10px; font-size: 11.5px; line-height: 1.45; display: flex; gap: 8px; align-items: flex-start; }
+  .item { background: var(--p-card); border: 1px solid var(--p-line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; position: relative; }
+  .item-hl-ok { border-color: rgba(125,226,168,.5); }
+  .item-hl-copy { border: 1px dashed rgba(255,204,128,.55); }
+  .item-row { display: flex; align-items: center; gap: 9px; }
+  .avatar { width: 30px; height: 30px; border-radius: 9px; background: var(--p-pri-cont); color: var(--p-on-pri-cont); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .avatar.ok { background: var(--p-ok-bg); color: var(--p-ok); }
+  .avatar.warn { background: var(--p-warn-bg); color: var(--p-warn); }
+  .it-name { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .it-sub { font-size: 11px; color: var(--p-sub); margin-top: 2px; }
+  .it-right { margin-left: auto; font-size: 10px; color: var(--p-sub); text-align: right; }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.46); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .dialog { background: var(--p-surf); border-radius: 24px; padding: 18px 16px 12px; width: 100%; border: 1px solid var(--p-err-line); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+  .dlg-icon { color: var(--p-err); font-size: 20px; margin-bottom: 6px; }
+  .dlg-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+  .dlg-body { font-size: 12px; color: var(--p-sub); line-height: 1.55; margin-bottom: 8px; }
+  .dlg-danger { font-size: 11.5px; color: var(--p-err); line-height: 1.5; margin-bottom: 12px; font-weight: 600; }
+  .opt-btn { border: 1px solid var(--p-line); border-radius: 13px; padding: 9px 11px; margin-bottom: 8px; background: var(--p-card); }
+  .opt-t { font-size: 12.5px; font-weight: 700; }
+  .opt-s { font-size: 10.5px; color: var(--p-err); margin-top: 2px; }
+  .snackbar { position: absolute; left: 12px; right: 12px; bottom: 14px; background: var(--p-surf2); color: var(--p-ink); border-radius: 14px; padding: 11px 13px; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.28); display: flex; gap: 9px; align-items: center; border: 1px solid var(--p-line); }
+  .merge-card { background: var(--p-card); border: 1px solid rgba(125,226,168,.35); border-radius: 16px; padding: 11px 12px; margin-bottom: 10px; }
+  .mc-t { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .mc-b { font-size: 11px; color: var(--p-sub); margin-top: 4px; line-height: 1.5; }
+  .mc-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+  .txt-btn { font-size: 11px; font-weight: 700; color: var(--p-pri); padding: 4px 9px; border-radius: 8px; background: var(--p-surf2); }
+  .sheet-wrap { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; flex-direction: column; justify-content: flex-end; }
+  .sheet { background: var(--p-surf); border-radius: 26px 26px 0 0; padding: 10px 14px 14px; border-top: 1px solid var(--p-line); max-height: 100%; overflow-y: auto; flex-shrink: 0; }
+  .grabber { width: 34px; height: 4px; border-radius: 2px; background: var(--p-line); margin: 0 auto 10px; }
+  .sh-title { font-size: 16px; font-weight: 700; }
+  .sh-sub { font-size: 11.5px; color: var(--p-ok); margin-top: 4px; margin-bottom: 10px; }
+  .cmp-card { background: var(--p-card); border-radius: 14px; padding: 8px 11px; margin-bottom: 7px; border: 1.5px solid var(--p-line); }
+  .cmp-local { border-color: rgba(201,191,255,.5); }
+  .cmp-remote { border-color: rgba(125,226,168,.45); }
+  .cmp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+  .cmp-who { font-size: 12px; font-weight: 700; }
+  .cmp-time { font-size: 10.5px; color: var(--p-sub); }
+  .frow { font-size: 10.5px; display: flex; padding: 3px 6px; border-radius: 7px; margin-bottom: 2px; line-height: 1.4; }
+  .fk { color: var(--p-sub); width: 42px; flex-shrink: 0; }
+  .fv { font-weight: 500; word-break: break-all; }
+  .f-diff { background: var(--p-warn-bg); }
+  .f-diff .fv { color: var(--p-warn); font-weight: 700; }
+  .pick-btn { margin-top: 6px; width: 100%; text-align: center; padding: 6px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .pb-local { background: var(--p-pri-cont); color: var(--p-on-pri-cont); }
+  .pb-remote { background: var(--p-ok-bg); color: var(--p-ok); }
+  .sh-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 6px; }
+  .sh-foot span { font-size: 11px; font-weight: 600; color: var(--p-pri); }
+  .sh-foot .later { color: var(--p-sub); font-weight: 500; }
+  .notes { padding: 14px 18px 18px; font-size: 12.5px; line-height: 1.65; color: var(--sub); }
+  .notes ul { margin: 6px 0 0; padding-left: 18px; }
+  .notes li { margin-bottom: 4px; }
+  .summary { margin-top: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .summary h2 { margin: 0 0 10px; font-size: 17px; }
+
+  .inspire-box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: 12.5px; line-height: 1.65; color: var(--sub); }
+  .inspire-box b { color: var(--ink); }
+  .history-note { margin-top: 6px; padding: 7px 10px; border-radius: 10px; background: var(--p-ok-bg); color: var(--p-ok); font-size: 10.5px; line-height: 1.45; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.55; }
+  th { color: var(--sub); font-weight: 700; background: rgba(127,127,160,.06); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KDBX 保存与同步冲突体验对比（OneDrive / WebDAV 网盘库）</h1>
+  <p class="lead">
+    前提（两批共同收益，所有方案一致）：<strong>点保存立即回列表、新条目当场可见</strong>；本地落盘与编码自检在后台应用级队列执行，上传进度立即显示；同步先推后拉，用 <code>If-Match</code> 的 412 响应代替 OneDrive 易误报的 eTag 判定真假冲突。
+    因此<strong>「只是本地还没传完」「只是 eTag 元数据变了」在到达这些界面前就已被静默解决</strong>，90% 的假冲突根本走不到这里。下面 3 列只对比<strong>真正走到分叉后</strong>的处理界面。
+  </p>
+  <div class="status-banner">方案阶段 · 未动任何生产代码。三方合并规则参考仓库内 <code>reference/bastion</code> 已验证的按 UUID 合并实现（kotpass 同引擎、以远端为合并根、幂等防重复副本、基线用密文快照落私有目录）。</div>
+
+    <div class="inspire-box">
+    <b>博采众长的方案来源（不只参考一家）：</b>
+    ① <b>Bastion</b>（本地 <code>reference/bastion</code>）：按 UUID 在原始 kotpass Entry 树上做三方合并的骨架与分组路径保留（不经 VaultItem 往返，不丢附件/历史）；
+    ② <b>KeePassXC</b>（Merger 设计哲学）：用 <code>&lt;History&gt;</code> 区分「线性演进」与「真分叉」，<strong>不盲信设备时钟大小</strong>（避免手机时钟快几分钟覆盖电脑新密码）；其 Issue #14157 警示「无限/0/1 历史条数上限会截断丢版本」⇒ 我们<strong>只把 History 当后悔药，不当唯一留存</strong>；
+    ③ <b>VazieKeep ADR-0023</b>（收敛合并设计）：修改时间打平（时钟相同但内容不同）用<strong>内容哈希决胜</strong>，保证两台设备各自合并收敛到同一结果；冲突副本 UUID 由「原 UUID + 败者修改时间」<strong>确定性派生</strong>，多端各自合并也不会生成重复副本；
+    ④ <b>KeePassDX</b>：二进制密码库冲突绝不向用户呈现「A 丢失还是 B 丢失」的二选一；本地缓存先行秒开、远端后台合并；
+    ⑤ <b>Bitwarden Android</b>：本地条目持久化立即驱动列表 StateFlow，云端同步由独立管理器与状态流承载，不绑死在页面按钮转圈上。<br>
+    <b>引擎字节码核实（javap 实证）</b>：kotpass 0.13.0 原生支持 <code>Entry.getHistory()</code>、<code>lastModificationTime</code>、<code>locationChanged</code>；但 <code>Meta</code> <strong>未公开暴露 DeletedObject 删除墓碑集合</strong> ⇒ 删除判定改用「上次同步的密文 Base 快照 + 回收站分组归属（recycleBinUuid）+ 修改时间」，绝不引用引擎不存在的 API。
+  </div>
+
+  <div class="controls">
+    <span class="ctrl-label">切换场景：</span>
+    <button class="btn active" id="btnA" onclick="setScene('A')">场景 A：改的不是同一条目（占多数）</button>
+    <button class="btn" id="btnB" onclick="setScene('B')">场景 B：同一条目两边都改了</button>
+    <span class="spacer"></span>
+    <span class="ctrl-label">主题：</span>
+    <button class="btn active" id="btnDark" onclick="setTheme('dark')">深色</button>
+    <button class="btn" id="btnLight" onclick="setTheme('light')">浅色</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="summary">
+    <h2>拍板速查：方案 3A vs 方案 3B 的核心取舍</h2>
+    <table>
+      <tr><th style="width:18%">维度</th><th style="width:41%">方案 3A · 全自动合并 + 冲突副本留底（Bastion 原版路线）</th><th style="width:41%">方案 3B · 自动合并非冲突项 + 同项双卡对比（我推荐）</th></tr>
+      <tr><td><strong>场景 A（不同条目）</strong></td><td colspan="2">两案完全相同：<strong>零弹窗、零打扰</strong>。后台自动三方合并双方改动并条件写上传，列表直接出现新条目，轻提示「已自动合并双方改动」。</td></tr>
+      <tr><td><strong>场景 B（同一 UUID 撞车）</strong></td><td>也<strong>不弹阻断弹窗</strong>；原位保留本机版，同目录自动多放一条 <code>标题 [云端副本]</code>（带特殊徽标与防重签名），顶部出一张可关的汇总卡提醒你。</td><td>弹一次精致的<strong>底部对比 Sheet</strong>：明说「其余改动已自动合并不丢」，只对这 1 条冲突项给出上下两张字段差异高亮卡，点一下「用本机版」或「用云端版」即完成。</td></tr>
+      <tr><td><strong>数据安全底线</strong></td><td>任何时刻双方都内容在库里物理可见；清副本也由你手动做，绝不自动删。</td><td><strong>选完也不后悔</strong>：未选中的一版自动进入该条目 <code>&lt;History&gt;</code> 历史快照兜底；选「暂不决定」则不覆盖任何一边。</td></tr>
+      <tr><td><strong>后续清理成本</strong></td><td>库里会留下带后缀的副本条目，需要你事后手动查看并删除多余那份（适合「先给我都保住，我空了再慢慢理」）。</td><td><strong>库里不留任何垃圾副本</strong>，选完就是干干净净的一份库（适合讨厌库里多出重复条目的人）。</td></tr>
+      <tr><td><strong>工程量与风险</strong></td><td>与 Bastion 算法几乎一比一对齐，最成熟，合并引擎单测好写。</td><td>共用同一个合并引擎，只多做一个条目级对比 Sheet 与「仅替换该 UUID 版本并写入对方至 History 后重走合并」的收口，代码量略多一点点。</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+let scene = 'A';
+let theme = 'dark';
+
+const params = new URLSearchParams(location.search);
+if (params.get('scene')) scene = params.get('scene');
+if (params.get('theme')) theme = params.get('theme');
+
+function setScene(s) {
+  scene = s;
+  document.getElementById('btnA').classList.toggle('active', s === 'A');
+  document.getElementById('btnB').classList.toggle('active', s === 'B');
+  render();
+}
+function setTheme(t) {
+  theme = t;
+  document.getElementById('btnDark').classList.toggle('active', t === 'dark');
+  document.getElementById('btnLight').classList.toggle('active', t === 'light');
+  render();
+}
+
+function itemRow(name, user, opts = {}) {
+  const cls = opts.hl === 'ok' ? 'item item-hl-ok' : (opts.hl === 'copy' ? 'item item-hl-copy' : 'item');
+  const avCls = opts.hl === 'ok' ? 'avatar ok' : (opts.hl === 'copy' ? 'avatar warn' : 'avatar');
+  const right = opts.right ? `<div class="it-right">${opts.right}</div>` : '';
+  return `<div class="${cls}"><div class="item-row">
+    <div class="${avCls}">${name[0]}</div>
+    <div><div class="it-name">${name}</div><div class="it-sub">${user}</div></div>${right}
+  </div></div>`;
+}
+
+function baseChrome(badgeHtml, inner, bottomOverlay = '') {
+  return `<div class="screen theme-${theme}">
+    <div class="statusbar"><span>19:32</span><span>5G ▰</span></div>
+    <div class="topbar"><div class="top-title">密码库</div>${badgeHtml}</div>
+    <div class="body-scroll">
+      <div class="vault-strip"><span>OneDrive · Vault.kdbx</span><span>☁</span></div>
+      ${inner}
+    </div>
+    ${bottomOverlay}
+  </div>`;
+}
+
+function renderOld() {
+  const badge = scene === 'A' ? `<span class="badge b-err">同步冲突</span>` : `<span class="badge b-err">同步冲突</span>`;
+  const inner = itemRow('GitHub 登录', 'chaniug@…') + itemRow('公司 VPN', 'ops@vpn') + itemRow('Netflix 家庭组', 'family@…') + itemRow('路由器后台', 'admin');
+  const dlg = `<div class="scrim"><div class="dialog">
+    <div class="dlg-icon">⚠</div>
+    <div class="dlg-title">发现同步冲突</div>
+    <div class="dlg-body">「Vault.kdbx」在本地和云端都被修改过。为了避免任何一方的改动被悄悄覆盖，这里不会自动选择。</div>
+    <div class="dlg-danger">两个"覆盖"选项都会让另一边的那份改动永久丢失，请先确认哪一份更重要。</div>
+    <div class="opt-btn"><div class="opt-t">用本地覆盖云端</div><div class="opt-s">云端那份改动会永久丢失</div></div>
+    <div class="opt-btn"><div class="opt-t">用云端覆盖本地</div><div class="opt-s">本地那份改动会永久丢失</div></div>
+    <div class="opt-btn"><div class="opt-t">稍后处理</div><div style="font-size:10.5px;color:var(--p-sub);margin-top:2px">什么都不做，保持冲突状态</div></div>
+  </div></div>`;
+  return baseChrome(badge, inner, dlg);
+}
+
+function renderA() {
+  if (scene === 'A') {
+    const inner = itemRow('GitHub 登录', 'chaniug@…', { hl: 'ok', right: '刚刚新增 ✓' })
+      + itemRow('公司 VPN（电脑已改）', 'ops-new@vpn', { right: '云端已合入' })
+      + itemRow('Netflix 家庭组', 'family@…')
+      + itemRow('路由器后台', 'admin');
+    const sb = `<div class="snackbar"><span style="color:var(--p-ok);font-weight:800">✓</span><span>已自动合并双方改动，本地与云端现已一致</span></div>`;
+    return baseChrome(`<span class="badge b-ok">已同步 · 自动合并</span>`, inner, sb);
+  }
+  const inner = `<div class="merge-card">
+      <div class="mc-t"><span style="color:var(--p-ok)">✓</span> 已安全合并，两边内容都在</div>
+      <div class="mc-b">其余条目已自动合并一致。仅「GitHub 登录」在两边改得不一样，已在原位下方并列保留一份云端副本。</div>
+      <div class="mc-actions"><span class="txt-btn">忽略提醒</span><span class="txt-btn">只看副本条目</span></div>
+    </div>`
+    + itemRow('GitHub 登录', 'chaniug_local · 本机 19:30 修改', { right: '本机版' })
+    + itemRow('GitHub 登录 [云端副本]', 'chaniug_remote · 云端 19:28 修改', { hl: 'copy', right: '<span style="color:var(--p-warn)">副本</span>' })
+    + itemRow('公司 VPN（电脑已改）', 'ops-new@vpn', { right: '已合并' })
+    + itemRow('Netflix 家庭组', 'family@…');
+  return baseChrome(`<span class="badge b-warn">1 项副本待整理</span>`, inner);
+}
+
+function cmpCard(who, time, fields, btnCls, btnText) {
+  const rows = fields.map(f => `<div class="frow ${f[2] ? 'f-diff' : ''}"><span class="fk">${f[0]}</span><span class="fv">${f[1]}</span></div>`).join('');
+  return `<div class="cmp-card ${btnCls === 'pb-local' ? 'cmp-local' : 'cmp-remote'}">
+    <div class="cmp-head"><span class="cmp-who">${who}</span><span class="cmp-time">${time}</span></div>
+    ${rows}
+    <div class="pick-btn ${btnCls}">${btnText}</div>
+  </div>`;
+}
+
+function renderB() {
+  if (scene === 'A') {
+    const inner = itemRow('GitHub 登录', 'chaniug@…', { hl: 'ok', right: '刚刚新增 ✓' })
+      + itemRow('公司 VPN（电脑已改）', 'ops-new@vpn', { right: '云端已合入' })
+      + itemRow('Netflix 家庭组', 'family@…')
+      + itemRow('路由器后台', 'admin');
+    const sb = `<div class="snackbar"><span style="color:var(--p-ok);font-weight:800">✓</span><span>已自动合并双方改动，本地与云端现已一致</span></div>`;
+    return baseChrome(`<span class="badge b-ok">已同步 · 自动合并</span>`, inner, sb);
+  }
+  const inner = itemRow('GitHub 登录', 'chaniug@…') + itemRow('公司 VPN', 'ops-new@vpn');
+  const c1 = cmpCard('本机版本', '19:30 修改', [
+    ['名称', 'GitHub 登录', false],
+    ['用户名', 'chaniug_local', true],
+    ['密码', '••••••••••（点按可看）', true],
+  ], 'pb-local', '用本机这版替换此条');
+  const c2 = cmpCard('云端版本', '19:28 修改', [
+    ['名称', 'GitHub 登录', false],
+    ['用户名', 'chaniug_remote', true],
+    ['密码', '••••••••（点按可看）', true],
+  ], 'pb-remote', '用云端这版替换此条');
+  const sheet = `<div class="sheet-wrap"><div class="sheet">
+    <div class="grabber"></div>
+    <div class="sh-title">只剩这 1 个条目需要你拍板</div>
+    <div class="sh-sub">✓ 其余新增与修改已自动合并保留，绝不会丢</div>
+    ${c1}${c2}
+    <div class="history-note">🛡 选错也有后悔药：未选中的那一版会自动存入该条目的「历史记录」，之后随时可查看恢复</div>
+    <div class="sh-foot"><span>按最新修改时间选（本机 19:30 较新）</span><span class="later">暂不决定</span></div>
+  </div></div>`;
+  return baseChrome(`<span class="badge b-mut">已合并大部分</span>`, inner, sheet);
+}
+
+const meta = [
+  {
+    tag: 'tag-old', tagText: '现状基准 · 不做推荐',
+    title: '库级二选一（现状三选项弹窗）',
+    desc: '只要状态被判成 Conflict，不管你改的是不是同一条目，都拿整个库让你二选一丢一边。',
+    render: renderOld,
+    notes: `<ul><li>场景 A 下你只是在手机上新增了 1 条、电脑改了另一条，照样弹「两边都被修改过」，逼你判断选哪边覆盖。</li><li>一旦点错覆盖方向，另一边的改动不可恢复；选「稍后」则横幅一直挂着，下次保存还可能被拦。</li></ul>`
+  },
+  {
+    tag: 'tag-a', tagText: '方案 3A · 零打断全自动',
+    title: '自动合并 + 冲突副本并列保留',
+    desc: '不同条目永远静默合并；只有同一条目两边内容不同时，自动在原目录多留一份「[云端副本]」，顶部放可关提醒卡。',
+    render: renderA,
+    notes: `<ul><li><strong>优点</strong>：从不弹窗打断你，任何时刻两边数据都在库里物理可见；与 Bastion 成熟算法一致，引擎最简单可靠。</li><li><strong>代价</strong>：场景 B 会在库里多一条带后缀的副本条目，需要你有空时看一眼、手动删掉多余那份。</li></ul>`
+  },
+  {
+    tag: 'tag-b', tagText: '方案 3B · 干净无副本（推荐）',
+    title: '自动合并非冲突项 + 同项双卡对比',
+    desc: '不同条目同样静默自动合并；只有真正同 UUID 撞车的条目才弹底部 Sheet，用上下双卡高亮差异字段让你当场选。',
+    render: renderB,
+    notes: `<ul><li><strong>优点</strong>：库里<strong>永远干干净净不留副本垃圾</strong>；橙色高亮直接告诉你「到底哪个字段不一样」（而不是只让你猜密码），点一下就解决，还支持「按最新修改时间选」。</li><li><strong>代价</strong>：场景 B 需要当场花约 2 秒做一次选择（但界面本身温和、非恐吓式，且可以随时选「暂不决定」）。</li></ul>`
+  }
+];
+
+function render() {
+  document.getElementById('btnA').classList.toggle('active', scene === 'A');
+  document.getElementById('btnB').classList.toggle('active', scene === 'B');
+  document.getElementById('btnDark').classList.toggle('active', theme === 'dark');
+  document.getElementById('btnLight').classList.toggle('active', theme === 'light');
+  document.getElementById('grid').innerHTML = meta.map(m => `
+    <div class="col-card">
+      <div class="col-head">
+        <span class="col-tag ${m.tag}">${m.tagText}</span>
+        <h3 class="col-title">${m.title}</h3>
+        <p class="col-desc">${m.desc}</p>
+      </div>
+      <div class="phone-stage">${m.render()}</div>
+      <div class="notes">${m.notes}</div>
+    </div>
+  `).join('');
+}
+render();
+</script>
+</body>
+</html>

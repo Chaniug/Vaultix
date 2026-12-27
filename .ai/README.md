@@ -2,25 +2,26 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-27 · **统一门锁+钥匙坯 6 批实施 + 锁/切库竞态审计修复：本地全绿、已装机待手验** · 工作区未提交，基于 main `584edad5`）
+## 🔄 最新状态（2026-12-27 · **WAL/假冲突 + 切库预开 + Never/自动填充/TOTP/Passkey 热路径修复已本地分 commit 落袋并装机验证** · 本地 `main` 领先 `origin/main`，未 push、未碰 `rele`）
 
-- **模型与 `KV2`**：指纹 / PIN / 密码三把平行门锁包同一把 32B 房钥匙；锁 = 全屋真锁 `lockAll()`；过门只开目标库；
-  KDBX `KV2` 信封（`compositeKey` + `transformedKey` 加速器）跳 Argon2，真机实测 `accelSkipped=true costMs=9~26ms`；旧 `KDXP` 自动升级。
-- **退役旧机制**：`viewLock` 假锁、Never 免密恢复（`house_lock_auto` + 别名 `vaultix_auto_unlock_kek`）、磁盘派生缓存（`kdf_derived/` + `vaultix_kdf_derived_kek`）、`userLocked`/跟随锁、后台预开扇出全删；选项 1 删默认库新库接任。
-- **竞态审计修复（用户要求 + 真机抓包）**：实证修复 9 条竞态 + 2 个截图根因（`lockEpoch`/`vaultLockEpoch` 防锁后复活、
-  `collectLatest`+取消透传、`secretAttemptSeq` 防跨门/过期覆盖、删库防幽灵信封、补封 `peek` 成功才移除防丢暂存、
-  `timerJobMap` 加锁+身份核对）；解锁页房钥匙在手不弹指纹、离开页面撤 `BiometricPrompt` 防漂弹窗；
-  `ItemsViewModel` 标题与列表同库原子配对防串库明文残影。
-- **UI**：`N1`/`N4`/`B1`/`2A`/`3A` + 转场硬切 `None` + **方案 2 整组垂直居中（略偏上补偿）** + **P2 静态十六进制密钥暗纹**
-  （`UnlockHexPatternBackground.kt`，零动画、深 0.18 / 浅 0.15 峰值 alpha）。
-- **本地门禁**：`detekt`（10 模块 0 findings）、`compileFullDebugUnitTestKotlin`、`assembleFullDebug` 全绿；
-  全量单测 `app` **989** / `data:repository` **385** / `data:kdbx` **296** 均 0 失败（其余模块此前全绿；`core:datastore` 3 例 Windows renameTo 失败已在干净 HEAD 复现属既有平台差异）；静态与文档门禁绿。
-- **真机**：荣耀 `BKQ-AN00`（Android 17）`adb install -r` 覆盖装机成功（18:57:31），SHA-256 双向一致 `e27206ab…e643`（42,666,749 B），签名 `7e6c8c07…c1fd8`。
-- **未做**：未 commit、未 push、未碰 `rele`；本地备份指针 `backup/pre-doorlock-20261227`。等真机复验后由用户决定提交。
-- 真源：[本轮竞态+UI 分篇](./SESSION-2026-12-27-race-audit-and-unlock-polish.md) ·
-  [主实施存档](./SESSION-2026-12-27-unified-doorlock-keyring.md) ·
-  [施工单](../Docs/progress/unified-doorlock-keyring-rework.md) ·
-  [定稿](./decisions/统一门锁与钥匙坯房间-定稿.md)
+- **本地新增 4 个 commit（基于 `b1714909`）**：`cc5b1906`（KDBX 加密 WAL 秒写回 + 假冲突基线根治 + KDF 单飞与房间预开）→
+  `6924bf24`（Never 档免密恢复信封 + 保存目标房钥匙自动开库）→ `0e3cc8c7`（自动填充合并器、TOTP 专用回调、Passkey 修复与热路径提速）→ 本次 docs 提交。
+- **KDBX 本地优先与提速**：条目写先落 Keystore AES-GCM 加密 WAL（`kdbx_wal`）+ 只改内存会话立即返回 `Queued`，后台 `KdbxSessionFlusher` 合并编码自检 + `writeGate` CAS 指纹核对原子落盘；
+  解锁/重启幂等重放（`forcedUuid`）。删 `pull` 假冲突短路与 `REMOTE_CHANGED` 拒写，远端明文指纹 == 基线指纹直接 `If-Match` 推本地；密文 Base 快照已备（批 3 待开工）。
+  `KotpassKdfBridge.deriveShared` 同参单飞、`KdbxRoomPreWarmer` 闲时串行预开 KV2 房间，切库不再撞 10s Argon2 卡段。
+- **自动填充 / TOTP / Passkey（21:33~21:38 真机日志已实证核心链路）**：Never 恢复信封（Keystore 加密，真锁/切档即焚）在反复清后台换进程后均直接出候选、零重复指纹；
+  `AutofillRequestMerger` 消除 `JobCancellationException` 互杀；TOTP 改 `AutofillTotpCallbackActivity` 点选哪条复制哪条（21:38:06 真机跑通）；GitHub Passkey UV 后 `PK assertion ready` 成功。
+- **填充「偶尔第一次慢、第二次快」根因与本轮热路径治理**：主因是荣耀 `iAwareF[SystemManager]` 强停进程后系统重拉冷进程（端到端 855~917ms，其中 ~645ms 耗在进程起到进入 `onFillRequest` 前；
+  进程存活时仅 104~156ms）；次因是旧代码在 `buildResponse` 前串行 `await` GitHub 规则刷新（6h 过期或失败后无退避重试）。本轮已改为**后台异步刷新 + 3s/5s 超时 + 失败退避持久化 + 元数据小文件**，
+  `preload` / `AssistStructure` 解析 / `currentRules` 全部移出主线程，成品图标加内存 LRU。**尚待观察/下一轮**：`VaultixApplication` 冷启动重后台任务在 autofill 拉起时延后启动、
+  Bitwarden 式「先轻候选过滤再解详情」投影、荣耀后台白名单引导；WAL `fsync`、Bitwarden 409 `revisionDate` 重推亦未做。
+- **门禁与装机**：`detekt` 与 CI 源码契约脚本（含 `check_autofill_main_thread.py` 等）全绿；单测 `app` **1005** / `data:repository` **398** / `data:kdbx` **298** 及 crypto/common/model/bitwarden/domain 全 0 失败
+  （`core:datastore` 3 例 Windows `renameTo` 失败为干净 HEAD 可复现的既有平台差异）；`lintFullDebug` 在 CI 为 `continue-on-error`，本地剩 1 条既有 `UnlockScreen.kt:120` 提示。
+  22:16:06 覆盖装机成功（只装未点），APK SHA-256 双向一致 `3dd8fa23…96fc`（44,569,965 B）。
+- **下一步**：真机复验本轮热路径与填充冷启动体感 → 决定是否 push `main` 让 GitHub CI 复核；KDBX 批 3（三方合并 + 已拍板 **3B** 双卡对比 + `<History>` 后悔药）随时可开工。
+- 真源：[WAL/假冲突实施分篇](./SESSION-2026-12-27-kdbx-wal-and-fake-conflict.md) · [自动填充/Never/热路径分篇](./SESSION-2026-12-27-autofill-never-and-hotpath.md) · [施工总览](../Docs/progress/kdbx-local-first-sync-merge-rework.md) · [批次明细](../Docs/progress/kdbx-local-first-sync-merge-batches.md)
+
+> 前一批统一门锁+钥匙坯与竞态审计已推送 `origin/main`（`7ec9947f`~`b1714909`，GitHub CI 双绿、真机验收切库秒开不闪解锁页）：存档 [主篇](./SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [竞态+UI 分篇](./SESSION-2026-12-27-race-audit-and-unlock-polish.md)。
 
 ## 📦 前序状态（2026-12-27 · 快速解锁「全局门锁覆盖全部库」修复 · main `a4aaaaa1`）
 
