@@ -81,6 +81,8 @@ class VaultRepositoryRemoveTest {
         )
         // removeRoomEnvelope 读范围镜像（空集 ⇒ 不会走到 setQuickUnlockScope）。
         io.mockk.every { preferences.quickUnlockScope() } returns flowOf(emptySet())
+        io.mockk.every { preferences.defaultVaultId } returns flowOf(null)
+        io.mockk.every { preferences.activeVaultId } returns flowOf(null)
         io.mockk.every { authRepository.logout(any()) } returns Unit
         coEvery { pendingOpDao.clearVault(vaultId) } returns Unit
         coEvery { vaultDao.delete(vaultId) } returns Unit
@@ -98,7 +100,8 @@ class VaultRepositoryRemoveTest {
         // ⚠️ 验证的是**转发目标**而不是 `houseKeyStore`：信封与范围镜像的删除
         //   已下沉到 `LocalUnlockEnrollment.removeRoom`（本测试里它是 mock），
         //   `houseKeyStore` 那一步在 `LocalUnlockEnrollmentTest` 里单独守。
-        coVerify(exactly = 1) { localUnlockEnrollment.removeRoom(vaultId) }
+        // 删前 + 删行后各清一次（双清兜底防并发补封在删除窗口内重封出孤儿信封）。
+        coVerify(exactly = 2) { localUnlockEnrollment.removeRoom(vaultId) }
         // 凭据与 host→server 登记一并清除（防残留会话被后续请求复用）
         io.mockk.verify(exactly = 1) { authRepository.logout(vaultId) }
         // 队列清理先于删行（同服务器重加账号时不允许残留旧离线改动）

@@ -132,6 +132,12 @@ class PasskeyCreateActivity : FragmentActivity() {
     @Inject
     lateinit var activeVaultStore: ActiveVaultStore
 
+    @Inject
+    lateinit var houseKeyStore: io.vaultix.data.repository.HouseKeyStore
+
+    @Inject
+    lateinit var doorLocks: io.vaultix.domain.HouseDoorLockRepository
+
     private var biometricPrompt: BiometricPrompt? = null
 
     /**
@@ -296,7 +302,9 @@ class PasskeyCreateActivity : FragmentActivity() {
             // 未解锁库不进入可选写入集，只在列表里置灰提示。
             val active = activeVaultStore.resolve()?.takeIf { it in ids } ?: ids.minOrNull()
             val unlockedOrdered = vaults.map { it.id }.filter { it in ids }.ifEmpty { ids.toList() }
-            val targets = vaults.toSaveTargetVaults()
+            val targets = vaults.toSaveTargetVaults(
+                io.vaultix.vaultix.ui.common.currentHouseUnlockableIds(houseKeyStore),
+            )
             withContext(Dispatchers.Main) {
                 unlockedVaultIds.value = unlockedOrdered
                 saveTargetVaults.value = targets
@@ -770,6 +778,7 @@ class PasskeyCreateActivity : FragmentActivity() {
             ),
             formVaultId = vaultId,
             vaultNames = vaultNameMap.value,
+            ensureTargetReady = { id -> io.vaultix.vaultix.ui.common.openSaveTargetIfNeeded(doorLocks, id) },
         )
     }
 

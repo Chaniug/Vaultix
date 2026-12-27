@@ -10,7 +10,6 @@ import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.RoomResealRepository
 import io.vaultix.domain.UnlockRecoveryRepository
 import io.vaultix.domain.VaultRepository
-import io.vaultix.domain.VaultSessionRepository
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
 import kotlinx.coroutines.Dispatchers
@@ -126,23 +125,17 @@ class UnlockViewModelTest {
     }
 
     @Test
-    fun defaultVaultWinsOverAutomaticallyViewLockedVaults() = runTest {
-        // 用户真机（2026-12-21）：Bitwarden 是默认库，但熄屏/清后台后自动门禁给两库都
-        // 打了标记，旧实现取「第一个查看锁」= valk.kdbx ⇒ 每次都停在 KDBX 解锁页。
-        // 无路由参数时目标库必须按默认库解析；自动门禁只是把界面收回，不指定是谁。
-        val kdbx = vaultSummary(id = "content://kdbx", unlocked = true)
-        val bitwarden = vaultSummary(id = "bitwarden-1", unlocked = true)
+    fun defaultVaultWinsWhenLockedWithoutViewLock() = runTest {
+        val kdbx = vaultSummary(id = "content://kdbx", unlocked = false)
+        val bitwarden = vaultSummary(id = "bitwarden-1", unlocked = false)
         val viewModel = unlockViewModel(
             defaultVaultId = bitwarden.id,
-            viewLockedIds = setOf(kdbx.id, bitwarden.id),
-            autoViewLockedIds = setOf(kdbx.id, bitwarden.id),
         ) { flowOf(listOf(kdbx, bitwarden)) }
 
         advanceUntilIdle()
 
         assertThat(viewModel.vaultId).isEqualTo(bitwarden.id)
         assertThat(viewModel.state.value.vault?.id).isEqualTo(bitwarden.id)
-        assertThat(viewModel.state.value.viewLockAuto).isTrue()
     }
 
     @Test
@@ -178,113 +171,44 @@ class UnlockViewModelTest {
         assertThat(viewModel.state.value.localUnlockAvailable).isTrue()
     }
 
-    // ---- 候选库筛选（2026-09-29 提速修复，方案 C）----
-    //
-    // 一次认证要顺带开的"其余库"只可能是**纳入了快速解锁范围**、且**当前锁着**、
-    // 且**不是本次目标**的库。旧实现逐库订阅 `fingerprintQuickUnlockAvailable(id)`
-    // （每库一次 Keystore 往返 ⇒ 用户感知"指纹过了却要等好几秒"）；
-    // 现在只读一次范围快照，在内存里求交。下面三条钉死这个筛选语义。
-    //
-    // ## ⚠️ #174：这三条以前是"事件级"用例，现在拆成两层
-    //
-    // 它们原本要**真的走到弹认证**才拿得到候选库（`Event.PromptForUnlock.rest`）。
-    // 可那条路的最后一段是 `viewModelScope` 上的一次真实线程跳转 —— 在 CI 上会踩
-    // 被卸下的 `Dispatchers.Main`（见类 KDoc），而且**每个用例都要多花一次真实的
-    // 线程往返**才谈得上断言。
-    //
-    // 拆法：
-    // 1. **纯筛选逻辑**用 `candidateVaultIds` 直接断言（下面三条）—— 确定、快、不碰调度器；
-    // 2. **"筛出来的东西确实随事件发出去"**这条线，由
-    //    [promptCarriesTheFilteredCandidateVaults] 一条端到端用例钉死。
-    //
-    // 这样既不丢覆盖面，也不必让三条用例各自赌一次线程时序。
-
     @Test
-    fun candidateVaultsExcludeTheTargetItself() = runTest {
-        // 目标库由核心段单独开，不该出现在"其余库"里（否则白开一次、还多算一次失败）。
+    fun promptNeverCarriesOtherVaultsToPreOpen() = runTest {
+        // 统一门锁定稿：按一次指纹只开目标库，其余库绝不随事件预开。
         val viewModel = unlockViewModel(
             vaultFlow = {
-                flowOf(
-                    listOf(
-                        vaultSummary(id = "target"),
-                        vaultSummary(id = "other"),
-                    ),
-                )
-            },
-            scope = setOf("target", "other"),
-        )
-        advanceUntilIdle()
-
-        val candidates = viewModel.candidateVaultIdsForTest("target")
-
-        assertThat(candidates).containsExactly("other")
-    }
-
-    @Test
-    fun candidateVaultsExcludeVaultsOutsideTheQuickUnlockScope() = runTest {
-        // 只走主密码的库不在范围内：对它们开房间必然 NotEnrolled，纯浪费。
-        val viewModel = unlockViewModel(
-            vaultFlow = {
-                flowOf(
-                    listOf(
-                        vaultSummary(id = "target"),
-                        vaultSummary(id = "inScope"),
-                        vaultSummary(id = "outOfScope"),
-                    ),
-                )
-            },
-            scope = setOf("target", "inScope"),
-        )
-        advanceUntilIdle()
-
-        val candidates = viewModel.candidateVaultIdsForTest("target")
-
-        assertThat(candidates).containsExactly("inScope")
-    }
-
-    @Test
-    fun candidateVaultsExcludeAlreadyUnlockedVaults() = runTest {
-        // 已解锁的库密钥就在内存里，再开一次房间是纯浪费。
-        val viewModel = unlockViewModel(
-            vaultFlow = {
-                flowOf(
-                    listOf(
-                        vaultSummary(id = "target"),
-                        vaultSummary(id = "stillLocked"),
-                        vaultSummary(id = "alreadyOpen", unlocked = true),
-                    ),
-                )
-            },
-            scope = setOf("target", "stillLocked", "alreadyOpen"),
-        )
-        advanceUntilIdle()
-
-        val candidates = viewModel.candidateVaultIdsForTest("target")
-
-        assertThat(candidates).containsExactly("stillLocked")
-    }
-
-    @Test
-    fun promptCarriesTheFilteredCandidateVaults() = runTest {
-        // ★ 端到端那一条：筛选结果必须**真的随事件发出去**。
-        //   （上三条只证明"筛选函数选得对"，不证明"调用点用了它"——
-        //   把 `candidateVaultIds(vaultId)` 换成 `emptyList()` 时，只有本条会红。）
-        val viewModel = unlockViewModel(
-            vaultFlow = {
-                flowOf(
-                    listOf(
-                        vaultSummary(id = "target"),
-                        vaultSummary(id = "other"),
-                    ),
-                )
+                flowOf(listOf(vaultSummary(id = "target"), vaultSummary(id = "other")))
             },
             scope = setOf("target", "other"),
         )
         advanceUntilIdle()
 
         val prompt = startAndCapturePrompt(viewModel)
+        assertThat(prompt.rest).isEmpty()
+    }
 
-        assertThat(prompt.rest).containsExactly("other")
+    @Test
+    fun defaultDoorPaneFollowsFingerprintPresence() = runTest {
+        assertThat(defaultDoorPane(hasFingerprint = true, hasPin = true, hasPass = true))
+            .isEqualTo(DoorPane.DefaultSplit)
+        assertThat(defaultDoorPane(hasFingerprint = false, hasPin = true, hasPass = false))
+            .isEqualTo(DoorPane.PinSlots)
+        assertThat(defaultDoorPane(hasFingerprint = false, hasPin = false, hasPass = true))
+            .isEqualTo(DoorPane.Passphrase)
+        assertThat(defaultDoorPane(hasFingerprint = false, hasPin = false, hasPass = false))
+            .isEqualTo(DoorPane.MasterPassword)
+    }
+
+    @Test
+    fun cancelBiometricKeepsPaneAndDoesNotTriggerKeyboardTick() = runTest {
+        val viewModel = unlockViewModel(available = true) { flowOf(lockedVaults) }
+        advanceUntilIdle()
+        viewModel.selectDoorPane(DoorPane.PinSlots)
+        viewModel.onBiometricPromptError("cancelled", cancelled = true, systemAbort = false)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.doorPane).isEqualTo(DoorPane.PinSlots)
+        assertThat(viewModel.state.value.submitting).isFalse()
+        assertThat(viewModel.state.value.biometricCancelTick).isEqualTo(0)
     }
 
     @Test
@@ -358,8 +282,6 @@ class UnlockViewModelTest {
          */
         startObservers: Boolean = true,
         defaultVaultId: String? = null,
-        viewLockedIds: Set<String> = emptySet(),
-        autoViewLockedIds: Set<String> = emptySet(),
         vaultFlow: () -> Flow<List<VaultSummary>>,
     ): UnlockViewModel {
         val repository = mockk<VaultRepository>()
@@ -373,18 +295,11 @@ class UnlockViewModelTest {
         // 所以这里恒为 false（PIN 入口不渲染，不干扰断言）。要测 PIN 请另开用例。
         // 房子化后门锁是全局的（不再按库），无参。
         every { repository.pinLockAvailable() } returns flowOf(false)
+        every { repository.fingerprintLockAvailable() } returns flowOf(available)
         // 弹认证需要一个可用的 cipher：relaxed 的 mockk 无法返回非 null 的 javax 对象，
         // 故显式造一个未 init 的 AES Cipher（只被透传，不会被本层使用）。
         coEvery { repository.prepareFingerprintUnlock() } returns
             javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-
-        val sessions = mockk<VaultSessionRepository>()
-        every { sessions.observeViewLockedVaultIds() } returns flowOf(viewLockedIds)
-        every { sessions.isViewLocked(any()) } answers { firstArg<String>() in viewLockedIds }
-        // ★ #245：`viewLockAuto` 与 `viewLocked` 在**同一次**状态更新里写入，
-        //   所以即使本文件测的是真锁分支，这条也必须给桩（否则 MockK 抛
-        //   "no answer found" —— 它不是"多写了"，而是这条路径必经）。
-        every { sessions.isAutoViewLocked(any()) } answers { firstArg<String>() in autoViewLockedIds }
 
         // 失效善后：本文件测的是「指纹入口显不显示」，一次都没走到门锁失败分支，
         // 故给 relaxed mock —— 真要测 rearm/降级分叉请用 `LocalUnlockFanoutTest`。
@@ -393,9 +308,9 @@ class UnlockViewModelTest {
         //（那条路径见 `StaleRoomResealTest`）。
         val reseal = mockk<RoomResealRepository>(relaxed = true)
 
-        // 范围偏好：候选库筛选取快照（2026-09-29 提速修复）。
+        // 房间信封真源（2026-12-27 起候选库按真源筛，不再读 QUICK_UNLOCK_SCOPE 镜像）。
         val prefs = mockk<VaultixPreferences>(relaxed = true)
-        every { prefs.quickUnlockScope() } returns flowOf(scope)
+        coEvery { repository.quickUnlockEnrolledVaultIds() } returns scope
         // 目标库解析在无路由参数时要问默认库（2026-12-21 冷启动默认库修复）。
         every { prefs.defaultVaultId } returns flowOf(defaultVaultId)
 
@@ -420,7 +335,6 @@ class UnlockViewModelTest {
         return UnlockViewModel(
             SavedStateHandle(),
             repository,
-            sessions,
             recovery,
             reseal,
             prefs,

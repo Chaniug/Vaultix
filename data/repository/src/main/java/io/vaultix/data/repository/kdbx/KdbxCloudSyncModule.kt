@@ -90,6 +90,10 @@ object KdbxCloudSyncModule {
         okHttp: Provider<OkHttpClient>,
         webDavCredentials: WebDavCredentialLookup,
         fileCache: KdbxFileCache,
+        walStore: KdbxWalStore,
+        baseSnapshots: KdbxBaseSnapshotStore,
+        localUnlockEnrollment: io.vaultix.data.repository.LocalUnlockEnrollment,
+        preWarmerProvider: Provider<io.vaultix.data.repository.KdbxRoomPreWarmer>,
     ): KdbxCloudSyncCoordinator = KdbxCloudSyncCoordinator(
         vaultDao = vaultDao,
         orchestrator = orchestrator,
@@ -102,6 +106,10 @@ object KdbxCloudSyncModule {
         okHttp = { runCatching { okHttp.get() }.getOrNull() },
         webDavCredentials = webDavCredentials,
         fileCache = fileCache,
+        walStore = walStore,
+        baseSnapshots = baseSnapshots,
+        localUnlockEnrollment = localUnlockEnrollment,
+        preWarmRooms = { preWarmerProvider.get().schedule() },
         // ⚠️ **应用级 scope + SupervisorJob**（2026-10-05）：后台新鲜度校验
         //   必须活过「解锁 → 导航 → ViewModel 销毁」。用裸 `CoroutineScope(Dispatchers.IO)`
         //   等价于可以（且很可能）被某个子任务连带取消；SupervisorJob 保证

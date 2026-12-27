@@ -19,6 +19,7 @@
  */
 package io.vaultix.data.kdbx
 
+import app.keemobile.kotpass.cryptography.EncryptedValue
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.decode
@@ -46,6 +47,8 @@ internal class KdbxSession(
      * ⚠️ 生命周期与 [database] 完全一致：锁库即随会话一起丢弃，不额外落盘、不进日志。
      */
     val credentials: Credentials,
+    /** 非空 = 钥匙坯会话：decode / encode / 自检都必须经它的 provider（见 KdbxKeyMaterial.kt）。 */
+    val bridge: KdbxDerivedKeyBridge? = null,
 )
 
 /**
@@ -128,7 +131,7 @@ internal object KdbxSessionStore {
     }
 
     fun close(vaultId: String) {
-        sessions.remove(vaultId)
+        sessions.remove(vaultId)?.bridge?.wipe()
         rollbackSnapshots.entries
             .filter { it.value.vaultId == vaultId }
             .map { it.key }
@@ -137,6 +140,7 @@ internal object KdbxSessionStore {
     }
 
     fun closeAll() {
+        sessions.values.forEach { it.bridge?.wipe() }
         sessions.clear()
         rollbackSnapshots.clear()
         notifyChanged()
@@ -229,8 +233,10 @@ internal object KdbxOpener {
         bytes: ByteArray,
         credentials: Credentials,
         label: String,
+        bridge: KdbxDerivedKeyBridge? = null,
     ): Result<KdbxSession> {
         formatFailure(bytes)?.let { return Result.failure(it) }
+        val provider = bridge?.providerForDecode(bytes) ?: KdbxTransformKeyCache.providerFor(bytes)
 
         return runCatching {
             ByteArrayInputStream(bytes).use { input ->
@@ -238,7 +244,7 @@ internal object KdbxOpener {
                     inputStream = input,
                     credentials = credentials,
                     cipherProviders = KDBX_CIPHER_PROVIDERS,
-                    kdfProvider = KdbxTransformKeyCache.providerFor(bytes),
+                    kdfProvider = provider,
                 )
             }
         }.fold(
@@ -249,6 +255,7 @@ internal object KdbxOpener {
                         content = database.toMappedContent(),
                         credentialLabel = label,
                         credentials = credentials,
+                        bridge = bridge,
                     ),
                 )
             },
@@ -267,6 +274,79 @@ internal object KdbxOpener {
      * 各写一遍的话，将来改格式策略（比如再收窄一次版本）一定会漏掉一个 ——
      * 而漏掉的那个会表现为"不是 KDBX 文件却报密码错误"，方向完全指错。
      */
+    /** 钥匙坯开库（`KV2`）：不依赖原始主密码；失败时本次新建的 bridge 就地清零。 */
+    fun openWithBridge(
+        bytes: ByteArray,
+        bridge: KdbxDerivedKeyBridge,
+        label: String,
+    ): Result<KdbxSession> {
+        formatFailure(bytes)?.let { failure ->
+            bridge.wipe()
+            return Result.failure(failure)
+        }
+        val placeholder = Credentials.from(EncryptedValue.fromString(""))
+        return runCatching {
+            ByteArrayInputStream(bytes).use { input ->
+                KeePassDatabase.decode(
+                    inputStream = input,
+                    credentials = placeholder,
+                    cipherProviders = KDBX_CIPHER_PROVIDERS,
+                    kdfProvider = bridge.providerForDecode(bytes),
+                )
+            }
+        }.fold(
+            onSuccess = { database ->
+                Result.success(
+                    KdbxSession(
+                        database = database,
+                        content = database.toMappedContent(),
+                        credentialLabel = label,
+                        credentials = placeholder,
+                        bridge = bridge,
+                    ),
+                )
+            },
+            onFailure = { error ->
+                bridge.wipe()
+                Result.failure(
+                    KdbxFailure(KdbxOpenError.InvalidCredentials(listOf(LABEL_KEY_MATERIAL)), cause = error),
+                )
+            },
+        )
+    }
+
+    /** 只验不开：与 [open] 同一套候选凭据，拿到成功候选的真实 compositeKey 与刚算出的加速器。 */
+    fun verifyKeyMaterial(
+        bytes: ByteArray,
+        password: String,
+        keyFileBytes: ByteArray?,
+    ): KdbxVerifiedKeyMaterial? {
+        if (formatFailure(bytes) != null) return null
+        val candidates = buildCredentialCandidates(password = password, keyFileBytes = keyFileBytes)
+        val kdfProvider = KdbxTransformKeyCache.providerFor(bytes)
+        for (candidate in candidates) {
+            val decoded = runCatching {
+                ByteArrayInputStream(bytes).use { input ->
+                    KeePassDatabase.decode(
+                        inputStream = input,
+                        credentials = candidate.credentials,
+                        cipherProviders = KDBX_CIPHER_PROVIDERS,
+                        kdfProvider = kdfProvider,
+                    )
+                }
+            }.getOrNull()
+            if (decoded != null) {
+                val composite = KotpassKdfBridge.compositeKey(candidate.credentials)
+                val digest = KdbxTransformKeyCache.kdfDigest(bytes)
+                val cachedKey = KdbxTransformKeyCache.peekMemory(digest, composite)
+                return KdbxVerifiedKeyMaterial(composite, cachedKey, digest)
+            }
+        }
+        return null
+    }
+
+    private const val LABEL_KEY_MATERIAL = "key-material"
+
     private fun formatFailure(bytes: ByteArray): KdbxFailure? = when (val format = inspectKdbxFormat(bytes)) {
         is KdbxFormat.NotKdbx -> KdbxFailure(KdbxOpenError.NotKdbxFile)
         is KdbxFormat.Empty -> KdbxFailure(KdbxOpenError.EmptyFile)

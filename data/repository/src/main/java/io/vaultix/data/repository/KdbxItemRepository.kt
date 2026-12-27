@@ -36,22 +36,33 @@ import io.vaultix.common.logging.VaultixLog
 import io.vaultix.data.kdbx.Kdbx
 import io.vaultix.data.kdbx.KdbxAttachmentOp
 import io.vaultix.data.kdbx.KdbxFailure
+import io.vaultix.data.kdbx.KdbxSessionFlusher
 import io.vaultix.data.kdbx.KdbxWriteFailure
 import io.vaultix.data.kdbx.folderIdOf
 import io.vaultix.data.repository.kdbx.CachedKdbxFile
+import io.vaultix.data.repository.kdbx.InMemoryKdbxWalStore
 import io.vaultix.data.repository.kdbx.KdbxAutoUploader
 import io.vaultix.data.repository.kdbx.KdbxCloudSyncCoordinator
 import io.vaultix.data.repository.kdbx.KdbxFileCache
+import io.vaultix.data.repository.kdbx.KdbxWalKinds
+import io.vaultix.data.repository.kdbx.KdbxWalRecord
+import io.vaultix.data.repository.kdbx.KdbxWalStore
 import io.vaultix.domain.VaultSaveOutcome
 import io.vaultix.model.KdbxCloudSyncStatus
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -76,7 +87,16 @@ class KdbxItemRepository @Inject constructor(
      * 它自己保证串行与失败留痕，见 `KdbxAutoUploader` 的类注释。
      */
     private val autoUploader: KdbxAutoUploader,
+    /**
+     * 预写变更日志（WAL）存储：生产由 Hilt 注入 Keystore 加密的文件实现；
+     * 纯 JVM 旧单测未传参时退到内存实现，方便聚焦会话与缓存语义。
+     */
+    private val walStore: KdbxWalStore = InMemoryKdbxWalStore(),
+    /** 编码换盐后同步回填 `KV2` 房间信封加速器（直接 new 的旧测试默认 null 跳过）。 */
+    private val localUnlockEnrollment: LocalUnlockEnrollment? = null,
 ) {
+    /** 首执/重放后是否自动调度后台合并落盘（生产恒 true，非构造参数不干扰 Hilt；单测可置 false 手动驱动）。 */
+    internal var autoScheduleWalFlushForTesting: Boolean = true
 
     /**
      * 一次完整写回（**mutate → persist**）的串行闸门。
@@ -111,6 +131,8 @@ class KdbxItemRepository @Inject constructor(
      *    取消一次半途的落盘只会制造三份互相矛盾的真相（见 [persist] 的 catch）。
      */
     private val writeGate = Mutex()
+    private val drainMutex = Mutex()
+    private val walScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private suspend fun <T> serialWrite(block: suspend () -> T): T =
         withContext(Dispatchers.IO + NonCancellable) {
@@ -123,16 +145,16 @@ class KdbxItemRepository @Inject constructor(
     //     结果是**每次保存都同步跑一遍 Argon2/AES-KDF** —— 表现为"保存时界面卡几百毫秒"
     //     （「打开库的流畅性」这条诉求里最容易被感知的一处）。
     //     ⇒ 调度责任收在本类的 public 层（一次做完），而不是指望每个调用点各自记得切。
-    suspend fun create(vaultId: String, item: VaultItem): Result<VaultSaveOutcome> =
-        serialWrite {
-            runCatching {
-                assertWritable(vaultId)
-                requireSupportedType(item)
-                val write = Kdbx.createItem(vaultId, folderId = item.folderId, item = item)
-                    .getOrElse { throw it.toUserFacing() }
-                persist(vaultId, write)
-            }
-        }
+    suspend fun create(vaultId: String, item: VaultItem): Result<VaultSaveOutcome> {
+        requireSupportedType(item)
+        // 预分配固定 UUID 写进 WAL：重放时同 UUID 幂等，绝不因重试生成两条不同 UUID 的重复条目。
+        val uuid = UUID.randomUUID()
+        val fixedItem = item.copy(id = "kdbx-entry:$uuid")
+        return submitEntryWal(
+            vaultId = vaultId,
+            record = KdbxWalRecord(kind = KdbxWalKinds.CREATE, item = fixedItem),
+        )
+    }
 
     /**
      * 修改条目。
@@ -141,47 +163,19 @@ class KdbxItemRepository @Inject constructor(
      * 从而做到"没变的不重写"（详见 `KdbxItemWriter.updateEntry` 的 KDoc）。
      * 拿不到（会话里没有这条）⇒ 报"条目不存在"，而不是拿一个空壳当 before 去覆盖。
      */
-    suspend fun update(vaultId: String, item: VaultItem): Result<VaultSaveOutcome> =
-        serialWrite {
-            runCatching {
-                assertWritable(vaultId)
-                // 同 #create：类型不对就连"改动前那一份"都不必取（取它只为写回比对）。
-                requireSupportedType(item)
-                val before = Kdbx.contentOf(vaultId)?.items?.firstOrNull { it.id == item.id }
-                    ?: error("条目不存在：${item.id}")
-                val write = Kdbx.updateItem(vaultId, before = before, after = item)
-                    .getOrElse { throw it.toUserFacing() }
-                persist(vaultId, write)
-            }
-        }
+    suspend fun update(vaultId: String, item: VaultItem): Result<VaultSaveOutcome> {
+        requireSupportedType(item)
+        return submitEntryWal(vaultId, KdbxWalRecord(kind = KdbxWalKinds.UPDATE, item = item))
+    }
 
     suspend fun softDelete(vaultId: String, itemId: String): Result<VaultSaveOutcome> =
-        serialWrite {
-            runCatching {
-                assertWritable(vaultId)
-                val write = Kdbx.moveItemToRecycleBin(vaultId, itemId).getOrElse { throw it.toUserFacing() }
-                persist(vaultId, write)
-            }
-        }
+        submitEntryWal(vaultId, KdbxWalRecord(kind = KdbxWalKinds.SOFT_DELETE, itemId = itemId))
 
     suspend fun restore(vaultId: String, itemId: String): Result<VaultSaveOutcome> =
-        serialWrite {
-            runCatching {
-                assertWritable(vaultId)
-                val write = Kdbx.restoreItemFromRecycleBin(vaultId, itemId)
-                    .getOrElse { throw it.toUserFacing() }
-                persist(vaultId, write)
-            }
-        }
+        submitEntryWal(vaultId, KdbxWalRecord(kind = KdbxWalKinds.RESTORE, itemId = itemId))
 
     suspend fun permanentDelete(vaultId: String, itemId: String): Result<VaultSaveOutcome> =
-        serialWrite {
-            runCatching {
-                assertWritable(vaultId)
-                val write = Kdbx.purgeItem(vaultId, itemId).getOrElse { throw it.toUserFacing() }
-                persist(vaultId, write)
-            }
-        }
+        submitEntryWal(vaultId, KdbxWalRecord(kind = KdbxWalKinds.PURGE, itemId = itemId))
 
     // ---------------------------------------------------------------- 附件（P2 · 2026-11-28）
 
@@ -322,16 +316,12 @@ class KdbxItemRepository @Inject constructor(
         val state = Kdbx.baselineStateOf(vaultId) ?: return
         if (!state.known || state.aligned) return
         val status = cloudSync.currentSyncStatus(vaultId)
-        if (status == KdbxCloudSyncStatus.REMOTE_CHANGED ||
-            status == KdbxCloudSyncStatus.CONFLICT
-        ) {
-            VaultixLog.w(TAG) {
-                "写前闸门拒写：远端已变（状态=$status，" +
-                    "会话=${state.sessionFingerprint.take(FINGERPRINT_PREVIEW_LENGTH)}，" +
-                    "基线=${state.baselineFingerprint?.take(FINGERPRINT_PREVIEW_LENGTH)}），" +
-                    "会话未做任何改动"
-            }
-            throw KdbxWriteFailure.StaleBaseline().toUserFacing()
+        if (status == KdbxCloudSyncStatus.REMOTE_CHANGED || status == KdbxCloudSyncStatus.CONFLICT) {
+            // 2026-12-27 假冲突根治（用户拍板）：eTag 元数据误报/待处理标记绝不再拦掉用户已敲好的输入。
+            // 本地写入照常进入 WAL 与内存会话；基线不重对齐（保留远端原基线供比对），
+            // 远端是否真分叉统一交由上传时的 If-Match 条件写（HTTP 412）权威裁决。
+            VaultixLog.d(TAG) { "本地保存放行（当前同步标签=$status，远端新鲜度由条件写 412 兜底）" }
+            return
         }
         VaultixLog.d(TAG) {
             "写前闸门：基线落后于会话（状态=$status，本机自己的编辑）⇒ 就地重对齐后放行"
@@ -424,6 +414,8 @@ class KdbxItemRepository @Inject constructor(
             }
             // ★ 落盘全链路成功 ⇒ 旧会话快照不再需要，明文不额外常驻。
             Kdbx.commitMutation(write)
+            clearSyncedWal(vaultId)
+            refreshRoomAcceleratorAfterWrite(vaultId)
             return VaultSaveOutcome.Queued
         } catch (error: Exception) {
             // ★ #287：取消**不是**「保存失败」，必须原样重抛且**只**重抛。
@@ -451,6 +443,217 @@ class KdbxItemRepository @Inject constructor(
                 kdbxSessions.bump()
             }
             throw error
+        }
+    }
+
+    /**
+     * WAL 批次的本地持久化（字节已由 `KdbxSessionFlusher` 以同快照基准自洽自检通过，此处不重复自检）：
+     * 网盘写脏缓存 + 标待上传 + 排上传；本地 SAF 直接写文件。失败抛异常由外层保留 WAL 下轮重试。
+     */
+    private suspend fun persistWalBatch(
+        vaultId: String,
+        bytes: ByteArray,
+        baselineAligned: Boolean,
+        baselineKnown: Boolean,
+    ) {
+        val origin = vaultDao.get(vaultId)?.origin ?: error("这个库里没有对应记录，无法保存")
+        val hasCloud = cloudSync.hasCloudSource(origin)
+        if (hasCloud) {
+            val previous = runCatching { fileCache.load(origin) }.getOrNull()
+            fileCache.save(origin, CachedKdbxFile(bytes, previous?.versionToken, pendingLocalEdits = true))
+            cloudSync.markLocalEdited(vaultId)
+            if (baselineAligned) KdbxSessionFlusher.recordBaselineOfCurrent(vaultId)
+            VaultixLog.d(TAG) { "WAL 批落脏缓存 ${bytes.size}B (baselineKnown=$baselineKnown)" }
+            autoUploader.enqueue(vaultId)
+        } else {
+            val source = cloudSync.fileSourceFor(origin) ?: error("本地库文件来源不可用")
+            source.write(bytes)
+        }
+        refreshRoomAcceleratorAfterWrite(vaultId)
+        kdbxSessions.bump()
+    }
+
+    /** 每次保存编码都会换 KDF 盐 ⇒ 顺手把会话 bridge 里现成的新盐加速器封进房间信封（约 2ms，零 Argon2）。 */
+    private suspend fun refreshRoomAcceleratorAfterWrite(vaultId: String) {
+        val enrollment = localUnlockEnrollment ?: return
+        withContext(NonCancellable) {
+            runCatching { enrollment.refreshKeyMaterialRoom(vaultId) }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+    }
+
+    private suspend fun clearSyncedWal(vaultId: String) {
+        val maxSeq = walStore.pending(vaultId).maxOfOrNull { it.seq } ?: 0L
+        if (maxSeq > 0L) runCatching { walStore.clearUpTo(vaultId, maxSeq) }
+    }
+
+    // ---------------------------------------------------------------- WAL 本地优先写回
+
+    /**
+     * 条目写的统一快路径：先把加密 WAL 落盘（毫秒级），再在内存会话里提交变更（不跑全库编码），
+     * 立即返回 [VaultSaveOutcome.Queued] 让 UI 关页回列表并乐观显示上传进度；
+     * 全库编码 + 自洽自检 + 落脏缓存/写本地文件由后台合并协程完成。
+     *
+     * 防杀后台兜底：点保存后哪怕立即划掉后台，WAL 密文文件已在盘上，下次解锁由
+     * [recoverWalForVault] 自动按序幂等重放恢复。
+     */
+    private suspend fun submitEntryWal(vaultId: String, record: KdbxWalRecord): Result<VaultSaveOutcome> {
+        val startNs = System.nanoTime()
+        val outcome = serialWrite {
+            runCatching {
+                assertWritable(vaultId)
+                walStore.append(vaultId, record)
+                applyWalInMemory(vaultId, record).getOrThrow()
+            }
+        }
+        outcome.onSuccess {
+            val costMs = (System.nanoTime() - startNs) / 1_000_000L
+            VaultixLog.d(TAG) { "WAL 已落盘并更新内存 kind=${record.kind} costMs=$costMs" }
+            kdbxSessions.bump()
+            scheduleWalFlush(vaultId)
+        }
+        return outcome.map { VaultSaveOutcome.Queued }
+    }
+
+    /** 只把 WAL 变更应用到内存会话（`encodeImmediately = false` 不触发全库编码），以 Result 返回不抛异常。 */
+    private suspend fun applyWalInMemory(vaultId: String, record: KdbxWalRecord): Result<Unit> {
+        val item = record.item
+        val itemId = record.itemId
+        val result: Result<*> = when (record.kind) {
+            KdbxWalKinds.CREATE -> {
+                if (item == null) return Result.failure(IllegalArgumentException("WAL create 缺少条目内容"))
+                val uuidText = item.id.removePrefix("kdbx-entry:")
+                val fixedUuid = runCatching { UUID.fromString(uuidText) }.getOrNull()
+                    ?: return Result.failure(IllegalArgumentException("WAL create id 非法"))
+                Kdbx.createItem(vaultId, item.folderId, item, encodeImmediately = false, forcedUuid = fixedUuid)
+            }
+            KdbxWalKinds.UPDATE -> {
+                if (item == null) return Result.failure(IllegalArgumentException("WAL update 缺少条目内容"))
+                val before = Kdbx.contentOf(vaultId)?.items?.firstOrNull { it.id == item.id }
+                    ?: return Result.failure(IllegalStateException("条目不存在：${item.id}"))
+                Kdbx.updateItem(vaultId, before, item, encodeImmediately = false)
+            }
+            KdbxWalKinds.SOFT_DELETE -> {
+                if (itemId == null) return Result.failure(IllegalArgumentException("WAL delete 缺少 id"))
+                Kdbx.moveItemToRecycleBin(vaultId, itemId, encodeImmediately = false)
+            }
+            KdbxWalKinds.RESTORE -> {
+                if (itemId == null) return Result.failure(IllegalArgumentException("WAL restore 缺少 id"))
+                Kdbx.restoreItemFromRecycleBin(vaultId, itemId, encodeImmediately = false)
+            }
+            KdbxWalKinds.PURGE -> {
+                if (itemId == null) return Result.failure(IllegalArgumentException("WAL purge 缺少 id"))
+                Kdbx.purgeItem(vaultId, itemId, encodeImmediately = false)
+            }
+            else -> return Result.failure(IllegalArgumentException("未知 WAL 类型：${record.kind}"))
+        }
+        return result.map { Unit }
+    }
+
+    /** 后台异步触发落盘（单飞去重：已有在跑任务时只保留脏事实，由在跑循环下一轮覆盖）。 */
+    private fun scheduleWalFlush(vaultId: String) {
+        if (!autoScheduleWalFlushForTesting) return
+        walScope.launch {
+            // 临时 IO 失败有限退避自愈（最多 3 次），避免用户只改一笔退出后要等下次解锁才落正式缓存。
+            for (attempt in 0..MAX_AUTO_RETRY_COUNT) {
+                if (!walStore.hasPending(vaultId) || !Kdbx.isUnlocked(vaultId)) return@launch
+                flushPendingWal(vaultId)
+                if (!walStore.hasPending(vaultId) || !Kdbx.isUnlocked(vaultId)) return@launch
+                if (attempt < MAX_AUTO_RETRY_COUNT) kotlinx.coroutines.delay(WAL_RETRY_DELAY_MS * (attempt + 1))
+            }
+        }
+    }
+
+    /**
+     * 同步挂起直至当前库已落盘的 WAL 全部合并编码写入本地缓存/文件（或库已上锁）。
+     * 供后台 worker、手动同步前冲刷以及测试确定性等待共用（无需任何 test-only 后门）。
+     */
+    suspend fun flushPendingWal(vaultId: String): Result<Unit> {
+        var rounds = 0
+        while (rounds < MAX_WAL_FLUSH_ROUNDS && Kdbx.isUnlocked(vaultId) && walStore.hasPending(vaultId)) {
+            rounds++
+            if (!drainOneWalBatch(vaultId)) break
+        }
+        return Result.success(Unit)
+    }
+
+    /** 单批合并落盘：锁外编码+自检 → writeGate 锁内 CAS 核对指纹未变才写盘并清理对应 WAL。 */
+    private suspend fun drainOneWalBatch(vaultId: String): Boolean = drainMutex.withLock {
+        if (!Kdbx.isUnlocked(vaultId)) return@withLock false
+        val entries = walStore.pending(vaultId)
+        if (entries.isEmpty()) return@withLock false
+        val coveredSeq = entries.last().seq
+        val baseline = Kdbx.baselineStateOf(vaultId)
+        val baselineKnown = baseline?.known == true
+        val baselineAligned = baseline?.let { it.known && it.aligned } == true
+        val batch = KdbxSessionFlusher.encodeAndVerifyLatest(vaultId).getOrElse { error ->
+            if (error !is CancellationException) {
+                VaultixLog.w(TAG) { "后台合并编码未通过，保留 WAL 待重试：${error.javaClass.simpleName}" }
+            }
+            return@withLock false
+        }
+        serialWrite {
+            runCatching {
+                // CAS 核对：编码期间若有新改动，当前会话指纹已变 ⇒ 丢弃本轮字节重编，绝不旧字节盖新字节。
+                if (KdbxSessionFlusher.currentFingerprint(vaultId) != batch.fingerprint) {
+                    return@runCatching true
+                }
+                persistWalBatch(
+                    vaultId = vaultId,
+                    bytes = batch.bytes,
+                    baselineAligned = baselineAligned,
+                    baselineKnown = baselineKnown,
+                )
+                walStore.clearUpTo(vaultId, coveredSeq)
+                true
+            }.getOrDefault(false)
+        }
+    }
+
+    /**
+     * 解锁后/进程恢复时把盘上残留的 WAL 按序号幂等重放进内存会话，并安排后台合并落盘。
+     *
+     * 返回本次重放的应用条数（0 = 无待恢复 WAL 或库未解锁）。
+     */
+    suspend fun recoverWalForVault(vaultId: String): Int {
+        if (!Kdbx.isUnlocked(vaultId)) return 0
+        val recovered = serialWrite {
+            var count = 0
+            for (entry in walStore.pending(vaultId)) {
+                applyWalInMemory(vaultId, entry.record)
+                    .onSuccess { count++ }
+                    .onFailure { err ->
+                        if (err is CancellationException) throw err
+                        // 目标条目已不在（例如远端删除或已被后续操作覆盖）：跳过该条继续恢复其余 WAL。
+                        VaultixLog.d(TAG) { "WAL 重放跳过 seq=${entry.seq}：${err.javaClass.simpleName}" }
+                    }
+            }
+            count
+        }
+        if (walStore.hasPending(vaultId)) scheduleWalFlush(vaultId)
+        return recovered
+    }
+
+    /**
+     * 订阅 KDBX 会话解锁差集：任何路径（指纹/PIN/密码/主密码/房间信封）解锁某个库时，
+     * 自动扫描并恢复该库残留的 WAL。生产在 `VaultixApplication.onCreate` 显式启动一次。
+     */
+    fun startWalRecoveryObserver(): Job = walScope.launch {
+        var known: Set<String> = emptySet()
+        Kdbx.sessionRevision().collect {
+            val now = Kdbx.unlockedIds()
+            val newly = now - known
+            known = now
+            newly.forEach { id ->
+                launch {
+                    runCatching { recoverWalForVault(id) }
+                        .onFailure { err ->
+                            if (err !is CancellationException) {
+                                VaultixLog.w(TAG, err) { "WAL 解锁恢复异常（不中断其它库）" }
+                            }
+                        }
+                }
+            }
         }
     }
 
@@ -491,6 +694,9 @@ private fun VaultItemType.displayName(): String = when (this) {
 
 /** 写回链路日志（11-07）：只记字节数与阶段名，绝不记条目内容。 */
 private const val TAG = "VaultixKdbxWrite"
+private const val MAX_WAL_FLUSH_ROUNDS = 12
+private const val MAX_AUTO_RETRY_COUNT = 3
+private const val WAL_RETRY_DELAY_MS = 1_500L
 
 /** 诊断日志里的指纹前缀长度：取前 8 位足以区分版本，又不把整枚哈希写进日志。 */
 private const val FINGERPRINT_PREVIEW_LENGTH = 8

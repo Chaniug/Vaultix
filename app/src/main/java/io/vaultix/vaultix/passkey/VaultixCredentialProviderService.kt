@@ -138,6 +138,8 @@ class VaultixCredentialProviderService : CredentialProviderService() {
                     callback.onResult(it)
                 }
                 .onFailure {
+                    // 协程取消只静默收尾，不再二次回调（系统取消信号里已统一处理，防 double callback 崩系统）。
+                    if (it is kotlinx.coroutines.CancellationException) return@onFailure
                     // 现场排障关键：任何异常都会让整张凭据列表为空（浏览器表现为「毫无反应」）。
                     log("GET failed: ${it.javaClass.simpleName}: ${it.message}")
                     callback.onError(GetCredentialUnknownException(it.message))
@@ -145,8 +147,8 @@ class VaultixCredentialProviderService : CredentialProviderService() {
         }
         cancellationSignal.setOnCancelListener {
             log("GET cancelled by system")
+            // 只取消 job，不在这里回调 onError：OutcomeReceiver 由系统取消路径自行收尾，重复回调会抛异常。
             job.cancel()
-            callback.onError(GetCredentialCancellationException("Cancelled"))
         }
     }
 
@@ -183,6 +185,7 @@ class VaultixCredentialProviderService : CredentialProviderService() {
                     callback.onResult(it)
                 }
                 .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) return@onFailure
                     // 与 GET 同款：任何异常都会让整张列表为空（用户侧表现同样是「毫无反应」）。
                     log("CREATE failed: ${it.javaClass.simpleName}: ${it.message}")
                     callback.onError(CreateCredentialUnknownException(it.message))
@@ -191,7 +194,6 @@ class VaultixCredentialProviderService : CredentialProviderService() {
         cancellationSignal.setOnCancelListener {
             log("CREATE cancelled by system")
             job.cancel()
-            callback.onError(CreateCredentialCancellationException("Cancelled"))
         }
     }
 

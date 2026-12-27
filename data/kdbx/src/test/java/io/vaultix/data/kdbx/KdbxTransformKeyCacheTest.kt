@@ -43,7 +43,6 @@ class KdbxTransformKeyCacheTest {
     @Before
     fun setUp() {
         KdbxTransformKeyCache.clear()
-        KdbxTransformKeyCache.attachDisk(null)
         KdbxTransformKeyCache.enabled = true
     }
 
@@ -139,75 +138,7 @@ class KdbxTransformKeyCacheTest {
         )
     }
 
-    // ------------------------------------------------------------ #247 第六批：冷启动 / 并发
-
-    @Test
-    fun `冷启动后落盘命中_不再执行KDF`() {
-        val disk = FakeDiskCache()
-        KdbxTransformKeyCache.attachDisk(disk)
-        var computed = 0
-        val compute = { computed++; byteArrayOf(3, 4) }
-
-        // 第一次（上一次进程）真跑一遍并把结果写盘。
-        KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-        assertTrue("结果必须落盘", disk.store.isNotEmpty())
-        // 进程死亡：内存 LRU 没了，但盘上的密文还在（clear 默认不删盘）。
-        KdbxTransformKeyCache.clear()
-        val hitsBefore = KdbxTransformKeyCache.hits()
-
-        val restored = KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-
-        assertEquals("冷启动不该再付 30 秒 Argon2", 1, computed)
-        assertArrayEquals(byteArrayOf(3, 4), restored)
-        assertEquals(1L, KdbxTransformKeyCache.hits() - hitsBefore)
-    }
-
-    @Test
-    fun `全量锁定只清内存_不删落盘条目`() {
-        val disk = FakeDiskCache()
-        KdbxTransformKeyCache.attachDisk(disk)
-        var computed = 0
-        val compute = { computed++; byteArrayOf(computed.toByte()) }
-
-        KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-        KdbxTransformKeyCache.clear() // Kdbx.lockAll()（超时全锁）走这一条
-
-        KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-        assertEquals("超时全锁后重新解锁必须仍能秒开", 1, computed)
-        assertEquals(0, disk.cleared)
-    }
-
-    @Test
-    fun `彻底忘记_连落盘条目一起删`() {
-        val disk = FakeDiskCache()
-        KdbxTransformKeyCache.attachDisk(disk)
-        var computed = 0
-        val compute = { computed++; byteArrayOf(computed.toByte()) }
-
-        KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-        KdbxTransformKeyCache.clear(includeDisk = true) // Kdbx.forgetDerivedKeys() 走这一条
-        assertTrue("盘上条目必须当场清空", disk.store.isEmpty())
-
-        KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-        assertEquals("清空后必须真的重算 KDF", 2, computed)
-        assertEquals(1, disk.cleared)
-    }
-
-    @Test
-    fun `落盘条目解不开_老实重算KDF并覆盖`() {
-        val disk = FakeDiskCache()
-        KdbxTransformKeyCache.attachDisk(disk)
-        var computed = 0
-        val compute = { computed++; byteArrayOf(computed.toByte()) }
-
-        KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-        KdbxTransformKeyCache.clear()
-        disk.broken = true // 模拟 Keystore 密钥丢失 / 密文被改坏
-
-        val again = KdbxTransformKeyCache.getOrCompute(fileDigest, credentialDigest, compute)
-        assertEquals("坏条目绝不能被当成 transformedKey", 2, computed)
-        assertArrayEquals(byteArrayOf(2), again)
-    }
+    // ------------------------------------------------------------ #247 第六批：并发合并
 
     @Test
     fun `同一key并发_只跑一次KDF_另一条复用结果`() {
@@ -280,26 +211,6 @@ class KdbxTransformKeyCacheTest {
     }
 
     @Test
-    fun `保存捕获同时写盘_冷启动打开新版本仍秒开`() {
-        val disk = FakeDiskCache()
-        KdbxTransformKeyCache.attachDisk(disk)
-        val bytes = byteArrayOf(1, 3, 5, 7)
-        val capture = KdbxTransformKeyCache.captureProvider()
-        capture.record(credentialDigest, byteArrayOf(7, 7))
-        KdbxTransformKeyCache.commitCaptured(capture, bytes)
-        assertTrue("保存结果必须落盘，否则冷启动又变 30 秒", disk.store.isNotEmpty())
-
-        KdbxTransformKeyCache.clear() // 进程重启：内存没了，盘还在
-        var computed = 0
-        val restored = KdbxTransformKeyCache.getOrCompute(sha256(bytes), credentialDigest) {
-            computed++
-            byteArrayOf(1)
-        }
-        assertEquals(0, computed)
-        assertArrayEquals(byteArrayOf(7, 7), restored)
-    }
-
-    @Test
     fun `捕获零次或多于一次_都不写缓存`() {
         val bytes = byteArrayOf(2, 4, 6)
         val never = KdbxTransformKeyCache.captureProvider()
@@ -366,32 +277,6 @@ class KdbxTransformKeyCacheTest {
     /** 与 `providerFor(bytes)` 里的 `digest(bytes)` 同一个公式，用来验证 key 没漂移。 */
     private fun sha256(bytes: ByteArray): ByteArray =
         MessageDigest.getInstance("SHA-256").digest(bytes)
-
-    /**
-     * 纯内存的假落盘缓存：单测不碰 Android Keystore / `android.util.Base64`
-     * （那些在 JVM 上是 "Method not mocked"）。
-     */
-    private class FakeDiskCache : DerivedKeyDiskCache {
-        val store = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
-
-        @Volatile
-        var cleared = 0
-
-        @Volatile
-        var broken = false
-
-        override fun load(key: String): ByteArray? =
-            if (broken) byteArrayOf() else store[key]?.copyOf()
-
-        override fun save(key: String, derivedKey: ByteArray) {
-            store[key] = derivedKey.copyOf()
-        }
-
-        override fun clear() {
-            cleared++
-            store.clear()
-        }
-    }
 
     private companion object {
         const val PASSWORD = "correct horse battery staple"

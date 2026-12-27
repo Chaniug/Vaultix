@@ -83,6 +83,12 @@ class PasskeyGetActivity : FragmentActivity() {
     @Inject
     lateinit var vaultRepository: VaultRepository
 
+    @Inject
+    lateinit var doorLocks: io.vaultix.domain.HouseDoorLockRepository
+
+    @Inject
+    lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
+
     private var biometricPrompt: BiometricPrompt? = null
 
     private lateinit var vaultId: String
@@ -220,6 +226,7 @@ class PasskeyGetActivity : FragmentActivity() {
         }
 
         lifecycleScope.launch(Dispatchers.IO) {
+            ensureTargetVaultReadyForPasskey()
             val item = runCatching { itemRepository.observeItem(vaultId, itemId).first() }.getOrNull()
             val cred = item?.fido2Credentials?.firstOrNull { it.credentialId == credentialId }
             // ⚠️ **必须把「库锁定」与「凭证不存在」分开**（2026-09-11 修正，对齐 Bitwarden）
@@ -309,6 +316,14 @@ class PasskeyGetActivity : FragmentActivity() {
      *
      * 所以这里只做两件事：打日志 + 回灌取消（不是错误，是「本次改走解锁引导」）。
      */
+    private suspend fun ensureTargetVaultReadyForPasskey() {
+        if (!runCatching { vaultRepository.isVaultUnlocked(vaultId) }.getOrDefault(false)) {
+            // 点选后库被回收/切走时：若 Never 信封或腰间房钥匙还在，原地秒开目标库继续签名，不弹回重列死循环。
+            neverAutoUnlock.restoreIfNeeded()
+            doorLocks.ensureVaultUnlocked(vaultId)
+        }
+    }
+
     private fun unlockAndFinish() {
         AutofillLogger.d("PK locked → cancel assertion (system will re-list & offer unlock action)")
         cancel()

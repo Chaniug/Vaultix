@@ -255,10 +255,19 @@ def string_resource_names() -> set[str]:
     return names
 
 
+def strip_non_code(src: str) -> str:
+    """剥掉块/行注释与字符串字面量，避免把 `"Icons.Filled.X"` 断言文本当成代码引用。"""
+    src = re.sub(r'""".*?"""', '""', src, flags=re.S)
+    src = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', src)
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    src = re.sub(r"//[^\n]*", "", src)
+    return src
+
+
 def check_icons(path: Path) -> list[str]:
     src = path.read_text(encoding="utf-8")
     imported = set(ICON_IMPORT_RE.findall(src))
-    used = set(ICON_USE_RE.findall(src))
+    used = set(ICON_USE_RE.findall(strip_non_code(src)))
     missing = sorted(used - imported)
     return [
         f"用到 Icons.*`{name}`，但本文件没有对应的 import"

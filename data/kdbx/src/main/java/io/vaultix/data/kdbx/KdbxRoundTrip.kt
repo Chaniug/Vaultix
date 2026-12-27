@@ -135,6 +135,7 @@ internal object KdbxRoundTrip {
         bytes: ByteArray,
         expected: KeePassDatabase,
         credentials: Credentials,
+        bridge: KdbxDerivedKeyBridge? = null,
     ): KdbxRoundTripResult {
         val before = flatten(expected.content.group)
         val beforeByUuid = before.associateBy { it.uuid }
@@ -145,7 +146,8 @@ internal object KdbxRoundTrip {
                     inputStream = input,
                     credentials = credentials,
                     cipherProviders = KDBX_CIPHER_PROVIDERS,
-                    kdfProvider = KdbxTransformKeyCache.providerFor(bytes),
+                    kdfProvider = bridge?.providerForDecode(bytes)
+                        ?: KdbxTransformKeyCache.providerFor(bytes),
                 )
             }
         }.getOrElse { error ->

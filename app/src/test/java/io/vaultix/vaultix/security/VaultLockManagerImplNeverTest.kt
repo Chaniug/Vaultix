@@ -187,9 +187,6 @@ class VaultLockManagerImplNeverTest {
             clipboard = mockk(relaxed = true),
             // #193：锁库后还会清 `cache/` 下的明文附件与缩略图。同上，relaxed mock 足够。
             sensitiveCache = mockk(relaxed = true),
-            // 2026-10-30：「从不」档界面门禁（熄屏 / 冷启动后打 viewLock）。
-            // 本文件断言的是"有没有真锁"，门禁是另一层，relaxed mock 足够。
-            autoViewGate = mockk(relaxed = true),
         )
         // ★ 把后台调度器换成本测试的虚拟调度器 ⇒ 定时器与 init 收集全部走虚拟时间。
         //   ⚠️ 必须在 `runCurrent()` **之前**设：`scope` 是 `by lazy`-ish 的 getter，
@@ -250,7 +247,7 @@ class VaultLockManagerImplNeverTest {
      * 在虚拟时钟下等于把确定性又换回等待。
      */
     private fun assertLockedOnce(repository: VaultRepository, vaultId: String) {
-        coVerify(exactly = 1) { repository.lockVault(vaultId) }
+        coVerify(exactly = 1) { repository.lockAll() }
     }
 
     /** 断言「任何形式的锁定都没发生」。 */
@@ -278,9 +275,6 @@ class VaultLockManagerImplNeverTest {
             preferences = relaxedPreferences(relaxScreenLock = false),
             clipboard = clipboard,
             sensitiveCache = sensitiveCache,
-            // 2026-10-30：「从不」档界面门禁（熄屏 / 冷启动后打 viewLock）。
-            // 本文件断言的是"有没有真锁"，门禁是另一层，relaxed mock 足够。
-            autoViewGate = mockk(relaxed = true),
         )
         m.testingIoDispatcher = StandardTestDispatcher(testScheduler)
         m.startObservingVaults()
@@ -308,9 +302,6 @@ class VaultLockManagerImplNeverTest {
             preferences = relaxedPreferences(relaxScreenLock = false),
             clipboard = clipboard,
             sensitiveCache = cache,
-            // 2026-10-30：「从不」档界面门禁（熄屏 / 冷启动后打 viewLock）。
-            // 本文件断言的是"有没有真锁"，门禁是另一层，relaxed mock 足够。
-            autoViewGate = mockk(relaxed = true),
         )
         m.testingIoDispatcher = StandardTestDispatcher(testScheduler)
         m.startObservingVaults()
@@ -349,7 +340,7 @@ class VaultLockManagerImplNeverTest {
         // 补上最后一毫秒：必须锁。
         advanceTimeBy(2)
         advanceUntilIdle()
-        coVerify(exactly = 1) { repository.lockVault("vault-1") }
+        coVerify(exactly = 1) { repository.lockAll() }
     }
 
     @Test
@@ -376,7 +367,7 @@ class VaultLockManagerImplNeverTest {
         advanceTimeBy(VaultTimeout.FiveMinutes.vaultTimeoutInMinutes * 60_000L + 1)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repository.lockVault("vault-1") }
+        coVerify(exactly = 1) { repository.lockAll() }
         // 锁定发生 → 必须清一次（且只清一次）。
         io.mockk.verify(exactly = 1) { clipboard.clearNow() }
     }
@@ -398,7 +389,7 @@ class VaultLockManagerImplNeverTest {
         advanceTimeBy(VaultTimeout.FiveMinutes.vaultTimeoutInMinutes * 60_000L + 1)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repository.lockVault("vault-1") }
+        coVerify(exactly = 1) { repository.lockAll() }
         io.mockk.verify(exactly = 1) { cache.clearAll() }
     }
 
@@ -490,9 +481,6 @@ class VaultLockManagerImplNeverTest {
             preferences = relaxedPreferences(relaxScreenLock = true),
             clipboard = mockk(relaxed = true),
             sensitiveCache = mockk(relaxed = true),
-            // 2026-10-30：「从不」档界面门禁（熄屏 / 冷启动后打 viewLock）。
-            // 本文件断言的是"有没有真锁"，门禁是另一层，relaxed mock 足够。
-            autoViewGate = mockk(relaxed = true),
         )
         m.testingIoDispatcher = StandardTestDispatcher(testScheduler)
         m.startObservingVaults()
@@ -521,9 +509,6 @@ class VaultLockManagerImplNeverTest {
             preferences = relaxedPreferences(relaxScreenLock = true),
             clipboard = mockk(relaxed = true),
             sensitiveCache = mockk(relaxed = true),
-            // 2026-10-30：「从不」档界面门禁（熄屏 / 冷启动后打 viewLock）。
-            // 本文件断言的是"有没有真锁"，门禁是另一层，relaxed mock 足够。
-            autoViewGate = mockk(relaxed = true),
         )
         m.testingIoDispatcher = StandardTestDispatcher(testScheduler)
         m.startObservingVaults()

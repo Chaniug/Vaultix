@@ -67,12 +67,19 @@ class KdbxWriteDurabilityRulesTest {
             body.indexOf("withContext") >= 0 &&
                 body.indexOf("withContext") < body.indexOf("writeGate.withLock"),
         )
-        assertEquals(
-            "十个写动作（5 条目 + 3 分组 + 2 附件 P2）都必须走 serialWrite；" +
-                "新增写动作时同步改这里并确认它也受保护",
-            10,
-            Regex("""serialWrite\s*\{""").findAll(src).count(),
-        )
+        // 3 个分组 + 2 个附件共 5 个写动作仍直接在各自函数走 serialWrite；
+        // 5 个条目写统一收口到 submitEntryWal（它内部同样走 serialWrite）。
+        for (name in listOf("createFolder", "renameFolder", "deleteFolder", "addAttachment", "removeAttachment")) {
+            assertTrue("$name 必须直接走 serialWrite", functionBody(src, name).contains("serialWrite"))
+        }
+        for (name in listOf("create", "update", "softDelete", "restore", "permanentDelete")) {
+            assertTrue("$name 必须收口到 WAL 快路径 submitEntryWal", functionBody(src, name).contains("submitEntryWal"))
+        }
+        val submit = functionBody(src, "submitEntryWal")
+        assertTrue("submitEntryWal 必须走 serialWrite（不可取消）", submit.contains("serialWrite"))
+        val walIdx = submit.indexOf("walStore.append")
+        val memIdx = submit.indexOf("applyWalInMemory")
+        assertTrue("WAL 必须先加密落盘、再改内存会话（顺序不可反）", walIdx >= 0 && walIdx < memIdx)
     }
 
     /**

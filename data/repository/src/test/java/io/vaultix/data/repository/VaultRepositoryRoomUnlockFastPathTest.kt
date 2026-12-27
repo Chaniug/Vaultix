@@ -123,6 +123,8 @@ class VaultRepositoryRoomUnlockFastPathTest {
         // 房间信封能解开（= 用户已通过门锁）—— 这是短路的前置条件。
         coEvery { houseKeyStore.openRoom(vaultId) } returns
             RoomOpen.Opened(KdbxUnlockPayload.encode(password, keyFileBytes = null))
+        // 真实不变量：openRoom 能返回 Opened 的前提就是房钥匙在内存（isUnlocked == true）。
+        io.mockk.every { houseKeyStore.isUnlocked } returns true
         io.mockk.every { preferences.quickUnlockScope() } returns flowOf(emptySet())
     }
 

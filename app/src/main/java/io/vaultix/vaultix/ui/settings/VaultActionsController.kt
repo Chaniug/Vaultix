@@ -159,7 +159,7 @@ class VaultActionsController(
     val busyVaultId: StateFlow<String?> = _busyVaultId.asStateFlow()
 
     /** 丢弃内存密钥，秒解（不碰任何缓存与远程）。 */
-    fun lock(vault: VaultSummary) = run(vault) { vaultRepository.lockVault(it); Outcome.Locked }
+    fun lock(vault: VaultSummary) = run(vault) { vaultRepository.lockAll(); Outcome.Locked }
 
     /**
      * 触发一次同步。

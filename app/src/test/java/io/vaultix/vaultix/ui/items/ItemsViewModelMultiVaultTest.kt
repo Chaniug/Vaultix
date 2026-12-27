@@ -24,7 +24,6 @@ import io.vaultix.domain.KdbxSyncRepository
 import io.vaultix.domain.OrganizationRepository
 import io.vaultix.domain.VaultRepository
 import io.vaultix.domain.VaultSaveOutcome
-import io.vaultix.domain.VaultSessionRepository
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
@@ -183,7 +182,6 @@ class ItemsViewModelMultiVaultTest {
     private fun itemsViewModel(repository: ItemRepository): ItemsViewModel {
         val vaultRepository = mockk<VaultRepository>(relaxed = true)
         coEvery { vaultRepository.observeVaults() } returns flowOf(listOf(vaultA, vaultB, vaultLocked))
-        val sessions = mockk<VaultSessionRepository>(relaxed = true)
         val orchestrator = mockk<BitwardenSyncOrchestrator>(relaxed = true)
         every { orchestrator.statusByVault } returns MutableStateFlow(emptyMap())
         val kdbxSync = mockk<KdbxSyncRepository>(relaxed = true)
@@ -201,7 +199,6 @@ class ItemsViewModelMultiVaultTest {
         return ItemsViewModel(
             savedStateHandle = SavedStateHandle(mapOf(ItemsViewModel.ARG_VAULT_ID to "vault-a")),
             vaultRepository = vaultRepository,
-            sessionRepository = sessions,
             itemRepository = repository,
             syncOrchestrator = orchestrator,
             kdbxSyncRepository = kdbxSync,

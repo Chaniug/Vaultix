@@ -388,16 +388,13 @@ interface VaultRepository {
     suspend fun unlockVaultFromRoom(vaultId: String): RoomUnlockOutcome
 
     /**
-     * 全部库的「生效范围候选」（供设置对话框列出勾选项）。
+     * 已经建好**房间信封**的库 id 集合（快速解锁的**真源**）。
      *
-     * 返回**全部**库（含 KDBX），由 UI 决定默认勾选谁：
-     * - Bitwarden 库：房间信封可直接建（凭据就在会话里）；
-     * - KDBX 库：也能纳入，但用户要**另外提供主密码**，UI 应把这点标出来。
-     *
-     * ⚠️ 返回全部而不是"可纳入的"：KDBX 库并非不可纳入（只是要多输一次密码），
-     * 若在这里过滤掉，用户会以为 KDBX 不支持快速解锁 —— 那是**假状态**。
+     * 2026-12-27「全局门锁覆盖全部库」：每库一个房间信封（房钥匙软封装该库凭据），
+     * 只要至少一把门锁在，任何解锁成功的库都会被自动补封。调用方（解锁页候选库筛选等）
+     * 以它为准，不再读会被写漂移的偏好镜像。
      */
-    suspend fun quickUnlockCandidateVaultIds(): List<String>
+    suspend fun quickUnlockEnrolledVaultIds(): Set<String>
 }
 
 /**
@@ -745,6 +742,16 @@ sealed interface LocalUnlockPrepareOutcome {
      * 「已跳过」，用户才知道是"我没配这个库"，而不是"我配错了"。
      */
     data object Skipped : LocalUnlockPrepareOutcome
+
+    /**
+     * 当前封不了、但**首次解锁成功后会永久自动纳入**（Bitwarden 库此刻锁着，
+     * 会话密钥不在内存 ⇒ 没有凭据可封）。
+     *
+     * 与 [Failed] 分开：这不是错误，用户不需要改任何配置 —— 下次用它自己的主密码
+     * 打开时（若房钥匙在内存 / 门锁已开过），`doUnlock` / 解锁成功路径会自动补封
+     * 房间信封。结果页把它单列成「待首次解锁后自动纳入」，不混进失败列表。
+     */
+    data object Pending : LocalUnlockPrepareOutcome
 
     /** 库文件读不到（URI 授权失效 / 文件被移走）—— 与「密码错」必须分开报。 */
     data class SourceUnavailable(val detail: String) : LocalUnlockPrepareOutcome

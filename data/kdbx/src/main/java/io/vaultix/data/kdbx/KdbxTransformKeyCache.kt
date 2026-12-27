@@ -8,7 +8,8 @@
  * any later version.
  *
  * ---------------------------------------------------------------------------
- * 「派生密钥缓存」—— 让锁库之后的重新解锁**跳过 Argon2**（#246 第五批）。
+ * 「派生密钥缓存」—— 同一会话周期内复用派生结果、合并并发 KDF（#246 第五批；
+ * 2026-12-27 起改为纯内存，锁库由房钥匙信封加速器接管跨锁快解）。
  *
  * ## 为什么这是唯一能做到「秒解」的位置
  *
@@ -31,11 +32,11 @@
  *
  * | 场景 | 缓存前 | 缓存后 |
  * |---|---|---|
- * | 切库 / 退后台 / 超时锁定后重新解锁 | 1 次完整 Argon2 | 命中，0 次 |
+ * | 会话期内重复 decode（同步重开 / 基线比对） | 1 次完整 Argon2 | 命中，0 次 |
  * | 一次解锁里 `verify` + `unlock` | 2 次 | 1 次 |
  * | fanout 顺带开多个库 | 每库 1 次 | 每库首次 1 次，之后 0 次 |
- * | **同 key 并发**（autoRestore × fanout） | 两条各跑一遍 30 秒 | single-flight 合并，只跑一遍 |
- * | 进程冷启动 | 1 次 | **落盘缓存命中，0 次**（见 [DerivedKeyDiskCache]） |
+ * | **同 key 并发**（同进程内并发开同一库） | 两条各跑一遍 30 秒 | single-flight 合并，只跑一遍 |
+ * | 进程冷启动 / 全量锁定后重开 | 1 次（由房间信封加速器跳过） | 本缓存不跨锁保留，靠房间信封加速器 |
  * | **编辑 / 保存**（encode + 往返自检） | 2 遍（真机各 ≈30 秒） | 1 遍：encode 的派生结果入缓存，decode 命中 |
  * | 保存后（含冷启动）打开这一新版本 | 1 次 | 命中，0 次 |
  *
@@ -83,21 +84,15 @@
  *    [enabled] = false 仍是完整的逃生开关。
  *
  * ⚠️ 只记**派生结果**（32 字节），不记主密码、不记 keyfile、不记明文条目。
- *    内存一份（进程级 LRU），磁盘一份（Keystore 加密，见 [DerivedKeyDiskCache]）。
+ *    纯内存 LRU，**不落盘**（2026-12-27 统一门锁改造退役免认证磁盘派生缓存）。
  *
- * ## ★ 安全取舍（必须让用户知道，不能悄悄做）
+ * ## ★ 生命周期（2026-12-27 单一真锁层）
  *
- * 缓存**不随 `Kdbx.lock()` 清除** —— 清了就等于没做，用户抱怨的正是
- * 「锁定之后再解锁很慢」。代价是：锁库之后，这 32 字节派生密钥仍能被取回，
- * 拿到它 + 库字节就能解开库。
+ * `Kdbx.lockAll()` 会调用 [clear] 清空本缓存，锁外不滞留派生密钥。
+ * 快速解锁的「跳过 Argon2」由房钥匙信封里的钥匙坯加速器（`transformedKey`）承担，
+ * 本缓存只负责同一会话周期内「重复 decode 同一组 KDF 参数」的复用与并发合并。
  *
- * 落盘那一份的暴露面与 `AutoUnlockKeyStore`（「从不」档自动恢复）同级，
- * 且**不比已有的快速解锁房间信封更弱** —— 后者落盘的是主密码本身。
- * 完整对照与开关见 [installKdbxDerivedKeyDiskCache] 的文件头 KDoc。
- *
- * ⇒ [enabled] 是全局开关（置 false 连落盘一起禁）；[attachDisk] 决定落不落盘。
- *    [clear] 默认**只清内存**（超时全锁走它，不能连盘一起删，否则又变 30 秒）；
- *    `clear(includeDisk = true)` 供退出数据库 / 删除库这类「彻底忘记」的时机调用。
+ * ⇒ [enabled] 是全局开关（置 false 则每次真跑 KDF）；[clear] 清空内存 LRU 与并发占位。
  * ---------------------------------------------------------------------------
  */
 package io.vaultix.data.kdbx
@@ -165,14 +160,6 @@ internal object KdbxTransformKeyCache {
     )
 
     /**
-     * 落盘缓存（进程启动时由 [installKdbxDerivedKeyDiskCache] 安装；纯 JVM 单测为 null）。
-     *
-     * ⚠️ `@Volatile`：安装发生在 `Application.onCreate`（主线程），读取在 IO 线程。
-     */
-    @Volatile
-    private var disk: DerivedKeyDiskCache? = null
-
-    /**
      * 「这个 key 正在被谁算」—— single-flight 的占位表。
      *
      * 值是一个**尚未完成**的 Future：抢到 `putIfAbsent` 的线程负责跑 KDF，
@@ -207,34 +194,20 @@ internal object KdbxTransformKeyCache {
         val (compositeKey, derivedKey) = capture.snapshot() ?: return
         val key = keyOf(kdfDigest(bytes), compositeKey)
         synchronized(entries) { entries[key] = derivedKey.copyOf() }
-        // 与 computeJoined 同一口径：写盘失败只是少一次优化，不能让保存失败。
-        runCatching { disk?.save(key, derivedKey) }
         VaultixLog.d(TAG) { "派生密钥写入缓存（保存路径）⇒ 往返自检与下次打开跳过 KDF" }
     }
 
-    /** 安装 / 卸载落盘缓存（app 启动时调用一次；传 null 即退回纯内存语义）。 */
-    internal fun attachDisk(cache: DerivedKeyDiskCache?) {
-        disk = cache
-    }
-
-    /**
-     * 清空内存 LRU 与并发占位。
-     *
-     * ⚠️ 默认**不动落盘缓存**：`Kdbx.lockAll()`（超时全锁 / 用户全锁）走这里，
-     *    连盘一起删的话，用户下一次解锁又要等 30 秒 Argon2 —— 正是要修的毛病。
-     *    `includeDisk = true` 只由 `Kdbx.forgetDerivedKeys()`（退出数据库 / 删库）使用。
-     */
-    fun clear(includeDisk: Boolean = false) {
+    /** 清空内存 LRU 与并发占位。由 `Kdbx.lockAll()` 与测试调用。 */
+    fun clear() {
         synchronized(entries) { entries.clear() }
         inFlight.clear()
-        if (includeDisk) disk?.clear()
     }
 
     /**
      * 缓存的核心判据，抽出来是为了**脱离 `KdfParameters` 也能单测**
      * （那个类型是 kotpass 的抽象类，测试里造不出实例）。
      *
-     * 查找顺序刻意固定为「**内存 → 落盘 → 并发占位 → 真跑 KDF**」：
+     * 查找顺序刻意固定为「**内存 → 并发占位 → 真跑 KDF**」：
      * 先查最便宜的，最后才让一条线程去付那 30 秒。
      *
      * @param contentDigest [kdfDigest] 的结果（KDF 参数段摘要；提取失败时为整份文件摘要）。
@@ -258,12 +231,6 @@ internal object KdbxTransformKeyCache {
             VaultixLog.d(TAG) { "派生密钥内存缓存命中 ⇒ 本次解码跳过 KDF" }
             return cached
         }
-        disk?.load(key)?.takeIf { it.isNotEmpty() }?.let { fromDisk ->
-            hits.incrementAndGet()
-            synchronized(entries) { entries[key] = fromDisk.copyOf() }
-            VaultixLog.d(TAG) { "派生密钥落盘缓存命中 ⇒ 冷启动跳过 KDF" }
-            return fromDisk
-        }
         // 空结果 / 解不开的密文一律当作「没有」：宁可再付一次 KDF，
         // 也绝不把一段可疑字节当成 transformedKey 交给 kotpass。
         return computeJoined(key, compute)
@@ -271,6 +238,12 @@ internal object KdbxTransformKeyCache {
 
     private fun memoryOf(key: String): ByteArray? =
         synchronized(entries) { entries[key]?.copyOf() }
+
+    /** 只查内存（不跑 KDF、不读取）：供刚验过凭据的上层顺手取加速器组装钥匙坯信封。 */
+    internal fun peekMemory(kdfDigest: ByteArray, compositeKey: ByteArray): ByteArray? {
+        if (!enabled) return null
+        return memoryOf(keyOf(kdfDigest, compositeKey))
+    }
 
     /**
      * single-flight：同 key 只有一条线程真去跑 KDF，其余等它。
@@ -301,9 +274,6 @@ internal object KdbxTransformKeyCache {
             throw error
         }
         synchronized(entries) { entries[key] = computed.copyOf() }
-        // 写盘失败绝不能把「解锁成功」翻成「解锁失败」：缓存只是优化，不是前置条件。
-        // 实现内部已吞异常，这里再兜一层，防将来换实现时漏掉。
-        runCatching { disk?.save(key, computed) }
         misses.incrementAndGet()
         VaultixLog.d(TAG) { "派生密钥缓存未命中 ⇒ 执行 KDF（缓存 ${entries.size}/$MAX_ENTRIES 条）" }
         mine.complete(computed.copyOf())
@@ -390,7 +360,7 @@ internal object KdbxTransformKeyCache {
      * 回退是 **fail-closed** 的：非 KDBX4 / 头部损坏 / 截断，一律按最保守的
      * 全文件哈希处理（多跑一次 KDF），绝不拿不确定的判据去复用密钥。
      */
-    private fun kdfDigest(bytes: ByteArray): ByteArray =
+    internal fun kdfDigest(bytes: ByteArray): ByteArray =
         digest(kdfParametersBlock(bytes) ?: bytes)
 
     /**

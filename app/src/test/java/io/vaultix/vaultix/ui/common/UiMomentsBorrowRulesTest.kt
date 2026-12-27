@@ -71,9 +71,7 @@ class UiMomentsBorrowRulesTest {
 
     @Test
     fun `PIN 反馈不得使用情绪化动画`() {
-        val pinPad = functionBody("unlock/UnlockScreen.kt", "private fun PinPad(")
-        val pinDots = functionBody("unlock/UnlockScreen.kt", "private fun PinDots(")
-        val body = pinPad + pinDots
+        val body = functionBody("unlock/PinSlotPadPane.kt", "internal fun PinSlotPadPane(")
         val banned = listOf(
             "Animatable", "animateFloat", "animateDp", "spring(", "tween(",
             "infiniteRepeatable", "shake",
@@ -84,7 +82,7 @@ class UiMomentsBorrowRulesTest {
                 body.contains(api),
             )
         }
-        assertTrue("PIN 错误反馈必须来自 state.pinError", pinPad.contains("state.pinError"))
+        assertTrue("PIN 错误反馈必须来自 state.pinError", body.contains("state.pinError"))
     }
 
     @Test

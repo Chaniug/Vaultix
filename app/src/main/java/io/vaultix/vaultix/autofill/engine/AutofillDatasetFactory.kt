@@ -33,9 +33,6 @@ import io.vaultix.vaultix.autofill.AutofillIntents
 import io.vaultix.vaultix.autofill.model.FillCategory
 import io.vaultix.vaultix.autofill.model.FillSuggestion
 import io.vaultix.vaultix.autofill.model.ParsedStructure
-import io.vaultix.vaultix.util.VaultixClipboard
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * 「建议 → Dataset」的**唯一**实现（Service 与解锁后回灌的 [AutofillActivity] 共用）。
@@ -67,13 +64,12 @@ object AutofillDatasetFactory {
     /**
      * 单条建议 → Dataset。
      *
-     * 只有「主密码二次验证」（[FillSuggestion.requiresReprompt]）才挂认证意图。
-     * ⚠️ **验证码复制不再走认证回灌**（2026-12-25 真机取证）：此前带 TOTP 的条目走
-     * `MODE_COPY_TOTP`，依赖 `AutofillActivity` 的 `setResult` 回灌 Dataset；Firefox/GeckoView
-     * 会出现同一时刻多个 AutofillSession 快速切换，认证结果回来时
-     * `onAuthenticationResult(): sessionId=2147483647 not active`，系统丢弃回灌数据，
-     * 表现为「验证码复制了但没填进去，返回再点才有」。改为随 FillResponse 直接复制
-     * （见 [copyTotpIfEnabled]，对齐 Bitwarden），所有普通条目一律框架直填。
+     * 三种挂载分支：
+     * - 主密码二次验证（[FillSuggestion.requiresReprompt]）→ 挂 `repromptIntent` 认证意图；
+     * - 开启自动复制验证码且该条带 TOTP → 挂 `AutofillTotpCallbackIntents` 专用轻回调：
+     *   **点选这一条时**才复制这一条的 TOTP 并立即 `setResult` 回灌这一条 Dataset
+     *   （对齐 Bitwarden `AutofillCallbackActivity`，绝不构建时盲复制、不走 `MODE_COPY_TOTP`）；
+     * - 其余普通条目 → 不挂认证意图，系统框架直填。
      */
     fun datasetFor(
         context: Context,
@@ -87,13 +83,27 @@ object AutofillDatasetFactory {
         icon: IconSource,
         /** 键盘内联建议规格（API 30+，由 Service 从本次 FillRequest 取；null 时只出菜单）。 */
         inlineSpec: InlinePresentationSpec? = null,
+        /** 自动复制验证码偏好：开启且该条带 TOTP 时，点选瞬间由专用轻回调复制**这一条**的 TOTP（不盲复制首条）。 */
+        copyTotpEnabled: Boolean = false,
+        totpTickets: io.vaultix.vaultix.autofill.TotpTicketStore? = null,
     ): Dataset? {
         val entries = AutofillDatasets.entriesFor(parsed, suggestion)
         if (entries.isEmpty()) return null
-        val authIntent = if (suggestion.requiresReprompt) {
-            repromptIntent(context, suggestion, entries)
-        } else {
-            null
+        val totpSecret = suggestion.totpSecret?.takeIf(String::isNotBlank)
+        val authIntent = when {
+            suggestion.requiresReprompt -> repromptIntent(context, suggestion, entries)
+            copyTotpEnabled && totpSecret != null && totpTickets != null ->
+                io.vaultix.vaultix.autofill.AutofillTotpCallbackIntents.pending(
+                    context = context,
+                    entries = entries,
+                    title = suggestion.title,
+                    subtitle = suggestion.subtitle,
+                    datasetId = suggestion.id,
+                    category = suggestion.category,
+                    iconUrl = suggestion.iconUrl,
+                    totpTicket = totpTickets.stage(totpSecret),
+                )
+            else -> null
         }
         return AutofillDatasets.build(
             context = context,
@@ -154,26 +164,6 @@ object AutofillDatasetFactory {
         val config = OtpUriParser.parse(raw) ?: return null
         TotpGenerator.generate(config)
     }.getOrNull()
-
-    /**
-     * 随填充响应直接复制首条带 TOTP 的验证码（对齐 Bitwarden `AutofillCompletionManagerImpl`）。
-     *
-     * 只在响应确实产出了 dataset 之后调用，受 `autoCopyTotp` 门控；走 [VaultixClipboard]
-     * 的安全剪贴板（IS_SENSITIVE + 按偏好自动清除），**安静复制、不弹 Toast**，
-     * 且不再依赖 `AutofillActivity` 的认证回灌 ——  Firefox/GeckoView 的 session 提前失效时
-     * 也不会再出现「验证码复制了但没填进去」。
-     */
-    suspend fun copyTotpIfEnabled(
-        suggestions: List<FillSuggestion>,
-        enabled: Boolean,
-        autoClearMs: suspend () -> Long,
-        clipboard: VaultixClipboard,
-    ) {
-        if (!enabled) return
-        val secret = suggestions.firstNotNullOfOrNull { it.totpSecret?.takeIf(String::isNotBlank) } ?: return
-        val code = withContext(Dispatchers.IO) { totpCode(secret) } ?: return
-        clipboard.copy(text = code, autoClearMs = autoClearMs())
-    }
 
     /** 类别 → 面板图标（转发 [AutofillDatasets.iconFor]；调用方少一个 import）。 */
     fun iconFor(category: FillCategory): Int = AutofillDatasets.iconFor(category)

@@ -99,6 +99,10 @@ class KdbxCloudSyncCoordinator(
      * 双重装饰会让缓存写两遍、"命中"判断套娃（外层命中内层还要再判一次）。
      */
     private val fileCache: KdbxFileCache,
+    /** 三方合并密文基线快照（生产由 DI 注入文件实现；直接 new 的旧测试默认内存实现）。 */
+    private val baseSnapshots: KdbxBaseSnapshotStore = InMemoryKdbxBaseSnapshotStore(),
+    /** WAL 预写日志：盘上有未合并落盘的条目改动也算「本地有未同步改动」，阻止任何远端覆盖。 */
+    private val walStore: KdbxWalStore = InMemoryKdbxWalStore(),
     /**
      * 后台校验用的**应用级** scope（2026-10-05）。
      *
@@ -107,6 +111,10 @@ class KdbxCloudSyncCoordinator(
      *   绑页面/会话的 scope 会在导航瞬间取消 ⇒ 提示永远不出现。
      */
     private val appScope: CoroutineScope,
+    /** 保存/上传换盐后回填 `KV2` 房间信封加速器（直接 new 的旧测试默认 null 跳过）。 */
+    private val localUnlockEnrollment: io.vaultix.data.repository.LocalUnlockEnrollment? = null,
+    /** 后台校验把远端新缓存拉下来后触发一轮闲时房间预热（由 DI 用 Provider 延迟求值防环）。 */
+    private val preWarmRooms: () -> Unit = {},
 ) : KdbxFileSourceResolver {
 
     /**
@@ -382,7 +390,11 @@ class KdbxCloudSyncCoordinator(
             //   （见 `KdbxCreateRepositoryImpl` 建库时 `id = resolvedOrigin`），
             //   所以这里不需要再查一次表 —— 查不到时 `markRemoteChanged` 自己会 `return`
             //   （`vaultDao.get(vaultId) ?: return`），不存在的库不会写出坏状态。
-            onRemoteChanged = { orchestrator.markRemoteChanged(origin) },
+            onRemoteChanged = {
+                orchestrator.markRemoteChanged(origin)
+                // 远端新缓存落地即触发一轮闲时房间预热（信封盐预派生 + 预开），用户切过去时信封已是热的。
+                preWarmRooms()
+            },
             // ★ 上传成功后把缓存里的版本令牌一起刷新（#233）。
             //   ⚠️ 少了这一句：`vaults.remoteVersionToken` 已经是新 eTag，而缓存里还是旧的
             //   ⇒ 每次解锁都判"远端已变"、白下一次整库，并挂一个**假的**「远端有更新」角标。
@@ -405,9 +417,22 @@ class KdbxCloudSyncCoordinator(
         //
         // ⇒ 只要缓存还带 pendingLocalEdits，无论持久化状态说什么，都按"本地改过"处理。
         //   标记在 `write()` 上传成功后才清，不会造成重复上传的空转。
-        return orchestrator
+        val result = orchestrator
             .sync(vaultId, row.origin, localChangedSinceLastSync || hasCachedLocalEdits(vaultId))
             .toResult()
+        if (result is KdbxSyncResult.Uploaded) {
+            // 上传成功且缓存已清脏 ⇒ 当前缓存字节就是与远端完全对齐的那版密文，记为三方合并 Base 快照。
+            runCatching { fileCache.load(row.origin) }.getOrNull()
+                ?.takeIf { !it.pendingLocalEdits && it.bytes.isNotEmpty() }
+                ?.let { clean -> baseSnapshots.save(vaultId, clean.bytes) }
+            // 编码换过盐 ⇒ 顺手把最新加速器回填进房间信封（纯 AES 密封毫秒级，免下次开房重跑 Argon2）。
+            localUnlockEnrollment?.let { enrollment ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    runCatching { enrollment.refreshKeyMaterialRoom(vaultId) }
+                }
+            }
+        }
+        return result
     }
 
     /**
@@ -453,7 +478,7 @@ class KdbxCloudSyncCoordinator(
      *    正常保存路径下的 `PENDING_UPLOAD` 照样能被判出来。
      */
     suspend fun hasUnsyncedLocalEdits(vaultId: String): Boolean =
-        persistedStatusSaysLocalChanges(vaultId) || hasCachedLocalEdits(vaultId)
+        persistedStatusSaysLocalChanges(vaultId) || hasCachedLocalEdits(vaultId) || walStore.hasPending(vaultId)
 
     /**
      * 只读持久化的 `vaults.syncStatus`（**不是**完整判据，别直接拿去挡拉取）。
@@ -604,6 +629,8 @@ class KdbxCloudSyncCoordinator(
         if (!isCacheAlreadyRemote(existingCache, bytes, remoteToken)) {
             runCatching { fileCache.save(row.origin, CachedKdbxFile(bytes, remoteToken)) }
         }
+        // 拉取替换会话成功 ⇒ 本地会话即远端这一版密文，记为下次三方合并的 Base 快照。
+        baseSnapshots.save(vaultId, bytes)
         return KdbxSyncResult.Downloaded
     }
 

@@ -57,6 +57,10 @@ class RoomResealRepositoryImpl @Inject constructor(
             is LocalUnlockPrepareOutcome.Ready -> seal(prepared.prepared, vaultId)
             LocalUnlockPrepareOutcome.InvalidCredentials -> RoomResealOutcome.InvalidCredentials
             LocalUnlockPrepareOutcome.Skipped -> RoomResealOutcome.InvalidCredentials
+            // 2026-12-27：锁着的 Bitwarden 库在备料阶段记为 Pending（待首次解锁后自动纳入）。
+            // 重包场景下没有可用会话密钥 ⇒ 如实报失败，由调用方引导先用主密码解锁一次。
+            LocalUnlockPrepareOutcome.Pending ->
+                RoomResealOutcome.Failed("该库未解锁，请先用主密码打开它")
             is LocalUnlockPrepareOutcome.SourceUnavailable -> RoomResealOutcome.Failed(prepared.detail)
             is LocalUnlockPrepareOutcome.Failed -> RoomResealOutcome.Failed(prepared.detail)
             null -> RoomResealOutcome.Failed("本地不存在该库")

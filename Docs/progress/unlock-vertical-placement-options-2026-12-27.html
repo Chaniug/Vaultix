@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>解锁页垂直落位对比 · N1 / N4 / 密码框（2026-12-27）</title>
+<style>
+  :root {
+    --page-bg: #14161d;
+    --card-bg: #1d202a;
+    --card-border: #2c3142;
+    --text-main: #eef0f6;
+    --text-sub: #a8adbd;
+    --accent: #c3c7e8;
+    --accent-strong: #7c86d8;
+    --phone-bg: #000000;
+    --on-phone: #e6e8f0;
+    --on-phone-sub: #a3a7b8;
+    --primary: #bfc3e2;
+    --on-primary: #232842;
+    --primary-container: #50577c;
+    --on-primary-container: #dfe3f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 28px 36px;
+    background: var(--page-bg); color: var(--text-main);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; font-weight: 700; }
+  .lead { color: var(--text-sub); font-size: 13px; line-height: 1.65; margin: 0 0 16px; max-width: 1080px; }
+  .toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 10px 14px; margin-bottom: 20px;
+    position: sticky; top: 8px; z-index: 20; backdrop-filter: blur(8px);
+  }
+  .toolbar span { font-size: 13px; color: var(--text-sub); margin-right: 4px; }
+  .seg-btn {
+    border: 1px solid var(--card-border); background: #262a38; color: var(--text-main);
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+  .grid { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .card {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 18px; padding: 14px 14px 16px; width: 286px;
+  }
+  .card.recommended { border-color: #8b95e6; box-shadow: 0 0 0 1px rgba(139,149,230,.35); }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 6px;
+    background: #2d3347; color: var(--accent); margin-bottom: 6px;
+  }
+  .tag.rec { background: #454d7a; color: #f4f5ff; font-weight: 700; }
+  .tag.now { background: #3a3d46; color: #c6c9d4; }
+  .card h2 { font-size: 16px; margin: 2px 0 6px; }
+  .desc { font-size: 12px; color: var(--text-sub); line-height: 1.6; margin: 0 0 10px; min-height: 58px; }
+  .stage {
+    width: 252px; height: 553.5px; margin: 0 auto; border-radius: 26px; overflow: hidden;
+    position: relative; border: 1.5px solid #353b4e; background: var(--phone-bg);
+  }
+  .screen {
+    width: 419px; height: 920px; background: var(--phone-bg); color: var(--on-phone);
+    transform: scale(0.60143); transform-origin: 0 0; position: relative;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .statusbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 30px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 22px; font-size: 12px; color: #cfd3df;
+  }
+  .navbar {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 22px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .navbar::after { content: ""; width: 120px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.32); }
+  .guide-top, .guide-mid {
+    position: absolute; left: 0; right: 0; pointer-events: none; z-index: 3;
+  }
+  .guide-top { border-top: 1px dashed rgba(255, 193, 77, .45); }
+  .guide-mid { border-top: 1px dashed rgba(124, 230, 180, .40); }
+  .guide-label {
+    position: absolute; right: 6px; font-size: 9px; padding: 1px 5px; border-radius: 4px;
+    background: rgba(0,0,0,.75); color: #ffd27d;
+  }
+  .btn-badge {
+    width: 80px; height: 80px; border-radius: 24px; background: #575d80;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .btn-badge svg { width: 38px; height: 38px; fill: #dfe3f7; }
+  .title { font-size: 23px; font-weight: 600; color: var(--on-phone); letter-spacing: .2px; }
+  .subtitle { font-size: 14px; color: var(--on-phone-sub); }
+  .split-row {
+    width: 355px; height: 56px; display: flex; gap: 3px; margin: 0 auto;
+  }
+  .split-left {
+    flex: 1; height: 56px; background: var(--primary); color: var(--on-primary);
+    border-radius: 28px 6px 6px 28px; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 500; gap: 8px;
+  }
+  .split-left svg { width: 22px; height: 22px; fill: var(--on-primary); }
+  .split-right {
+    width: 56px; height: 56px; background: var(--primary-container); color: var(--on-primary-container);
+    border-radius: 6px 28px 28px 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700;
+  }
+  .link-row { text-align: center; font-size: 14px; color: #c9cde8; }
+  .slots { display: flex; gap: 14px; justify-content: center; }
+  .slot { width: 14px; height: 20px; border-bottom: 2px solid #6d7394; }
+  .slot.filled { border-bottom-color: var(--primary); }
+  .slot.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); border: none; }
+  .pad {
+    width: 310px; margin: 0 auto; display: grid;
+    grid-template-columns: repeat(3, 1fr); row-gap: 6px; column-gap: 8px;
+  }
+  .key { height: 48px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--on-phone); font-weight: 300; }
+  .key.small { font-size: 13px; color: var(--on-phone-sub); }
+  .pass-box {
+    width: 355px; height: 56px; border: 1.5px solid #555d80; border-radius: 16px; margin: 0 auto;
+    display: flex; align-items: center; padding: 0 16px; font-size: 14px; color: var(--on-phone-sub);
+  }
+  .primary-btn {
+    width: 355px; height: 52px; border-radius: 26px; background: var(--primary); color: var(--on-primary);
+    margin: 16px auto 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600;
+  }
+  .metrics {
+    margin-top: 10px; font-size: 12px; color: var(--text-sub); line-height: 1.7;
+    background: #161822; border-radius: 10px; padding: 8px 10px;
+  }
+  .metrics b { color: var(--text-main); font-weight: 600; }
+  .footer-note { margin-top: 20px; font-size: 12px; color: var(--text-sub); line-height: 1.7; }
+</style>
+</head>
+<body>
+  <h1>解锁页垂直落位对比（N1 默认屏 / N4 六槽 PIN 盘 / 密码框）</h1>
+  <div style="background:#264d37;color:#e8f7ee;padding:10px 14px;border-radius:10px;margin:0 0 12px;font-size:14px;">
+    ✅ 已拍板定稿存档（2026-12-27）：用户选定「方案 2 · 整组垂直居中（略偏上补偿）」，图案搭配见 unlock-pattern-options-2026-12-27.html（P2）；均已落码装机。
+  </div>
+  <p class="lead">
+    依据真机实测尺寸建模：屏幕 419dp × 920dp（1256×2760px @ 3x），Scaffold 上下扣掉状态栏与手势条后可用高度约 868dp。<br/>
+    现状成因：外层 Column 写死 Arrangement.Top + 顶部只留 32dp ⇒ 徽标到「换一个密码库」总共约 320dp，堆在屏幕上方约 46% 区域，下方空出近 55%。<br/>
+    黄色虚线 = 屏幕 50% 中线参考；每张卡片上方指标标注「连体主按钮中心」占全屏高度的百分比。
+  </p>
+
+  <div class="toolbar">
+    <span>同步切换预览面板（对比切面板时徽标跳不跳）：</span>
+    <button class="seg-btn active" data-pane="n1" onclick="setPane('n1')">N1 指纹默认屏（现状吐槽页）</button>
+    <button class="seg-btn" data-pane="n4" onclick="setPane('n4')">N4 六槽 PIN 盘</button>
+    <button class="seg-btn" data-pane="pass" onclick="setPane('pass')">密码锁输入框</button>
+  </div>
+
+  <div class="grid" id="cards"></div>
+
+  <p class="footer-note">
+    实现提示（选定后改代码均很小）：现状是 UnlockScreen 外层 Column 统一管所有面板的位置；为了让方案 2 / 3 在 N1 与 N4 之间表现一致，落代码时统一在 UnlockScreen 外层 Column 调整 verticalArrangement / 顶部锚定间距，DoorLockDefaultPane 仅去掉多余顶部 Spacer，不在各面板各写一套高度魔数。<br/>
+    文案均沿用现有 strings.xml 条目，不新增文案资源，避免孤儿串与硬编码门禁波动。
+  </p>
+
+<script>
+const shieldSvg = `<svg viewBox="0 0 24 24"><path d="M12 2L4 5.5v6c0 5.25 3.4 9.74 8 10.5 4.6-.76 8-5.25 8-10.5v-6L12 2z"/></svg>`;
+const fpSvg = `<svg viewBox="0 0 24 24"><path d="M17.81 4.47c-.08 0-.16-.02-.23-.06C15.66 3.42 14 3 12.01 3c-1.98 0-3.86.47-5.57 1.41-.24.13-.54.04-.68-.2-.13-.24-.04-.55.2-.68C7.82 2.52 9.86 2 12.01 2c2.13 0 3.99.47 6.03 1.52.25.13.34.43.21.67-.09.18-.25.28-.44.28zM3 8.55c-.25 0-.49-.15-.6-.39-.41-.88-.68-1.72-.84-2.6-.04-.27.14-.52.41-.56.27-.04.52.14.56.41.14.79.38 1.55.74 2.32.12.26 0 .56-.25.68-.06.03-.14.14-.02.14zm17.32 1.52c-.29 0-.5-.23-.5-.5 0-1.93-.36-3.7-1.07-5.24-.11-.25 0-.55.25-.66.25-.11.55 0 .66.25.79 1.69 1.16 3.62 1.16 5.65 0 .28-.22.5-.5.5zM12.01 5.5c-3.6 0-6.51 2.91-6.51 6.5 0 .69-.14 1.52-.45 2.63-.07.26-.34.41-.6.34-.26-.07-.41-.34-.34-.6.28-1.02.39-1.75.39-2.37 0-3.03 2.47-5.5 5.51-5.5s5.5 2.47 5.5 5.5c0 2.12-.24 4.23-.71 6.28-.06.27-.32.43-.59.37-.27-.06-.43-.32-.37-.59.44-1.96.67-3.98.67-6.06 0-2.48-2.02-4.5-4.5-4.5zm0 3c-1.38 0-2.5 1.12-2.5 2.5 0 2.37-.55 4.68-1.6 6.85-.12.25-.42.35-.67.23-.25-.12-.35-.42-.23-.67 1-2.07 1.5-4.28 1.5-6.41 0-1.93 1.57-3.5 3.5-3.5s3.5 1.57 3.5 3.5c0 1.15-.12 2.3-.36 3.42-.05.27-.32.45-.59.39-.27-.05-.45-.32-.39-.59.22-1.07.34-2.17.34-3.22 0-1.38-1.12-2.5-2.5-2.5zm0 3c-.28 0-.5.22-.5.5 0 2.47-.6 4.85-1.74 6.94-.13.24-.44.33-.68.2-.24-.13-.33-.44-.2-.68 1.08-2.01 1.62-4.3 1.62-6.46 0-.28.22-.5.5-.5zm1 0c0-.28.22-.5.5-.5s.5.22.5.5c0 2.69-.66 5.32-1.93 7.68-.14.24-.44.33-.68.19-.24-.14-.33-.44-.19-.68 1.2-2.24 1.8-4.72 1.8-7.19z"/></svg>`;
+
+function n1Block(topPad, spacerBeforeBtn) {
+  return `
+    <div style="padding-top:${topPad}px; display:flex; flex-direction:column; align-items:center;">
+      <div class="btn-badge">${shieldSvg}</div>
+      <div style="height:16px"></div>
+      <div class="title">解锁 Vaultix</div>
+      <div style="height:4px"></div>
+      <div class="subtitle">指纹、PIN 或密码都能解锁</div>
+      <div style="height:${spacerBeforeBtn}px"></div>
+      <div class="split-row">
+        <div class="split-left">${fpSvg}<span>指纹解锁</span></div>
+        <div class="split-right">▾</div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="link-row">换一个密码库</div>
+    </div>`;
+}
+
+function n4Block(topPad) {
+  const keys = ['1','2','3','4','5','6','7','8','9','密码','0','⌫'];
+  return `
+    <div style="padding-top:${topPad}px; display:flex; flex-direction:column; align-items:center;">
+      <div class="btn-badge" style="width:64px;height:64px;border-radius:19px">${shieldSvg}</div>
+      <div style="height:12px"></div>
+      <div class="title">输入 PIN 码</div>
+      <div style="height:4px"></div>
+      <div class="subtitle">6 位数字解锁全部库</div>
+      <div style="height:20px"></div>
+      <div class="slots">
+        <div class="slot dot"></div><div class="slot dot"></div><div class="slot"></div>
+        <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+      </div>
+      <div style="height:18px"></div>
+      <div class="pad">${keys.map(k => `<div class="key ${k.length > 1 ? 'small' : ''}">${k}</div>`).join('')}</div>
+      <div style="height:6px"></div>
+      <div class="link-row" style="font-size:13px">用库主密码解锁</div>
+      <div style="height:8px"></div>
+      <div class="link-row" style="font-size:12px;color:#9ea4bd">收起</div>
+    </div>`;
+}
+
+function passBlock(topPad) {
+  return `
+    <div style="padding-top:${topPad}px; display:flex; flex-direction:column; align-items:center;">
+      <div class="btn-badge" style="width:72px;height:72px;border-radius:21px">${shieldSvg}</div>
+      <div style="height:14px"></div>
+      <div class="title">密码解锁</div>
+      <div style="height:4px"></div>
+      <div class="subtitle">输入密码门锁打开全部库</div>
+      <div style="height:28px"></div>
+      <div class="pass-box">••••••••</div>
+      <div class="primary-btn">解锁</div>
+      <div style="height:14px"></div>
+      <div class="link-row" style="font-size:13px">用库主密码解锁</div>
+      <div style="height:10px"></div>
+      <div class="link-row" style="font-size:13px">改用数字 PIN</div>
+    </div>`;
+}
+
+// 每套方案在三个面板下的 HTML 生成（坐标系 = 419×920dp）
+const variants = [
+  {
+    id: 'now', tagCls: 'tag now', tag: '现状（对照）', title: '现状 · 顶部固定',
+    desc: 'Arrangement.Top + 顶部 32dp。N1 内容只占上方小半屏，下半屏大片留白，视觉重心悬空偏高。',
+    metrics: {
+      n1: 'N1 主按钮中心：<b>32.4%</b>（偏上）｜下方空白 <b>≈58%</b>',
+      n4: 'N4 徽标顶部：约 <b>5.7%</b>（紧贴顶部）',
+      pass: '密码框顶部：约 <b>6%</b>，底部同样大面积留白'
+    },
+    render(p) {
+      if (p === 'n1') return n1Block(32, 56);
+      if (p === 'n4') return n4Block(24);
+      return passBlock(24);
+    }
+  },
+  {
+    id: 'a', tagCls: 'tag', tag: '方案 1 · 改动最小', title: '温和下移（顶部加留白）',
+    desc: '保持现有「从上到下排」不变，只把顶部留白从 32dp 加到 144dp、按钮前间距 40dp。简单直接，但切 N4 时仍需单独压顶距。',
+    metrics: {
+      n1: 'N1 主按钮中心：<b>≈43%</b>｜顶部空白 ≈19% / 底部 ≈48%',
+      n4: 'N4 若用同顶距会下坠，需要单独把 N4 顶距改小（面板各自为政）',
+      pass: '密码框同样要跟 N1 分开调顶距'
+    },
+    render(p) {
+      if (p === 'n1') return n1Block(144, 40);
+      if (p === 'n4') return n4Block(32);
+      return passBlock(40);
+    }
+  },
+  {
+    id: 'b', tagCls: 'tag', tag: '方案 2 · 居中派', title: '整组垂直居中（略偏上补偿）',
+    desc: '每个面板整体在屏幕内垂直居中（底部多留约 48dp 做视觉补偿）。N1 上下留白匀称，主按钮正好落进拇指易按区。',
+    metrics: {
+      n1: 'N1 主按钮中心：<b>≈55%</b>｜上下留白约 31% / 35%（最匀称）',
+      n4: 'N4 整块居中；因为块更高，徽标比 N1 略高（正常重心一致）',
+      pass: '密码框整块居中，切换时不顶不坠'
+    },
+    render(p) {
+      // 用绝对定位把内容组垂直居中在 Scaffold 区（y=30..878），底部再留 24dp 视觉补偿
+      const wrap = (inner, h) => `<div style="position:absolute;left:0;right:0;top:${Math.round(30 + (848 - h) / 2 - 24)}px">${inner}</div>`;
+      if (p === 'n1') return wrap(n1Block(0, 48), 80 + 16 + 28 + 4 + 20 + 48 + 56 + 12 + 22);
+      if (p === 'n4') return wrap(n4Block(0), 64 + 12 + 28 + 4 + 20 + 20 + 20 + 18 + 162 + 6 + 20 + 8 + 18);
+      return wrap(passBlock(0), 72 + 14 + 28 + 4 + 20 + 28 + 56 + 16 + 52 + 14 + 20 + 10 + 20);
+    }
+  },
+  {
+    id: 'c', tagCls: 'tag rec', tag: '方案 3 · 推荐（锁屏大厂风）', title: '头部锚定不动 + 交互区落拇指热区',
+    desc: '徽标+标题固定在上方（切任何面板纹丝不动）；下方操作区放在剩余空间的中下部——N1 按钮正好落进单手拇指热区，N4 字盘自然填中下部。',
+    metrics: {
+      n1: 'N1 主按钮中心：<b>≈60–62%</b>（单手最好按）｜上方徽标不顶头',
+      n4: 'N4 徽标与 N1 <b>同一位置</b>，切面板零跳动，字盘落下半屏',
+      pass: '密码框徽标同样不动，表单落在下方热区，键盘弹出自然顶起'
+    },
+    render(p) {
+      // 头部固定：从 scaffold 顶（y=30）+ 48dp 起放徽标（64dp）+ 标题副标题 → 头底约在 y≈30+48+64+12+26+4+20 = 204dp
+      const header = `
+        <div style="position:absolute;left:0;right:0;top:78px;display:flex;flex-direction:column;align-items:center;">
+          <div class="btn-badge" style="width:64px;height:64px;border-radius:19px">${shieldSvg}</div>
+          <div style="height:12px"></div>
+          <div class="title">解锁 Vaultix</div>
+          <div style="height:4px"></div>
+          <div class="subtitle">指纹、PIN 或密码都能解锁</div>
+        </div>`;
+      let body = '';
+      if (p === 'n1') {
+        // 头部底 204 到屏底 920 之间，把按钮放在约 560dp 中心
+        body = `
+          <div style="position:absolute;left:0;right:0;top:534px;display:flex;flex-direction:column;align-items:center;">
+            <div class="split-row">
+              <div class="split-left">${fpSvg}<span>指纹解锁</span></div>
+              <div class="split-right">▾</div>
+            </div>
+            <div style="height:14px"></div>
+            <div class="link-row">换一个密码库</div>
+          </div>`;
+      } else if (p === 'n4') {
+        const keys = ['1','2','3','4','5','6','7','8','9','密码','0','⌫'];
+        body = `
+          <div style="position:absolute;left:0;right:0;top:236px;display:flex;flex-direction:column;align-items:center;">
+            <div class="slots">
+              <div class="slot dot"></div><div class="slot dot"></div><div class="slot"></div>
+              <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+            </div>
+            <div style="height:24px"></div>
+            <div class="pad">${keys.map(k => `<div class="key ${k.length > 1 ? 'small' : ''}">${k}</div>`).join('')}</div>
+            <div style="height:10px"></div>
+            <div class="link-row" style="font-size:13px">用库主密码解锁</div>
+            <div style="height:10px"></div>
+            <div class="link-row" style="font-size:12px;color:#9ea4bd">收起</div>
+          </div>`;
+      } else {
+        body = `
+          <div style="position:absolute;left:0;right:0;top:290px;display:flex;flex-direction:column;align-items:center;">
+            <div class="pass-box">••••••••</div>
+            <div class="primary-btn">解锁</div>
+            <div style="height:16px"></div>
+            <div class="link-row" style="font-size:13px">用库主密码解锁</div>
+            <div style="height:10px"></div>
+            <div class="link-row" style="font-size:13px">改用数字 PIN</div>
+            <div style="height:12px"></div>
+            <div class="link-row" style="font-size:12px;color:#9ea4bd">收起</div>
+          </div>`;
+      }
+      return header + body;
+    }
+  }
+];
+
+let curPane = new URLSearchParams(location.search).get('pane') || 'n1';
+if (!['n1', 'n4', 'pass'].includes(curPane)) curPane = 'n1';
+document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.pane === curPane));
+function renderCards() {
+  document.getElementById('cards').innerHTML = variants.map(v => `
+    <div class="card ${v.id === 'c' ? 'recommended' : ''}">
+      <span class="${v.tagCls}">${v.tag}</span>
+      <h2>${v.title}</h2>
+      <p class="desc">${v.desc}</p>
+      <div class="stage">
+        <div class="screen">
+          <div class="statusbar"><span>18:00</span><span>▲ 5G &nbsp;▰ 62%</span></div>
+          <div class="guide-top" style="top:460px"><span class="guide-label">50% 屏幕中线</span></div>
+          ${v.render(curPane)}
+          <div class="navbar"></div>
+        </div>
+      </div>
+      <div class="metrics">${v.metrics[curPane]}</div>
+    </div>
+  `).join('');
+}
+
+function setPane(p) {
+  curPane = p;
+  document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.pane === p));
+  renderCards();
+}
+renderCards();
+</script>
+</body>
+</html>

@@ -136,7 +136,7 @@ class ItemRepositoryImpl @Inject constructor(
             ?.let(VaultKind::fromName)
             ?: VaultKind.BITWARDEN
         return if (kind == VaultKind.KDBX) {
-            if (!sessions.isUnlocked(vaultId)) true
+            if (!Kdbx.isUnlocked(vaultId)) true
             else Kdbx.contentOf(vaultId)?.items?.isNotEmpty() == true
         } else {
             cipherDao.countActiveByVault(vaultId) > 0

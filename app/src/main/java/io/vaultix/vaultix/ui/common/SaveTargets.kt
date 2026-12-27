@@ -9,12 +9,22 @@
 package io.vaultix.vaultix.ui.common
 
 import io.vaultix.common.logging.VaultixLog
+import io.vaultix.data.repository.HouseKeyStore
+import io.vaultix.domain.EnsureVaultUnlockOutcome
+import io.vaultix.domain.HouseDoorLockRepository
 import io.vaultix.domain.ItemRepository
+import io.vaultix.domain.VaultRepository
 import io.vaultix.domain.VaultSaveOutcome
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
+import io.vaultix.vaultix.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 
 /**
  * 「新建时可保存到多个库」的**纯逻辑**（不碰 Compose 运行时，JVM 单测直接跑）。
@@ -31,22 +41,64 @@ import kotlinx.coroutines.CancellationException
  * 那三处曾出现「同一口径各自写一遍」的漂移，规则必须只有一个真源。
  */
 
-/** 一个可选的保存目标库（[VaultSummary] 的 UI 投影，不含账号密文等敏感信息）。 */
+/**
+ * 一个可选的保存目标库（[VaultSummary] 的 UI 投影，不含账号密文等敏感信息）。
+ *
+ * [houseUnlockable]：当前会话未开，但腰间房钥匙在内存且该库有房间信封 ⇒ 保存时可凭房间信封
+ * 毫秒级免密打开（「只开目标库」下其它库会话虽关着，并不是要你重新输主密码）。
+ * [selectable] 才是「能否勾选写入」的唯一判据。
+ */
 data class SaveTargetVault(
     val id: String,
     val name: String,
     val kind: VaultKind,
     val unlocked: Boolean,
-)
+    val houseUnlockable: Boolean = false,
+) {
+    val selectable: Boolean get() = unlocked || houseUnlockable
+}
 
 /** 把库摘要投影成「保存到库」候选（顺序沿用库列表顺序）。 */
-fun List<VaultSummary>.toSaveTargetVaults(): List<SaveTargetVault> = map { vault ->
+fun List<VaultSummary>.toSaveTargetVaults(
+    houseUnlockableIds: Set<String> = emptySet(),
+): List<SaveTargetVault> = map { vault ->
     SaveTargetVault(
         id = vault.id,
         name = vault.name,
         kind = vault.kind,
         unlocked = vault.unlocked,
+        houseUnlockable = !vault.unlocked && vault.id in houseUnlockableIds,
     )
+}
+
+/** 房钥匙在内存时返回当前有房间信封的库 id 集合（这些库可被房间信封秒开写入），否则空集。 */
+suspend fun currentHouseUnlockableIds(houseKeyStore: HouseKeyStore): Set<String> {
+    if (!houseKeyStore.isUnlocked) return emptySet()
+    return runCatching { houseKeyStore.roomVaultIds().toSet() }
+        .onFailure { if (it is CancellationException) throw it }
+        .getOrDefault(emptySet())
+}
+
+/** 「保存到库」候选流：同时跟随库列表、房钥匙在内存态与房间信封集合变化（多处表单共用同一真源）。 */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun observeSaveTargetsFlow(
+    vaultRepository: VaultRepository,
+    houseKeyStore: HouseKeyStore?,
+): Flow<List<SaveTargetVault>> {
+    val vaultsFlow = vaultRepository.observeVaults()
+    if (houseKeyStore == null) return vaultsFlow.map { it.toSaveTargetVaults() }
+    return combine(vaultsFlow, houseKeyStore.isUnlockedFlow, houseKeyStore.roomsVersion) { vaults, _, _ ->
+        vaults
+    }.mapLatest { vaults -> vaults.toSaveTargetVaults(currentHouseUnlockableIds(houseKeyStore)) }
+}
+
+/** 写前确保目标库会话已打开（房钥匙在手时直接走房间信封秒开，不切活跃库、不弹密码/指纹）。 */
+suspend fun openSaveTargetIfNeeded(doorLocks: HouseDoorLockRepository?, vaultId: String): Boolean {
+    if (doorLocks == null) return true
+    val outcome = runCatching { doorLocks.ensureVaultUnlocked(vaultId) }
+        .onFailure { if (it is CancellationException) throw it }
+        .getOrNull()
+    return outcome is EnsureVaultUnlockOutcome.Opened || outcome is EnsureVaultUnlockOutcome.AlreadyUnlocked
 }
 
 /**
@@ -70,14 +122,14 @@ data class SaveTargetSelectionState(
  * 否则退到第一个已解锁库；没有任何已解锁库时为空集（表单保存会失败并如实提示）。
  */
 fun defaultSaveTargetIds(available: List<SaveTargetVault>, currentVaultId: String?): Set<String> {
-    val unlockedIds = available.filter { it.unlocked }.map { it.id }
+    val unlockedIds = available.filter { it.selectable }.map { it.id }
     val preferred = currentVaultId?.takeIf { it in unlockedIds } ?: unlockedIds.firstOrNull()
     return preferred?.let { setOf(it) } ?: emptySet()
 }
 
 /**
  * 切换某个库的勾选：
- * - 未解锁 / 不存在的库不响应；
+ * - 不可写入（未解锁且房钥匙也开不了）/ 不存在的库不响应；
  * - 取消勾选时**至少保留一个**目标（否则保存没有去处）；
  * - Set 天然去重，重复点击同一库不会产生重复写入。
  */
@@ -87,7 +139,7 @@ fun toggleSaveTarget(
     available: List<SaveTargetVault>,
 ): Set<String> {
     val target = available.firstOrNull { it.id == vaultId } ?: return selected
-    if (!target.unlocked) return selected
+    if (!target.selectable) return selected
     if (vaultId in selected) {
         if (selected.size <= 1) return selected
         return selected - vaultId
@@ -119,7 +171,7 @@ fun resolveSaveTargetIds(
         if (requested.isNotEmpty()) return requested
         return listOfNotNull(fallbackVaultId?.takeIf { it.isNotBlank() })
     }
-    val unlockedIds = available.filter { it.unlocked }.map { it.id }
+    val unlockedIds = available.filter { it.selectable }.map { it.id }
     val unlockedSet = unlockedIds.toSet()
     val picked = requested.filter { it in unlockedSet }.toSet()
     val effective = when {
@@ -161,6 +213,7 @@ data class VaultWriteResult(
     val outcome: VaultSaveOutcome?,
     val error: String?,
     val alreadyPresent: Boolean = false,
+    val errorRes: Int? = null,
 ) {
     val succeeded: Boolean get() = outcome != null || alreadyPresent
 }
@@ -175,16 +228,18 @@ data class MultiVaultWriteReport(val results: List<VaultWriteResult>) {
 
     /** 失败明细（库名 + 原因），供各入口统一汇报。 */
     fun failures(): List<VaultWriteFailure> =
-        failed.map { VaultWriteFailure(it.vaultName, it.error) }
+        failed.map { VaultWriteFailure(it.vaultName, it.error, it.errorRes) }
 }
 
-/** 一个目标库写入失败的可见明细（库名 + 可空的失败原因）。 */
-data class VaultWriteFailure(val vaultName: String, val reason: String?)
+/** 一个目标库写入失败的可见明细（库名 + 可空的失败原因；[reasonRes] 非空时优先按资源解析文案）。 */
+data class VaultWriteFailure(val vaultName: String, val reason: String?, val reasonRes: Int? = null)
 
 /**
  * 逐库写入同一条新建条目，返回每个库的结果（成功/失败都收集，不半途丢弃）。
  *
  * - 每个目标库独立 try/catch：一个库失败不影响其它库的写入（部分成功仍要如实回报）；
+ * - 写前经 [ensureTargetReady] 确认会话已开：房钥匙在手的房间库由调用方在此用房间信封秒开
+ *   （不开活跃库、不弹指纹/密码）；打不开如实计入该库失败，不静默丢目标；
  * - `CancellationException` 原样上抛（结构化并发），其余 Throwable 收口成失败结果
  *   —— 与 `ItemsViewModel.createItem` 的 #297 策略一致：写路径异常不能逃逸到
  *   `CoroutineExceptionHandler` 把 App 带崩；
@@ -197,17 +252,28 @@ suspend fun writeItemToTargets(
     targetVaultIds: List<String>,
     formVaultId: String?,
     vaultNames: Map<String, String>,
+    ensureTargetReady: suspend (String) -> Boolean = { true },
 ): MultiVaultWriteReport {
     val results = targetVaultIds.map { vaultId ->
         val name = vaultNames[vaultId] ?: vaultId
         try {
-            val result = itemRepository.createItem(vaultId, item.forSaveTarget(vaultId, formVaultId))
-            VaultWriteResult(
-                vaultId = vaultId,
-                vaultName = name,
-                outcome = result.getOrNull(),
-                error = result.exceptionOrNull()?.message,
-            )
+            if (!ensureTargetReady(vaultId)) {
+                VaultWriteResult(
+                    vaultId = vaultId,
+                    vaultName = name,
+                    outcome = null,
+                    error = null,
+                    errorRes = R.string.save_target_open_failed,
+                )
+            } else {
+                val result = itemRepository.createItem(vaultId, item.forSaveTarget(vaultId, formVaultId))
+                VaultWriteResult(
+                    vaultId = vaultId,
+                    vaultName = name,
+                    outcome = result.getOrNull(),
+                    error = result.exceptionOrNull()?.message,
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

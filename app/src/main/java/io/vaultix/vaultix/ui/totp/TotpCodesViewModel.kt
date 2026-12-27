@@ -66,6 +66,8 @@ class TotpCodesViewModel @Inject constructor(
     private val clipboard: VaultixClipboard,
     private val preferences: VaultixPreferences,
     private val activeVaultStore: ActiveVaultStore,
+    private val doorLocks: io.vaultix.domain.HouseDoorLockRepository? = null,
+    private val houseKeyStore: io.vaultix.data.repository.HouseKeyStore? = null,
 ) : ViewModel() {
 
     /**
@@ -140,9 +142,10 @@ class TotpCodesViewModel @Inject constructor(
      * 新建验证码表单的「保存到库」候选（全部库 + 实时解锁态，口径与 `ItemsViewModel` 同源）。
      * 只有新建独立验证码时可多选；编辑既有条目仍只改当前库。
      */
-    val saveTargets: StateFlow<List<SaveTargetVault>> = vaultRepository.observeVaults()
-        .map { it.toSaveTargetVaults() }
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+    val saveTargets: StateFlow<List<SaveTargetVault>> = io.vaultix.vaultix.ui.common.observeSaveTargetsFlow(
+        vaultRepository,
+        houseKeyStore,
+    ).stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     /** 保存结果的可见提示（单库成功保持安静；失败 / 多库结果经 Snackbar 说出）。 */
     sealed interface SaveEvent {
@@ -337,6 +340,9 @@ class TotpCodesViewModel @Inject constructor(
                         targetVaultIds = targets,
                         formVaultId = formVaultId,
                         vaultNames = available.associate { it.id to it.name },
+                        ensureTargetReady = { id ->
+                            io.vaultix.vaultix.ui.common.openSaveTargetIfNeeded(doorLocks, id)
+                        },
                     )
                 } finally {
                     _state.update { it.copy(saving = false) }

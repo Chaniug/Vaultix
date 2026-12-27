@@ -31,7 +31,8 @@ import kotlinx.coroutines.withTimeout
  * `prefs.*.first()` 冷起 DataStore 读取是其中一段可消除的开销。
  *
  * ## 纪律
- * - 仅在 `VaultixAutofillService.onCreate()` 调用 [preload]，热路径**零挂起读取**；
+ * - [preload] 必须在服务 scope（`Dispatchers.Default`）里调用，**严禁在主线程 `runBlocking`**；
+ *   预热完成前热路径先读默认 `@Volatile` 值，预热与 [observe] 随后立即对齐；
  * - 之后由服务 scope 内的 [observe] 持续刷新，设置变更即时生效；
  * - 超时 / 失败安全降级到与 `VaultixPreferences` 一致的默认值，绝不抛异常。
  */
@@ -57,7 +58,7 @@ internal object AutofillConfigCache {
 
     /**
      * 冷路径一次性并行预加载（200ms 上限，与 Bastion 同值）。
-     * 只在 [preload] 用一次 `runBlocking`；并行 `async` 避免串行 `.first()` 累加超时。
+     * 内部用一次 `runBlocking`（故只能在后台协程调用）；并行 `launch` 避免串行 `.first()` 累加超时。
      */
     fun preload(prefs: VaultixPreferences) {
         runCatching {
@@ -77,7 +78,7 @@ internal object AutofillConfigCache {
                     exactDomain.join()
                 }
             }
-        }
+        }.let { }
     }
 
     /** 服务 scope 内持续观测配置变更；`collect` 立即发射当前值，之后每次变更刷新。 */

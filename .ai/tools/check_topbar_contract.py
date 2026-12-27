@@ -155,7 +155,9 @@ def check(root: str):
         errors.append(f"顶栏调用页只找到 {len(pages)} 个（期望 ≥7），扫描范围或代码有变")
 
     for p, code in pages:
-        rel = os.path.relpath(p, root)
+        # 统一为正斜杠：Windows 上 os.path.relpath 返回反斜杠，会导致 rel != TOPBAR_FILE
+        # 把定义文件自身误判成「页面」，把 TopBarState.barPadding 字段当成页面让位报错。
+        rel = os.path.relpath(p, root).replace(os.sep, "/")
         # 判据 2：必须**调用**让位工厂（定义文件自身除外）。
         # 2026-12-03 起统一为 `TopBarState.rememberFor(...)`；兼容旧写法
         # `rememberImmersiveBarPadding(...)` 以防漏改页仍被保护。
@@ -191,6 +193,7 @@ def selftest():
     """变异反证：base 必须绿；每处契约被破坏都必须红。"""
     base = (
         "object TopBarMetrics {\n"
+        "    val barPadding = 72.dp\n"
         "    const val ActionReserve = 156.dp\n"
         "    const val BarExpanded = 72.dp\n"
         "    const val BarCollapsed = 48.dp\n"

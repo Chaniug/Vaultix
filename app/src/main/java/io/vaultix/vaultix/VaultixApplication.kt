@@ -8,14 +8,14 @@ import coil.ImageLoaderFactory
 import dagger.hilt.android.HiltAndroidApp
 import io.vaultix.common.logging.LogLevel
 import io.vaultix.common.logging.VaultixLog
-import io.vaultix.data.kdbx.installKdbxDerivedKeyDiskCache
+import io.vaultix.data.repository.KdbxItemRepository
 import io.vaultix.data.repository.kdbx.KdbxAutoUploader
 import io.vaultix.vaultix.di.KdbxCloudSyncInitializer
 import io.vaultix.vaultix.security.AutoLockController
-import io.vaultix.vaultix.security.AutoRestoreTrigger
 import io.vaultix.vaultix.security.ScreenSecurityGuard
 import io.vaultix.vaultix.security.VaultLockManager
 import java.io.File
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -54,16 +54,8 @@ class VaultixApplication : Application(), ImageLoaderFactory {
     @Inject
     lateinit var kdbxCloudSyncInitializer: KdbxCloudSyncInitializer
 
-    /**
-     * 「从不锁定」档自动恢复的触发器（2026-09-29，对齐 Bitwarden autoUnlockKey）。
-     *
-     * ⚠️ 与上面的初始化器同一模式：价值全在 `init` 块（订阅档位与房钥匙内存态，
-     * 进程死亡后自动恢复会话）。**必须**在进程启动早期构造 —— autofill 拉起的
-     * 进程也要能恢复（否则「从不」档在划掉后台后的第一次填充仍然要解锁，
-     * 那正是用户报的「填充框弹条目不及时」）。
-     */
     @Inject
-    lateinit var autoRestoreTrigger: AutoRestoreTrigger
+    lateinit var houseLockLegacyCleanup: io.vaultix.data.repository.HouseLockLegacyCleanup
 
     /**
      ★ **防截屏守卫**（2026-10-02 双库健康度审计 · 批次 A）。
@@ -98,6 +90,15 @@ class VaultixApplication : Application(), ImageLoaderFactory {
      */
     @Inject
     lateinit var kdbxAutoUploader: KdbxAutoUploader
+
+    @Inject
+    lateinit var kdbxItemRepository: KdbxItemRepository
+
+    @Inject
+    lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
+
+    @Inject
+    lateinit var appViewGate: io.vaultix.vaultix.security.AppViewGate
 
     /**
      * 本进程是否为「为自动填充 / 凭据提供商而拉起」。
@@ -134,12 +135,10 @@ class VaultixApplication : Application(), ImageLoaderFactory {
                 LogLevel.ERROR -> Log.e(tag, message, throwable)
             }
         }
-        // ★ #247 派生密钥落盘缓存（冷启动秒解，见 KdbxDerivedKeyDiskCache.kt 的取舍说明）。
-        //   ⚠️ 必须在**任何解锁动作之前**装好：AutoRestoreTrigger / autofill fanout
-        //   在进程启动后几毫秒就开始 decode，晚一步它们就只能实跑一遍 30 秒 Argon2。
-        //   目录在 app 私有 filesDir 下；密文由 Keystore 里不可导出的 AES 密钥包裹。
-        //   传 enabled = false 即可整条关掉，退回「派生密钥只在内存」的旧语义。
-        installKdbxDerivedKeyDiskCache(File(filesDir, "kdf_derived"))
+        // 一次性清理退役的免认证恢复信封 / userLocked / 旧派生磁盘缓存（幂等后台执行，不挡启动）。
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+        ).launch { houseLockLegacyCleanup.runIfNeeded() }
         // 自动锁定：进程前台/后台事件（Docs/10 §4）
         ProcessLifecycleOwner.get().lifecycle.addObserver(autoLockController)
         // 锁定事件 → 导航回根代次。**必须显式启动**（2026-10-18：原来是 init 里自启，
@@ -162,8 +161,12 @@ class VaultixApplication : Application(), ImageLoaderFactory {
         //      订阅前已解锁的由存量扫描覆盖，之后解锁的由订阅覆盖，无窗口。
         //   ⚠️ 只 launch、不等待；干净库 / 未解锁库分别由 drain 的 hasWork 与
         //      resumePendingUploadsNow 的会话判据直接收工，绝不空转写 FAILED。
+        neverAutoUnlock.start()
+        appViewGate.start()
         kdbxAutoUploader.startUnlockObserver()
         kdbxAutoUploader.resumePendingUploads()
+        // KDBX 预写变更日志（WAL）恢复监听：任何路径解锁库后自动重放未落盘的加密 WAL，防杀后台丢输入。
+        kdbxItemRepository.startWalRecoveryObserver()
     }
 
     /**

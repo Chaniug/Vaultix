@@ -144,6 +144,10 @@ class VaultixPreferences @Inject constructor(
          * 存在性（[FINGERPRINT_LOCK_ENROLLED] / [PIN_LOCK_ENROLLED]，真源 = 信封本身）
          * 推导（见 `QuickUnlockController`）：若另存一个开关字段，就会出现"开关说开着、
          * 信封却是空的"这种双源漂移 —— 那正是 #93「谎报状态的开关」的成因，别再造一个。
+         *
+         * ★ 2026-12-27「全局门锁覆盖全部库」：**真源改为房间信封**
+         *   （`HouseKeyStore.roomVaultIds()`），本键**降级为展示镜像**（只写不读作判据）。
+         *   原因：镜像会在回退门锁 / 异常清理等路径上漂移，出现"显示已纳入、实际打不开"。
          */
         val QUICK_UNLOCK_SCOPE = stringSetPreferencesKey("quick_unlock_scope")
 
@@ -157,6 +161,9 @@ class VaultixPreferences @Inject constructor(
          *
          * ⇒ 拆成两个事实：`false` = 从未配置 ⇒ 向导**默认全勾**（用户 99% 想要的效果）；
          * `true` = 用户确认过范围 ⇒ 空集就是"一个都不要"，如实呈现。
+         *
+         * ★ 2026-12-27 **已废弃、不再参与任何判定**：模型改为「全局门锁覆盖全部库」，
+         *   不再存在"一个都不要"的按库排除语义。保留键名只为了认旧数据，不删（避免旧键成孤儿）。
          */
         val QUICK_UNLOCK_SCOPE_CONFIRMED = booleanPreferencesKey("quick_unlock_scope_confirmed")
 
@@ -585,7 +592,7 @@ class VaultixPreferences @Inject constructor(
     }
 
     /**
-     * 用户是否**确认过**生效范围。
+     * 用户是否**确认过**生效范围（2026-12-27 起已废弃：不再参与任何判定，仅留作读取旧值）。
      *
      * `false` = 从未配置 ⇒ 「管理解锁方式」向导**默认全勾**；`true` = 已确认 ⇒ 空集就是
      * "一个都不要"。为什么这必须是独立事实而不是用空集兼职，见

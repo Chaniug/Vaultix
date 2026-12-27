@@ -51,11 +51,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.vaultix.common.OtpUriParser
 import io.vaultix.common.TotpGenerator
 import io.vaultix.datastore.VaultixPreferences
-import io.vaultix.domain.AutoUnlockRepository
 import io.vaultix.domain.RoomUnlockOutcome
 import io.vaultix.domain.FingerprintUnlockFailureReason
 import io.vaultix.domain.VaultRepository
-import io.vaultix.domain.VaultSessionRepository
 import io.vaultix.vaultix.MainActivity
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.autofill.engine.AutofillCandidateSource
@@ -112,9 +110,6 @@ class AutofillActivity : FragmentActivity() {
     @Inject
     lateinit var vaultRepository: VaultRepository
 
-    @Inject
-    lateinit var sessionRepository: VaultSessionRepository
-
     /** 「解锁即回填」的暂存（候选要解锁后才读得到，字段 id 只有请求那一刻拿得到）。 */
     @Inject
     lateinit var pendingFillStore: PendingFillStore
@@ -126,27 +121,6 @@ class AutofillActivity : FragmentActivity() {
     /** 候选来源：与填充服务共用同一实现，保证两条路径结论一致。 */
     @Inject
     lateinit var candidates: AutofillCandidateSource
-
-    /**
-     * 「从不」档的**免交互恢复**（2026-09-29）。
-     *
-     * 见 [prepareBiometricUnlock] 顶部的前置分支：Never 档 + 信封在 ⇒ 这里恢复，
-     * 用户不必按指纹。
-     *
-     * ⚠️ **与 [io.vaultix.vaultix.security.AutoRestoreTrigger] 的第三分支是
-     * 同一语义的两个触发点**（2026-09-29 二次定稿后语义已澄清）：
-     * - `AutoRestoreTrigger` 走 **combine 被动响应**（进程启动 / 档位变化时求值），
-     *   有调度延迟；
-     * - 本分支走 **fillRequest 主动按需**（填充请求到来那一刻同步恢复）。
-     *
-     * ⇒ **两条都要留**：autofill 的 fillRequest 可能早于 combine 首次求值到达
-     * （实测差 32ms），只靠被动那条会出现「信封就在、却仍走指纹 fallback」。
-     * ⚠️ 别因为「AutoRestoreTrigger 已经会恢复了」而删掉本分支 —— 上游 Bitwarden
-     * 也是「`handleUserAutoUnlockChanges` 自动解锁」+「`isVaultLocked` 等 500ms」
-     * 双管齐下，不是单靠一个观察者。
-     */
-    @Inject
-    lateinit var autoUnlock: AutoUnlockRepository
 
     /**
      * CP 解锁动作的**收尾**要用它重建候选列表。
@@ -171,7 +145,6 @@ class AutofillActivity : FragmentActivity() {
      * 自建的 `CoroutineScope(SupervisorJob() + Dispatchers.Default)`，不额外引入 DI 限定符）。
      * `SupervisorJob` 保证一个库补开失败不会连坐取消其余库的补开。
      */
-    private val restOpenScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** MODE_UNLOCK 下先隐藏卡片、等本地解锁判定；无可判定回退时再亮卡片。 */
     private val showPrompt = mutableStateOf(true)
@@ -286,35 +259,6 @@ class AutofillActivity : FragmentActivity() {
         // ★ 2026-10-30：**自动**界面门禁（熄屏 / 冷启动恢复后由 `AutoViewGate` 打上）
         //   不在此列 —— 它只挡 App 界面，填充要直通（用户原话「自动填充依然是生效的」）。
         //   判断散在 `hasManualViewLockedVault()` 里，别在这里再写一遍条件。
-        if (!delivered && !showPrompt.value) {
-            lifecycleScope.launch(Dispatchers.Default) {
-                if (hasManualViewLockedVault()) withContext(Dispatchers.Main) { showPrompt.value = true }
-            }
-        }
-    }
-
-    /**
-     * 是否有库正处**手动**「查看层锁」（界面被挡但密钥仍在 → 填充本可读，只差一次认证）。
-     *
-     * ## ★ 为什么必须排除「自动门禁」（2026-10-30，用户诉求）
-     *
-     * 两种查看锁的来源对填充的含义相反（详见 `VaultSessionManager.autoViewLockedIdsState`）：
-     *
-     * | 来源 | 用户意图 | 填充要不要先认证 |
-     * |---|---|---|
-     * | 手动（条目页锁按钮） | "现在把界面关上" | **要** —— 否则那个按钮形同虚设 |
-     * | 自动（熄屏 / 冷启动门禁） | "离开了一下，回来确认是我" | **不要** —— 用户原话「填充不受影响」 |
-     *
-     * 若这里只看 `anyViewLocked()`，熄屏后再去别的 App 填充就会弹一次
-     * "打开 Vaultix 认证" —— 那正是用户说不要的行为。
-     */
-    private suspend fun hasManualViewLockedVault(): Boolean {
-        if (!sessionRepository.anyManualViewLocked()) return false
-        val unlocked = runCatching { vaultRepository.observeUnlockedVaultIds().first() }
-            .getOrDefault(emptySet())
-        return unlocked.any {
-            sessionRepository.isViewLocked(it) && !sessionRepository.isAutoViewLocked(it)
-        }
     }
 
     /** 现在是否至少有一个库是解锁的（CP 收尾判断"这次解锁到底成没成"用）。 */
@@ -574,69 +518,34 @@ class AutofillActivity : FragmentActivity() {
      * ⇒ 问**一次**就够，然后在内存里做集合过滤。与解锁页保持**同一实现口径**，
      * 避免两处再次漂移（本类与该 ViewModel 的漂移已两次造成问题）。
      */
+    @Inject
+    lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
+
+    @Inject
+    lateinit var activeVaultStore: io.vaultix.vaultix.session.ActiveVaultStore
+
     private suspend fun prepareBiometricUnlock(): BiometricUnlockOutcome {
         if (vaultRepository.observeUnlockedVaultIds().first().isNotEmpty()) {
             return BiometricUnlockOutcome.Ready
         }
-        // ★ 「从不」档：信封在就免交互恢复（2026-09-29）。
-        //
-        // ## 为什么还需要这条分支（真机实证 18:00:10.902 ~ 18:00:11.946）
-        //
-        // ⚠️ 2026-09-29 **二次定稿后理由已更新**（旧版本的「前台门禁开洞」说已作废：
-        //    `AutoRestoreTrigger` 的前台门禁已随「Never 取消软锁」一并删除）。
-        //
-        // 现在的理由是**时序**，而不是门禁：
-        //
-        // ```
-        // t=10.902  autofill 拉起进程 → AutoRestoreTrigger.combine 首次求值（异步，未完成）
-        // t=10.934  fillRequest 到达（比上面只晚 32ms）← 此刻信封还没解
-        // t=11.946  locked: no unlocked vault → unlock fallback   ← 明明信封就在，却要指纹
-        // ```
-        //
-        // ⇒ `AutoRestoreTrigger` 的恢复是 **combine 被动响应**，有调度延迟；
-        //   本分支是 **fillRequest 主动按需**，同步解信封。**两条互补，缺一不可** ——
-        //   只留被动那条，用户每次填充的第一下仍会被索要指纹，与「从不」（= 无交互）
-        //   语义相悖。用户实测原话：「提醒我解锁的阶段很慢」。
-        //
-        // ## 安全性（已与用户确认取舍）
-        //
-        // `AutoUnlockRepository.restore()` → `HouseKeyStore.openAutoEnvelope()` 用的是
-        // `AutoUnlockKeyStore`（`setUserAuthenticationRequired(false)`，**免认证**密钥），
-        // 不弹指纹、不阻塞。这与「用户自己打开 App 时信封自动恢复」是**同一个信任级别**
-        // —— 本分支不新建信任模型，只是把已有语义延伸到 autofill。
-        // 代价：手机解锁状态下，任何 App 的输入框都能免验证自动填充；
-        // 已同步补进设置页「从不」档的风险提示文案。
-        //
-        // ⚠️ **「只对 Never 档生效」这条判据已下沉到 `restore()`**（2026-09-29 · D3）：
-        //    它现在**按库**过滤，只恢复「档位 = Never 且未被用户主动锁」的房间 ——
-        //    其它档位「回来要验证」本来就是设计意图，放宽会把定时锁的安全保证整个抹掉。
-        //    所以这里只判「信封在不在」。
-        if (autoUnlock.hasEnvelope()) {
-            val report = autoUnlock.restore()
-            if (report.opened > 0) {
-                AutofillLogger.d(
-                    "prepareBiometricUnlock: Never 档信封恢复 envelope=${report.envelopeOpened} " +
-                        "rooms=${report.roomCount} opened=${report.opened} → Ready（免交互）",
-                )
-                return BiometricUnlockOutcome.Ready
-            }
-            // 信封在但一个库都没开成（凭据过期 / 文件被移走）⇒ 落到指纹那条路，
-            // 不谎报 Ready（Ready 会让下游直接交付 null，日志读起来像「填充坏了」）。
-            AutofillLogger.d(
-                "prepareBiometricUnlock: Never 档信封恢复 0 库成功 → 回落指纹 " +
-                    "failed=${report.failedVaultIds.size}",
-            )
+        // Never 档且未被真锁（仅系统回收进程）⇒ 先走 Keystore 信封无感恢复，成功直接回填不弹指纹。
+        neverAutoUnlock.restoreIfNeeded()
+        if (vaultRepository.observeUnlockedVaultIds().first().isNotEmpty()) {
+            return BiometricUnlockOutcome.Ready
         }
         val vaults = runCatching { vaultRepository.observeVaults().first() }.getOrDefault(emptyList())
-        // 一次读范围（DataStore，零 Keystore），与库列表在内存里求交。
-        // ⚠️ 只挑**已纳入范围**的锁定库，与解锁页的 `candidateVaultIds` 同一口径：
-        //    对只走主密码的库调 `unlockVaultFromRoom` 必然 NotEnrolled，
+        // ★ 2026-12-27：一次读**房间信封真源**（与解锁页 `candidateVaultIds` 同一口径），
+        //   不再读 `quickUnlockScope` 偏好镜像（镜像会漂移；锁着没信封的库是待纳入）。
+        // ⚠️ 只挑**已建房间信封**的锁定库：其余库调 `unlockVaultFromRoom` 必然 NotEnrolled，
         //    白跑一趟还多算一次失败，日志里会冒出一堆莫名其妙的"未打开"。
-        val scope = runCatching { prefs.quickUnlockScope().first() }.getOrDefault(emptySet())
+        val enrolled = runCatching { vaultRepository.quickUnlockEnrolledVaultIds() }
+            .getOrDefault(emptySet())
         val unlockable = vaults
-            .filter { !it.unlocked && it.id in scope }
+            .filter { !it.unlocked && it.id in enrolled }
             .map { it.id }
-        val first = unlockable.firstOrNull() ?: return BiometricUnlockOutcome.Fallback
+        val first = activeVaultStore.resolve()?.takeIf { it in unlockable }
+            ?: unlockable.firstOrNull()
+            ?: return BiometricUnlockOutcome.Fallback
         // 门锁是全局的（房子化）：cipher 不再按库取，一次认证解门锁、逐库开房间。
         val cipher = runCatching { vaultRepository.prepareFingerprintUnlock() }.getOrNull()
         if (cipher == null) {
@@ -661,7 +570,6 @@ class AutofillActivity : FragmentActivity() {
 
     /**
      * 认证通过：先解封**首个库**（用户点指纹要开的那个）→ 立即交付填充响应 →
-     * 其余已启用库改由 [openRemainingInBackground] 异步补开。
      *
      * ## 为什么不能等全部库都开完才交付（2026-09-29，真机实证）
      *
@@ -734,8 +642,7 @@ class AutofillActivity : FragmentActivity() {
                         // ★ 其余库同样改后台补开（2026-09-29）：CP 流程的收尾要重建候选，
                         //   其余库未开会让候选缺项 —— 但不能为它挡住 RESULT_OK 的回执
                         //   （面板在等，见 finishCredentialFlowUnlocked 的 KDoc）。
-                        openRemainingInBackground(pending, result.lockOpened)
-                        finishCredentialFlowUnlocked()
+                            finishCredentialFlowUnlocked()
                     }
                 }
 
@@ -755,43 +662,10 @@ class AutofillActivity : FragmentActivity() {
                     )
                     // ★ 交付**先于**补开其余库（2026-09-29）：`deliverPendingFill()` 是
                     //   用户等的那一步（条目出现在输入框下方），必须第一优先；其余库
-                    //   在交付完成后再异步补开（`openRemainingInBackground`）。
                     //   P0-1：回填重活留在当前 IO 协程，不再被外层 Main 块包住。
                     deliverPendingFill()
-                    openRemainingInBackground(pending, result.lockOpened)
                 }
             }
-        }
-    }
-
-    /**
-     * 交付完成后，在后台补开其余已启用库（对齐 `UnlockViewModel.openRemainingInBackground`）。
-     *
-     * 为什么独立成一个「发射后不管」的协程：其余库是**附加收益** —— 用户点指纹的目的是
-     * 开他自己那个库，其余库开不开都不该影响他已拿到的填充结果。失败不打搅用户
-     * （只在日志留痕），与解锁页的处置保持一致。
-     *
-     * @param houseKeyInMemory 房钥匙是否已在内存（`LocalUnlockFanout.Result.lockOpened`）。
-     *   false 时直接跳过：没有钥匙，`unlockVaultFromRoom` 必然全败，白跑一轮还刷一堆日志。
-     *
-     * ⚠️ **不需要 cipher**：门锁已在 `unlockAll` 里用本次认证的 cipher 解开了，
-     *   此后各库是纯 `unlockVaultFromRoom`（房间信封，不碰 Keystore）。
-     *   若这里再收一个 cipher 会暗示「还要一次 Keystore 操作」，误导后来者。
-     */
-    private fun openRemainingInBackground(
-        pending: PendingBiometricUnlock,
-        houseKeyInMemory: Boolean,
-    ) {
-        if (pending.rest.isEmpty() || !houseKeyInMemory) return
-        // ⚠️ 用 restOpenScope（进程级）而非 lifecycleScope：本 Activity 交付完就会 finish，
-        //   lifecycleScope 随之取消 ⇒ 补开会在半路被掐断（现象：其余库永远开不满）。
-        restOpenScope.launch(Dispatchers.IO) {
-            val opened = LocalUnlockFanout.openRest(
-                repository = vaultRepository,
-                rest = pending.rest,
-                houseKeyInMemory = true,
-            )
-            AutofillLogger.d("unlockAllAndFinish: 后台补开其余库 opened=$opened/${pending.rest.size}")
         }
     }
 
@@ -989,18 +863,14 @@ class AutofillActivity : FragmentActivity() {
                     parsed = parsed,
                     suggestion = suggestion,
                     icon = icons[index],
+                    copyTotpEnabled = copyTotp,
+                    totpTickets = totpTickets,
                 ) ?: return@forEachIndexed
                 builder.addDataset(dataset)
                 added++
             }
             AutofillLogger.d("buildPendingResponse: datasets=$added")
             if (added > 0) {
-                AutofillDatasetFactory.copyTotpIfEnabled(
-                    suggestions = suggestions,
-                    enabled = copyTotp,
-                    autoClearMs = { prefs.clipboardClearMs.first() },
-                    clipboard = clipboard,
-                )
                 builder.build()
             } else {
                 null

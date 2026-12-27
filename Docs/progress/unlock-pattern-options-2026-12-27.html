@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>解锁页上下留白 · 静态图案暗纹方案对比（2026-12-27）</title>
+<style>
+  :root {
+    --page-bg: #14161d; --card-bg: #1d202a; --card-border: #2c3142;
+    --text-main: #eef0f6; --text-sub: #a8adbd; --accent: #c3c7e8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 28px 36px; background: var(--page-bg); color: var(--text-main);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  body.light { --page-bg: #eef0f6; --card-bg: #ffffff; --card-border: #d9dde8; --text-main: #1c2030; --text-sub: #5c6175; --accent: #4653a8; }
+  body.light .card { box-shadow: 0 2px 10px rgba(30,35,60,.05); }
+  body.light .metrics { background: #f4f5fa; }
+  body.light .tag { background: #eaedf7; color: #3d4a9e; }
+  body.light .seg-btn { background: #f2f3f9; color: #232842; border-color: #d5dae8; }
+  body.light .toolbar { background: #ffffff; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { color: var(--text-sub); font-size: 13px; line-height: 1.65; margin: 0 0 16px; max-width: 1120px; }
+  .toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 10px 14px; margin-bottom: 20px; position: sticky; top: 8px; z-index: 30;
+  }
+  .toolbar span { font-size: 13px; color: var(--text-sub); }
+  .seg-btn {
+    border: 1px solid var(--card-border); background: #262a38; color: var(--text-main);
+    padding: 7px 13px; border-radius: 999px; font-size: 13px; cursor: pointer;
+  }
+  .seg-btn.active { background: #bfc3e2; color: #232842; border-color: #bfc3e2; font-weight: 600; }
+  .divider-v { width: 1px; height: 20px; background: var(--card-border); margin: 0 4px; }
+  input[type=range] { accent-color: #8b95e6; }
+  .grid { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 14px; width: 286px; }
+  .tag { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 6px; background: #2d3347; color: var(--accent); margin-bottom: 6px; }
+  .card h2 { font-size: 15.5px; margin: 2px 0 6px; }
+  .desc { font-size: 12px; color: var(--text-sub); line-height: 1.6; margin: 0 0 10px; min-height: 58px; }
+  .stage { width: 252px; height: 553.5px; margin: 0 auto; border-radius: 26px; overflow: hidden; position: relative; border: 1.5px solid #353b4e; }
+  .screen { width: 419px; height: 920px; transform: scale(0.60143); transform-origin: 0 0; position: relative; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 12px; z-index: 5; }
+  .navbar { position: absolute; bottom: 0; left: 0; right: 0; height: 22px; display: flex; align-items: center; justify-content: center; z-index: 5; }
+  .navbar::after { content: ""; width: 120px; height: 4px; border-radius: 4px; }
+  .badge { width: 80px; height: 80px; border-radius: 24px; display: flex; align-items: center; justify-content: center; position: relative; z-index: 2; }
+  .title { font-size: 23px; font-weight: 600; position: relative; z-index: 2; }
+  .subtitle { font-size: 14px; position: relative; z-index: 2; }
+  .split-row { width: 355px; height: 56px; display: flex; gap: 3px; margin: 0 auto; position: relative; z-index: 2; }
+  .split-left { flex: 1; height: 56px; border-radius: 28px 6px 6px 28px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; gap: 8px; }
+  .split-right { width: 56px; height: 56px; border-radius: 6px 28px 28px 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; }
+  .link-row { text-align: center; font-size: 14px; position: relative; z-index: 2; }
+  .slots { display: flex; gap: 14px; justify-content: center; position: relative; z-index: 2; }
+  .slot { width: 14px; height: 20px; border-bottom: 2px solid; }
+  .slot.dot { width: 12px; height: 12px; border-radius: 50%; border: none; }
+  .pad { width: 310px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 6px; column-gap: 8px; position: relative; z-index: 2; }
+  .key { height: 48px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 300; }
+  .key.small { font-size: 13px; }
+  .pass-box { width: 355px; height: 56px; border: 1.5px solid; border-radius: 16px; margin: 0 auto; display: flex; align-items: center; padding: 0 16px; font-size: 14px; position: relative; z-index: 2; }
+  .primary-btn { width: 355px; height: 52px; border-radius: 26px; margin: 16px auto 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; position: relative; z-index: 2; }
+  .pat { position: absolute; pointer-events: none; z-index: 0; }
+  .metrics { margin-top: 10px; font-size: 12px; line-height: 1.6; border-radius: 10px; padding: 8px 10px; }
+</style>
+</head>
+<body>
+  <h1>方案 2 垂直居中 · 上下留白「静态图案暗纹」对比</h1>
+  <div style="background:#264d37;color:#e8f7ee;padding:10px 14px;border-radius:10px;margin:0 0 12px;font-size:14px;">
+    ✅ 已拍板定稿存档（2026-12-27）：用户选定「P2 · 静态十六进制密钥字符暗纹」（落码峰值 alpha 深 0.18 / 浅 0.15），配方案 2 垂直居中；已落码装机。
+  </div>
+  <p class="lead">
+    所有图案都在 <b>纯矢量 SVG / Canvas 路径</b>里生成，无色块图片、零动画、零包体积增量，颜色自动取主题的 primary 色加低透明度（深色呈冷蓝紫微光，浅色呈淡薰衣草水印）。<br/>
+    建议操作：先拖「图案浓度」感受浓淡，再切「浅色冷净白底」看看默认白主题下显不显脏，最后切「N4 PIN 盘」检查图案会不会碰到字盘。
+  </p>
+
+  <div class="toolbar">
+    <span>面板：</span>
+    <button class="seg-btn active" data-pane="n1" onclick="setPane('n1')">N1 指纹默认</button>
+    <button class="seg-btn" data-pane="n4" onclick="setPane('n4')">N4 PIN 盘</button>
+    <button class="seg-btn" data-pane="pass" onclick="setPane('pass')">密码框</button>
+    <span class="divider-v"></span>
+    <span>底色：</span>
+    <button class="seg-btn active" id="btnDark" onclick="setTheme('dark')">深色（黑底）</button>
+    <button class="seg-btn" id="btnLight" onclick="setTheme('light')">浅色（默认白底）</button>
+    <span class="divider-v"></span>
+    <span>图案浓度：</span>
+    <input type="range" value="16" id="alphaRange" min="5" max="40" oninput="setAlpha(this.value)" />
+    <span id="alphaLabel" style="color:var(--text-main);min-width:34px">16%</span>
+  </div>
+
+  <div class="grid" id="cards"></div>
+
+<script>
+let curPane = new URLSearchParams(location.search).get('pane') || 'n1';
+let curTheme = new URLSearchParams(location.search).get('theme') || 'dark';
+let alphaPct = Number(new URLSearchParams(location.search).get('alpha') || 16);
+
+const fpSvg = `<svg viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M12.01 5.5c-3.6 0-6.51 2.91-6.51 6.5 0 .69-.14 1.52-.45 2.63-.07.26-.34.41-.6.34-.26-.07-.41-.34-.34-.6.28-1.02.39-1.75.39-2.37 0-3.03 2.47-5.5 5.51-5.5s5.5 2.47 5.5 5.5c0 2.12-.24 4.23-.71 6.28-.06.27-.32.43-.59.37-.27-.06-.43-.32-.37-.59.44-1.96.67-3.98.67-6.06 0-2.48-2.02-4.5-4.5-4.5zm0 3c-1.38 0-2.5 1.12-2.5 2.5 0 2.37-.55 4.68-1.6 6.85-.12.25-.42.35-.67.23-.25-.12-.35-.42-.23-.67 1-2.07 1.5-4.28 1.5-6.41 0-1.93 1.57-3.5 3.5-3.5s3.5 1.57 3.5 3.5c0 1.15-.12 2.3-.36 3.42-.05.27-.32.45-.59.39-.27-.05-.45-.32-.39-.59.22-1.07.34-2.17.34-3.22 0-1.38-1.12-2.5-2.5-2.5z" fill="currentColor"/></svg>`;
+const shieldSvg = `<svg viewBox="0 0 24 24" style="width:38px;height:38px;fill:#dfe3f7"><path d="M12 2L4 5.5v6c0 5.25 3.4 9.74 8 10.5 4.6-.76 8-5.25 8-10.5v-6L12 2z"/></svg>`;
+
+function themeColors() {
+  if (curTheme === 'light') {
+    return {
+      bg: '#f8f9fd', on: '#1f2438', sub: '#6c7288', primary: '#4c5bc0', onPrimary: '#ffffff',
+      pc: '#dfe4fb', onPc: '#2c387a', badgeBg: '#dfe4fb', badgeIcon: '#4c5bc0', link: '#4653a8', status: '#3b4055', nav: 'rgba(30,35,60,.35)', pcBorder: '#aab4e6', patRgb: '76,91,192'
+    };
+  }
+  return {
+    bg: '#000000', on: '#e6e8f0', sub: '#a3a7b8', primary: '#bfc3e2', onPrimary: '#232842',
+    pc: '#50577c', onPc: '#dfe3f7', badgeBg: '#575d80', badgeIcon: '#dfe3f7', link: '#c9cde8', status: '#cfd3df', nav: 'rgba(255,255,255,.32)', pcBorder: '#555d80', patRgb: '176,186,235'
+  };
+}
+
+// 四个静态图案生成器（C = CSS rgba 字符串构造函数，浓度由 alphaPct 驱动）
+function patternP1(C, pane) {
+  const a1 = C(1.0), a2 = C(0.7), a3 = C(0.45);
+  return `
+    <svg class="pat" width="419" height="920" viewBox="0 0 419 920" style="left:0;top:0">
+      <g transform="translate(209.5, ${pane === 'n4' ? 108 : 132})">
+        <polygon points="0,-88 88,0 0,88 -88,0" fill="none" stroke="${a3}" stroke-width="2" stroke-dasharray="5 6"/>
+        <polyline points="-62,-40 0,66 62,-40" fill="none" stroke="${a1}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="-86,-56 -22,48 0,24 22,48 86,-56" fill="none" stroke="${a2}" stroke-width="2.2"/>
+        <line x1="0" y1="-88" x2="0" y2="88" stroke="${a3}" stroke-width="1.8" stroke-dasharray="4 5"/>
+        <polyline points="-62,-40 0,-12 62,-40" fill="none" stroke="${a2}" stroke-width="2"/>
+        <circle cx="0" cy="66" r="4" fill="${a1}"/>
+      </g>
+      <g transform="translate(0, 760)">
+        <polyline points="-10,52 48,14 104,52 162,20 215,56 276,18 334,52 382,16 430,52" fill="none" stroke="${a1}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+        <polyline points="-10,52 48,68 104,52 162,68 215,56 276,70 334,52 382,68 430,52" fill="none" stroke="${a3}" stroke-width="1.8" stroke-dasharray="4 6"/>
+        <circle cx="48" cy="14" r="3.5" fill="${a2}"/><circle cx="276" cy="18" r="3.5" fill="${a2}"/>
+      </g>
+    </svg>`;
+}
+
+function patternP2(C, pane) {
+  const hexRowsTop = [
+    '9F 3A C7 12  8B 04 E5 D9  6C 71 F0 2A',
+    '04 D8 6E B1  53 9C 27 E8  14 AB 60 F3',
+    'C2 5E 81 4D  F7 09 3B 6A  D1 48 BE 95',
+    '7A 1C E4 38  90 5D B2 46  0E C9 73 FA'
+  ];
+  const hexRowsBot = [
+    '2D 91 E7 05  6B C4 38 A0  7F 1E D2 64',
+    'B8 42 F1 9C  03 7D E6 5A  28 91 C3 0F',
+    '56 AE 09 D4  83 2B F6 1C  E9 47 6A B0'
+  ];
+  const linesT = hexRowsTop.map((r) => `<div style="margin:6px 0">${r}</div>`).join('');
+  const linesB = hexRowsBot.map((r) => `<div style="margin:6px 0">${r}</div>`).join('');
+  const mask = 'radial-gradient(ellipse 60% 92% at 50% 50%, rgba(0,0,0,1) 20%, transparent 88%)';
+  return `
+    <div class="pat" style="left:0;top:${pane === 'n4' ? 30 : 44}px;width:419px;text-align:center;font-family:Consolas,monospace;font-size:18px;font-weight:600;letter-spacing:3.5px;color:${C(1.15)};-webkit-mask-image:${mask};mask-image:${mask};transform:rotate(-5deg)">
+      ${linesT}
+    </div>
+    <div class="pat" style="left:0;top:${pane === 'n4' ? 748 : 730}px;width:419px;text-align:center;font-family:Consolas,monospace;font-size:18px;font-weight:600;letter-spacing:3.5px;color:${C(1.1)};-webkit-mask-image:${mask};mask-image:${mask};transform:rotate(-5deg)">
+      ${linesB}
+    </div>`;
+}
+
+function patternP3(C, pane) {
+  return `
+    <svg class="pat" width="419" height="920" viewBox="0 0 419 920" style="left:0;top:0">
+      <g fill="none" stroke="${C(1.0)}" stroke-width="2.4">
+        <circle cx="-30" cy="40" r="110"/>
+        <circle cx="-30" cy="40" r="146" opacity=".8"/>
+        <circle cx="-30" cy="40" r="182" opacity=".6"/>
+        <circle cx="-30" cy="40" r="218" opacity=".4"/>
+      </g>
+      <g fill="none" stroke="${C(1.0)}" stroke-width="2.4">
+        <circle cx="449" cy="880" r="110"/>
+        <circle cx="449" cy="880" r="146" opacity=".8"/>
+        <circle cx="449" cy="880" r="182" opacity=".6"/>
+        <circle cx="449" cy="880" r="218" opacity=".4"/>
+      </g>
+      <g transform="translate(209.5, ${pane === 'n4' ? 86 : 108})" stroke="${C(1.05)}" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="0" cy="-8" r="11"/>
+        <path d="M-4 3 L-5.5 20 L5.5 20 L4 3"/>
+      </g>
+      <line x1="182" y1="${pane === 'n4' ? 118 : 140}" x2="237" y2="${pane === 'n4' ? 118 : 140}" stroke="${C(0.8)}" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="150" cy="834" r="4" fill="${C(0.9)}"/>
+      <circle cx="170" cy="834" r="4" fill="${C(0.9)}"/>
+      <circle cx="190" cy="834" r="4" fill="${C(0.9)}"/>
+      <circle cx="210" cy="834" r="4" fill="${C(0.9)}"/>
+      <circle cx="230" cy="834" r="4" fill="${C(0.9)}"/>
+      <circle cx="250" cy="834" r="4" fill="${C(0.9)}"/>
+      <circle cx="270" cy="834" r="4" fill="${C(0.9)}"/>
+    </svg>`;
+}
+
+function patternP4(C, pane) {
+  const s = C(1.05), l = C(0.6);
+  const star = (cx, cy, r) => `<path d="M${cx} ${cy-r} Q${cx} ${cy} ${cx+r} ${cy} Q${cx} ${cy} ${cx} ${cy+r} Q${cx} ${cy} ${cx-r} ${cy} Q${cx} ${cy} ${cx} ${cy-r} Z" fill="${s}"/>`;
+  const ring = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s}" stroke-width="2.2"/>`;
+  const dot = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="3.5" fill="${s}"/>`;
+  const keyIcon = (cx, cy) => `<g transform="translate(${cx},${cy}) rotate(-35)" fill="none" stroke="${s}" stroke-width="2.2" stroke-linecap="round"><circle cx="-9" cy="0" r="6"/><path d="M-3 0 L14 0 M9 0 L9 5 M14 0 L14 5"/></g>`;
+  const t = pane === 'n4' ? -16 : 0;
+  return `
+    <svg class="pat" width="419" height="920" viewBox="0 0 419 920" style="left:0;top:0">
+      <g stroke="${l}" stroke-width="1.6" fill="none">
+        <path d="M42 ${92+t} L108 ${56+t} L172 ${104+t}"/>
+        <path d="M254 ${86+t} L320 ${54+t} L380 ${104+t}"/>
+        <path d="M26 ${152+t} L86 ${132+t}"/>
+        <path d="M336 ${142+t} L396 ${162+t}"/>
+      </g>
+      ${ring(42, 92+t, 8)}${dot(42, 92+t)}
+      ${ring(172, 104+t, 6)}
+      ${dot(108, 56+t)}
+      ${ring(320, 54+t, 7)}${dot(320, 54+t)}
+      ${keyIcon(380, 104+t)}
+      ${dot(86, 132+t)}${ring(26, 152+t, 5)}
+      ${dot(336, 142+t)}
+      ${star(136, 142+t, 10)}${star(272, 128+t, 8)}${star(58, 42, 6)}${star(382, 32, 6)}
+      <g stroke="${l}" stroke-width="1.6" fill="none">
+        <path d="M34 752 L92 788 L152 750"/>
+        <path d="M268 770 L326 740 L390 784"/>
+      </g>
+      ${keyIcon(34, 752)}
+      ${ring(92, 788, 9)}${dot(92, 788)}
+      ${ring(152, 750, 6)}
+      ${dot(268, 770)}${ring(326, 740, 8)}${ring(390, 784, 7)}
+      ${star(74, 842, 8)}${star(352, 838, 9)}${star(210, 856, 6)}
+    </svg>`;
+}
+
+const items = [
+  {
+    id: 'p1', title: 'P1 · 折纸 V 折痕线稿（品牌同源）',
+    desc: '上方一枚大折纸「V」几何折痕线稿（呼应 Vaultix 折纸 V 图标），下方一条折纸山脊折线。最有自家品牌辨识度，不借用通用钥匙卡通。',
+    gen: patternP1
+  },
+  {
+    id: 'p2', title: 'P2 · 静态十六进制密钥字符暗纹',
+    desc: '上方与下方铺几行极淡等宽十六进制密文（像密码本内页的暗纹水印），向四周渐隐。极客密码学气质，纯静态不滚动。',
+    gen: patternP2
+  },
+  {
+    id: 'p3', title: 'P3 · 包豪斯同心大圆弧 + 钥匙孔',
+    desc: '从屏幕顶边与底边切进来的几层同心圆弧，像涟漪一样把居中的徽标拱在中间，顶部配一枚极简钥匙孔符号。干净、现代、最抽象。',
+    gen: patternP3
+  },
+  {
+    id: 'p4', title: 'P4 · 密钥星图连线 + 四芒星点缀',
+    desc: '左右上角与底部散落小圆环节点，用细线连成星座状连线，点几枚静态四芒星。轻盈、有呼吸感，装饰感最强但线条仍很细。',
+    gen: patternP4
+  }
+];
+
+function renderCards() {
+  const c = themeColors();
+  const body = document.body;
+  body.classList.toggle('light', curTheme === 'light');
+  document.getElementById('btnDark').classList.toggle('active', curTheme === 'dark');
+  document.getElementById('btnLight').classList.toggle('active', curTheme === 'light');
+  document.querySelectorAll('[data-pane]').forEach(b => b.classList.toggle('active', b.dataset.pane === curPane));
+  document.getElementById('alphaRange').value = alphaPct;
+  document.getElementById('alphaLabel').textContent = alphaPct + '%';
+
+  const C = (k) => `rgba(${c.patRgb}, ${(alphaPct / 100) * k})`;
+  document.getElementById('cards').innerHTML = items.map(it => `
+    <div class="card">
+      <span class="tag">${it.id.toUpperCase()}</span>
+      <h2>${it.title}</h2>
+      <p class="desc">${it.desc}</p>
+      <div class="stage" style="border-color:${curTheme === 'light' ? '#cfd4e6' : '#353b4e'}">
+        <div class="screen" style="background:${c.bg};color:${c.on}">
+          <div class="statusbar" style="color:${c.status}"><span>18:00</span><span>▲ 5G &nbsp;▰ 62%</span></div>
+          ${it.gen(C, curPane)}
+          ${centerContent(c)}
+          <div class="navbar"><style></style></div>
+          <div style="position:absolute;bottom:9px;left:149px;width:120px;height:4px;border-radius:4px;background:${c.nav};z-index:5"></div>
+        </div>
+      </div>
+      <div class="metrics" style="color:${curTheme === 'light' ? '#5c6175' : '#a8adbd'}">当前：${curTheme === 'light' ? '浅色冷净白底' : '深色 OLED 黑底'} · 基础浓度 ${alphaPct}% · ${curPane.toUpperCase()} 面板</div>
+    </div>
+  `).join('');
+}
+
+function centerContent(c) {
+  if (curPane === 'n1') {
+    return `
+      <div style="position:absolute;left:0;right:0;top:296px;display:flex;flex-direction:column;align-items:center;">
+        <div class="badge" style="background:${c.badgeBg}">${shieldSvg}</div>
+        <div style="height:16px"></div>
+        <div class="title" style="color:${c.on}">解锁 Vaultix</div>
+        <div style="height:4px"></div>
+        <div class="subtitle" style="color:${c.sub}">指纹、PIN 或密码都能解锁</div>
+        <div style="height:46px"></div>
+        <div class="split-row">
+          <div class="split-left" style="background:${c.primary};color:${c.onPrimary}">${fpSvg}<span>指纹解锁</span></div>
+          <div class="split-right" style="background:${c.pc};color:${c.onPc}">▾</div>
+        </div>
+        <div style="height:12px"></div>
+        <div class="link-row" style="color:${c.link}">换一个密码库</div>
+      </div>`;
+  }
+  if (curPane === 'n4') {
+    const keys = ['1','2','3','4','5','6','7','8','9','密码','0','⌫'];
+    return `
+      <div style="position:absolute;left:0;right:0;top:216px;display:flex;flex-direction:column;align-items:center;">
+        <div class="badge" style="width:64px;height:64px;border-radius:19px;background:${c.badgeBg}">${shieldSvg}</div>
+        <div style="height:12px"></div>
+        <div class="title" style="color:${c.on}">输入 PIN 码</div>
+        <div style="height:4px"></div>
+        <div class="subtitle" style="color:${c.sub}">输入 6 位数字解锁</div>
+        <div style="height:20px"></div>
+        <div class="slots">
+          <div class="slot dot" style="background:${c.primary}"></div><div class="slot dot" style="background:${c.primary}"></div>
+          <div class="slot" style="border-color:${c.pc}"></div><div class="slot" style="border-color:${c.pc}"></div>
+          <div class="slot" style="border-color:${c.pc}"></div><div class="slot" style="border-color:${c.pc}"></div>
+        </div>
+        <div style="height:20px"></div>
+        <div class="pad">${keys.map(k => `<div class="key ${k.length > 1 ? 'small' : ''}" style="color:${k.length > 1 ? c.sub : c.on}">${k}</div>`).join('')}</div>
+        <div style="height:10px"></div>
+        <div class="link-row" style="font-size:13px;color:${c.link}">用库主密码解锁</div>
+      </div>`;
+  }
+  return `
+    <div style="position:absolute;left:0;right:0;top:252px;display:flex;flex-direction:column;align-items:center;">
+      <div class="badge" style="width:72px;height:72px;border-radius:21px;background:${c.badgeBg}">${shieldSvg}</div>
+      <div style="height:14px"></div>
+      <div class="title" style="color:${c.on}">密码解锁</div>
+      <div style="height:4px"></div>
+      <div class="subtitle" style="color:${c.sub}">输入密码门锁打开全部库</div>
+      <div style="height:28px"></div>
+      <div class="pass-box" style="border-color:${c.pcBorder};color:${c.sub}">••••••••</div>
+      <div class="primary-btn" style="background:${c.primary};color:${c.onPrimary}">解锁</div>
+      <div style="height:14px"></div>
+      <div class="link-row" style="font-size:13px;color:${c.link}">用库主密码解锁</div>
+    </div>`;
+}
+
+function setPane(p) { curPane = p; renderCards(); }
+function setTheme(t) { curTheme = t; renderCards(); }
+function setAlpha(v) { alphaPct = Number(v); renderCards(); }
+renderCards();
+</script>
+</body>
+</html>

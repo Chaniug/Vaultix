@@ -420,8 +420,9 @@ private fun pinSummary(state: QuickUnlockController.UiState): String =
  * ⚠️ 分母用 `rows.size`（全部库）而不是"范围内可纳入的库"：用户数的是自己的库，
  * 不是我们的候选集。任何过滤都会让分母变小、缺口凭空消失。
  *
- * ⚠️ 必须与 [QuickUnlockController.CapabilityState] 的推导口径一致（都只看 `inScope` 的行）——
- * 两处口径不一致，就会出现"开关说已启用 3 个、数字写着 5 个"这种自相矛盾。
+ * ⚠️ 2026-12-27「全库覆盖」：不再有每库的 `inScope` 勾选字段 —— 所有库都在范围内，
+ * 这里直接数「门锁在 && 房间信封在」的库；未封房间的库就是「待首次解锁后自动纳入」。
+ * 两处口径（本函数与 `assemble`）都以房间信封为真源，不会出现"开关说已启用 3 个、数字写着 5 个"。
  */
 @Composable
 private fun coverageSummary(state: QuickUnlockController.UiState, biometric: Boolean): String {
@@ -435,10 +436,10 @@ private fun coverageSummary(state: QuickUnlockController.UiState, biometric: Boo
     }
 }
 
-/** [coverageSummary] 用的数字：范围内**已生效**的库数。 */
+/** [coverageSummary] 用的数字：**已生效**（门锁在 && 房间信封在）的库数。 */
 private fun readyCount(state: QuickUnlockController.UiState, biometric: Boolean): Int =
     state.rows.count { row ->
-        row.inScope && if (biometric) row.biometricReady else row.pinReady
+        if (biometric) row.biometricReady else row.pinReady
     }
 
 /**
@@ -626,6 +627,17 @@ private fun PinEntryDialog(
                 onValueChange = controller::onPinConfirmChange,
             )
             state.error?.let { DialogErrorText(it) }
+            if (io.vaultix.domain.WeakPinChecker.isWeak(state.pin)) {
+                Spacer(Modifier.height(Spacing.md))
+                io.vaultix.vaultix.ui.common.WeakPinWarningCard(
+                    pin = state.pin,
+                    onResetPin = {
+                        controller.onPinChange("")
+                        controller.onPinConfirmChange("")
+                    },
+                    modifier = Modifier.padding(horizontal = Spacing.xl),
+                )
+            }
             Spacer(Modifier.height(Spacing.sm))
             DialogActions {
                 // ⚠️ 破坏性动作与主操作**必须分开站位**（8.4「动作区两端对齐」）。
@@ -646,7 +658,13 @@ private fun PinEntryDialog(
                 }
                 DialogBackButton(controller::dismiss)
                 DialogPrimaryButton(
-                    text = stringResource(R.string.action_continue),
+                    text = stringResource(
+                        if (io.vaultix.domain.WeakPinChecker.isWeak(state.pin)) {
+                            R.string.pin_weak_use_anyway
+                        } else {
+                            R.string.action_continue
+                        },
+                    ),
                     onClick = if (isChange) controller::submitChangePin else controller::submitPin,
                     enabled = !state.isSubmitting,
                 )
@@ -773,6 +791,12 @@ private fun ReportDialog(
                 if (state.skippedCount > 0) {
                     ReportCount(
                         stringResource(R.string.quick_unlock_report_skipped, state.skippedCount),
+                    )
+                }
+                // 2026-12-27：锁着的 Bitwarden 库不再进失败列表，单列「待首次解锁后自动纳入」。
+                if (state.pendingCount > 0) {
+                    ReportCount(
+                        stringResource(R.string.quick_unlock_report_pending, state.pendingCount),
                     )
                 }
                 if (state.failed.isNotEmpty()) {

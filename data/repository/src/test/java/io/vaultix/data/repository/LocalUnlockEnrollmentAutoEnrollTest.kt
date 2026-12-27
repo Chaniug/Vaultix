@@ -12,10 +12,13 @@ import io.vaultix.database.dao.VaultDao
 import io.vaultix.database.entity.VaultEntity
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.model.VaultKind
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
 
 /**
@@ -72,7 +75,6 @@ class LocalUnlockEnrollmentAutoEnrollTest {
         coEvery { house.hasAnyLock() } returns true
         coEvery { house.hasRoom(any()) } returns false
         every { preferences.quickUnlockScope() } returns flowOf(existingScope)
-        every { preferences.isQuickUnlockScopeConfirmed() } returns flowOf(false)
     }
 
     private fun bitwardenRow() = VaultEntity(
@@ -118,20 +120,25 @@ class LocalUnlockEnrollmentAutoEnrollTest {
     }
 
     @Test
-    fun `范围为空集且已确认_尊重用户一个都不要`() = runTest {
-        // ★ 空集有**两**种含义，这一条守的是「已确认」的那一种：
-        //   用户手动取消全部勾选后，不该被一次新增库悄悄改回来。
-        //   （未确认的空集 = 默认全部库，见下面那一条 —— 两者必须分开守。）
+    fun `范围镜像为空集且曾标记已确认_新增库仍自动纳入`() = runTest {
+        // ★ 2026-12-27「全局门锁覆盖全部库」：`QUICK_UNLOCK_SCOPE_CONFIRMED` 不再参与判定。
+        //   旧逻辑把「空集 + 已确认」读成"用户一个都不要"，导致删掉最后一个旧库（镜像清空）
+        //   后新增的库永远纳不进来，只能关掉开关再开一次。
+        //   现在只要门锁在、房钥匙在、凭据在，就封房间信封；已确认标记被读取即算回归
+        //   （本 mock 没为它打桩，调用会抛 MockKException 让用例红）。
         every { house.isUnlocked } returns true
         coEvery { house.hasAnyLock() } returns true
         coEvery { house.hasRoom(any()) } returns false
         every { preferences.quickUnlockScope() } returns flowOf(emptySet())
-        every { preferences.isQuickUnlockScopeConfirmed() } returns flowOf(true)
+        coEvery { vaultDao.get(vaultId) } returns bitwardenRow()
+        coEvery { sessions.keyOf(vaultId) } returns freshKey()
+        coEvery { house.sealRoom(any(), any()) } just Runs
+        coEvery { preferences.setQuickUnlockScope(any()) } just Runs
 
-        assertFalse(enrollment().autoEnrollNewVault(vaultId))
+        assertTrue(enrollment().autoEnrollNewVault(vaultId))
 
-        coVerify(exactly = 0) { vaultDao.get(any()) }
-        coVerify(exactly = 0) { preferences.setQuickUnlockScope(any()) }
+        coVerify(exactly = 1) { house.sealRoom(vaultId, any()) }
+        coVerify(exactly = 1) { preferences.setQuickUnlockScope(setOf(vaultId)) }
     }
 
     @Test
@@ -144,7 +151,6 @@ class LocalUnlockEnrollmentAutoEnrollTest {
         coEvery { house.hasAnyLock() } returns true
         coEvery { house.hasRoom(any()) } returns false
         every { preferences.quickUnlockScope() } returns flowOf(emptySet())
-        every { preferences.isQuickUnlockScopeConfirmed() } returns flowOf(false)
         coEvery { vaultDao.get(vaultId) } returns bitwardenRow()
         coEvery { sessions.keyOf(vaultId) } returns freshKey()
         coEvery { house.sealRoom(any(), any()) } just Runs
@@ -302,7 +308,7 @@ class LocalUnlockEnrollmentAutoEnrollTest {
     // ---- #243：门锁刚开之后补建（autoEnrollUnlocked / enrollJustAuthenticated） ----
 
     @Test
-    fun `autoEnrollUnlocked_不要求房钥匙_只留门锁与范围两道守卫`() = runTest {
+    fun `autoEnrollUnlocked_不要求房钥匙_只留门锁一道守卫`() = runTest {
         // ★ #243 的核心：旧 `autoEnrollNewVault` 见 `isUnlocked == false` 就静默返回，
         //   而冷启动主密码解锁那一刻房钥匙**必然**不在内存 ⇒ 库永远进不了范围。
         //   `autoEnrollUnlocked` 把这条守卫交还调用方（只有它知道刚有没有解开门锁）。
@@ -310,7 +316,6 @@ class LocalUnlockEnrollmentAutoEnrollTest {
         coEvery { house.hasAnyLock() } returns true
         coEvery { house.hasRoom(any()) } returns false
         every { preferences.quickUnlockScope() } returns flowOf(existingScope)
-        every { preferences.isQuickUnlockScopeConfirmed() } returns flowOf(false)
         coEvery { vaultDao.get(vaultId) } returns bitwardenRow()
         coEvery { sessions.keyOf(vaultId) } returns freshKey()
         coEvery { house.sealRoom(any(), any()) } just Runs
@@ -357,6 +362,38 @@ class LocalUnlockEnrollmentAutoEnrollTest {
 
         coVerify(exactly = 1) { house.removeRoom(vaultId) }
         coVerify(exactly = 0) { preferences.setQuickUnlockScope(any()) }
+    }
+
+    @Test
+    fun `锁着的Bitwarden库_备料如实记为待首次解锁后自动纳入`() = runTest {
+        // 2026-12-27：开启快速解锁时锁着的 Bitwarden 库没有会话密钥可封 ⇒ 不是失败，
+        //   而是 Pending（首次主密码解锁成功后由 doUnlock 自动补封）。
+        coEvery { vaultDao.get(vaultId) } returns bitwardenRow()
+        coEvery { sessions.keyOf(vaultId) } returns null
+
+        val outcome = enrollment().prepareForVaults(listOf(vaultId)) { null }.getValue(vaultId)
+
+        assertEquals(io.vaultix.domain.LocalUnlockPrepareOutcome.Pending, outcome)
+    }
+
+    @Test
+    fun `已纳入集合读房间信封真源_不读偏好镜像`() = runTest {
+        // 2026-12-27：UI / 解锁页一律以房间信封为真源；镜像只写不读（读它会在
+        //   回退门锁 / 异常清理时漂移成"显示已纳入、实际没信封"）。
+        coEvery { house.roomVaultIds() } returns listOf("a", vaultId)
+
+        assertEquals(setOf("a", vaultId), enrollment().enrolledVaultIds())
+        coVerify(exactly = 0) { preferences.quickUnlockScope() }
+    }
+
+    @Test
+    fun `观察已纳入集合_房间版本变化时重查真源`() = runTest {
+        every { house.roomsVersion } returns MutableStateFlow(0L)
+        coEvery { house.roomVaultIds() } returns listOf(vaultId)
+
+        val ids = enrollment().observeEnrolledVaultIds().first()
+
+        assertEquals(setOf(vaultId), ids)
     }
 
     private fun kdbxRow() = VaultEntity(

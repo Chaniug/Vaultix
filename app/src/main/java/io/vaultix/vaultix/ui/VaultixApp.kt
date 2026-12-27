@@ -375,7 +375,12 @@ private fun NavGraphBuilder.vaultEntryGraph(
         )
     }
     // 解锁入口（根导航直达）：无参数版本，内部自动选中第一个已锁定的库。
-    composable<UnlockEntryRoute> { entry ->
+    composable<UnlockEntryRoute>(
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+        ) { entry ->
         val viewModel: UnlockViewModel = hiltViewModel(entry)
         UnlockScreen(
             viewModel = viewModel,
@@ -392,6 +397,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
         )
     }
     composable<VaultListRoute> {
+        var houseKeyReady by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { houseKeyReady = shellBridge.isHouseKeyReady() }
         VaultListScreen(
             onAddVault = { navController.navigate(AddVaultRoute) },
             // ⚠️ 必须写 `AddKdbxRoute()`：它是 data class，`@Serializable` 会为它生成
@@ -404,20 +411,26 @@ private fun NavGraphBuilder.vaultEntryGraph(
             onAddKdbx = { navController.navigate(AddKdbxRoute()) },
             onAddCloud = { navController.navigate(AddCloudVaultRoute) },
             onOpenVault = { vault ->
-                if (vault.unlocked) {
-                    // 已解锁：定为活跃库后直接进主界面（A4：库是筛选状态，不是导航参数）。
-                    // 清栈进入：否则「主壳 → 切库列表 → 再进主壳」会让 MainShell 在返回栈里叠多份。
-                    shellBridge.activeVaultStore.select(vault.id)
-                    navController.navigateToRoot(MainShellRoute)
-                } else {
-                    navController.navigate(UnlockRoute(vault.id))
-                }
+                // 已解锁或房钥匙已在腰间：直接定为活跃库回主界面（MainShellViewModel 并行秒开房间），
+                // 不再绕道 UnlockRoute 解锁页闪现一次（2026-12-27 真机反馈「切库闪一下解锁页，等近 1 秒」）。
+                shellBridge.switchVaultSmart(
+                    vaultId = vault.id,
+                    alreadyUnlocked = vault.unlocked,
+                    onEnterMainShell = { navController.navigateToRoot(MainShellRoute) },
+                    onNeedDoorLock = { id -> navController.navigate(UnlockRoute(id)) },
+                )
             },
             onOpenSettings = { navController.navigate(SettingsRoute) },
+            skipSwitchPrelude = houseKeyReady,
         )
     }
     // 主界面（Tab 容器：密码 / 验证码 / 卡包 / 设置 + 中央「+」）
-    composable<MainShellRoute> {
+    composable<MainShellRoute>(
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+        ) {
         val activeVaultId by shellBridge.activeVaultStore.activeVaultId
             .collectAsStateWithLifecycle()
         // 「切换密码库」出口只在**多库并存**时有意义（issue #96）：单库时传 null，
@@ -459,7 +472,14 @@ private fun NavGraphBuilder.vaultEntryGraph(
             onOpenUnlockMethod = { navController.navigate(UnlockMethodRoute) },
             // 条目页空态里的兜底：活跃库锁着时去解它（与库数量无关，单库也需要）。
             onUnlockActiveVault = {
-                activeVaultId?.let { navController.navigate(UnlockRoute(it)) }
+                activeVaultId?.let { id ->
+                    shellBridge.switchVaultSmart(
+                        vaultId = id,
+                        alreadyUnlocked = false,
+                        onEnterMainShell = {},
+                        onNeedDoorLock = { target -> navController.navigate(UnlockRoute(target)) },
+                    )
+                }
             },
             // 页内主动锁定：交回根入口（若已全锁，RootNavState 会自己弹解锁页）
             onLocked = { navController.navigateToRoot(VaultListRoute) },
@@ -474,7 +494,12 @@ private fun NavGraphBuilder.vaultEntryGraph(
             },
         )
     }
-    composable<UnlockRoute> { entry ->
+    composable<UnlockRoute>(
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+        ) { entry ->
         val viewModel: UnlockViewModel = hiltViewModel(entry)
         UnlockScreen(
             viewModel = viewModel,

@@ -96,6 +96,8 @@ class VaultRepositoryImpl @Inject constructor(
      * `TooManyFunctions` 上限），任何新增都会爆。见 [LocalUnlockEnrollment] 的 KDoc。
      */
     private val localUnlockEnrollment: LocalUnlockEnrollment,
+    private val walStore: io.vaultix.data.repository.kdbx.KdbxWalStore =
+        io.vaultix.data.repository.kdbx.InMemoryKdbxWalStore(),
     private val preferences: VaultixPreferences,
     /** KDBX 会话变化的可观察桥（见 [KdbxSessionFlow] 的说明）。 */
     private val kdbxSessions: KdbxSessionFlow,
@@ -409,10 +411,7 @@ class VaultRepositoryImpl @Inject constructor(
         if (!shouldLockOtherKdbx(kind)) return
         kdbxGroup.note(vaultId, Kdbx.unlockedIds()).forEach { evicted ->
             Kdbx.lock(evicted)
-            // 与 `VaultSessionManager.lock` 同款收尾：密钥没了，查看锁标记就失去意义。
-            // ⚠️ 只清**这一个库**。曾用 `clearAllViewLocks()`，会顺手抹掉其它库
             //   （含 Bitwarden）的标记，表现是「刚锁上的库，切个库回来自己变成未锁了」。
-            sessions.clearViewLock(evicted)
         }
         kdbxSessions.bump()
     }
@@ -450,7 +449,6 @@ class VaultRepositoryImpl @Inject constructor(
             onSuccess = {
                 // 会话建立成功即清查看锁（与 doUnlock 同一判据：有密钥了，标记失去意义），
                 // 并自增代次让 `observeUnlockedVaultIds` / `observeVaults` 重发。
-                sessions.clearViewLock(vaultId)
                 kdbxSessions.bump()
                 // ★ #243：主密码解锁成功后**顺手**把这个库纳入快速解锁。
                 //
@@ -526,47 +524,15 @@ class VaultRepositoryImpl @Inject constructor(
     }
 
     override suspend fun lockVault(vaultId: String) {
-        // 2026-09-11 改造：由 `fun` + `runBlocking` 改为 `suspend fun`（对齐 Bitwarden
-        // 的挂起式锁定）。原实现用 runBlocking 阻塞调用线程来保证「返回即已锁」，
-        // 但那会阻塞 UI 线程做密钥清零；现在由调用方在自己的协程里挂起等待，
-        // 语义更清晰（挂起点之后密钥必然已不可用），也不再有阻塞。
-        sessions.lock(vaultId)
-        // ★★ 2026-11-10「跟随锁定」：锁 KDBX 库 = 锁掉**整个解锁组**。
-        //
-        // ## 为什么不是"锁哪个就只锁哪个"
-        //
-        // 解锁组的存在意义是「同时有几份整库明文」。如果允许单独锁掉其中一个，
-        // 组的成员数就会随用户点击顺序变化，而用户**无法知道**还剩几个开着 ——
-        // 这正是"以为锁了其实没锁"那一族。
-        // ⇒ 组是原子的：锁任意一个 = 整组失效。这也让「切库不锁」的代价可描述：
-        //   **你按下锁的那一刻，所有 KDBX 一起回到锁定态。**
-        //
-        // ⚠️ 与 D1（2026-09-29「锁单库不影响其它库」）的关系：D1 保的是
-        //   **冷启动恢复信封**不被单库动作掐掉（`markUserLocked` 仍是每库的，
-        //   见下面那行）。本条改的是**内存会话**，两者是不同的东西 —— 信封不动，
-        //   所以"锁了 A，B 下次冷启动仍能被自动恢复"这条依然成立。
-        val lockedKdbx = if (Kdbx.isUnlocked(vaultId)) {
-            kdbxGroup.clear()
-            Kdbx.lockAll()
-            true
-        } else {
-            Kdbx.lock(vaultId)
-            false
-        }
-        kdbxSessions.bump()
-        // ★★ 多库锁模型定稿 **D1**（2026-09-29）：锁单库改为写**每库**「用户主动锁」标记，
-        //   **不再删全局 `house_lock_auto` 信封**。
-        //
-        //   旧实现删信封的**本意是对的**（不删则下次冷启动会把这个库悄悄重新解锁，
-        //   「锁定」被静默撤销），但**粒度错了**：那个信封包的是**全局房钥匙**，
-        //   用一次单库动作去删它，会连带掐掉**其它库**的冷启动恢复能力。
-        //   ⇒ 现在由每库标记表达意图，`AutoUnlockRepositoryImpl.restore()` 逐库跳过
-        //   （定稿 §3.2）—— 「锁 A 不影响 B」与「A 不会被悄悄开回来」同时成立。
-        //   ⚠️ 全局语义的动作仍删信封：见 [lockAll]。
-        runCatching { houseKeyStore.markUserLocked(vaultId) }
+        // 2026-12-27 统一门锁：锁就是全屋真锁（单库锁 / KDBX 跟随连坐 / userLocked 标记全部退役）。
+        lockAll()
     }
 
+    /** 库会话锁世代号：全锁第一步递增，使在途房间开库在提交时识别「锁后迟到」并回滚会话。 */
+    private val vaultLockEpoch = java.util.concurrent.atomic.AtomicLong(0L)
+
     override suspend fun lockAll() {
+        vaultLockEpoch.incrementAndGet()
         // 房钥匙先清零（房子化硬约束 #4：锁 = 密钥清零）—— 顺序刻意在会话清理之前：
         // 之后任何「再想用快解开库」的路径都必须重新过一次门锁。
         houseKeyStore.lock()
@@ -576,7 +542,6 @@ class VaultRepositoryImpl @Inject constructor(
         Kdbx.lockAll()
         kdbxSessions.bump()
         // 同 lockVault：主动全锁 ⇒ 自动恢复信封删除（真锁定）。
-        runCatching { houseKeyStore.removeAutoEnvelope() }
     }
 
     /**
@@ -598,12 +563,11 @@ class VaultRepositoryImpl @Inject constructor(
         kdbxGroup.forget(vaultId)
         Kdbx.lock(vaultId)
         // 退出数据库是「彻底忘记」的时机：派生密钥缓存也一并清（#246 第五批）。
-        // 全局清会连带其它库，代价只是它们下次解锁多跑一次 KDF，正确性无损。
-        Kdbx.forgetDerivedKeys()
         kdbxSessions.bump()
         // 1b) KDBX 的 keyfile 授权记录：属本地凭据，一并清（下次重新选文件）
         runCatching { preferences.setKdbxKeyFileUri(vaultId, null) }
-        // 2) 该库的房间信封与范围镜像（房子化：两把门锁是全局的，退出单个库只清它的房间）
+        // 2) 该库的房间信封与范围镜像（先清暂存钥匙坯再删房，防补封器在窗口期重封）
+        houseKeyStore.pendingMaterials.removeAndWipe(vaultId)
         runCatching { localUnlockEnrollment.removeRoom(vaultId) }
         // 3) 认证凭据与 host→server 登记清除（远端会话不受影响；重登即重新换 token）
         authRepository.logout(vaultId)
@@ -623,17 +587,18 @@ class VaultRepositoryImpl @Inject constructor(
         // 7) 远端库文件的本地缓存（批次 B1，2026-09-30）：「退出登录」的用户语义
         //    包含**清掉本地那份副本** —— 留一份 kdbx 在那与预期相反（虽然它只是密文）。
         evictKdbxFileCache(vaultDao, kdbxFileCache, vaultId)
+        localUnlockEnrollment.removeRoom(vaultId)
     }
 
     override suspend fun removeVault(vaultId: String) {
         // 1) 内存会话清零（幂等；随后 keyOf 即 null，UI 观察的 unlocked 状态随之消失）
+        runCatching { walStore.clearVault(vaultId) }
         sessions.lock(vaultId)
         kdbxGroup.forget(vaultId)
         Kdbx.lock(vaultId)
-        // 库都删了，不该再留着能解开它的派生密钥（#246 第五批）。
-        Kdbx.forgetDerivedKeys()
         kdbxSessions.bump()
-        // 2) 该库的房间信封与范围镜像（同 signOut 第 2 步：门锁是全局的，不动）
+        // 2) 先清该库暂存钥匙坯再删房间（防补封器在删行前的窗口期把幽灵信封重封回去）
+        houseKeyStore.pendingMaterials.removeAndWipe(vaultId)
         runCatching { localUnlockEnrollment.removeRoom(vaultId) }
         // 3) 认证凭据与 host→server 登记清除（服务端会话保留，属正常）
         authRepository.logout(vaultId)
@@ -645,6 +610,11 @@ class VaultRepositoryImpl @Inject constructor(
         //    缓存键是 `origin`，删行之后就再也读不到它，条目会变成**永久孤儿**。
         evictKdbxFileCache(vaultDao, kdbxFileCache, vaultId)
         vaultDao.delete(vaultId)
+        // 删行后幂等再删一次房间：兜住在长删除窗口里任何并发尝试刚补写的信封。
+        localUnlockEnrollment.removeRoom(vaultId)
+        // 统一门锁定稿（选项 1）：删掉默认库 / 活跃库时同步清死指针 ⇒ 默认库为空 ⇒ 新库按 setDefaultIfAbsent 自动顶上。
+        if (preferences.defaultVaultId.first() == vaultId) preferences.setDefaultVaultId(null)
+        if (preferences.activeVaultId.first() == vaultId) preferences.setActiveVaultId(null)
     }
 
     // ---- 快速解锁（两级钥匙「房子化」，钥匙学在 HouseKeyStore）----
@@ -784,10 +754,19 @@ class VaultRepositoryImpl @Inject constructor(
         masterPasswordOf = masterPasswordOf,
     )
 
-    /** 关指纹门锁（全局；信封删除 + 镜像同步，孤儿房间由 HouseKeyStore 连带清理）。 */
+    /**
+     * 关指纹门锁（全局；信封删除 + 镜像同步，孤儿房间由 HouseKeyStore 连带清理）。
+     *
+     * ⚠️ 最后一把门锁也没了 ⇒ 房间已被连带清空，范围镜像必须同批归零
+     *   （放这里而不是只靠控制器：回退门锁 `rollbackLocks` 直接调本方法，
+     *   不经过控制器，旧写法会留下"房间没了、镜像还在"的漂移）。
+     */
     override suspend fun disableFingerprintLock() {
         houseKeyStore.disableFingerprintLock()
         preferences.setFingerprintLockEnrolled(false)
+        if (!houseKeyStore.hasAnyLock()) {
+            runCatching { preferences.setQuickUnlockScope(emptySet()) }
+        }
     }
 
     // ---- 应用内 PIN 门锁（Argon2id，全局计数）----
@@ -812,10 +791,13 @@ class VaultRepositoryImpl @Inject constructor(
             else -> open.toFailureOutcome()
         }
 
-    /** 关 PIN 门锁（信封 + 计数 + 镜像；孤儿清理同指纹侧）。 */
+    /** 关 PIN 门锁（信封 + 计数 + 镜像；孤儿清理与范围镜像归零同 [disableFingerprintLock]）。 */
     override suspend fun disablePinLock() {
         houseKeyStore.disablePinLock()
         preferences.setPinLockEnrolled(false)
+        if (!houseKeyStore.hasAnyLock()) {
+            runCatching { preferences.setQuickUnlockScope(emptySet()) }
+        }
     }
 
     /**
@@ -853,13 +835,12 @@ class VaultRepositoryImpl @Inject constructor(
 
 
     /**
-     * 全部库的「生效范围候选」：返回**全部**库 id（含 KDBX），由 UI 决定勾选谁。
+     * 已建房间信封的库 id 集合（**真源** = `house_room::`，不是偏好镜像）。
      *
-     * ⚠️ 不在这里过滤"可纳入的"：KDBX 库并非不可纳入（只是要多输一次主密码），
-     * 过滤掉会让用户以为 KDBX 不支持快速解锁 —— 那是**假状态**。
+     * 2026-12-27 起解锁页候选库筛选与设置页覆盖统计都读它。
      */
-    override suspend fun quickUnlockCandidateVaultIds(): List<String> =
-        localUnlockEnrollment.candidateVaultIds()
+    override suspend fun quickUnlockEnrolledVaultIds(): Set<String> =
+        localUnlockEnrollment.enrolledVaultIds()
 
     // ---- 解锁扇出（1 次门锁 + N 次软件）----
 
@@ -871,14 +852,36 @@ class VaultRepositoryImpl @Inject constructor(
      */
     override suspend fun unlockVaultFromRoom(vaultId: String): RoomUnlockOutcome =
         withContext(Dispatchers.IO) {
+            val epoch = vaultLockEpoch.get()
             val row = vaultDao.get(vaultId)
                 ?: return@withContext RoomUnlockOutcome.Unavailable("本地不存在该库")
-            when (VaultKind.fromName(row.kind)) {
-                VaultKind.BITWARDEN -> openBitwardenFromRoom(vaultId)
-                VaultKind.KDBX -> openKdbxFromRoom(vaultId, row.origin)
-                // 未知类型（数据损坏 / 未来新增）：不猜，如实报错。
-                null -> RoomUnlockOutcome.Unavailable("无法识别该库类型")
+            val kind = VaultKind.fromName(row.kind)
+            val outcome = try {
+                when (kind) {
+                    VaultKind.BITWARDEN -> openBitwardenFromRoom(vaultId)
+                    VaultKind.KDBX -> openKdbxFromRoom(vaultId, row.origin)
+                    // 未知类型（数据损坏 / 未来新增）：不猜，如实报错。
+                    null -> RoomUnlockOutcome.Unavailable("无法识别该库类型")
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                Kdbx.lock(vaultId)
+                sessions.lock(vaultId)
+                kdbxSessions.bump()
+                throw cancelled
             }
+            val stillValid = epoch == vaultLockEpoch.get() &&
+                houseKeyStore.isUnlocked &&
+                vaultDao.get(vaultId) != null
+            if (outcome is RoomUnlockOutcome.Opened && !stillValid) {
+                Kdbx.lock(vaultId)
+                sessions.lock(vaultId)
+                kdbxSessions.bump()
+                io.vaultix.common.logging.VaultixLog.d("VaultixRoomUnlock") {
+                    "开房完成时已发生全锁或删库，已回滚会话"
+                }
+                return@withContext RoomUnlockOutcome.Unavailable("库已锁定或移除，本次解锁已取消")
+            }
+            outcome
         }
 
     /** Bitwarden 房间：64B full key → 建会话（完全离线，不触发 2FA）。 */
@@ -897,6 +900,8 @@ class VaultRepositoryImpl @Inject constructor(
             // 进程重启后走快解（不重登）：token 持久化仍在，登记 host→server
             // 使请求拦截器能预挂 Bearer / 401 时可刷新。
             authRepository.registerServer(vaultId)
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
         }
         return if (outcome.isSuccess) {
             RoomUnlockOutcome.Opened
@@ -931,49 +936,31 @@ class VaultRepositoryImpl @Inject constructor(
     private suspend fun openKdbxFromRoom(vaultId: String, originUri: String): RoomUnlockOutcome {
         val opened = houseKeyStore.openRoom(vaultId)
         if (opened !is RoomOpen.Opened) {
+            io.vaultix.common.logging.VaultixLog.d("VaultixRoomUnlock") {
+                "KDBX 房间解封未通过 result=${opened::class.simpleName}"
+            }
             return opened.toRoomFailure()
         }
-        if (Kdbx.isUnlocked(vaultId)) {
-            // 信封字节用不到，但仍然要擦：里面是主密码明文。
-            opened.payload.fill(0)
-            sessions.clearViewLock(vaultId)
-            kdbxSessions.bump()
-            return RoomUnlockOutcome.Opened
-        }
-        val decoded = KdbxUnlockPayload.decode(opened.payload)
-        opened.payload.fill(0)
-        val credential = when (decoded) {
-            is KdbxUnlockPayload.DecodeResult.Ok -> decoded
-            is KdbxUnlockPayload.DecodeResult.Malformed ->
-                return RoomUnlockOutcome.Unavailable(decoded.detail)
-        }
-        val source = kdbxFileSources.fileSourceFor(originUri)
-            ?: return RoomUnlockOutcome.Unavailable("这个库还没有可用的文件来源")
-        val result = try {
-            Kdbx.unlock(
-                vaultId = vaultId,
-                source = source,
-                password = credential.masterPassword,
-                // keyfile 字节直接喂进去，**不落临时文件**（见 `Kdbx.unlock` 的 KDoc）。
-                keyFileBytes = credential.keyFileBytes,
+        try {
+            if (Kdbx.isUnlocked(vaultId)) {
+                kdbxSessions.bump()
+                return RoomUnlockOutcome.Opened
+            }
+            val onOpened: suspend (String) -> Unit = {
+                kdbxSessions.bump()
+            }
+            if (KdbxRoomPayload.isKeyMaterialPayload(opened.payload)) {
+                return KdbxRoomUnlocker.openKeyMaterialRoom(
+                    vaultId, originUri, opened.payload, kdbxFileSources, localUnlockEnrollment, onOpened,
+                )
+            }
+            return KdbxRoomUnlocker.openLegacyRoom(
+                vaultId, originUri, opened.payload, kdbxFileSources, localUnlockEnrollment, onOpened,
             )
         } finally {
-            // 解出的 keyfile 字节用完即擦（减少内存转储可捞到的明文窗口）。
-            credential.keyFileBytes?.fill(0)
+            // 明文载荷（KV2 钥匙坯或 KDXP 主密码）用完必擦，覆盖成功、失败与提前 return 全部路径。
+            opened.payload.fill(0)
         }
-        return result.fold(
-            onSuccess = {
-                sessions.clearViewLock(vaultId)
-                kdbxSessions.bump()
-                RoomUnlockOutcome.Opened
-            },
-            onFailure = { error ->
-                when ((error as? KdbxFailure)?.error) {
-                    is KdbxOpenError.InvalidCredentials -> RoomUnlockOutcome.StaleCredentials
-                    else -> RoomUnlockOutcome.Unavailable(error.message ?: "无法打开该库")
-                }
-            },
-        )
     }
 
     override suspend fun syncVault(vaultId: String): VaultSyncReport {
@@ -1025,6 +1012,12 @@ class VaultRepositoryImpl @Inject constructor(
                 // （不带 Authorization），表现为「解锁成功但永远同步不了」。
                 authRepository.registerServer(server)
                 sessions.unlock(server, key)
+                // ★ 2026-12-27：主密码解锁成功 ⇒ 房钥匙若在内存，顺手补封该库的房间信封。
+                //   旧实现 Bitwarden 只在新增库（`registerVaultRow`）试过一次，解锁路径完全
+                //   没有 → 冷启动/首次登录后锁着的库永远"待纳入"。房钥匙不在内存时这里
+                //   如实跳过（`enrollJustAuthenticated` 自带守卫）；下次再过门锁 / 再输主密码
+                //   时会再走到这里，自动补上。
+                runCatching { localUnlockEnrollment.enrollJustAuthenticated(server) { null } }
                 return UnlockResult.Success
             }
             // 落到这里 = 本地解不开，退回下面的完整登录（会刷新本地账号密钥，自愈）。
@@ -1054,6 +1047,8 @@ class VaultRepositoryImpl @Inject constructor(
         val key = unpack.getOrElse { return UnlockResult.KeyUnavailable }
 
         sessions.unlock(server, key)
+        // 同本地解锁分支：登录成功 = 会话密钥进内存，房钥匙在内存就补封房间信封。
+        runCatching { localUnlockEnrollment.enrollJustAuthenticated(server) { null } }
         return UnlockResult.Success
     }
 

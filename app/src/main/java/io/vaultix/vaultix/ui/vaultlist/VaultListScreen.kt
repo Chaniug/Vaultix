@@ -225,14 +225,16 @@ private const val ADD_ROW_STROKE_WIDTH_DP = 1f
 private fun rememberSwitchingVault(
     vaults: List<VaultSummary>?,
     onOpen: (VaultSummary) -> Unit,
+    skipPrelude: Boolean,
 ): MutableState<String?> {
     val switching = remember { mutableStateOf<String?>(null) }
     // 240ms 延迟期间列表 / 回调都可能更新（同步刷新、库被移除），读最新值而不是启动时快照。
     val latestVaults by rememberUpdatedState(vaults)
     val latestOnOpen by rememberUpdatedState(onOpen)
-    LaunchedEffect(switching.value) {
+    LaunchedEffect(switching.value, skipPrelude) {
         val id = switching.value ?: return@LaunchedEffect
-        delay(SWITCH_PRELUDE_MS)
+        // 房钥匙在手时直接原地切库回主界面，跳过 240ms 卡片入场前摇。
+        if (!skipPrelude) delay(SWITCH_PRELUDE_MS)
         val target = latestVaults?.firstOrNull { it.id == id }
         if (target != null) {
             latestOnOpen(target)
@@ -259,6 +261,7 @@ fun VaultListScreen(
     onOpenVault: (VaultSummary) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: VaultListViewModel = hiltViewModel(),
+    skipSwitchPrelude: Boolean = false,
 ) {
     // ⚠️ 可空：`null` = 库列表查询还没返回（**不是**"没有库"）。见 [VaultListViewModel.vaults]。
     val vaults by viewModel.vaults.collectAsStateWithLifecycle()
@@ -273,7 +276,11 @@ fun VaultListScreen(
 
     // 切库状态与 240ms 前置动画：抽成独立 composable（[rememberSwitchingVault]），
     // 避免主函数圈复杂度越界 —— 它本来就管着「加载中 / 真的没有 / 有库」三支。
-    val switchingVault = rememberSwitchingVault(vaults = vaults, onOpen = onOpenVault)
+    val switchingVault = rememberSwitchingVault(
+        vaults = vaults,
+        onOpen = onOpenVault,
+        skipPrelude = skipSwitchPrelude,
+    )
 
     /**
      * ★ 待用户拍板的冲突（null = 不显示对话框）。
@@ -284,7 +291,7 @@ fun VaultListScreen(
      */
     var pendingConflict by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    // 启用引导：横幅的「启用」走共用控制器（`viewModel.quickUnlock.enableForVault`）；
+    // 待纳入提示（2026-12-27 起只读）：全局门锁已开，此库缺房间信封 ⇒ 下次解锁自动纳入。
     // 认证弹窗与「逐库问主密码」都由文件末尾的 QuickUnlockHost 承担。
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -354,8 +361,6 @@ fun VaultListScreen(
                         val suggest = quickUnlockSuggest
                         if (suggest != null && deviceCanAuthenticate(LocalContext.current)) {
                             QuickUnlockBanner(
-                                // 横幅「启用」= 把这个库纳入生效范围 + 立刻配指纹（与设置页同一控制器）。
-                                onEnable = { viewModel.quickUnlock.enableForVault(suggest.id) },
                                 onDismiss = viewModel::dismissQuickUnlockPrompt,
                             )
                         }
@@ -503,9 +508,15 @@ private fun VaultListDialogs(
  * 否则用户永远加不了本地 KDBX 库）。
  */
 
+/**
+ * 「待纳入快速解锁」只读提示（2026-12-27 全库覆盖后）。
+ *
+ * ⚠️ 不再有「启用」按钮：快速解锁是**全局门锁**，开关只在设置页（指纹 / PIN 两行）；
+ * 这个库只是缺房间信封（例如开启时它正锁着），下次解锁成功后会自动补封。
+ * 在这里再给一个逐库「启用」会把模型重新说成"每库一个开关"——正是本轮删掉的东西。
+ */
 @Composable
 private fun QuickUnlockBanner(
-    onEnable: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Surface(
@@ -516,11 +527,11 @@ private fun QuickUnlockBanner(
     ) {
         Column(modifier = Modifier.padding(Spacing.lg)) {
             Text(
-                text = stringResource(R.string.quick_unlock_enroll_title),
+                text = stringResource(R.string.quick_unlock_pending_title),
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = stringResource(R.string.quick_unlock_banner_text),
+                text = stringResource(R.string.quick_unlock_pending_text),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.xs),
@@ -529,12 +540,8 @@ private fun QuickUnlockBanner(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = Spacing.sm),
             ) {
-                TextButton(onClick = onEnable) {
-                    Text(stringResource(R.string.action_enable))
-                }
-                Spacer(Modifier.width(Spacing.sm))
                 TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_later))
+                    Text(stringResource(R.string.action_dismiss))
                 }
             }
         }

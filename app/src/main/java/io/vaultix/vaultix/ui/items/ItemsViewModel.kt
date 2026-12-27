@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vaultix.data.repository.BitwardenSyncOrchestrator
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.FolderRepository
+import io.vaultix.domain.HouseDoorLockRepository
 import io.vaultix.domain.ItemRepository
 import io.vaultix.domain.KdbxSyncReport
 import io.vaultix.domain.KdbxSyncRepository
@@ -15,7 +16,6 @@ import io.vaultix.domain.OrganizationRepository
 import io.vaultix.domain.SyncTrigger
 import io.vaultix.domain.VaultRepository
 import io.vaultix.domain.VaultSaveOutcome
-import io.vaultix.domain.VaultSessionRepository
 import io.vaultix.domain.VaultSyncStatus
 import io.vaultix.model.VaultFolder
 import io.vaultix.model.VaultItem
@@ -39,13 +39,16 @@ import io.vaultix.vaultix.session.ActiveVaultStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -71,7 +74,6 @@ import javax.inject.Inject
 class ItemsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val vaultRepository: VaultRepository,
-    private val sessionRepository: VaultSessionRepository,
     private val itemRepository: ItemRepository,
     private val syncOrchestrator: BitwardenSyncOrchestrator,
     /** 网盘 KDBX 同步：与 [syncOrchestrator] 两套，冲突语义不同，见类 KDoc。 */
@@ -81,6 +83,9 @@ class ItemsViewModel @Inject constructor(
     private val organizationRepository: OrganizationRepository,
     private val activeVaultStore: ActiveVaultStore,
     private val preferences: VaultixPreferences,
+    /** 房钥匙内存态查询（只读）：用于切库秒开窗口显示进度而非「已锁定」空态；默认 null 兼容纯单测构造。 */
+    private val doorLocks: HouseDoorLockRepository? = null,
+    private val houseKeyStore: io.vaultix.data.repository.HouseKeyStore? = null,
 ) : ViewModel() {
 
     /**
@@ -107,6 +112,34 @@ class ItemsViewModel @Inject constructor(
 
     /** 当前库（供一次性动作读取：同步 / 锁定 / 新建）。 */
     val vaultId: String get() = vaultIdState.value
+
+    /**
+     * 观察「当前库是否正处于房钥匙秒开途中」：纯 `flatMapLatest` 派生，切库取消旧内层流，
+     * 不会出现旧协程 `finally` 把新库的 `autoOpening = true` 误覆盖回 false 的竞态。
+     */
+    private fun observeAutoOpening(): Flow<Boolean> =
+        combine(vaultIdState, vaultRepository.observeVaults()) { id, vaults -> id to vaults }
+            .distinctUntilChanged { old, new ->
+                old.first == new.first &&
+                    old.second.firstOrNull { it.id == old.first }?.unlocked ==
+                    new.second.firstOrNull { it.id == new.first }?.unlocked
+            }
+            .flatMapLatest { (id, vaults) ->
+                val unlocked = vaults.firstOrNull { it.id == id }?.unlocked != false
+                val repo = doorLocks
+                if (unlocked || repo == null) {
+                    flowOf(false)
+                } else {
+                    flow {
+                        val keyReady = runCatching { repo.isHouseKeyInMemory() }.getOrDefault(false)
+                        emit(keyReady)
+                        if (keyReady) {
+                            delay(AUTO_OPEN_HINT_TIMEOUT_MS)
+                            emit(false)
+                        }
+                    }
+                }
+            }
 
     /** 同步提示条内容（一次性展示语义，由 UI 消费后调用 [consumeSyncNote] 清除）。 */
     sealed interface SyncNote {
@@ -163,6 +196,8 @@ class ItemsViewModel @Inject constructor(
     data class UiState(
         val vault: VaultSummary? = null,
         val items: List<VaultItem> = emptyList(),
+        /** 目标库未解锁但房钥匙在手、正在后台秒开：显示加载进度，不闪「已锁定 / 暂无密码」空态。 */
+        val autoOpening: Boolean = false,
         val query: String = "",
         /** 顶栏点库名展开的那一排快捷筛选中，当前选中的维度。 */
         val quickFilter: ItemsQuickFilter = ItemsQuickFilter.All,
@@ -213,32 +248,49 @@ class ItemsViewModel @Inject constructor(
     private val _saveEvents = Channel<SaveEvent>(Channel.BUFFERED)
     val saveEvents = _saveEvents.receiveAsFlow()
 
+    /** 最近一次条目流发射及其属主 vaultId：供标题与列表在原子 update 内配对，杜绝切库残影。 */
+    private val latestItemsSnapshot = MutableStateFlow<Pair<String, List<VaultItem>>>(vaultId to emptyList())
+
     init {
         // 由路由参数进入时把该库登记为活跃库：保证主界面 Tab、autofill、
         // Credential Provider 后续读到的是同一个「当前库」（单一活跃库语义）。
         routedVaultId?.let(activeVaultStore::select)
         viewModelScope.launch {
-            // ★ 登记「这个库现在在用」（`.ai/ISSUES.md` #60 第 4 批 → 2026-11-10「跟随锁定」）。
-            //
-            // ⚠️ **它不再锁任何库**。切库锁旧库是 2026-11-10 上午之前的行为，会让
-            //    「来回对比两个库」每次切回都重付一次 `Kdbx.unlock`（OneDrive 库还要
-            //    多一次整库下载）。现在由解锁组上限（3）兜住明文份数，只有真按下锁
-            //    才整组失效 —— 见 `KdbxUnlockGroup` 的文件头。
-            //
-            // 放在这里而不是 `ActiveVaultStore`：切换由路由 / 设置页两处触发，而**真正进入
-            // 某个库**必然经过本页初始化 —— 在这里做，「切过去才登记」与「切过去才读盘」
-            // 的懒打开语义自然一致。
-            runCatching { vaultRepository.markKdbxActive(vaultId) }
+            // 跟随活跃库变化登记（原先只在 init 跑一次，主界面内切库后解锁组账本不更新）。
+            vaultIdState.collect { id ->
+                if (id.isBlank()) return@collect
+                runCatching { vaultRepository.markKdbxActive(id) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            }
         }
         viewModelScope.launch {
             combine(vaultIdState, vaultRepository.observeVaults()) { id, vaults ->
                 vaults.firstOrNull { v -> v.id == id }
-            }.collect { vault -> _state.update { it.copy(vault = vault) } }
+            }.collect { vault ->
+                _state.update { st ->
+                    val snap = latestItemsSnapshot.value
+                    st.copy(
+                        vault = vault,
+                        // 铁律：state.items 只允许属于当前 state.vault.id，否则立刻清空，绝不跨库显示旧明文。
+                        items = if (snap.first == vault?.id) snap.second else emptyList(),
+                    )
+                }
+            }
         }
         viewModelScope.launch {
             vaultIdState
-                .flatMapLatest { id -> itemRepository.observeItems(id) }
-                .collect { items -> _state.update { it.copy(items = items) } }
+                .flatMapLatest { id -> itemRepository.observeItems(id).map { list -> id to list } }
+                .collect { (ownerId, list) ->
+                    latestItemsSnapshot.value = ownerId to list
+                    _state.update { st ->
+                        st.copy(items = if (st.vault?.id == ownerId) list else emptyList())
+                    }
+                }
+        }
+        viewModelScope.launch {
+            observeAutoOpening().collect { opening ->
+                _state.update { it.copy(autoOpening = opening) }
+            }
         }
         // 云同步状态 → 行尾小云图标（待推送的条目显示云加斜杠）。
         // 与条目流并行收集而不是 combine 到一起：两者的发射频率无关，合并会让
@@ -302,9 +354,10 @@ class ItemsViewModel @Inject constructor(
      * 解锁态直接来自 `observeVaults()`（它与 `isVaultUnlocked` 同源，KDBX / Bitwarden
      * 两种会话模型都覆盖）；未解锁库在表单里显示为不可选（不参与多库写入）。
      */
-    val saveTargets: StateFlow<List<SaveTargetVault>> = vaultRepository.observeVaults()
-        .map { it.toSaveTargetVaults() }
-        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
+    val saveTargets: StateFlow<List<SaveTargetVault>> = io.vaultix.vaultix.ui.common.observeSaveTargetsFlow(
+        vaultRepository,
+        houseKeyStore,
+    ).stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     /**
      * 新建文件夹并回调新 id（2026-11-09，用户反馈「新建条目时选不到新建文件夹」）。
@@ -704,7 +757,7 @@ class ItemsViewModel @Inject constructor(
      */
     fun lockNow(onLocked: () -> Unit) {
         viewModelScope.launch {
-            sessionRepository.viewLock(vaultId)
+            vaultRepository.lockAll()
             onLocked()
         }
     }
@@ -803,6 +856,7 @@ class ItemsViewModel @Inject constructor(
                     targetVaultIds = resolveSaveTargetIds(targetVaultIds, available, formVaultId),
                     formVaultId = formVaultId,
                     vaultNames = available.associate { it.id to it.name },
+                    ensureTargetReady = { id -> io.vaultix.vaultix.ui.common.openSaveTargetIfNeeded(doorLocks, id) },
                 )
             } finally {
                 // ⚠️ 顺序要紧：`saving` 必须在 catch 之后、finally 里复位 ——
@@ -833,5 +887,6 @@ class ItemsViewModel @Inject constructor(
 
     companion object {
         const val ARG_VAULT_ID = "vaultId"
+        private const val AUTO_OPEN_HINT_TIMEOUT_MS = 1_500L
     }
 }

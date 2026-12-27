@@ -6,7 +6,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.vaultix.data.repository.kdbx.KdbxCreateRepositoryImpl
 import io.vaultix.data.repository.kdbx.KdbxSyncRepositoryImpl
-import io.vaultix.domain.AutoUnlockRepository
 import io.vaultix.domain.FolderRepository
 import io.vaultix.domain.OrganizationRepository
 import io.vaultix.domain.ItemRepository
@@ -17,7 +16,6 @@ import io.vaultix.domain.UnlockRecoveryRepository
 import io.vaultix.domain.VaultConverterRepository
 import io.vaultix.domain.VaultExportRepository
 import io.vaultix.domain.VaultRepository
-import io.vaultix.domain.VaultSessionRepository
 import javax.inject.Singleton
 
 /**
@@ -37,6 +35,10 @@ interface RepositoryModule {
 
     @Binds
     @Singleton
+    fun bindHouseDoorLockRepository(impl: HouseDoorLockRepositoryImpl): io.vaultix.domain.HouseDoorLockRepository
+
+    @Binds
+    @Singleton
     fun bindItemRepository(impl: ItemRepositoryImpl): ItemRepository
 
     @Binds
@@ -47,10 +49,6 @@ interface RepositoryModule {
     @Binds
     @Singleton
     fun bindOrganizationRepository(impl: OrganizationRepositoryImpl): OrganizationRepository
-
-    @Binds
-    @Singleton
-    fun bindVaultSessionRepository(impl: VaultSessionRepositoryImpl): VaultSessionRepository
 
     @Binds
     @Singleton
@@ -91,9 +89,6 @@ interface RepositoryModule {
      * 「从不锁定」档自动恢复（同 [bindKdbxSyncRepository] 的独立绑定理由）。
      * 触发编排（档位/内存态变化 → 调它）在 app 层 `AutoRestoreTrigger`。
      */
-    @Binds
-    @Singleton
-    fun bindAutoUnlockRepository(impl: AutoUnlockRepositoryImpl): AutoUnlockRepository
 
     /**
      * 快速解锁失效矩阵的善后（重装 / 降级；同 [bindKdbxSyncRepository] 的独立绑定理由）。
