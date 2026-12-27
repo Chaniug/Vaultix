@@ -128,6 +128,25 @@
 - B1 去 `observeAll` 前置 / B2 `distinctUntilChanged` / B3 日志白算 SHA-256 / B4 单条直查 / B5 轻候选投影。
 - 注意与 P1② 的「轻候选投影」合并设计，别重复造两套。
 
+## 5. 12-28 00:00~00:18 补充轮（WAL fsync / BW 400·409 / 品牌折纸 V 定稿，发版 v0.15.7）
+
+- **加固落地与推送**：本地 commit `4dff2e61`（WAL fsync）、`cb40ed8a`（BW Vaultwarden 400 out-of-date 防弃单 + 409 无损重推）、
+  `7ff383fb` + `17352551`（解锁页徽记定稿）以及 docs 一并推送 main 并补发正式版 **v0.15.7**。
+- **解锁页品牌徽记定稿**：不要底框、不要通用盾牌，采用**无底框镂空折纸 V**（新组件 `app/.../ui/unlock/VaultixFoldedV.kt`）：
+  - 几何逐点与 `tools/icon` 生成的 `ic_launcher_foreground` 一致；按 V 自身 bbox（34×34，左上 (37,40)）居中缩放；
+  - 墨阱用 `graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)` + `BlendMode.Clear` **真透明镂空**，不带背景补丁；
+  - 外层保留 **80dp** 占位（整组居中位置不动），V 本体 **60dp**（用户认可放大，后续要微调只改 `size(60.dp)` 一处）；
+  - 配色按背景 `luminance() < 0.5` 自适应：深底 = 白受光 `#FFFFFF` + 淡蓝 `#7690D4`；浅底 = 深海军蓝 `#1B2B63` + 淡蓝 `#7690D4`。
+- **装机包（12-28 00:13 装机，只装未点）**：SHA-256 `58c9ffd2250755ec8ba45718927af664ccaab8ed8431d2b44cc88a9531005afe`。
+- **00:00~00:01 真机日志复核（速度变快获用户体感确认）**：
+  - 原地按需开库 **5 / 9 / 19 ms**；填充请求组装 **45 / 170 ms**；KDBX 新增 **75 ms** 返回、`baselineKnown=true` 一次通过、上传 **4.7 s**；
+  - WorkBuddy 聊天「发消息…」输入框正确 `noFillTarget → 不响应`（不误弹）；内网 IP 走 `search fallback` 正常；
+  - **新发现明日优化候选（P1 补充）**：冷启动后第一次切到 217 条 KDBX 库耗时 **6.09s**，因为**信封加速器盐尚未对齐**
+    （`accelSkipped=false costMs=5938`），且 `KdbxRoomPreWarmer` 同时排队预热撞单并发 `Semaphore(1)` 的 Argon2，导致 4 个请求一起等锁；
+    本轮跑完自动回填了信封（`refreshedEnvelope=true`），随后 **23:59:57 再开同库 `accelSkipped=true costMs=482`**（快 12 倍）。
+    → **优化思路**：`VaultixApplication` 闲时（或 Never 恢复完成后）在 KDF 空闲窗口优先为**信封盐缺失/过期的房间**静默做一次「信封盐补齐」，
+    并让用户手动切库请求对 `Semaphore` 有抢占优先级（避免预热任务排在用户点击前面）。
+
 ### 已知非本轮引入、不要误判为回归
 - `core:datastore` 3 例 `GlassPreferencesTest`/`VaultixPreferencesMaskNotesTest` Windows `renameTo` 失败（干净 HEAD 复现）。
 - `lintFullDebug` 在 CI 为 `continue-on-error: true`；本地剩 `UnlockScreen.kt:120` 一条既有 Compose 提示。

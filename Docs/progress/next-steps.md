@@ -7,16 +7,14 @@
 
 ---
 
-## 当前状态（2026-12-27 深夜 · 本地 main `cfba6862` · 最新正式版 **v0.15.5**，已备 **v0.15.6** 待发）
+## 当前状态（2026-12-28 · 最新正式版 **v0.15.7** 发版中 · 详见 `.ai/README.md` 顶部最新状态）
 
 | 项 | 值 |
 |---|---|
-| 分支 | 本地 `main` 领先 `origin/main`（`b1714909`）6 个 commit；`rele` 停在 v0.15.5；**发版须 main CI 双绿后 `--no-ff` 合入 rele 推 rele** |
-| 版本 | 仓库 `VERSION` = `0.15.6`（已 bump，未发 tag）；`v0.15.5` 已发布，严禁同号重推 |
-| 今日闭环 | KDBX 加密 WAL 秒写回 + 假冲突基线根治 + 切库预开；Never 恢复信封 + 保存目标房钥匙开库；Autofill 合并器/TOTP 回调/Passkey 修复与热路径提速；恢复「从不」档进 App 验证门禁（全局单态 `AppViewGate` + `UnlockHouseKeyGate`）并借 `autoViewGateOnNever` 旧偏好；自动锁定弹窗重做并修底部按钮出屏 |
-| 门禁 | `detekt` 全绿；8 模块 2318 例单测 0 失败（`core:datastore` 3 例 Windows `renameTo` 为既有平台差异）；23:15:50 装机 SHA-256 `d9728151…2483` |
-| CI | DEV/preview 走 `assembleFullDebug`（约 44MB）；`release.yml` 未动，正式版仍 R8 混淆 |
-| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部 + [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md)（含明日全部后续优化入口） |
+| 分支 | `main` 与 `rele` 按发版流程对齐；日常开发在 `main`，发版须 `main` CI 双绿后 `--no-ff` 合入 `rele` |
+| 版本 | 仓库 `VERSION` = `0.15.7`（`v0.15.6` 已发布过，严禁同号重推） |
+| 最近闭环 | 在 v0.15.6（WAL 写回、假冲突根治、Never 恢复与界面门禁、弹窗重做）基础上补发 v0.15.7：WAL `fsync` 断电保护、Vaultwarden HTTP 400 out-of-date 防弃单 + 409 无损重推、解锁页无底框折纸 V 品牌徽记 |
+| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部 + [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md)（含批 3、冷拉起瘦身、KDBX 上传慢优化、信封盐预补齐等明日入口） |
 
 ## 待办（按优先级）
 
