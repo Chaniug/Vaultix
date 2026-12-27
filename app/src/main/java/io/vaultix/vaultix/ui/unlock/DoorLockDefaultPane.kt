@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,19 +51,12 @@ internal fun DoorLockDefaultPane(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // 品牌徽记（无底框纯折纸 V）：外层保留 80dp 占位使整组居中位置不变，V 本体 60dp 更醒目。
         Box(
-            modifier = Modifier
-                .size(80.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.size(80.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Filled.Shield,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(38.dp),
-            )
+            VaultixFoldedV(modifier = Modifier.size(60.dp))
         }
         Spacer(Modifier.height(Spacing.lg))
         Text(

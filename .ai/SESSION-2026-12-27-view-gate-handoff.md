@@ -50,6 +50,10 @@
 - **发版规矩**（读 `release.yml` 核实）：`main` 推上去等 `Android CI` + `AI docs consistency` 双绿；
   再 `git checkout rele && git merge --no-ff main && git push origin rele` 触发 `Android Stable Release`，
   版本号读仓库根 `VERSION`，**绝不能对已发布的同号 tag 重复推**（`0.15.5` 已发布，本轮已 bump 到 `0.15.6`）。
+- **✅ v0.15.6 已发布（2026-12-27 23:32）**：`origin/main` `18edb635`（Android CI `52128871936` + AI docs `52128871998` 双绿）；
+  `rele` 合并提交 `43ef114b`，`Android Stable Release` run `52129796201` success；`Vaultix v0.15.6` 已为 Latest，
+  产物 `Vaultix-v0.15.6.apk` **7,947,186 B**、SHA-256 `fc3a50a1284fa46e563891ea38e972562aed683abdf14d840a99a18a3445a7da`、
+  签名 `CN=Vaultix, O=Vaultix` 指纹 `7e6c8c07…1fd8`（与 v0.15.5 一致，可直接覆盖安装）。
 
 ## 4. 明天接力清单（按优先级，直接可开工）
 
@@ -71,19 +75,77 @@
   2. Bitwarden 式「先轻候选过滤（标题/URL/域名投影）再解详情与图标」，避免首帧解 214 条全量；
   3. 用户侧可选引导：荣耀「应用启动管理」手动管理并勾「允许后台活动」减少 force-stop 频率。
 
-### P2 · 数据可靠性加固（都是小改动、各自独立）
-1. **WAL `fsync`**：`data/repository/.../kdbx/KdbxWalStore.kt` 现在 `.tmp` + 原子改名，进程杀/重启安全，
-   但物理断电极端瞬间未 `fd.sync()`；给 append 落盘补一行 `FileDescriptor.sync()` 焊死最后一条。
-2. **Bitwarden 409 自愈**：`data/bitwarden/.../BitwardenSyncService` 遇 409 仅 `incrementRetry`，
-   不刷新 `revisionDate`/rebase → 同条目被他端改过会 409 死循环推不上（不丢数据）；
-   改成 409 后重拉基线并重推。
-3. **ManualFillViewModel 边缘**：当前活跃库未开但其它库开着时可能短暂空列表
+### P2 · 数据可靠性加固（前两项 ✅ 已于 12-27 23:50 完成）
+1. **WAL `fsync`**（✅ 本地 commit `4dff2e61`）：`FileKdbxWalStore` 改为 `writeFileAndSync`（`write` → `flush` → `fd.sync` 再 rename，
+   参考 `D:\Vaultix-refs\monica-android` 原子写），目录 fsync best-effort；补跨实例恢复与 fsync 接线单测（repo 402 全绿）。
+2. **Bitwarden 409 / Vaultwarden 400 自愈**（✅ 本地 commit `cb40ed8a`）：
+   - **新抓到的丢数据洞**：Vaultwarden `err!("...out of date. Resync the client...")` 默认 HTTP **400**（官方 Server 才是 409），
+     旧代码把普通 400 放进 `DEFINITIVE_HTTP_CODES` **直接删队列弃单** ⇒ 改动只留本机！现已识别脱敏 body 里的
+     `out of date` / `lastknownrevisiondate` / `resync the client`，归入保留队列分支（`errorBodyCache` 防 errorBody 二次消费）。
+   - **409 零覆盖重推**：参考 keyguard `CipherConflictResolution`「无 Base 绝不盲推」——只有 `api.cipher(id).revisionDate`
+     与本地行 `revisionDate` 相差 **≤1s**（Vaultwarden 容差内）才替换精确时间戳字符串重推 1 次，且**不带走任何远端字段**；
+     服务端确比他端新改（>1s）时不重推、留队 `incrementRetry`；跨同步最多自动试 3 次（`retryCount < 3`）。
+   - `data:bitwarden` **144 例全绿** + 两模块 `detekt` 与全项目 `detekt` 全绿。
+   - 装机：23:49:48 覆盖安装（只装未点），SHA-256 双向一致 `4f51460b383628706c10f801c44213197cc308f895a2ff1fe0f6ecbfadbb112c`。
+   - **未 push**：`4dff2e61`、`cb40ed8a` 两个 commit 在本地 `main`（基于已发的 `2fe30fd6`），`rele` 未动；发版需再 bump VERSION。
+3. **ManualFillViewModel 边缘**（待做）：当前活跃库未开但其它库开着时可能短暂空列表
    （全仓 18 处 `observeUnlockedVaultIds` 已扫，只需修这一处）。
-4. **`et_code` 验证码框识别**：21:36:40 日志中该 App 把验证码框标成 `UNKNOWN`，可按包名/资源 id 补规则。
+4. **`et_code` 验证码框识别**（待做）：21:36:40 日志中该 App 把验证码框标成 `UNKNOWN`，可按包名/资源 id 补规则。
+
+### 本机参考源码地图（`D:\Vaultix-refs`，明天批 3 / 慢优化直接读）
+- `bitwarden-android`（2026-12-24 master `5065b15f`）：`Never` 超时跳过、`userAutoUnlockKey` 信封、填充等 `UNLOCKING`。
+- `keyguard-app`（KMP 双生态，同步/合并做得很讲究）：
+  - `common/.../provider/bitwarden/sync/v2/CipherConflictResolution.kt`：三方合并 `ModelDiffUtil`（有 base）/ 无 base `RemoteFallback`
+    + displaced secret 写回 passwordHistory 原则；
+  - `common/.../provider/bitwarden/usecase/CipherMerge.kt` 与 `common/.../common/service/patch/ModelDiffUtil.kt`：逐字段合并树与差分实现；
+  - `common/.../provider/bitwarden/sync/v2/keepass/KeePassWriteBackBuffer.kt`（+ `KeePassSyncCoordinator.kt` / `KeePassTreeSyncExecutor.kt`）：
+    **Overlay 读（staged 覆盖 committed）+ `preImage` 改前快照捕获 + 最后一次 commit** —— 对我们批 3 三方合并祖先/后悔药与 WAL 合并编码极有用；
+  - `feature/p2p-sync/.../merge/EntryMerger.kt`、`EnvelopeMerger.kt`：另一套纯逻辑合并参考。
+- `monica-android`：`WebDavKeePassFileSource.kt` / `MdbxSyncSidecarStore.kt`（`.tmp` + `flush` + `fd.sync` + rename）与 KDBX 服务合并。
+- `kotpass`：底层 KDBX 编解码与 `<History>` 结构（注意本仓库禁反射调私有 `encodeAsBinary` 换盐纪律）。
+
+### P2.5 · KDBX 上传/下载慢因（23:16~23:23 真机日志实测，明天可接着优化）
+- **时间线实锤**：WAL 秒回内存 72ms（`23:21:08`）→ 后台合并编码落脏缓存 **9.2s**（`23:21:17`，88KB）→
+  自动上传 **6.0s**（`23:21:17.515 → 23:21:23.490`，上一轮 5.36s）；远端换缓存到 `replaceSession` **16.2s / 14.6s**
+  （`23:22:45 → 23:23:01`、`23:19:01 → 23:19:16`）；另有一次 `23:17:18 → 23:17:38` 后台合并编码 `RoundTripFailed` 保留 WAL 待重试。
+- **根因不是 88KB 带宽，而是串行往返 + 本地编码**：
+  1. `KdbxSyncOrchestrator.sync` 先 `source.stat()` 取 eTag（OneDrive Graph 单次 1–2.8s，注释已记）；
+  2. `OneDriveKdbxFileSource.write` 做 `graph.upload()` PUT 后**强制整份下载读回逐字节比对**（`verifyReadBack`，
+     防「以为存好了其实没写进去」），再加 `CachedKdbxFileSource.write` 刷新令牌 ⇒ 一次保存 3~4 次串行 Graph RTT；
+  3. WAL 后台 `KdbxSessionFlusher` 合并编码 + 全量 RoundTrip 自检（9.2s，偶发 `RoundTripFailed` 重试），
+     荣耀 `iawared` 还把 `kdbx-kdf-shared` 标为高负载（43%）；
+  4. 远端变更路径 `markStalePending`（`stat + download` 换缓存）→ `onRemoteChanged`（`markRemoteChanged + preWarmRooms`）
+     → `replaceSession` 解密 217 条（Argon2 KDF）串在一起。已有缓存令牌短路「跳过整份下载」生效，没重复拉整库。
+- **可优化方向（别牺牲安全）**：自动上传复用已知 eTag 少一次 `stat`；写后读回改为「分级/异步后置」（分片、重试、非条件写必验，
+  普通 `If-Match` 成功可延后核验）；WAL 自检由全量 RoundTrip 改为轻量校验避免 9s/RoundTripFailed；
+  `preWarmRooms` 与 `replaceSession` 错峰，别同时抢 KDF/CPU。
+- **核查结论（12-27 深夜）**：上传链路实测只有 `stat` + `PUT` + 读回 `GET` 三次网络往返
+  （`Kdbx.saveVia` 在 `expectedVersion` 非空时已不重复 `stat`，`CachedKdbxFileSource.write` 也不再 `stat`）。
+  `sync` 开头那次 `stat()` 是 `localChanged/remoteChanged` 三态分流闸，**别盲目去掉**；剩余可省空间优先做上面的
+  「写后读回分级/异步」与「WAL 合并编码去全量 RoundTrip 自检（注意 23:17:38 那条 `RoundTripFailed`）」。
 
 ### P3 · 性能 B 方案（讨论过、尚未实施，需先量化收益再动）
 - B1 去 `observeAll` 前置 / B2 `distinctUntilChanged` / B3 日志白算 SHA-256 / B4 单条直查 / B5 轻候选投影。
 - 注意与 P1② 的「轻候选投影」合并设计，别重复造两套。
+
+## 5. 12-28 00:00~00:18 补充轮（WAL fsync / BW 400·409 / 品牌折纸 V 定稿，发版 v0.15.7）
+
+- **加固落地与推送**：本地 commit `4dff2e61`（WAL fsync）、`cb40ed8a`（BW Vaultwarden 400 out-of-date 防弃单 + 409 无损重推）、
+  `7ff383fb` + `17352551`（解锁页徽记定稿）以及 docs 一并推送 main 并补发正式版 **v0.15.7**。
+- **解锁页品牌徽记定稿**：不要底框、不要通用盾牌，采用**无底框镂空折纸 V**（新组件 `app/.../ui/unlock/VaultixFoldedV.kt`）：
+  - 几何逐点与 `tools/icon` 生成的 `ic_launcher_foreground` 一致；按 V 自身 bbox（34×34，左上 (37,40)）居中缩放；
+  - 墨阱用 `graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)` + `BlendMode.Clear` **真透明镂空**，不带背景补丁；
+  - 外层保留 **80dp** 占位（整组居中位置不动），V 本体 **60dp**（用户认可放大，后续要微调只改 `size(60.dp)` 一处）；
+  - 配色按背景 `luminance() < 0.5` 自适应：深底 = 白受光 `#FFFFFF` + 淡蓝 `#7690D4`；浅底 = 深海军蓝 `#1B2B63` + 淡蓝 `#7690D4`。
+- **装机包（12-28 00:13 装机，只装未点）**：SHA-256 `58c9ffd2250755ec8ba45718927af664ccaab8ed8431d2b44cc88a9531005afe`。
+- **00:00~00:01 真机日志复核（速度变快获用户体感确认）**：
+  - 原地按需开库 **5 / 9 / 19 ms**；填充请求组装 **45 / 170 ms**；KDBX 新增 **75 ms** 返回、`baselineKnown=true` 一次通过、上传 **4.7 s**；
+  - WorkBuddy 聊天「发消息…」输入框正确 `noFillTarget → 不响应`（不误弹）；内网 IP 走 `search fallback` 正常；
+  - **新发现明日优化候选（P1 补充）**：冷启动后第一次切到 217 条 KDBX 库耗时 **6.09s**，因为**信封加速器盐尚未对齐**
+    （`accelSkipped=false costMs=5938`），且 `KdbxRoomPreWarmer` 同时排队预热撞单并发 `Semaphore(1)` 的 Argon2，导致 4 个请求一起等锁；
+    本轮跑完自动回填了信封（`refreshedEnvelope=true`），随后 **23:59:57 再开同库 `accelSkipped=true costMs=482`**（快 12 倍）。
+    → **优化思路**：`VaultixApplication` 闲时（或 Never 恢复完成后）在 KDF 空闲窗口优先为**信封盐缺失/过期的房间**静默做一次「信封盐补齐」，
+    并让用户手动切库请求对 `Semaphore` 有抢占优先级（避免预热任务排在用户点击前面）。
 
 ### 已知非本轮引入、不要误判为回归
 - `core:datastore` 3 例 `GlassPreferencesTest`/`VaultixPreferencesMaskNotesTest` Windows `renameTo` 失败（干净 HEAD 复现）。

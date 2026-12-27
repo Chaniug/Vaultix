@@ -74,16 +74,52 @@ private const val MAX_ERROR_BODY_CHARS = 512
  * 这里先把 `type.iv|ct|mac` 形式的 EncString 整体抹掉，再把任何连续 24 位以上的
  * base64/JWT 片段抹掉，最后限长 512 字符、压平换行。
  */
+/** Retrofit 的 errorBody 只能读一次：脱敏预览缓存于此，供日志与「out of date」分类共用（Weak 键不泄漏异常对象）。 */
+private val errorBodyCache = java.util.Collections.synchronizedMap(
+    java.util.WeakHashMap<HttpException, String?>(),
+)
+
 internal fun safeErrorBody(error: HttpException): String? {
-    val raw = runCatching { error.response()?.errorBody()?.string() }.getOrNull() ?: return null
-    val compact = raw.replace(Regex("""\s+"""), " ").trim()
-    if (compact.isEmpty()) return null
-    return compact
-        .replace(Regex("""\d+\.[A-Za-z0-9+/=]{8,}\|[A-Za-z0-9+/=]*\|[A-Za-z0-9+/=]{8,}"""), "<enc>")
-        .replace(Regex("""[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"""), "<jwt>")
-        .replace(Regex("""[A-Za-z0-9+/_=-]{24,}"""), "<redacted>")
-        .take(MAX_ERROR_BODY_CHARS)
+    if (errorBodyCache.containsKey(error)) return errorBodyCache[error]
+    val computed = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
+        ?.replace(Regex("""\s+"""), " ")?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.replace(Regex("""\d+\.[A-Za-z0-9+/=]{8,}\|[A-Za-z0-9+/=]*\|[A-Za-z0-9+/=]{8,}"""), "<enc>")
+        ?.replace(Regex("""[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"""), "<jwt>")
+        ?.replace(Regex("""[A-Za-z0-9+/_=-]{24,}"""), "<redacted>")
+        ?.take(MAX_ERROR_BODY_CHARS)
+    errorBodyCache[error] = computed
+    return computed
 }
+
+/**
+ * Vaultwarden 的基线过期拒绝走的是 `err!("The client copy of this cipher is out of date. Resync the client and try again.")`，
+ * 默认 HTTP 状态码是 **400**（官方 Bitwarden Server 才是 409）——若按普通 400 弃单会把用户改动从队列里删掉。
+ */
+private fun HttpException.isOutOfDateBody(): Boolean {
+    val text = safeErrorBody(this)?.lowercase() ?: return false
+    return "out of date" in text || "lastknownrevisiondate" in text || "resync the client" in text
+}
+
+/** 解析 ISO-8601 revisionDate 为 epochMilli；失败返回 null（保守不重推）。 */
+private fun parseRevisionMillis(raw: String): Long? =
+    runCatching { java.time.Instant.parse(raw).toEpochMilli() }.getOrNull()
+
+/**
+ * 服务端当前 revisionDate 与本地编辑基线相差是否在 Vaultwarden 自身的 **1 秒**容差内。
+ * 只有 ≤1s 才说明「不是他端在我编辑后又改了内容」，规范化时间戳字符串重推才不会盖掉别人的字段。
+ */
+private fun withinRevisionTolerance(serverRevision: String, localBaseline: String): Boolean {
+    if (serverRevision == localBaseline) return true
+    val serverMs = parseRevisionMillis(serverRevision) ?: return false
+    val localMs = parseRevisionMillis(localBaseline) ?: return false
+    return kotlin.math.abs(serverMs - localMs) <= REVISION_TOLERANCE_MS
+}
+
+private const val REVISION_TOLERANCE_MS = 1_000L
+
+/** 409 / out-of-date 跨同步最多自动刷新基线重推的次数（超出后只留队等待人工/三方合并，不无限重发）。 */
+private const val MAX_CONFLICT_REBASE_ATTEMPTS = 3
 
 /**
  * 单条推送失败的诊断日志（#296）。
@@ -265,53 +301,9 @@ class BitwardenSyncService @Inject constructor(
         val createdIdRemap = mutableMapOf<String, String>()
         for (op in ops) {
             val effective = createdIdRemap[op.cipherId]?.let { op.copy(cipherId = it) } ?: op
-            runCatching { executeOperation(api, effective, server) }
-                .onSuccess { response ->
-                    if (effective.op == OP_CREATE) {
-                        remapCreatedLocalRow(effective, response)?.let { serverId ->
-                            createdIdRemap[effective.cipherId] = serverId
-                        }
-                    }
-                    // ★ #294（2026-11-16）：UPDATE 成功后必须把服务端的新 revisionDate
-                    //   写回本地行 —— 否则下一次编辑会带着**过期基线**出门。
-                    //
-                    //   为什么这是"必须"而不是"优化"：`CipherMapper.toUpdateRequest` 把
-                    //   本地行的 `revisionDate` 填进 `lastKnownRevisionDate`，服务端拿它做
-                    //   乐观并发校验。Vaultwarden（`src/api/core/ciphers.rs`）的判据是
-                    //   `cipher.updated_at - dt > 1s` ⇒ **直接 err 拒绝**。
-                    //   而本方法此前把 `executeOperation` 的返回值只给 CREATE 用，UPDATE
-                    //   的 `CipherResponse` 被**整个丢弃** ⇒ 本地永远停在编辑前那一刻 ⇒
-                    //   用户的第二次编辑必然被拒 ⇒ 400 落在 DEFINITIVE_HTTP_CODES 里被判
-                    //   「确定性失败」弃单 ⇒ 改动只留在本机，界面还显示"已保存"。
-                    if (effective.op == OP_UPDATE) {
-                        // ⚠️ 回写失败**不能**影响「队列已推成功」这个事实判定：
-                        //   若这里的异常冒出去，onSuccess 会被跳过 ⇒ `remove` 不执行 ⇒
-                        //   同一条 op 被重复推送（服务端收到两次同样的 UPDATE）。
-                        //   回写失败只让基线落后（多同步一次即可自愈），重复推送不是。
-                        runCatching { advanceLocalRevision(effective.cipherId, response) }
-                            .onFailure { error ->
-                                VaultixLog.w(TAG) {
-                                    "advanceLocalRevision 失败：${error::class.simpleName}" +
-                                        "（queue 已清，基线落后下次同步自愈）"
-                                }
-                            }
-                    }
-                    pendingOpDao.remove(op.localId)
-                }
-                .onFailure { error ->
-                    // 留一条**带分支判定**的诊断：排查「改动为什么没上去」时，
-                    // 第一件事就是分清它走的是"弃单"还是"重试"。
-                    // ★ #296：4xx 只记 code 不够，响应体里的 `missing field ...`
-                    //   才能指出是哪个请求字段出了问题；脱敏与限长都在 logFlushFailure 里。
-                    logFlushFailure(
-                        op,
-                        error,
-                        error.isDefinitiveHttpFailure(),
-                        error.isConflictHttpFailure(),
-                    )
-                    if (handleOperationFailure(effective, error)) conflicts++
-                    firstError = firstError ?: error
-                }
+            val outcome = pushSingleOperation(api, op, effective, server, createdIdRemap)
+            if (outcome.remainingConflict) conflicts++
+            if (firstError == null) firstError = outcome.firstError
         }
 
         // ⚠️ 隐患 ③（2026-09-16 排查）：`retryCount` 此前**只写不读** —— 一条持续失败的
@@ -335,6 +327,47 @@ class BitwardenSyncService @Inject constructor(
         }
         logFlushSummary(vaultId, ops.size, firstError != null)
         return firstError?.let { Result.failure(it) } ?: Result.success(Unit)
+    }
+
+    private class OpPushOutcome(val remainingConflict: Boolean, val firstError: Throwable?)
+
+    /** 单条待推送 op 的发送与成败落盘（从 `flushPending` 抽出以压低圈复杂度）。 */
+    private suspend fun pushSingleOperation(
+        api: BitwardenVaultApi,
+        originalOp: PendingOpEntity,
+        effective: PendingOpEntity,
+        server: String,
+        createdIdRemap: MutableMap<String, String>,
+    ): OpPushOutcome {
+        val response = runCatching { executeOperation(api, effective, server) }.getOrElse { error ->
+            val isConflict = error.isConflictHttpFailure() || error.isOutOfDateConflictHttpFailure()
+            logFlushFailure(originalOp, error, error.isDefinitiveHttpFailure(), isConflict)
+            if (isConflict) {
+                val remainingConflict = recordConflictFailure(api, originalOp, effective, error, server)
+                // 基线规范化重推成功 ⇒ 该条已清队列，不再把最初的 409 计入失败。
+                val effectiveError = if (remainingConflict) error else null
+                return OpPushOutcome(remainingConflict = remainingConflict, firstError = effectiveError)
+            }
+            val remainingConflict = handleOperationFailure(effective, error)
+            return OpPushOutcome(remainingConflict = remainingConflict, firstError = error)
+        }
+        if (effective.op == OP_CREATE) {
+            remapCreatedLocalRow(effective, response)?.let { serverId ->
+                createdIdRemap[effective.cipherId] = serverId
+            }
+        }
+        if (effective.op == OP_UPDATE) {
+            // #294：UPDATE 成功后必须把服务端新 revisionDate 写回本地行（列 + 载荷）；
+            // 回写失败不影响「队列已推成功」结论，绝不重复推同一条 UPDATE。
+            runCatching { advanceLocalRevision(effective.cipherId, response) }
+                .onFailure { error ->
+                    VaultixLog.w(TAG) {
+                        "advanceLocalRevision 失败：${error::class.simpleName}（queue 已清，基线落后下次同步自愈）"
+                    }
+                }
+        }
+        pendingOpDao.remove(originalOp.localId)
+        return OpPushOutcome(remainingConflict = false, firstError = null)
     }
 
     /**
@@ -378,7 +411,7 @@ class BitwardenSyncService @Inject constructor(
      * @return 本次失败是否属于 409 冲突（供调用方计数并区分提示文案）。
      */
     private suspend fun handleOperationFailure(op: PendingOpEntity, error: Throwable): Boolean {
-        if (error.isConflictHttpFailure()) {
+        if (error.isConflictHttpFailure() || error.isOutOfDateConflictHttpFailure()) {
             pendingOpDao.incrementRetry(op.localId)
             return true
         }
@@ -389,6 +422,61 @@ class BitwardenSyncService @Inject constructor(
         }
         pendingOpDao.incrementRetry(op.localId)
         return false
+    }
+
+    /**
+     * 冲突（409 / Vaultwarden 400 out-of-date）失败处置：
+     * 先尝试一次**零覆盖风险**的基线规范化重推；不成则照旧留队 + incrementRetry，绝不弃单。
+     */
+    private suspend fun recordConflictFailure(
+        api: BitwardenVaultApi,
+        originalOp: PendingOpEntity,
+        effective: PendingOpEntity,
+        originalError: Throwable,
+        server: String,
+    ): Boolean {
+        val canTryRebase = effective.op == OP_UPDATE && effective.retryCount < MAX_CONFLICT_REBASE_ATTEMPTS
+        if (canTryRebase) {
+            val pushed = runCatching {
+                rebaseSameVersionUpdate(api, originalOp, effective, server)
+            }.getOrElse { failure ->
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                false
+            }
+            if (pushed) return false
+        }
+        return handleOperationFailure(effective, originalError)
+    }
+
+    /**
+     * **零覆盖风险**的基线规范化重推（参考 keyguard `CipherConflictResolution`「无 Base 绝不盲推」原则）：
+     * 只拉服务端当前 revisionDate，**只有它还在本地行基线的 1 秒容差内**（即服务端并未在本地编辑后新写入内容）
+     * 才把时间戳字符串换成服务端精确格式重发本地未改动字段；否则直接返回 false 留队，不覆盖远端他端修改。
+     *
+     * @return true = 已重推成功并移出队列；false = 未重推或失败（由调用方走保留队列路径）。
+     */
+    private suspend fun rebaseSameVersionUpdate(
+        api: BitwardenVaultApi,
+        originalOp: PendingOpEntity,
+        effective: PendingOpEntity,
+        server: String,
+    ): Boolean {
+        val serverCipher = api.cipher(effective.cipherId)
+        val serverRevision = serverCipher.revisionDate.takeIf { it.isNotBlank() } ?: return false
+        val localRow = cipherDao.get(effective.cipherId) ?: return false
+        if (!withinRevisionTolerance(serverRevision, localRow.revisionDate)) {
+            VaultixLog.w(TAG) { "409 远端确有更新版本（超出 1s 容差），不盲推覆盖，保留队列等待合并" }
+            return false
+        }
+        val body = effective.payload
+            ?.let { runCatching { json.decodeFromString<CipherRequest>(it) }.getOrNull() }
+            ?: return false
+        val rebased = withEncryptedFor(body.copy(lastKnownRevisionDate = serverRevision), server)
+        val response = api.updateCipher(effective.cipherId, rebased)
+        advanceLocalRevision(effective.cipherId, response)
+        pendingOpDao.remove(originalOp.localId)
+        VaultixLog.w(TAG) { "409 基线时间戳规范化后重推成功（服务端版本未超出本地基线 1s 容差）" }
+        return true
     }
 
     /**
@@ -873,19 +961,23 @@ class BitwardenSyncService @Inject constructor(
         }
     }
 
-    /** 服务端确定性失败（目标不存在/不可执行）；408/429/409 属可重试不在此列。 */
+    /**
+     * 服务端确定性失败（目标不存在/不可执行）；408/429/409 及 Vaultwarden 400 out-of-date 属可重试不在此列。
+     * （必须先看 body 识别 Vaultwarden 的 400 out-of-date：普通 400 才是 400 弃单，漏识会静默删队列丢改动。）
+     */
     private fun Throwable.isDefinitiveHttpFailure(): Boolean = this is HttpException &&
-        this.code() in DEFINITIVE_HTTP_CODES
+        this.code() in DEFINITIVE_HTTP_CODES && !this.isOutOfDateBody()
 
     /**
-     * 409 Conflict：服务端存在更新版本，**带最新 revisionDate 重试即可**。
-     *
-     * 它落在 4xx 区间里，但语义与 400/403/404 完全不同 —— 那几种是"再试也不会成功"，
-     * 409 是"现在不成功，但拉一次最新数据再合并就能成功"。把它混进
-     * [DEFINITIVE_HTTP_CODES] 会让用户**静默丢改动**（#190）。
+     * 409 Conflict（或 Vaultwarden 返回 400 的 out-of-date 正文）：服务端存在更新版本。
+     * 保留在队列、不计入 `DEFINITIVE_HTTP_CODES`（#190）。
      */
     private fun Throwable.isConflictHttpFailure(): Boolean = this is HttpException &&
         this.code() == HTTP_CONFLICT
+
+    /** 仅判断 Vaultwarden 以 HTTP 400 形式返回的「基线过期」（普通 400 仍走弃单）。 */
+    private fun Throwable.isOutOfDateConflictHttpFailure(): Boolean = this is HttpException &&
+        this.code() == HTTP_BAD_REQUEST && this.isOutOfDateBody()
 
     private fun CipherDto.toEntity(vaultId: String) = CipherEntity(
         id = id,
@@ -943,6 +1035,7 @@ class BitwardenSyncService @Inject constructor(
 
         /** 409 Conflict（#190）：可重试，不得弃单。 */
         const val HTTP_CONFLICT = 409
+        const val HTTP_BAD_REQUEST = 400
 
         /**
          * 422 Unprocessable Entity（#296）：**不得**当确定性失败弃单。

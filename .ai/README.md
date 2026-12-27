@@ -2,7 +2,15 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-27 深夜 · **「从不」档进 App 验证门禁回归 + 自动锁定弹窗重做，已装机、VERSION=0.15.6 待发版**）
+## 🔄 最新状态（2026-12-28 · **v0.15.7 发版推送**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
+
+- **相对 v0.15.6 新增**：
+  - `4dff2e61`：KDBX WAL 补 `flush + fd.sync`（物理断电也不丢最后一条已确认 Queued 的写入），补跨实例恢复与 fsync 单测（`repo` 402 全绿）；
+  - `cb40ed8a`：**修 Vaultwarden 以 HTTP 400 返回 out-of-date 被当普通 400 弃单删队列丢改动的漏洞**（errorBody 脱敏缓存识别正文）；409 按 keyguard「无 Base 不盲推」原则做 ≤1s 容差内仅规范化时间戳字符串的无损重推（`bitwarden` 144 全绿）；
+  - `7ff383fb` → `17352551`：解锁页顶部通用盾牌 → 品牌图标 → **定稿无底框镂空折纸 V**（`VaultixFoldedV`：V 本体 60dp 居中于 80dp 原占位、墨阱离屏 Clear 真透明、深底白+淡蓝/浅底深海军蓝+淡蓝自适应）。装机包 SHA-256 `58c9ffd2…05afe`。
+- **00:00~00:01 真机实测**：开库 5~19ms、填充组装 45~170ms、新增 KDBX 75ms 秒回且自检一次过、上传 4.7s；**唯一慢点**是冷启动首次切 217 条 KDBX 库时信封盐未对齐（`accelSkipped=false`）撞 5.9s Argon2 + 预开抢单并发锁，刷新信封后第二次仅 **482ms**（已列入明日「闲时静默补齐信封盐」优化）。
+
+## 📦 前序状态（2026-12-27 深夜 · v0.15.6 已发布 · 「从不」门禁与 WAL/填充/切库体系）
 
 - **本地 6 个 commit（基于 `b1714909`）**：`cc5b1906` WAL/假冲突/切库预开 → `6924bf24` Never 恢复信封与保存目标 →
   `0e3cc8c7` Autofill/TOTP/Passkey 修复与热路径提速 → `d4dddadc` docs 归档 →
@@ -17,7 +25,10 @@
 - **弹窗 UI 重做**：两列紧凑选择卡 + 分组标签 + 按选中项显示提示 + 严格限高（修底部按钮出屏）；「从不」下挂开关卡，去掉大红砖。
 - **门禁与装机**：`detekt` 全绿；`app` **1013** / `data:repository` **400** / `data:kdbx` **298** / `data:bitwarden` **139** 及 core/domain 全 0 失败
   （`core:datastore` 3 例 Windows `renameTo` 为既有平台差异）；23:15:50 覆盖装机（只装未点），SHA-256 双向一致 `d9728151…2483`（44,025,585 B）。
-- **接力第一站**：[深夜分篇与次日优化清单](./SESSION-2026-12-27-view-gate-handoff.md)（含 KDBX 批 3、冷拉起瘦身、WAL `fsync`、Bitwarden 409、ManualFill、性能 B 的逐项入口）。
+- **✅ v0.15.6 已发布**：main `18edb635` CI 双绿 → rele `43ef114b` release success；`Vaultix-v0.15.6.apk` 7,947,186 B，SHA-256 `fc3a50a1…7da`，签名指纹与 v0.15.5 一致。
+- **v0.15.6 之后的本地加固（未 push、未碰 rele）**：`4dff2e61` WAL `flush + fd.sync` 防物理断电 + `cb40ed8a` 防 Vaultwarden **HTTP 400 out-of-date** 弃单丢改动与 409 ≤1s 容差无损重推；`repo` 402 / `bitwarden` 144 全绿、`detekt` 绿；23:49:48 装机 SHA-256 `4f51460b…112c`。
+- **明天参考源码地图已写入接力清单**：`D:\Vaultix-refs` 含 `bitwarden-android`、`keyguard-app`（三方合并 / `ModelDiffUtil` / `KeePassWriteBackBuffer` 的 Overlay+preImage）、`monica-android`、`kotpass`。
+- **接力第一站**：[深夜分篇与次日优化清单](./SESSION-2026-12-27-view-gate-handoff.md)（含 KDBX 批 3、冷拉起瘦身、KDBX 上传/下载慢因实测、WAL `fsync`、Bitwarden 409、ManualFill、性能 B 的逐项入口）。
 - 真源：[WAL/假冲突实施分篇](./SESSION-2026-12-27-kdbx-wal-and-fake-conflict.md) · [自动填充/Never/热路径分篇](./SESSION-2026-12-27-autofill-never-and-hotpath.md) · [施工总览](../Docs/progress/kdbx-local-first-sync-merge-rework.md)
 
 > 前一批统一门锁+钥匙坯与竞态审计已推送 `origin/main`（`7ec9947f`~`b1714909`，GitHub CI 双绿、真机验收切库秒开不闪解锁页）：存档 [主篇](./SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [竞态+UI 分篇](./SESSION-2026-12-27-race-audit-and-unlock-polish.md)。
