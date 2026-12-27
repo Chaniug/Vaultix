@@ -18,6 +18,8 @@
 - **门禁与装机**：`detekt` 全绿；`app` **1013** / `data:repository` **400** / `data:kdbx` **298** / `data:bitwarden` **139** 及 core/domain 全 0 失败
   （`core:datastore` 3 例 Windows `renameTo` 为既有平台差异）；23:15:50 覆盖装机（只装未点），SHA-256 双向一致 `d9728151…2483`（44,025,585 B）。
 - **✅ v0.15.6 已发布**：main `18edb635` CI 双绿 → rele `43ef114b` release success；`Vaultix-v0.15.6.apk` 7,947,186 B，SHA-256 `fc3a50a1…7da`，签名指纹与 v0.15.5 一致。
+- **v0.15.6 之后的本地加固（未 push、未碰 rele）**：`4dff2e61` WAL `flush + fd.sync` 防物理断电 + `cb40ed8a` 防 Vaultwarden **HTTP 400 out-of-date** 弃单丢改动与 409 ≤1s 容差无损重推；`repo` 402 / `bitwarden` 144 全绿、`detekt` 绿；23:49:48 装机 SHA-256 `4f51460b…112c`。
+- **明天参考源码地图已写入接力清单**：`D:\Vaultix-refs` 含 `bitwarden-android`、`keyguard-app`（三方合并 / `ModelDiffUtil` / `KeePassWriteBackBuffer` 的 Overlay+preImage）、`monica-android`、`kotpass`。
 - **接力第一站**：[深夜分篇与次日优化清单](./SESSION-2026-12-27-view-gate-handoff.md)（含 KDBX 批 3、冷拉起瘦身、KDBX 上传/下载慢因实测、WAL `fsync`、Bitwarden 409、ManualFill、性能 B 的逐项入口）。
 - 真源：[WAL/假冲突实施分篇](./SESSION-2026-12-27-kdbx-wal-and-fake-conflict.md) · [自动填充/Never/热路径分篇](./SESSION-2026-12-27-autofill-never-and-hotpath.md) · [施工总览](../Docs/progress/kdbx-local-first-sync-merge-rework.md)
 

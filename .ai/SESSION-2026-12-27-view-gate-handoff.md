@@ -75,15 +75,34 @@
   2. Bitwarden 式「先轻候选过滤（标题/URL/域名投影）再解详情与图标」，避免首帧解 214 条全量；
   3. 用户侧可选引导：荣耀「应用启动管理」手动管理并勾「允许后台活动」减少 force-stop 频率。
 
-### P2 · 数据可靠性加固（都是小改动、各自独立）
-1. **WAL `fsync`**：`data/repository/.../kdbx/KdbxWalStore.kt` 现在 `.tmp` + 原子改名，进程杀/重启安全，
-   但物理断电极端瞬间未 `fd.sync()`；给 append 落盘补一行 `FileDescriptor.sync()` 焊死最后一条。
-2. **Bitwarden 409 自愈**：`data/bitwarden/.../BitwardenSyncService` 遇 409 仅 `incrementRetry`，
-   不刷新 `revisionDate`/rebase → 同条目被他端改过会 409 死循环推不上（不丢数据）；
-   改成 409 后重拉基线并重推。
-3. **ManualFillViewModel 边缘**：当前活跃库未开但其它库开着时可能短暂空列表
+### P2 · 数据可靠性加固（前两项 ✅ 已于 12-27 23:50 完成）
+1. **WAL `fsync`**（✅ 本地 commit `4dff2e61`）：`FileKdbxWalStore` 改为 `writeFileAndSync`（`write` → `flush` → `fd.sync` 再 rename，
+   参考 `D:\Vaultix-refs\monica-android` 原子写），目录 fsync best-effort；补跨实例恢复与 fsync 接线单测（repo 402 全绿）。
+2. **Bitwarden 409 / Vaultwarden 400 自愈**（✅ 本地 commit `cb40ed8a`）：
+   - **新抓到的丢数据洞**：Vaultwarden `err!("...out of date. Resync the client...")` 默认 HTTP **400**（官方 Server 才是 409），
+     旧代码把普通 400 放进 `DEFINITIVE_HTTP_CODES` **直接删队列弃单** ⇒ 改动只留本机！现已识别脱敏 body 里的
+     `out of date` / `lastknownrevisiondate` / `resync the client`，归入保留队列分支（`errorBodyCache` 防 errorBody 二次消费）。
+   - **409 零覆盖重推**：参考 keyguard `CipherConflictResolution`「无 Base 绝不盲推」——只有 `api.cipher(id).revisionDate`
+     与本地行 `revisionDate` 相差 **≤1s**（Vaultwarden 容差内）才替换精确时间戳字符串重推 1 次，且**不带走任何远端字段**；
+     服务端确比他端新改（>1s）时不重推、留队 `incrementRetry`；跨同步最多自动试 3 次（`retryCount < 3`）。
+   - `data:bitwarden` **144 例全绿** + 两模块 `detekt` 与全项目 `detekt` 全绿。
+   - 装机：23:49:48 覆盖安装（只装未点），SHA-256 双向一致 `4f51460b383628706c10f801c44213197cc308f895a2ff1fe0f6ecbfadbb112c`。
+   - **未 push**：`4dff2e61`、`cb40ed8a` 两个 commit 在本地 `main`（基于已发的 `2fe30fd6`），`rele` 未动；发版需再 bump VERSION。
+3. **ManualFillViewModel 边缘**（待做）：当前活跃库未开但其它库开着时可能短暂空列表
    （全仓 18 处 `observeUnlockedVaultIds` 已扫，只需修这一处）。
-4. **`et_code` 验证码框识别**：21:36:40 日志中该 App 把验证码框标成 `UNKNOWN`，可按包名/资源 id 补规则。
+4. **`et_code` 验证码框识别**（待做）：21:36:40 日志中该 App 把验证码框标成 `UNKNOWN`，可按包名/资源 id 补规则。
+
+### 本机参考源码地图（`D:\Vaultix-refs`，明天批 3 / 慢优化直接读）
+- `bitwarden-android`（2026-12-24 master `5065b15f`）：`Never` 超时跳过、`userAutoUnlockKey` 信封、填充等 `UNLOCKING`。
+- `keyguard-app`（KMP 双生态，同步/合并做得很讲究）：
+  - `common/.../provider/bitwarden/sync/v2/CipherConflictResolution.kt`：三方合并 `ModelDiffUtil`（有 base）/ 无 base `RemoteFallback`
+    + displaced secret 写回 passwordHistory 原则；
+  - `common/.../provider/bitwarden/usecase/CipherMerge.kt` 与 `common/.../common/service/patch/ModelDiffUtil.kt`：逐字段合并树与差分实现；
+  - `common/.../provider/bitwarden/sync/v2/keepass/KeePassWriteBackBuffer.kt`（+ `KeePassSyncCoordinator.kt` / `KeePassTreeSyncExecutor.kt`）：
+    **Overlay 读（staged 覆盖 committed）+ `preImage` 改前快照捕获 + 最后一次 commit** —— 对我们批 3 三方合并祖先/后悔药与 WAL 合并编码极有用；
+  - `feature/p2p-sync/.../merge/EntryMerger.kt`、`EnvelopeMerger.kt`：另一套纯逻辑合并参考。
+- `monica-android`：`WebDavKeePassFileSource.kt` / `MdbxSyncSidecarStore.kt`（`.tmp` + `flush` + `fd.sync` + rename）与 KDBX 服务合并。
+- `kotpass`：底层 KDBX 编解码与 `<History>` 结构（注意本仓库禁反射调私有 `encodeAsBinary` 换盐纪律）。
 
 ### P2.5 · KDBX 上传/下载慢因（23:16~23:23 真机日志实测，明天可接着优化）
 - **时间线实锤**：WAL 秒回内存 72ms（`23:21:08`）→ 后台合并编码落脏缓存 **9.2s**（`23:21:17`，88KB）→
@@ -100,6 +119,10 @@
 - **可优化方向（别牺牲安全）**：自动上传复用已知 eTag 少一次 `stat`；写后读回改为「分级/异步后置」（分片、重试、非条件写必验，
   普通 `If-Match` 成功可延后核验）；WAL 自检由全量 RoundTrip 改为轻量校验避免 9s/RoundTripFailed；
   `preWarmRooms` 与 `replaceSession` 错峰，别同时抢 KDF/CPU。
+- **核查结论（12-27 深夜）**：上传链路实测只有 `stat` + `PUT` + 读回 `GET` 三次网络往返
+  （`Kdbx.saveVia` 在 `expectedVersion` 非空时已不重复 `stat`，`CachedKdbxFileSource.write` 也不再 `stat`）。
+  `sync` 开头那次 `stat()` 是 `localChanged/remoteChanged` 三态分流闸，**别盲目去掉**；剩余可省空间优先做上面的
+  「写后读回分级/异步」与「WAL 合并编码去全量 RoundTrip 自检（注意 23:17:38 那条 `RoundTripFailed`）」。
 
 ### P3 · 性能 B 方案（讨论过、尚未实施，需先量化收益再动）
 - B1 去 `observeAll` 前置 / B2 `distinctUntilChanged` / B3 日志白算 SHA-256 / B4 单条直查 / B5 轻候选投影。
