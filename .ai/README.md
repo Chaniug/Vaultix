@@ -2,7 +2,28 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-25 · **v0.15.4 正式版已发布（Latest）** · rele `6a9685c5` / main `3164cf56`）
+## 🔄 最新状态（2026-12-27 · **快速解锁「全局门锁覆盖全部库」：新库/换库自动纳入修复 + 待纳入状态** · main 待推送）
+
+- **用户三问**：排查指纹/PIN 在新库入库、老库变换后能否加载；评估「PIN/指纹为最高层统管全部库」；关联 bug。
+  ⇒ 方向与房子化定稿一致（全局两门锁 → 一把房钥匙 → 每库房间信封），但实现只做了一半。
+- **P0 修复**：
+  - 去掉 `autoEnrollUnlocked` 的「范围镜像空集 + `scope_confirmed`」闸（删最后一个库后加新库被误判成
+    「用户一个都不要」而永远不纳入）；
+  - `VaultRepositoryImpl.doUnlock` 两条成功路径（本地解锁 / 完整登录）在 `sessions.unlock` 后
+    `enrollJustAuthenticated(server) { null }`（Bitwarden 解锁成功自动补封房间信封，旧实现完全缺失）；
+  - `HouseKeyStore.roomsVersion` + `LocalUnlockEnrollment.enrolledVaultIds()/observeEnrolledVaultIds()`：
+    UI / 解锁页 / 自动填充的候选库与已纳入集合全部改读**房间信封真源**（不再读会漂移的 `QUICK_UNLOCK_SCOPE` 镜像）；
+  - 锁着的 Bitwarden 库备料返回 `LocalUnlockPrepareOutcome.Pending`（不是失败）：结果页单列
+    「待首次解锁后自动纳入 N 个」（`Report.pendingCount`），且 `shouldRollbackLocks` 在有 pending 时不回退门锁。
+- **P1 UI 清理**：删 `QuickUnlockController.enableForVault`；库列表横幅改只读提示（「快速解锁已开启 /
+  此库将在解锁后自动纳入快速解锁，无需再次配置」+「知道了」）；`VaultUi` 删 `inScope`；
+  `quick_unlock_summary_partial` 说明「其余待解锁后自动纳入」。
+- **验证**：全量模块单测（9 个模块）通过；`detekt` 全仓绿；`check_orphan_strings --gate`（114/114）、
+  硬编码文案 / 孤儿状态 / 生产安全 / 文档门禁通过；`VaultRepositoryBitwardenEnrollTest`（新，4 例）、
+  `LocalUnlockEnrollmentAutoEnrollTest`（19 例）、`QuickUnlockControllerTest`（22 例）。
+- 真源：[SESSION-2026-12-27-unlock-all-vaults-coverage.md](./SESSION-2026-12-27-unlock-all-vaults-coverage.md)
+
+## 📦 前序状态（2026-12-25 · **v0.15.4 正式版已发布（Latest）** · rele `6a9685c5` / main `3164cf56`）
 
 - `Android Stable Release` run `51807058807` **success**；`Vaultix v0.15.4` 已为 Latest，
   资产 `Vaultix-v0.15.4.apk`（7,885,218 B，混淆）+ `checksums-sha256.txt`；
