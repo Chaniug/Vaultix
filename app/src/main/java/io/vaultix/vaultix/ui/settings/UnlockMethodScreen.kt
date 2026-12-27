@@ -212,13 +212,17 @@ fun UnlockMethodScreen(
     if (showAutoLockDialog) {
         // 未读出来时用默认档顶初值：对话框只能由**点击**打开，那时订阅早已建立
         //（与副标题的"不确定就不显示"不同 —— 这里是用户主动要看的那张表）。
+        val autoViewGate by viewModel.autoViewGateOnNever.collectAsStateWithLifecycle()
         AutoLockDialog(
             current = globalTimeout ?: VaultTimeout.DEFAULT,
             onSelect = {
                 viewModel.setGlobalVaultTimeout(it)
-                showAutoLockDialog = false
+                // 选中「从不」时保留弹窗，让用户顺手在下方拨「进入 App 时仍需验证」开关；其它档位即选即关。
+                if (it != VaultTimeout.Never) showAutoLockDialog = false
             },
             onDismiss = { showAutoLockDialog = false },
+            viewGateEnabled = autoViewGate,
+            onViewGateChange = viewModel::setAutoViewGateOnNever,
         )
     }
 

@@ -12,10 +12,12 @@ fun defaultDoorPane(hasFingerprint: Boolean, hasPin: Boolean, hasPass: Boolean):
 }
 
 /**
- * 是否允许自动弹指纹门锁：只有「已探明房钥匙不在内存（`houseKeyInMemory == false`）+ 启用指纹锁 + 停在 `N1`」才弹。
- * 房钥匙探测中（`null`）或已在内存（`true`）一律不自动弹——杜绝「后台已用房钥匙开库，前台指纹框仍抢弹并漂到主界面」。
+ * 是否允许自动弹指纹门锁：「启用指纹锁 + 停在 `N1`」且满足以下之一：
+ * - 已探明房钥匙不在内存（`houseKeyInMemory == false`）；
+ * - `Never` 界面门禁正在生效（`viewGateLocked == true`，房钥匙虽然在内存，但进 App 仍要主动验身份）。
+ * 非门禁时房钥匙探测中（`null`）或已在内存（`true`）不自动弹，杜绝迟到恢复完成后弹窗漂到主界面。
  */
 internal fun shouldAutoPromptFingerprint(state: UnlockViewModel.UiState): Boolean =
     state.fingerprintLockEnabled &&
         state.doorPane == DoorPane.DefaultSplit &&
-        state.houseKeyInMemory == false
+        (state.viewGateLocked || state.houseKeyInMemory == false)

@@ -2,6 +2,7 @@ package io.vaultix.vaultix.ui.unlock
 
 import android.content.Context
 import android.os.PowerManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,7 +85,10 @@ fun UnlockScreen(
     val context = LocalContext.current
     val unlockTitle = stringResource(R.string.quick_unlock_biometric_title)
     val cancelText = stringResource(R.string.action_cancel)
-    val switchVisible = onSwitchVault != null && state.twoFactor == null
+    val switchVisible = onSwitchVault != null && state.twoFactor == null && !state.viewGateLocked
+
+    // 「从不」界面门禁期间禁止用返回键绕过验证回主界面（手动真锁有自己的根导航，不受影响）。
+    BackHandler(enabled = state.viewGateLocked) { }
 
     val promptCancelRef = remember { java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null) }
 
@@ -106,8 +110,9 @@ fun UnlockScreen(
                     onUnlocked()
                 }
                 is UnlockViewModel.Event.PromptForUnlock -> {
-                    // 双重保险：房钥匙已在内存时收到迟到的弹窗事件也绝不弹窗。
-                    if (viewModel.state.value.houseKeyInMemory == true) return@collect
+                    // 双重保险：非门禁态且房钥匙已在内存时，迟到弹窗事件绝不弹；界面门禁态照常允许过指纹门锁。
+                    val currentState = viewModel.state.value
+                    if (currentState.houseKeyInMemory == true && !currentState.viewGateLocked) return@collect
                     val host = activity ?: run {
                         viewModel.onBiometricPromptDismissed()
                         return@collect
@@ -341,7 +346,15 @@ private fun UnlockPaneContent(
     state: UnlockViewModel.UiState,
     viewModel: UnlockViewModel,
 ) {
-            if (state.houseKeyInMemory == true && state.vault?.unlocked == false) {
+            if (state.viewGateLocked) {
+                Text(
+                    text = stringResource(R.string.unlock_view_locked_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.sm),
+                )
+            }
+            if (!state.viewGateLocked && state.houseKeyInMemory == true && state.vault?.unlocked == false) {
                 // 房钥匙已在内存、目标库正在后台秒开：不渲染 N1 / PIN / 密码面板，杜绝解锁页一闪与误触。
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.xxl, bottom = Spacing.xxl),

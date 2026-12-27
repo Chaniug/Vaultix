@@ -1025,7 +1025,13 @@
     <string name="bio_enroll_report_none">没有任何库启用成功</string>
     <!-- 自动锁定档位 -->
     <string name="auto_lock_never">从不</string>
-    <string name="auto_lock_never_warning">选择「从不」后，离开 App 不会锁定密码库；手机解锁期间，任何人都能打开它或自动填充你的密码。</string>
+    <string name="auto_lock_never_warning">密码库密钥保持解锁，自动填充始终可用；担心别人打开 App 翻看条目时可开启上方验证。</string>
+    <string name="auto_view_gate_title">进入 App 时仍需验证</string>
+    <string name="auto_view_gate_desc_short">熄屏或重启 App 后验证身份；自动填充不受影响</string>
+    <string name="unlock_view_locked_hint">验证身份即可返回，无需重输主密码</string>
+    <string name="auto_lock_group_timed">空闲多久后锁定</string>
+    <string name="auto_lock_group_condition">其它锁定时机</string>
+    <string name="auto_lock_immediately_compact">立即</string>
     <string name="auto_lock_immediately">立即（切后台即锁）</string>
     <string name="auto_lock_on_restart">重启 App 时</string>
     <!-- 2026-10-30：对齐 Bitwarden 2025.11.0 新增的 On system lock 档位 -->

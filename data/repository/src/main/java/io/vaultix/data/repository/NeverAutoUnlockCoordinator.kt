@@ -26,8 +26,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -65,6 +67,14 @@ class NeverAutoUnlockCoordinator @Inject constructor(
     /** 当前是否正在执行自动恢复（供自动填充只在真实恢复进行中等待，杜绝空等超时）。 */
     val isRestoring: StateFlow<Boolean> = _isRestoring.asStateFlow()
 
+    /** 房钥匙内存解锁态的可观察真源（供解锁页在迟到恢复完成时自动放行并撤掉指纹框）。 */
+    val houseKeyUnlockedFlow: StateFlow<Boolean> get() = houseKeyStore.isUnlockedFlow
+
+    private val restoreJobLock = Any()
+
+    @Volatile
+    private var sharedRestoreJob: Job? = null
+
     /** 由 `VaultixApplication.onCreate` 调用一次：启动档位/钥匙联动维护，并在后台尝试一次冷启动恢复。 */
     fun start() {
         if (!started.compareAndSet(false, true)) return
@@ -79,10 +89,39 @@ class NeverAutoUnlockCoordinator @Inject constructor(
                 }
             }
         }
+        ensureRestoreJob()
+    }
+
+    /** 当前档位为 Never 且信封在盘（且房钥匙尚未在内存）时，是否值得等一次自动恢复。 */
+    suspend fun canRestoreFromEnvelope(): Boolean =
+        !houseKeyStore.isUnlocked &&
+            timeoutPrefs.globalVaultTimeout().first() == VaultTimeout.Never &&
+            hasEnvelope()
+
+    /**
+     * 在协调器自有应用 scope 里启动（或复用正在跑的）单次恢复任务。
+     *
+     * 与直接调用方传入 `withTimeoutOrNull { restoreIfNeeded() }` 的本质区别：
+     * 调用方取消或超时**只会停止它自己的 `join()` 等待**，绝不会把共享恢复协程半路掐掉。
+     */
+    fun ensureRestoreJob(): Job = synchronized(restoreJobLock) {
+        val running = sharedRestoreJob
+        if (running != null && running.isActive) {
+            return running
+        }
         scope.launch {
             runCatching { restoreIfNeeded() }
                 .onFailure { if (it is CancellationException) throw it }
-        }
+                .let { }
+        }.also { sharedRestoreJob = it }
+    }
+
+    /** 等待共享恢复任务落定（最长 [timeoutMs] 毫秒）后返回当前房钥匙是否在内存；超时绝不取消后台恢复。 */
+    suspend fun awaitRestoreSettled(timeoutMs: Long): Boolean {
+        if (houseKeyStore.isUnlocked) return true
+        val job = ensureRestoreJob()
+        withTimeoutOrNull(timeoutMs) { job.join() }
+        return houseKeyStore.isUnlocked
     }
 
     fun hasEnvelope(): Boolean = runCatching {
@@ -117,6 +156,8 @@ class NeverAutoUnlockCoordinator @Inject constructor(
         }
         _isRestoring.value = true
         try {
+            // 记录本次恢复起点的锁世代：之后任何时刻用户手动真锁都会 +1，使后续收编/结果判定一并失效。
+            val epochAtStart = houseKeyStore.currentLockEpoch
             val text = credentials.getString(NEVER_AUTO_UNLOCK_STORAGE_KEY)
             val raw = text?.takeIf { it.isNotBlank() }
                 ?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
@@ -126,20 +167,20 @@ class NeverAutoUnlockCoordinator @Inject constructor(
                 return@withLock false
             }
             val adopted = try {
-                houseKeyStore.adoptRecoveredHouseKey(raw)
+                houseKeyStore.adoptRecoveredHouseKey(raw, epochAtStart)
             } finally {
                 raw.fill(0)
             }
-            if (!adopted) return@withLock false
+            if (!adopted || houseKeyStore.currentLockEpoch != epochAtStart) return@withLock false
 
             val defaultId = runCatching { vaultPreferences.defaultVaultId.first() }.getOrNull()
             val target = defaultId?.takeIf { houseKeyStore.hasRoom(it) }
                 ?: houseKeyStore.roomVaultIds().firstOrNull()
-            if (target != null) {
+            if (target != null && houseKeyStore.currentLockEpoch == epochAtStart) {
                 runCatching { doorLocks.get().ensureVaultUnlocked(target) }
                     .onFailure { if (it is CancellationException) throw it }
             }
-            val ok = houseKeyStore.isUnlocked
+            val ok = houseKeyStore.isUnlocked && houseKeyStore.currentLockEpoch == epochAtStart
             VaultixLog.d(TAG) { "Never 档自动恢复完成 unlocked=$ok" }
             ok
         } finally {

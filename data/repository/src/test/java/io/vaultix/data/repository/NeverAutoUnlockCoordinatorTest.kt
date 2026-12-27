@@ -19,11 +19,17 @@ import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.EnsureVaultUnlockOutcome
 import io.vaultix.domain.HouseDoorLockRepository
 import java.util.Base64
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -130,5 +136,68 @@ class NeverAutoUnlockCoordinatorTest {
         assertFalse(ok)
         assertFalse(house2.isUnlocked)
         assertFalse(coordinator(house2).hasEnvelope())
+    }
+
+    @Test
+    fun `awaitRestoreSettled超时只放弃等待不掐死后台恢复_稍后仍完整解开`() = runBlocking {
+        val house1 = newHouse()
+        house1.enrollPinLock("482915")
+        house1.sealRoom("v1", "room-payload".toByteArray())
+        assertTrue(coordinator(house1).saveEnvelope())
+
+        // 卡在「读信封、尚未收编房钥匙」这一步：这样恢复在途时 house.isUnlocked 仍为 false。
+        val releaseEnvelopeRead = CountDownLatch(1)
+        val enteredEnvelopeRead = CountDownLatch(1)
+        val realEnvelope = storeMap[NEVER_AUTO_UNLOCK_STORAGE_KEY]
+        every { credentials.getString(NEVER_AUTO_UNLOCK_STORAGE_KEY) } answers {
+            enteredEnvelopeRead.countDown()
+            releaseEnvelopeRead.await(2, TimeUnit.SECONDS)
+            realEnvelope
+        }
+
+        val house2 = newHouse()
+        val coord2 = coordinator(house2)
+        val job = coord2.ensureRestoreJob()
+        assertTrue(enteredEnvelopeRead.await(2, TimeUnit.SECONDS))
+
+        // 等待窗口只有 50ms：应当超时返回 false，且共享后台恢复协程不被取消。
+        val settledInWindow = coord2.awaitRestoreSettled(50L)
+        assertFalse(settledInWindow)
+        assertTrue("超时后共享恢复任务必须仍在运行", job.isActive)
+
+        releaseEnvelopeRead.countDown()
+        withTimeout(2_000L) { job.join() }
+        assertTrue("后台恢复未被超时掐死，最终房钥匙完整进入内存", house2.isUnlocked)
+    }
+
+    @Test
+    fun `恢复途中用户手动真锁_锁世代失效且信封已焚_绝不锁后复活房钥匙`() = runBlocking {
+        val house1 = newHouse()
+        house1.enrollPinLock("482915")
+        house1.sealRoom("v1", "room-payload".toByteArray())
+        assertTrue(coordinator(house1).saveEnvelope())
+
+        val enteredRoomOpen = CompletableFuture<Unit>()
+        val releaseRoomOpen = CompletableFuture<Unit>()
+        coEvery { doorLocks.ensureVaultUnlocked(any()) } coAnswers {
+            enteredRoomOpen.complete(Unit)
+            releaseRoomOpen.get(2, TimeUnit.SECONDS)
+            EnsureVaultUnlockOutcome.Opened
+        }
+
+        val house2 = newHouse()
+        val coord2 = coordinator(house2)
+        val restoreCall = async(Dispatchers.Default) { coord2.restoreIfNeeded() }
+        withTimeout(2_000L) { enteredRoomOpen.get(2, TimeUnit.SECONDS) }
+
+        // 关键竞态：信封已收编进内存、房间还没开完时，用户执行手动真锁（焚信封 + 世代 +1 + 钥匙清零）。
+        house2.lock()
+        releaseRoomOpen.complete(Unit)
+        val restored = withTimeout(2_000L) { restoreCall.await() }
+
+        assertFalse("恢复过程中发生过手动真锁，最终结果必须判为未恢复成功", restored)
+        assertFalse("手动真锁后房钥匙绝不在内存", house2.isUnlocked)
+        assertFalse("手动真锁已焚毁 Never 信封", coord2.hasEnvelope())
+        assertFalse("后续重试也绝不能恢复", coord2.restoreIfNeeded())
     }
 }

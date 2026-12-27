@@ -12,7 +12,9 @@ import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import io.vaultix.vaultix.security.AppViewGate
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -70,6 +72,27 @@ class RootNavViewModelTest {
 
         viewModel.rootNavState.test {
             assertThat(awaitItem()).isInstanceOf(RootNavState.VaultUnlockedGraph::class.java)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun viewGateLocksUiEvenWhenVaultSessionIsUnlocked() = runTest {
+        val unlocked = vaultSummary(id = "vault-1", unlocked = true)
+        val repository = mockk<VaultRepository>()
+        every { repository.observeVaults() } returns flowOf(listOf(unlocked))
+        every { repository.observeUnlockedVaultIds() } returns flowOf(setOf("vault-1"))
+        val preferences = mockk<VaultixPreferences>(relaxed = true)
+        every { preferences.defaultVaultId } returns flowOf("vault-1")
+        val onboarding = mockk<OnboardingPreferences>(relaxed = true)
+        val gateFlow = MutableStateFlow(true)
+        val gate = mockk<AppViewGate> { every { isViewLocked } returns gateFlow }
+
+        val viewModel = RootNavViewModel(repository, preferences, onboarding, gate)
+        viewModel.rootNavState.test {
+            assertThat(awaitItem()).isEqualTo(RootNavState.VaultLocked("vault-1"))
+            gateFlow.value = false
+            assertThat(awaitItem()).isEqualTo(RootNavState.VaultUnlockedGraph)
             cancelAndIgnoreRemainingEvents()
         }
     }

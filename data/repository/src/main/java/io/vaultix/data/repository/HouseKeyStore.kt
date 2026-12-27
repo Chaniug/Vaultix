@@ -260,9 +260,12 @@ class HouseKeyStore @Inject constructor(
         houseKey?.useBytes { it.copyOf() }
     }
 
-    /** 把 Never 档 Keystore 信封解出的房钥匙按当前锁世代原子收编（锁纪元不符即作废擦除）。 */
-    fun adoptRecoveredHouseKey(bytes: ByteArray): Boolean =
-        adoptHouseKeyAtEpoch(bytes, lockEpoch.get())
+    /**
+     * 把 Never 档 Keystore 信封解出的房钥匙按**调用开始时的**锁世代原子收编（锁纪元不符即作废擦除）。
+     * 恢复途中若用户手动 [lock]，世代已 +1，此处必然拒绝收编，杜绝「锁后又复活房钥匙」。
+     */
+    fun adoptRecoveredHouseKey(bytes: ByteArray, expectedEpoch: Long): Boolean =
+        adoptHouseKeyAtEpoch(bytes, expectedEpoch)
 
     // ===== 门锁信封存在性（真源；偏好层镜像见 VaultixPreferences）=====
 

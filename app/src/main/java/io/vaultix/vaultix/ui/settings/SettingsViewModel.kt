@@ -509,6 +509,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { vaultTimeoutPrefs.setGlobalVaultTimeout(timeout) }
     }
 
+    /** 「从不」档「进入 App 时仍需验证」开关（界面门禁，不影响自动填充；三态读取不拿默认值冒充）。 */
+    val autoViewGateOnNever: StateFlow<Boolean?> = vaultTimeoutPrefs.autoViewGateOnNever
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    fun setAutoViewGateOnNever(enabled: Boolean) {
+        vaultTimeoutPrefs.writeAutoViewGateOnNever = enabled
+    }
+
     /**
      *
      * `SettingsSwitch` 回调传入的已经是新值。在调用点再取反一次会接成

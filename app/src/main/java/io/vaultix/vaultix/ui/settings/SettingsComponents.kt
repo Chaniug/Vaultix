@@ -41,6 +41,7 @@ package io.vaultix.vaultix.ui.settings
 
 import io.vaultix.common.logging.VaultixLog
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -65,6 +67,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -678,11 +681,41 @@ internal fun customTimeoutUnit(minutes: Int): AutoLockUnit = when {
  * —— 没有第二个调用点需要它，留着就是一条**永不执行的死分支**。
  * 现在这个对话框只有一个语义：**设置所有库共用的那一档**。
  */
+private val AUTO_LOCK_DIALOG_MAX_HEIGHT = 420.dp
+private val CHOICE_CARD_MIN_HEIGHT = 44.dp
+private val CHOICE_CHECK_ICON_SIZE = 16.dp
+
+private val TIMED_TIMEOUT_OPTIONS: List<VaultTimeout> = listOf(
+    VaultTimeout.Immediately,
+    VaultTimeout.OneMinute,
+    VaultTimeout.FiveMinutes,
+    VaultTimeout.FifteenMinutes,
+    VaultTimeout.ThirtyMinutes,
+    VaultTimeout.OneHour,
+    VaultTimeout.FourHours,
+)
+
+private val CONDITION_TIMEOUT_OPTIONS: List<VaultTimeout> = listOf(
+    VaultTimeout.OnSystemLock,
+    VaultTimeout.OnAppRestart,
+)
+
+/**
+ * 「自动锁定」选择对话框（2026-12-27 重做布局）。
+ *
+ * 观感与可用性改进（针对用户真机截图反馈「显得很多、很简陋、底部按钮被挤出屏幕」）：
+ * - 时长档改为**两列紧凑选择卡**（7 档只占 4 行而非 7 行长单选），特殊时机与自定义放下方独立分组；
+ * - 「从不」下的「进入 App 时仍需验证」开关卡直接挂在 Never 选项下方，未选 Never 时置灰不藏位置；
+ * - 提示卡只针对当前选中项显示，且不再用整块刺眼红底；列表 `heightIn(max)` 排在 `verticalScroll` 前，
+ *   保证小屏或系统字号放大时底部动作按钮始终完整可见。
+ */
 @Composable
 internal fun AutoLockDialog(
     current: VaultTimeout,
     onSelect: (VaultTimeout) -> Unit,
     onDismiss: () -> Unit,
+    viewGateEnabled: Boolean? = null,
+    onViewGateChange: (Boolean) -> Unit = {},
 ) {
     var customOpen by rememberSaveable { mutableStateOf(false) }
     var customText by rememberSaveable { mutableStateOf("") }
@@ -711,8 +744,6 @@ internal fun AutoLockDialog(
                     },
                 )
             },
-            // ★ 2026-11-10：动作按钮统一走共用组件（#284 订正：规格单点真源；
-            //   旧「intrinsic 缩进撑宽 / 逐字竖排」归因已被反编译证伪）。
             confirmButton = {
                 DialogOutlinedActionButton(
                     text = stringResource(R.string.action_save),
@@ -723,6 +754,7 @@ internal fun AutoLockDialog(
                         ) {
                             customInvalid = true
                         } else {
+                            customOpen = false
                             onSelect(VaultTimeout.Custom(value))
                         }
                     },
@@ -742,53 +774,223 @@ internal fun AutoLockDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.setting_auto_lock)) },
         text = {
-            // ⚠️ AlertDialog 的 text 槽**自身不滚动**（SettingsScreen 里已踩过一次）。
-            //    10 个档位 + 2 张说明卡，小屏上不挂 verticalScroll 会被裁掉尾部。
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                AutoLockPresets.VALUES.forEach { timeout ->
-                    SingleChoiceRow(
-                        label = vaultTimeoutLabel(timeout),
-                        selected = timeout == current,
-                        onClick = { onSelect(timeout) },
-                    )
-                    // ★ 「从不」档的风险提示（2026-09-29 加，2026-11-05 收进卡片）。
-                    //   对齐 Bitwarden 官方对 Never 档的 warning；Vaultix 落地更保守
-                    //   （离场仍软锁、信封经 Keystore 包裹），但用户仍需知道真实含义。
-                    //   裸 Text 直接堆在单选行之间，是这一屏"风格不统一"的来源。
-                    if (timeout == VaultTimeout.Never) {
-                        AutoLockHintCard(
-                            text = stringResource(R.string.auto_lock_never_warning),
-                            warning = true,
-                        )
-                        // 两段之间用留白分段，不用分隔线：它们是「两个段落」而非并列项
-                        //（8.4：分隔线的取舍看两侧是什么关系）。
-                        Spacer(Modifier.height(Spacing.sm))
-                    }
-                    // 「系统锁屏时」有静默失效场景（没设锁屏密码），必须写出来；
-                    //   它是说明而非警告，故用中性底与上面的风险卡区分。
-                    if (timeout == VaultTimeout.OnSystemLock) {
-                        AutoLockHintCard(
-                            text = stringResource(R.string.auto_lock_on_system_lock_note),
-                            warning = false,
-                        )
-                    }
-                }
+            Column(
+                modifier = Modifier
+                    .heightIn(max = AUTO_LOCK_DIALOG_MAX_HEIGHT)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
                 SingleChoiceRow(
-                    label = stringResource(R.string.auto_lock_custom),
-                    selected = current is VaultTimeout.Custom,
-                    onClick = { customOpen = true },
+                    label = vaultTimeoutLabel(VaultTimeout.Never),
+                    selected = current == VaultTimeout.Never,
+                    onClick = { onSelect(VaultTimeout.Never) },
                 )
+                NeverViewGateCard(
+                    currentIsNever = current == VaultTimeout.Never,
+                    viewGateEnabled = viewGateEnabled,
+                    onViewGateChange = onViewGateChange,
+                )
+                if (current == VaultTimeout.Never) {
+                    AutoLockHintCard(
+                        text = stringResource(R.string.auto_lock_never_warning),
+                        warning = false,
+                    )
+                }
+
+                TimeoutGroupLabel(text = stringResource(R.string.auto_lock_group_timed))
+                TimeoutChoiceGrid(
+                    items = TIMED_TIMEOUT_OPTIONS.map { timeout ->
+                        TimeoutChoiceItem(
+                            label = timeoutCardLabel(timeout),
+                            selected = timeout == current,
+                            onClick = { onSelect(timeout) },
+                        )
+                    },
+                )
+
+                TimeoutGroupLabel(text = stringResource(R.string.auto_lock_group_condition))
+                TimeoutChoiceGrid(
+                    items = CONDITION_TIMEOUT_OPTIONS.map { timeout ->
+                        TimeoutChoiceItem(
+                            label = timeoutCardLabel(timeout),
+                            selected = timeout == current,
+                            onClick = { onSelect(timeout) },
+                        )
+                    } + TimeoutChoiceItem(
+                        label = if (current is VaultTimeout.Custom) {
+                            vaultTimeoutLabel(current)
+                        } else {
+                            stringResource(R.string.auto_lock_custom)
+                        },
+                        selected = current is VaultTimeout.Custom,
+                        onClick = { customOpen = true },
+                    ),
+                )
+                if (current == VaultTimeout.OnSystemLock) {
+                    Text(
+                        text = stringResource(R.string.auto_lock_on_system_lock_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
-        // 与设置页的主题模式 / 剪贴板对话框同一条 #282 规范：点档位即生效并关闭，
-        // 唯一的「取消」统一用有边框按钮（无边框时看不出可点），见 `DialogStyleRulesTest` 规则 1。
+        // 「从不」保持弹窗方便操作开关，底部按钮随之显示「完成」；其余档位即选即关，退出按钮保持有边框（#282）。
         confirmButton = {
             DialogOutlinedActionButton(
-                text = stringResource(R.string.action_cancel),
+                text = stringResource(
+                    if (current == VaultTimeout.Never) R.string.action_done else R.string.action_cancel,
+                ),
                 onClick = onDismiss,
             )
         },
     )
+}
+
+/** 选择卡格子的纯展示描述。 */
+private class TimeoutChoiceItem(
+    val label: String,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun TimeoutGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = Spacing.xs),
+    )
+}
+
+@Composable
+private fun NeverViewGateCard(
+    currentIsNever: Boolean,
+    viewGateEnabled: Boolean?,
+    onViewGateChange: (Boolean) -> Unit,
+) {
+    val enabled = currentIsNever && viewGateEnabled != null
+    Surface(
+        shape = VaultixCorner.Small,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = CHOICE_CARD_MIN_HEIGHT)
+                .clickable(enabled = enabled) { onViewGateChange(viewGateEnabled != true) }
+                .padding(start = Spacing.md, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.auto_view_gate_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                Text(
+                    text = stringResource(R.string.auto_view_gate_desc_short),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            SettingsSwitch(
+                value = viewGateEnabled,
+                onCheckedChange = onViewGateChange,
+                enabled = enabled,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimeoutChoiceGrid(items: List<TimeoutChoiceItem>) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        items.chunked(2).forEach { pair ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                pair.forEach { item ->
+                    TimeoutChoiceCard(
+                        label = item.label,
+                        selected = item.selected,
+                        onClick = item.onClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun timeoutCardLabel(timeout: VaultTimeout): String = if (timeout == VaultTimeout.Immediately) {
+    stringResource(R.string.auto_lock_immediately_compact)
+} else {
+    vaultTimeoutLabel(timeout)
+}
+
+@Composable
+private fun TimeoutChoiceCard(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = VaultixCorner.Small,
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        modifier = modifier
+            .heightIn(min = CHOICE_CARD_MIN_HEIGHT)
+            .semantics(mergeDescendants = true) { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onClick),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(CHOICE_CHECK_ICON_SIZE),
+                )
+            }
+        }
+    }
 }
 
 /**

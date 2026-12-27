@@ -12,6 +12,13 @@ import io.vaultix.domain.HouseDoorLockRepository
 object UnlockViewModelModule {
 
     @Provides
-    fun provideUnlockViewModelSeams(doorLocks: HouseDoorLockRepository): UnlockViewModelSeams =
-        UnlockViewModelSeams().apply { this.doorLocks = doorLocks }
+    fun provideUnlockViewModelSeams(
+        doorLocks: HouseDoorLockRepository,
+        neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator,
+        appViewGate: io.vaultix.vaultix.security.AppViewGate,
+    ): UnlockViewModelSeams = UnlockViewModelSeams().apply {
+        this.doorLocks = doorLocks
+        this.neverAutoUnlock = neverAutoUnlock
+        this.appViewGate = appViewGate
+    }
 }

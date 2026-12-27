@@ -38,6 +38,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vaultix.datastore.OnboardingPreferences
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.VaultRepository
+import io.vaultix.vaultix.security.AppViewGate
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -90,6 +92,7 @@ class RootNavViewModel @Inject constructor(
     vaultRepository: VaultRepository,
     private val preferences: VaultixPreferences,
     private val onboardingPreferences: OnboardingPreferences,
+    private val appViewGate: AppViewGate? = null,
 ) : ViewModel() {
 
     /**
@@ -125,15 +128,16 @@ class RootNavViewModel @Inject constructor(
         vaultRepository.observeVaults(),
         vaultRepository.observeUnlockedVaultIds(),
         preferences.defaultVaultId,
-    ) { vaults, unlockedIds, defaultVaultId ->
+        appViewGate?.isViewLocked ?: MutableStateFlow(false),
+    ) { vaults, unlockedIds, defaultVaultId, viewGateLocked ->
+        val targetId = defaultVaultId?.takeIf { id -> vaults.any { it.id == id } } ?: vaults.firstOrNull()?.id
         when {
-            // 单一真锁层：没有任何「密钥还在但界面锁」的假锁态；有钥匙即可进主界面。
+            // Never 界面门禁排在「已解锁」之前：房钥匙与库会话仍在内存（填充直通），但界面先收回验证页。
+            // 手动锁 / 非 Never 超时锁是真锁（密钥清零、unlockedIds 为空），不走本分支而是走下方库锁分支。
+            viewGateLocked && vaults.isNotEmpty() -> RootNavState.VaultLocked(vaultId = targetId)
             unlockedIds.isNotEmpty() || vaults.any { it.unlocked } -> RootNavState.VaultUnlockedGraph
             vaults.isEmpty() -> RootNavState.Onboarding
-            else -> RootNavState.VaultLocked(
-                vaultId = defaultVaultId?.takeIf { id -> vaults.any { it.id == id } }
-                    ?: vaults.firstOrNull()?.id,
-            )
+            else -> RootNavState.VaultLocked(vaultId = targetId)
         }
     }.stateIn(
         scope = viewModelScope,

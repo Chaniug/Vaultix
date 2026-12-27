@@ -97,6 +97,9 @@ class VaultixApplication : Application(), ImageLoaderFactory {
     @Inject
     lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
 
+    @Inject
+    lateinit var appViewGate: io.vaultix.vaultix.security.AppViewGate
+
     /**
      * 本进程是否为「为自动填充 / 凭据提供商而拉起」。
      *
@@ -159,6 +162,7 @@ class VaultixApplication : Application(), ImageLoaderFactory {
         //   ⚠️ 只 launch、不等待；干净库 / 未解锁库分别由 drain 的 hasWork 与
         //      resumePendingUploadsNow 的会话判据直接收工，绝不空转写 FAILED。
         neverAutoUnlock.start()
+        appViewGate.start()
         kdbxAutoUploader.startUnlockObserver()
         kdbxAutoUploader.resumePendingUploads()
         // KDBX 预写变更日志（WAL）恢复监听：任何路径解锁库后自动重放未落盘的加密 WAL，防杀后台丢输入。

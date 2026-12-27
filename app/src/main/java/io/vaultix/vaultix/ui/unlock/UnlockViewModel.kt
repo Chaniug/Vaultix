@@ -8,7 +8,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.vaultix.data.repository.NeverAutoUnlockCoordinator
 import io.vaultix.datastore.VaultixPreferences
+import io.vaultix.vaultix.security.AppViewGate
 import io.vaultix.domain.FingerprintUnlockFailureReason
 import io.vaultix.domain.PIN_MIN_LENGTH
 import io.vaultix.domain.PinUnlockOutcome
@@ -18,7 +20,6 @@ import io.vaultix.domain.RoomUnlockOutcome
 import io.vaultix.domain.UnlockRecoveryRepository
 import io.vaultix.domain.UnlockResult
 import io.vaultix.domain.VaultRepository
-import io.vaultix.domain.EnsureVaultUnlockOutcome
 import io.vaultix.domain.HouseDoorLockRepository
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
@@ -190,6 +191,8 @@ class UnlockViewModel @Inject constructor(
          * `true` = 腰间房钥匙已在手，切任何已纳入库只开房间信封，**绝不**再弹指纹。
          */
         val houseKeyInMemory: Boolean? = null,
+        /** 「从不」界面门禁是否正在生效（房钥匙在内存也必须先过一道门锁，填充不受影响）。 */
+        val viewGateLocked: Boolean = false,
     )
 
     sealed interface Event {
@@ -230,7 +233,9 @@ class UnlockViewModel @Inject constructor(
      * 锁状态一律由仓库解锁流给出（单一真锁层）。
      * 没启用快速解锁的用户在那一步什么都点不出来。
      */
-    private val _state = MutableStateFlow(UiState())
+    private val _state = MutableStateFlow(
+        UiState(viewGateLocked = seams.appViewGate?.isViewLocked?.value == true),
+    )
         val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val _events = Channel<Event>(Channel.BUFFERED)
@@ -256,6 +261,14 @@ class UnlockViewModel @Inject constructor(
     //    若这两个字段声明在 init 之后，构造期字段仍是 null，会当场抛 NPE 闪退（2026-12-27 真机事故实证）。
     private val secretAttemptSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val reconcileScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val houseKeyGate = UnlockHouseKeyGate(
+        scopeProvider = { scope },
+        ioContextProvider = { ioContext },
+        doorLocksProvider = { doorLocks },
+        neverAutoUnlockProvider = { seams.neverAutoUnlock },
+        viewGateFlowProvider = { seams.appViewGate?.isViewLocked },
+        stateProvider = { _state },
+    )
 
     /**
      * ★ 「本次会话里用户为**哪个库**输过主密码」+ 那个密码（#243）。
@@ -295,59 +308,22 @@ class UnlockViewModel @Inject constructor(
         lastPassword = ""
     }
 
-    /** App 门已开（房钥匙在内存）时，用户点开某个锁着的库 → 直接用钥匙坯秒开，不再索要指纹/密码。 */
-    private fun tryOpenWithExistingHouseKey(id: String) {
-        val repo = doorLocks ?: run {
-            _state.update { it.copy(houseKeyInMemory = false) }
-            return
-        }
-        val attemptId = secretAttemptSeq.incrementAndGet()
-        val startNs = System.nanoTime()
-        scope.launch {
-            val keyReady = withContext(ioContext) {
-                runCatching { repo.isHouseKeyInMemory() }.getOrDefault(false)
-            }
-            if (!keyReady) {
-                _state.update { it.copy(houseKeyInMemory = false, submitting = false) }
-                return@launch
-            }
-            _state.update { it.copy(houseKeyInMemory = true) }
-            val outcome = withContext(ioContext) {
-                runCatching { repo.ensureVaultUnlocked(id) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                    .getOrNull()
-            }
-            val costMs = (System.nanoTime() - startNs) / 1_000_000L
-            VaultixLog.d("VaultixSwitch") { "解锁页自动秒开结束 outcome=$outcome costMs=$costMs" }
-            if (outcome is EnsureVaultUnlockOutcome.Opened || outcome is EnsureVaultUnlockOutcome.AlreadyUnlocked) {
-                if (attemptId != secretAttemptSeq.get()) return@launch
-                _state.update { it.copy(submitting = false, error = null) }
-                _events.send(Event.Unlocked)
-                reconcileInBackground()
-                return@launch
-            }
-            if (attemptId != secretAttemptSeq.get()) return@launch
-            when (outcome) {
-                EnsureVaultUnlockOutcome.NeedsDoorLock -> {
-                    // 房钥匙中途被锁（如超时全锁）⇒ 交还门锁层，允许重新走指纹。
-                    _state.update { it.copy(houseKeyInMemory = false, submitting = false) }
-                }
-                EnsureVaultUnlockOutcome.NeedsMasterPassword -> {
-                    // 目标库缺房间信封/需库主密码 ⇒ 直接给库主密码表单，绝不弹指纹。
-                    _state.update { it.copy(doorPane = DoorPane.MasterPassword, submitting = false) }
-                }
-                is EnsureVaultUnlockOutcome.Failed -> {
-                    _state.update {
-                        it.copy(
-                            submitting = false,
-                            error = UnlockUiError.Unknown(context.getString(R.string.quick_unlock_local_failed)),
-                        )
-                    }
-                }
-                else -> Unit
-            }
-        }
-    }
+    /**
+     * App 门已开（房钥匙在内存）时自动用房钥匙开目标库。
+     *
+     * 两条防抢跑铁律：
+     * 1. **界面门禁（viewGateLocked）激活期间绝不走捷径**：房钥匙在内存也必须先过一道门锁。
+     * 2. **Never 信封恢复未落定时共享同一个门禁 Deferred**：绝不抢先把 `houseKeyInMemory` 写成 false 去弹指纹，
+     *    也不会因为 `autoOpenAttempted` 已占位而在恢复完成后卡住不进。
+     */
+    private fun tryOpenWithExistingHouseKey(id: String) = houseKeyGate.launchOpen(
+        id = id,
+        failureText = { context.getString(R.string.quick_unlock_local_failed) },
+        onUnlocked = {
+            _events.send(Event.Unlocked)
+            reconcileInBackground()
+        },
+    )
 
     /**
      * 启动各条观察协程。
@@ -383,14 +359,19 @@ class UnlockViewModel @Inject constructor(
         vaultId.takeIf { it.isNotBlank() }
             ?.takeIf { autoOpenAttempted.add(it) }
             ?.let(::tryOpenWithExistingHouseKey)
-        scope.launch {
-            val keyInMem = doorLocks?.let { repo ->
-                withContext(ioContext) {
-                    runCatching { repo.isHouseKeyInMemory() }.getOrDefault(false)
-                }
-            } ?: false
-            _state.update { it.copy(houseKeyInMemory = keyInMem) }
-        }
+        houseKeyGate.startObservers(
+            failureText = { context.getString(R.string.quick_unlock_local_failed) },
+            onUnlocked = {
+                _events.send(Event.Unlocked)
+                reconcileInBackground()
+            },
+            onViewGateActivated = {
+                secretAttemptSeq.incrementAndGet()
+                pinBuffer = ""
+                passBuffer = ""
+                paneTouched = false
+            },
+        )
         scope.launch {
             val hasPass = runCatching { doorLocks?.hasPassLock() ?: false }.getOrDefault(false)
             _state.update { st ->
@@ -409,8 +390,8 @@ class UnlockViewModel @Inject constructor(
                 if (vaultId.isBlank()) vaultId = resolveTargetVaultId(vaults)
                 val target = vaults.firstOrNull { v -> v.id == vaultId }
                 _state.update { it.copy(vault = target, noVaultToUnlock = target == null) }
-                if (target != null && !target.unlocked && autoOpenAttempted.add(target.id)) {
-                    tryOpenWithExistingHouseKey(target.id)
+                if (houseKeyGate.shouldAutoOpen(target, autoOpenAttempted)) {
+                    target?.id?.let(::tryOpenWithExistingHouseKey)
                 }
             }
         }
@@ -558,6 +539,7 @@ class UnlockViewModel @Inject constructor(
         val isCurrent = attemptId == secretAttemptSeq.get()
         _state.update { st -> reduceSecretFinish(st, outcome, isPin, isCurrent) }
         if (!isCurrent || outcome != PinUnlockOutcome.Opened) return
+        seams.appViewGate?.unlockView()
         _events.send(Event.Unlocked)
         reconcileInBackground()
     }
@@ -724,7 +706,7 @@ class UnlockViewModel @Inject constructor(
     private fun startBiometricUnlock() {
         val current = _state.value
         if (current.submitting || !current.fingerprintLockEnabled) return
-        if (current.houseKeyInMemory == true) {
+        if (current.houseKeyInMemory == true && !current.viewGateLocked) {
             val target = current.vault?.id?.takeIf { it.isNotBlank() } ?: vaultId
             if (target.isNotBlank()) tryOpenWithExistingHouseKey(target)
             return
@@ -734,7 +716,7 @@ class UnlockViewModel @Inject constructor(
             val cipher = preparedCipher ?: withContext(ioContext) {
                 vaultRepository.prepareFingerprintUnlock()
             }
-            if (_state.value.houseKeyInMemory == true) {
+            if (_state.value.houseKeyInMemory == true && !_state.value.viewGateLocked) {
                 _state.update { it.copy(submitting = false) }
                 val target = _state.value.vault?.id?.takeIf { it.isNotBlank() } ?: vaultId
                 if (target.isNotBlank()) tryOpenWithExistingHouseKey(target)
@@ -787,6 +769,7 @@ class UnlockViewModel @Inject constructor(
             }
             when (val result = fanout.first) {
                 RoomUnlockOutcome.Opened -> {
+                    seams.appViewGate?.unlockView()
                     _state.update {
                         it.copy(submitting = false, password = "", twoFactor = null, error = null)
                     }
@@ -967,6 +950,7 @@ class UnlockViewModel @Inject constructor(
     private suspend fun handleSubmitResult(result: UnlockResult, submitTwoFactor: Boolean) {
         when (result) {
             UnlockResult.Success -> {
+                seams.appViewGate?.unlockView()
                 // ★ #243：**必须**在下面那次 `password = ""` 之前记 —— 之后就读不到了。
                 //   详见 [rememberPassword] 的 KDoc。空串不记：那说明本次没输密码
                 //   （KDBX 走的是房间/其它路径），不能伪装成"验过"。
@@ -1100,6 +1084,8 @@ class UnlockViewModelSeams @Inject constructor() {
     internal var ioContextOverride: CoroutineDispatcher? = null
 
     internal var doorLocks: HouseDoorLockRepository? = null
+    internal var neverAutoUnlock: NeverAutoUnlockCoordinator? = null
+    internal var appViewGate: AppViewGate? = null
 }
 
 /** `runCatching` 不吞协程取消：文件级扩展避免每个调用点各写一个 `throw` 顶破 detekt `ThrowsCount`。 */
