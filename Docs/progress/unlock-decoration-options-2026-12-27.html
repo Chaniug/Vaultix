@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>解锁页居中骨架 + 静态装饰方案对比（2026-12-27）</title>
+<style>
+  :root {
+    --page-bg: #14161d; --card-bg: #1d202a; --card-border: #2c3142;
+    --text-main: #eef0f6; --text-sub: #a8adbd; --accent: #c3c7e8;
+    --phone-bg: #000000; --on-phone: #e6e8f0; --on-phone-sub: #a3a7b8;
+    --primary: #bfc3e2; --on-primary: #232842;
+    --primary-container: #50577c; --on-primary-container: #dfe3f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 28px 36px; background: var(--page-bg); color: var(--text-main);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { color: var(--text-sub); font-size: 13px; line-height: 1.65; margin: 0 0 16px; max-width: 1100px; }
+  .toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 10px 14px; margin-bottom: 20px; position: sticky; top: 8px; z-index: 30;
+  }
+  .toolbar span { font-size: 13px; color: var(--text-sub); }
+  .seg-btn {
+    border: 1px solid var(--card-border); background: #262a38; color: var(--text-main);
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+  .grid { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 14px; width: 286px; }
+  .card.recommended { border-color: #8b95e6; box-shadow: 0 0 0 1px rgba(139,149,230,.35); }
+  .tag { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 6px; background: #2d3347; color: var(--accent); margin-bottom: 6px; }
+  .tag.rec { background: #454d7a; color: #f4f5ff; font-weight: 700; }
+  .tag.now { background: #3a3d46; color: #c6c9d4; }
+  .card h2 { font-size: 16px; margin: 2px 0 6px; }
+  .desc { font-size: 12px; color: var(--text-sub); line-height: 1.6; margin: 0 0 10px; min-height: 58px; }
+  .stage { width: 252px; height: 553.5px; margin: 0 auto; border-radius: 26px; overflow: hidden; position: relative; border: 1.5px solid #353b4e; background: #000; }
+  .screen { width: 419px; height: 920px; background: #000; color: var(--on-phone); transform: scale(0.60143); transform-origin: 0 0; position: relative; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 12px; color: #cfd3df; z-index: 5; }
+  .navbar { position: absolute; bottom: 0; left: 0; right: 0; height: 22px; display: flex; align-items: center; justify-content: center; z-index: 5; }
+  .navbar::after { content: ""; width: 120px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.32); }
+  .btn-badge { width: 80px; height: 80px; border-radius: 24px; background: #575d80; display: flex; align-items: center; justify-content: center; position: relative; z-index: 2; }
+  .btn-badge svg { width: 38px; height: 38px; fill: #dfe3f7; }
+  .title { font-size: 23px; font-weight: 600; color: var(--on-phone); }
+  .subtitle { font-size: 14px; color: var(--on-phone-sub); }
+  .split-row { width: 355px; height: 56px; display: flex; gap: 3px; margin: 0 auto; }
+  .split-left { flex: 1; height: 56px; background: var(--primary); color: var(--on-primary); border-radius: 28px 6px 6px 28px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; gap: 8px; }
+  .split-left svg { width: 22px; height: 22px; fill: var(--on-primary); }
+  .split-right { width: 56px; height: 56px; background: var(--primary-container); color: var(--on-primary-container); border-radius: 6px 28px 28px 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; }
+  .link-row { text-align: center; font-size: 14px; color: #c9cde8; }
+  .slots { display: flex; gap: 14px; justify-content: center; }
+  .slot { width: 14px; height: 20px; border-bottom: 2px solid #6d7394; }
+  .slot.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); border: none; }
+  .pad { width: 310px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 6px; column-gap: 8px; }
+  .key { height: 48px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--on-phone); font-weight: 300; }
+  .key.small { font-size: 13px; color: var(--on-phone-sub); }
+  .pass-box { width: 355px; height: 56px; border: 1.5px solid #555d80; border-radius: 16px; margin: 0 auto; display: flex; align-items: center; padding: 0 16px; font-size: 14px; color: var(--on-phone-sub); }
+  .primary-btn { width: 355px; height: 52px; border-radius: 26px; background: var(--primary); color: var(--on-primary); margin: 16px auto 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .glow {
+    position: absolute; width: 360px; height: 360px; border-radius: 50%; pointer-events: none; z-index: 0;
+    background: radial-gradient(circle, rgba(176,184,232,0.16) 0%, rgba(150,160,220,0.06) 40%, rgba(120,130,200,0) 70%);
+  }
+  .halo-ring { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 1.5px solid rgba(191,195,226,0.26); z-index: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 999px;
+    background: rgba(80,87,124,0.28); border: 1px solid rgba(191,195,226,0.18);
+    font-size: 11.5px; color: #cfd4ef; letter-spacing: .2px;
+  }
+  .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: #9fe3c1; }
+  .trust-footer {
+    position: absolute; left: 0; right: 0; bottom: 36px; display: flex; flex-direction: column; align-items: center; z-index: 4;
+  }
+  .trust-line { width: 56px; height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(191,195,226,0.38), transparent); margin-bottom: 12px; }
+  .trust-text { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: rgba(196,201,228,0.56); letter-spacing: .6px; }
+  .trust-text svg { width: 12px; height: 12px; fill: rgba(196,201,228,0.62); }
+  .tech-footer {
+    position: absolute; left: 0; right: 0; bottom: 42px; text-align: center;
+    font-family: "SF Mono", Consolas, monospace; font-size: 10.5px; letter-spacing: 2.6px; color: rgba(191,195,226,0.44); z-index: 4;
+  }
+  .geo-footer { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; align-items: center; justify-content: center; gap: 10px; z-index: 4; }
+  .geo-dot { width: 4px; height: 4px; border-radius: 50%; background: rgba(191,195,226,0.35); }
+  .geo-bar { width: 34px; height: 1.5px; background: rgba(191,195,226,0.25); border-radius: 2px; }
+  .metrics { margin-top: 10px; font-size: 12px; color: var(--text-sub); line-height: 1.7; background: #161822; border-radius: 10px; padding: 8px 10px; }
+  .footer-note { margin-top: 20px; font-size: 12px; color: var(--text-sub); line-height: 1.7; }
+</style>
+</head>
+<body>
+  <h1>方案 2 垂直居中骨架 · 静态装饰方案对比</h1>
+  <p class="lead">
+    主体骨架统一为已拍板的「整组垂直居中 + 略偏上补偿」。所有装饰均为纯静态（零动画循环、无流光、无闪烁），只用 Compose 渐变 / 细线 / Canvas 圆环实现。<br/>
+    点下方按钮同步切换 N1 / N4 / 密码框，观察装饰在键盘字盘展开后会不会挤、挡或显乱。
+  </p>
+
+  <div class="toolbar">
+    <span>同步切换面板：</span>
+    <button class="seg-btn active" data-pane="n1" onclick="setPane('n1')">N1 指纹默认屏</button>
+    <button class="seg-btn" data-pane="n4" onclick="setPane('n4')">N4 六槽 PIN 盘</button>
+    <button class="seg-btn" data-pane="pass" onclick="setPane('pass')">密码锁输入框</button>
+  </div>
+
+  <div class="grid" id="cards"></div>
+
+  <p class="footer-note">
+    实现说明：装饰 A 的底部信任脚注与装饰 C 的技术签名，N4 密码盘展开时依然放得下（实测 N4 底部链接离脚注还有 100dp 以上间距）；若键盘弹起（如密码框输入）可用 imePadding 自动避让或隐藏脚注。<br/>
+    装饰 B 的胶囊文案需要取 state.vault 的库名/账号标签显示（若为空回退到「当前默认库」），所有文案照常走 strings.xml，不破坏孤儿串门禁。
+  </p>
+
+<script>
+const shieldSvg = `<svg viewBox="0 0 24 24"><path d="M12 2L4 5.5v6c0 5.25 3.4 9.74 8 10.5 4.6-.76 8-5.25 8-10.5v-6L12 2z"/></svg>`;
+const fpSvg = `<svg viewBox="0 0 24 24"><path d="M17.81 4.47c-.08 0-.16-.02-.23-.06C15.66 3.42 14 3 12.01 3c-1.98 0-3.86.47-5.57 1.41-.24.13-.54.04-.68-.2-.13-.24-.04-.55.2-.68C7.82 2.52 9.86 2 12.01 2c2.13 0 3.99.47 6.03 1.52.25.13.34.43.21.67-.09.18-.25.28-.44.28zM12.01 5.5c-3.6 0-6.51 2.91-6.51 6.5 0 .69-.14 1.52-.45 2.63-.07.26-.34.41-.6.34-.26-.07-.41-.34-.34-.6.28-1.02.39-1.75.39-2.37 0-3.03 2.47-5.5 5.51-5.5s5.5 2.47 5.5 5.5c0 2.12-.24 4.23-.71 6.28-.06.27-.32.43-.59.37-.27-.06-.43-.32-.37-.59.44-1.96.67-3.98.67-6.06 0-2.48-2.02-4.5-4.5-4.5zm0 3c-1.38 0-2.5 1.12-2.5 2.5 0 2.37-.55 4.68-1.6 6.85-.12.25-.42.35-.67.23-.25-.12-.35-.42-.23-.67 1-2.07 1.5-4.28 1.5-6.41 0-1.93 1.57-3.5 3.5-3.5s3.5 1.57 3.5 3.5c0 1.15-.12 2.3-.36 3.42-.05.27-.32.45-.59.39-.27-.05-.45-.32-.39-.59.22-1.07.34-2.17.34-3.22 0-1.38-1.12-2.5-2.5-2.5z"/></svg>`;
+const lockSvg = `<svg viewBox="0 0 24 24"><path d="M17 9V7A5 5 0 0 0 7 7v2H5v13h14V9h-2zm-8-2a3 3 0 0 1 6 0v2H9V7zm9 13H6V11h12v9z"/></svg>`;
+
+function splitBtn() {
+  return `<div class="split-row"><div class="split-left">${fpSvg}<span>指纹解锁</span></div><div class="split-right">▾</div></div>`;
+}
+function padGrid() {
+  const keys = ['1','2','3','4','5','6','7','8','9','密码','0','⌫'];
+  return `<div class="pad">${keys.map(k => `<div class="key ${k.length > 1 ? 'small' : ''}">${k}</div>`).join('')}</div>`;
+}
+
+// 每个装饰方案返回 (pane) => 内部 HTML（坐标 419×920）
+const decos = [
+  {
+    id: 'none', tagCls: 'tag now', tag: '对照 · 无装饰', title: '0 · 纯居中（只居中不加装饰）',
+    desc: '最极简。徽标后无光晕、底部无脚注。干净利落，但黑底 OLED 下上下确实会显得略「素」和空。',
+    html(p) {
+      return `
+        <div style="position:absolute;left:0;right:0;top:${p === 'n4' ? 216 : p === 'pass' ? 252 : 296}px;display:flex;flex-direction:column;align-items:center;">
+          <div class="btn-badge">${shieldSvg}</div>
+          <div style="height:16px"></div>
+          <div class="title">${p === 'n4' ? '输入 PIN 码' : p === 'pass' ? '密码解锁' : '解锁 Vaultix'}</div>
+          <div style="height:4px"></div>
+          <div class="subtitle">${p === 'n4' ? '输入 6 位数字解锁' : p === 'pass' ? '输入密码门锁打开全部库' : '指纹、PIN 或密码都能解锁'}</div>
+          ${bodyContent(p)}
+        </div>`;
+    },
+    footer() { return ''; }
+  },
+  {
+    id: 'a', tagCls: 'tag rec', tag: '装饰 A · 推荐（最百搭耐看）', title: 'A · 柔光晕 + 细环 + 底部信任脚注',
+    desc: '徽标后一层极淡静态光晕 + 一圈细环，底部一行浅淡小字脚注压住重心。不抢按钮视线，黑底质感提升最明显，也不会显乱。',
+    html(p) {
+      const badgeTop = p === 'n4' ? 216 : p === 'pass' ? 252 : 296;
+      const iconSize = p === 'n4' ? 64 : p === 'pass' ? 72 : 80;
+      return `
+        <div class="glow" style="left:30px;top:${badgeTop + iconSize / 2 - 180}px"></div>
+        <div class="halo-ring" style="left:154.5px;top:${badgeTop + iconSize / 2 - 55}px"></div>
+        <div style="position:absolute;left:0;right:0;top:${badgeTop}px;display:flex;flex-direction:column;align-items:center;z-index:2;">
+          <div class="btn-badge" style="width:${iconSize}px;height:${iconSize}px;border-radius:${Math.round(iconSize*0.3)}px">${shieldSvg}</div>
+          <div style="height:${p === 'n4' ? 12 : 16}px"></div>
+          <div class="title">${p === 'n4' ? '输入 PIN 码' : p === 'pass' ? '密码解锁' : '解锁 Vaultix'}</div>
+          <div style="height:4px"></div>
+          <div class="subtitle">${p === 'n4' ? '输入 6 位数字解锁' : p === 'pass' ? '输入密码门锁打开全部库' : '指纹、PIN 或密码都能解锁'}</div>
+          ${bodyContent(p)}
+        </div>`;
+    },
+    footer() {
+      return `<div class="trust-footer"><div class="trust-line"></div><div class="trust-text">${lockSvg}<span>本地加密保护 · 密钥不出安全芯片</span></div></div>`;
+    }
+  },
+  {
+    id: 'b', tagCls: 'tag', tag: '装饰 B · 实用信息派', title: 'B · 目标库确认胶囊 + 柔光晕',
+    desc: '在副标题下方放一枚小胶囊「解锁后将打开：Bitwarden」，多库时一眼知道这次解锁进哪个库。底部配极简几何点线收尾。',
+    html(p) {
+      const badgeTop = p === 'n4' ? 198 : p === 'pass' ? 234 : 272;
+      const iconSize = p === 'n4' ? 64 : p === 'pass' ? 72 : 80;
+      const pillHtml = p === 'n4'
+        ? `<div style="height:14px"></div><div class="pill"><span class="pill-dot"></span><span>指纹 / PIN 平权门锁</span></div>`
+        : `<div style="height:14px"></div><div class="pill"><span class="pill-dot"></span><span>解锁后将打开：Bitwarden</span></div>`;
+      return `
+        <div class="glow" style="left:30px;top:${badgeTop + iconSize / 2 - 180}px"></div>
+        <div style="position:absolute;left:0;right:0;top:${badgeTop}px;display:flex;flex-direction:column;align-items:center;z-index:2;">
+          <div class="btn-badge" style="width:${iconSize}px;height:${iconSize}px;border-radius:${Math.round(iconSize*0.3)}px">${shieldSvg}</div>
+          <div style="height:${p === 'n4' ? 12 : 16}px"></div>
+          <div class="title">${p === 'n4' ? '输入 PIN 码' : p === 'pass' ? '密码解锁' : '解锁 Vaultix'}</div>
+          <div style="height:4px"></div>
+          <div class="subtitle">${p === 'n4' ? '输入 6 位数字解锁' : p === 'pass' ? '输入密码门锁打开全部库' : '指纹、PIN 或密码都能解锁'}</div>
+          ${pillHtml}
+          ${bodyContent(p, true)}
+        </div>`;
+    },
+    footer() {
+      return `<div class="geo-footer"><span class="geo-dot"></span><span class="geo-bar"></span><span class="geo-dot"></span></div>`;
+    }
+  },
+  {
+    id: 'c', tagCls: 'tag', tag: '装饰 C · 精密仪器感', title: 'C · 精密刻度环 + 渐变短线 + 参数签名',
+    desc: '徽标外套一圈 72 格极细刻度环（纯静态 Canvas），上方一小段渐变细线，底部等宽字距技术签名。偏硬朗、极客锁屏风。',
+    html(p) {
+      const badgeTop = p === 'n4' ? 216 : p === 'pass' ? 252 : 296;
+      const iconSize = p === 'n4' ? 64 : p === 'pass' ? 72 : 80;
+      const ringR = iconSize / 2 + 16;
+      return `
+        <div style="position:absolute;left:0;right:0;top:${badgeTop - 30}px;display:flex;justify-content:center;z-index:1;">
+          <div style="width:44px;height:3px;border-radius:3px;background:linear-gradient(90deg,rgba(191,195,226,0.12),rgba(191,195,226,0.65),rgba(191,195,226,0.12))"></div>
+        </div>
+        <div style="position:absolute;left:${209.5 - ringR - 8}px;top:${badgeTop + iconSize / 2 - ringR - 8}px;width:${(ringR + 8) * 2}px;height:${(ringR + 8) * 2}px;z-index:1;">
+          <svg width="${(ringR + 8) * 2}" height="${(ringR + 8) * 2}" viewBox="0 0 ${(ringR + 8) * 2} ${(ringR + 8) * 2}">
+            <circle cx="${ringR + 8}" cy="${ringR + 8}" r="${ringR}" fill="none" stroke="rgba(191,195,226,0.28)" stroke-width="2" stroke-dasharray="1.4 8.3" />
+          </svg>
+        </div>
+        <div style="position:absolute;left:0;right:0;top:${badgeTop}px;display:flex;flex-direction:column;align-items:center;z-index:2;">
+          <div class="btn-badge" style="width:${iconSize}px;height:${iconSize}px;border-radius:${Math.round(iconSize*0.3)}px">${shieldSvg}</div>
+          <div style="height:${p === 'n4' ? 12 : 16}px"></div>
+          <div class="title">${p === 'n4' ? '输入 PIN 码' : p === 'pass' ? '密码解锁' : '解锁 Vaultix'}</div>
+          <div style="height:4px"></div>
+          <div class="subtitle">${p === 'n4' ? '输入 6 位数字解锁' : p === 'pass' ? '输入密码门锁打开全部库' : '指纹、PIN 或密码都能解锁'}</div>
+          ${bodyContent(p)}
+        </div>`;
+    },
+    footer() {
+      return `<div class="tech-footer">AES-256-GCM · KEYSTORE</div>`;
+    }
+  }
+];
+
+function bodyContent(p, compactGap) {
+  const gap = compactGap ? 16 : (p === 'n4' ? 20 : 46);
+  const g = `<div style="height:${gap}px"></div>`;
+  if (p === 'n1') {
+    return `${g}${splitBtn()}<div style="height:12px"></div><div class="link-row">换一个密码库</div>`;
+  }
+  if (p === 'n4') {
+    return `<div style="height:${compactGap ? 12 : 20}px"></div>
+      <div class="slots"><div class="slot dot"></div><div class="slot dot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+      <div style="height:20px"></div>${padGrid()}<div style="height:10px"></div>
+      <div class="link-row" style="font-size:13px">用库主密码解锁</div>`;
+  }
+  return `${g}<div class="pass-box">••••••••</div><div class="primary-btn">解锁</div>
+    <div style="height:14px"></div><div class="link-row" style="font-size:13px">用库主密码解锁</div>`;
+}
+
+let curPane = new URLSearchParams(location.search).get('pane') || 'n1';
+if (!['n1', 'n4', 'pass'].includes(curPane)) curPane = 'n1';
+document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.pane === curPane));
+
+function renderCards() {
+  document.getElementById('cards').innerHTML = decos.map(d => `
+    <div class="card ${d.id === 'a' ? 'recommended' : ''}">
+      <span class="${d.tagCls}">${d.tag}</span>
+      <h2>${d.title}</h2>
+      <p class="desc">${d.desc}</p>
+      <div class="stage">
+        <div class="screen">
+          <div class="statusbar"><span>18:00</span><span>▲ 5G &nbsp;▰ 62%</span></div>
+          ${d.html(curPane)}
+          ${d.footer(curPane)}
+          <div class="navbar"></div>
+        </div>
+      </div>
+      <div class="metrics">${curPane === 'n1' ? '主屏效果：徽标与按钮居中，装饰分布在上部与底部' : curPane === 'n4' ? 'PIN 盘展开：检查字盘底部与脚注是否留出间距' : '密码框：检查底部脚注与「改用数字 PIN」链接间距'}</div>
+    </div>
+  `).join('');
+}
+
+function setPane(p) {
+  curPane = p;
+  document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.pane === p));
+  renderCards();
+}
+renderCards();
+</script>
+</body>
+</html>

@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>统一门锁 · 解锁界面与弱口令提醒方案对比 · 2026-12-27</title>
+<style>
+  :root {
+    --bg: #f5f7fb; --card: #ffffff; --ink: #1d2635; --ink-2: #596579; --ink-3: #8a94a6;
+    --line: #e4e9f2; --brand: #2f5fe0; --brand-soft: #eaf0ff; --brand-ink: #244ec4;
+    --warn: #b45309; --warn-soft: #fff6e5; --warn-line: #f2d49b; --ok: #0f8f66; --ok-soft: #e7f7f1;
+    --screen: #f8faff; --danger: #d92d20;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 30px 24px 56px; background: var(--bg); color: var(--ink);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .sub { color: var(--ink-2); margin: 0 0 20px; max-width: 920px; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    background: var(--brand-soft); color: var(--brand); vertical-align: middle; margin-left: 8px; }
+  code { font: 12px/1.5 Consolas, "SFMono-Regular", monospace; background: #eef2f9; padding: 1px 6px; border-radius: 5px; color: #2b3f7a; }
+
+  .locked-bar { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 26px; }
+  .locked-bar h2 { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 8px; background: var(--ok-soft); color: #0b6e4f; }
+
+  .sec-head { margin: 30px 0 14px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .sec-head h2 { font-size: 18px; margin: 0; }
+  .sec-head span { color: var(--ink-2); font-size: 13px; }
+
+  .grid { display: grid; gap: 18px; align-items: start; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 1080px) { .grid-3 { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; }
+  .panel.pick { border-color: #b7caff; box-shadow: 0 8px 28px rgba(47,95,224,.08); }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .panel h3 { margin: 0; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+  .code-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #eef2fa; color: var(--ink-2); }
+  .pick-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--ok-soft); color: var(--ok); }
+  .lead { color: var(--ink-2); font-size: 12.5px; margin: 0 0 14px; min-height: 58px; }
+  .lead b { color: var(--ink); font-weight: 600; }
+  .pros-cons { font-size: 12px; color: var(--ink-2); margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .pros-cons div { margin: 3px 0; }
+  .pros-cons .p { color: #0c7854; }
+  .pros-cons .c { color: #9a5b10; }
+
+  .stage { display: flex; justify-content: center; background: #f0f3f9; border-radius: 14px; padding: 16px 10px; }
+  .phone { width: 268px; background: var(--screen); border: 6px solid #232936; border-radius: 30px; overflow: hidden;
+    box-shadow: 0 4px 14px rgba(20,30,60,.08); position: relative; font-size: 13px; }
+  .status { display: flex; justify-content: space-between; align-items: center; padding: 7px 16px 4px; font-size: 10px; color: #333d4f; font-weight: 600; }
+  .bars { display: inline-flex; gap: 2px; align-items: flex-end; }
+  .bars i { display: inline-block; width: 3px; background: #333d4f; border-radius: 1px; }
+  .scr { padding: 10px 16px 16px; position: relative; min-height: 470px; display: flex; flex-direction: column; }
+  .home-bar { width: 92px; height: 4px; background: #c4ccd9; border-radius: 99px; margin: 8px auto 0; }
+
+  .center-col { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .emblem { border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: flex; align-items: center; justify-content: center; position: relative; }
+  .emblem.lg { width: 84px; height: 84px; margin: 18px 0 12px; box-shadow: 0 0 0 8px rgba(47,95,224,.05), 0 0 0 16px rgba(47,95,224,.025); }
+  .emblem.md { width: 60px; height: 60px; margin: 10px 0 10px; }
+  .emblem.bw { width: 64px; height: 64px; background: #e7f0ff; color: #175ddc; margin: 14px 0 10px; }
+  .title-lg { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .title-md { font-size: 16px; font-weight: 600; }
+  .sub-t { font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+
+  .fp-hero { width: 70px; height: 70px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
+    display: flex; align-items: center; justify-content: center; margin: 20px 0 8px; cursor: pointer; }
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: 11px; margin: 20px 0 12px; width: 100%; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .field { background: #fff; border: 1.5px solid var(--brand); border-radius: 12px; padding: 7px 12px; min-height: 54px; text-align: left; width: 100%; }
+  .field .lbl { font-size: 10.5px; color: var(--brand); display: flex; justify-content: space-between; align-items: center; }
+  .field .val { font-size: 14px; margin-top: 2px; letter-spacing: 2px; color: var(--ink); display: flex; justify-content: space-between; align-items: center; }
+  .field.plain { border-color: #ccd4e0; }
+  .field.plain .lbl { color: var(--ink-2); }
+  .placeholder { color: #a4adbc; letter-spacing: normal; font-size: 12.5px; }
+
+  .btn { width: 100%; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 7px;
+    font-size: 13.5px; font-weight: 600; margin-top: 12px; cursor: default; }
+  .btn.primary { background: var(--brand); color: #fff; }
+  .btn.toned { background: var(--brand-soft); color: var(--brand-ink); }
+  .btn.outline { background: #fff; border: 1.2px solid var(--brand); color: var(--brand); font-weight: 500; }
+  .btn.plain-w { background: #fff; border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+  .links-row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; color: var(--ink-2); }
+  .link { color: var(--ink-2); font-size: 12px; text-align: center; padding: 6px 4px; }
+  .link.brand { color: var(--brand); }
+
+  .seg { display: flex; background: #e9eef8; border-radius: 12px; padding: 3px; margin: 14px 0 6px; }
+  .seg div { flex: 1; text-align: center; padding: 7px 0; font-size: 12.5px; border-radius: 9px; color: var(--ink-2); cursor: pointer; }
+  .seg div.on { background: #fff; color: var(--brand); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .dots { display: flex; justify-content: center; gap: 12px; margin: 18px 0 10px; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #a8b3c5; }
+  .dot.fill { background: var(--brand); border-color: var(--brand); }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .key { height: 42px; background: #fff; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 500; color: var(--ink); }
+  .hint-box { background: #eef3fc; color: var(--ink-2); border-radius: 10px; padding: 9px 11px; font-size: 11.5px; margin-top: 14px; text-align: left; }
+
+  .topbar { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; padding: 4px 0 12px; }
+  .group { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .srow { display: flex; align-items: center; gap: 10px; padding: 12px 12px; border-bottom: 1px solid #eef2f8; }
+  .srow:last-child { border-bottom: none; }
+  .sicon { width: 32px; height: 32px; border-radius: 9px; background: var(--brand-soft); color: var(--brand); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .stxt { flex: 1; min-width: 0; }
+  .stxt .t { font-size: 13px; font-weight: 500; color: var(--ink); display: flex; align-items: center; gap: 5px; }
+  .stxt .s { font-size: 11px; color: var(--ink-2); margin-top: 1px; }
+  .mini-tag { font-size: 9.5px; background: var(--brand-soft); color: var(--brand); padding: 0 5px; border-radius: 4px; font-weight: 600; }
+  .sw { width: 34px; height: 20px; border-radius: 99px; background: #cdd5e2; position: relative; flex-shrink: 0; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .sw.on { background: var(--brand); }
+  .sw.on::after { left: 16px; }
+  .fnote { font-size: 11px; color: var(--ink-2); padding: 10px 4px 0; line-height: 1.55; }
+  .radio { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid #aab4c4; flex-shrink: 0; position: relative; }
+  .radio.on { border-color: var(--brand); }
+  .radio.on::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--brand); }
+
+  .warn-card { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 12px; padding: 11px 12px; margin-top: 14px;
+    display: flex; gap: 9px; text-align: left; color: var(--warn); }
+  .warn-card .wt { font-size: 12.5px; font-weight: 600; color: #92400e; }
+  .warn-card .wb { font-size: 11.5px; color: #9a5b13; margin-top: 3px; line-height: 1.5; }
+  .warn-card svg { flex-shrink: 0; margin-top: 1px; color: #d97706; }
+
+  .dim-overlay { position: absolute; inset: 0; background: rgba(20,26,38,.38); display: flex; flex-direction: column; justify-content: flex-end; }
+  .sheet { background: #fff; border-radius: 20px 20px 0 0; padding: 10px 16px 16px; text-align: left; }
+  .grabber { width: 34px; height: 4px; border-radius: 99px; background: #d5dbe6; margin: 0 auto 12px; }
+
+  .sbar { display: flex; gap: 4px; margin: 16px 0 6px; }
+  .sbar i { flex: 1; height: 5px; border-radius: 99px; background: #e2e7f0; }
+  .sbar i.red { background: var(--danger); }
+
+  .cheat { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  .cheat h2 { margin: 0 0 12px; font-size: 17px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f7f9fd; color: var(--ink-2); font-weight: 600; }
+  .reply { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--brand-soft); color: var(--brand-ink); font-size: 13px; }
+  svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  .combo { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; margin-bottom: 16px; }
+  .combo.pick { border-color: #b7caff; box-shadow: 0 8px 28px rgba(47,95,224,.08); }
+  .combo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .combo-head h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .combo-grid { display: grid; grid-template-columns: auto auto 1fr; gap: 24px; align-items: start; margin-top: 14px; }
+  @media (max-width: 1020px) { .combo-grid { grid-template-columns: 1fr; justify-items: center; } .combo-desc { width: 100%; } }
+  .phone-cap { text-align: center; font-size: 12px; color: var(--ink-2); margin-top: 8px; font-weight: 500; }
+  .ghost-pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 15px; border-radius: 99px;
+    background: #fff; border: 1px solid var(--line); color: var(--ink-2); font-size: 12px; margin-top: 20px; }
+  .mini-input-bar { width: 100%; height: 42px; border-radius: 99px; background: #fff; border: 1.2px solid #ccd4e0;
+    display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-top: 18px; font-size: 12px; color: var(--ink-3); }
+  .mini-input-bar.focus { border-color: var(--brand); background: #fff; }
+  .send-dot { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+  .kv-tag { font-size: 11px; font-weight: 700; color: var(--brand); background: var(--brand-soft); padding: 2px 7px; border-radius: 5px; }
+
+  .squircle-box { width: 88px; height: 88px; border-radius: 26px; background: #eaf0ff; border: 1px solid #d7e2ff;
+    display: flex; align-items: center; justify-content: center; margin: 30px 0 16px; }
+  .squircle-in { width: 56px; height: 56px; border-radius: 17px; background: #fff; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(47,95,224,.10); color: var(--brand); }
+  .hero-sq { width: 80px; height: 80px; border-radius: 23px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center;
+    margin: 32px 0 18px; box-shadow: 0 10px 24px rgba(47,95,224,.22); }
+  .mini-stat { font-size: 11px; color: var(--ink-2); background: #eef2f8; padding: 3px 11px; border-radius: 99px; margin-top: 10px; }
+  .cta-fp { width: 100%; height: 52px; border-radius: 16px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center;
+    gap: 8px; font-size: 14.5px; font-weight: 600; box-shadow: 0 6px 16px rgba(47,95,224,.18); }
+  .cta-sub { width: 100%; height: 46px; border-radius: 14px; background: #fff; border: 1px solid #dfe5f0; color: var(--ink);
+    display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; margin-top: 10px; }
+  .island { width: 100%; height: 66px; background: #fff; border-radius: 33px; border: 1px solid #e4e9f3;
+    box-shadow: 0 10px 28px rgba(28,48,96,.10); display: flex; align-items: center; padding: 0 12px 0 9px; margin-top: auto; }
+  .island-fp { width: 46px; height: 46px; border-radius: 50%; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .card-panel { width: 100%; background: #fff; border: 1px solid #e4e9f3; border-radius: 20px; padding: 14px;
+    box-shadow: 0 8px 24px rgba(28,48,96,.06); margin-top: auto; }
+  details.archive { background: #f4f6fa; border: 1px dashed #d5dce8; border-radius: 14px; padding: 12px 16px; margin-top: 26px; }
+  details.archive summary { cursor: pointer; color: var(--ink-2); font-size: 13px; font-weight: 500; }
+
+  .src-line { font-size: 11.5px; color: var(--ink-2); background: #f4f6fb; border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; margin-bottom: 10px; }
+  .src-line b { color: var(--brand-ink); font-weight: 600; }
+  .split-wrap { display: flex; gap: 3px; width: 100%; height: 56px; margin-top: auto; }
+  .split-l { flex: 1; background: var(--brand); color: #fff; border-radius: 28px 6px 6px 28px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+  .split-r { width: 56px; background: var(--brand-soft); color: var(--brand-ink); border-radius: 6px 28px 28px 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .glass-stage { position: relative; width: 100%; margin-top: auto; padding: 26px 2px 12px; }
+  .blob-a { position: absolute; left: -18px; top: 4px; width: 150px; height: 76px; border-radius: 36px; background: #d7e4ff; transform: rotate(-8deg); }
+  .blob-b { position: absolute; right: -14px; top: 18px; width: 140px; height: 74px; border-radius: 38px; background: #d5efec; transform: rotate(9deg); }
+  .glass-bar { position: relative; z-index: 2; width: 100%; height: 66px; border-radius: 33px; background: rgba(255,255,255,0.68);
+    backdrop-filter: blur(18px) saturate(1.35); -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    border: 1px solid rgba(255,255,255,0.92); box-shadow: 0 12px 30px rgba(40,70,140,.14), inset 0 1px 0 rgba(255,255,255,0.95);
+    display: flex; align-items: center; gap: 6px; padding: 6px; }
+  .glass-main { flex: 1; height: 52px; border-radius: 26px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13.5px; font-weight: 600; }
+  .glass-alt { width: 52px; height: 52px; border-radius: 18px; background: rgba(255,255,255,0.55); border: 1px solid rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center; color: var(--brand); }
+  .dyn-pill { width: 162px; height: 56px; border-radius: 99px; background: #1e2636; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13.5px; font-weight: 600;
+    box-shadow: 0 10px 22px rgba(20,28,44,.20); margin: 54px 0 12px; }
+  .dyn-card { width: 100%; background: #fff; border: 1.5px solid #cdd9f7; border-radius: 24px; padding: 12px; margin-top: 32px; box-shadow: 0 8px 22px rgba(40,70,140,.06); text-align: left; }
+  .slot-row { display: flex; justify-content: center; gap: 7px; margin: 18px 0 8px; }
+  .slot { width: 28px; height: 42px; border-radius: 9px; background: #fff; border: 1px solid #d5deed; display: flex; align-items: center; justify-content: center; position: relative; }
+  .slot .in { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); }
+  .slot.cur { border-color: var(--brand); border-width: 1.5px; }
+  .slot.cur::after { content: ""; position: absolute; bottom: 5px; width: 12px; height: 2px; border-radius: 2px; background: var(--brand); }
+  .plain-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; margin-top: auto; }
+  .plain-key { height: 48px; display: flex; align-items: center; justify-content: center; font-size: 23px; font-weight: 500; color: var(--ink); border-radius: 50%; }
+  .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .preset { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 14px; position: relative; }
+  .preset.on { border-color: var(--brand); background: #f6f9ff; }
+  .preset h4 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .preset p { margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.55; }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-finger" viewBox="0 0 24 24"><path d="M12 11c0 3.5-.6 6.8-1.8 9.8M7.5 18.5c1-2.6 1.5-5.2 1.5-7.5a3 3 0 0 1 6 0c0 2.5-.2 5.2-.8 7.8M4.6 16.2c.8-2.2 1.4-4 1.4-6.2a6 6 0 0 1 12 0c0 2.5-.2 5-.6 7.3M5.3 7.5A8 8 0 0 1 20 10"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.5-3 8.2-7 9.5-4-1.3-7-5-7-9.5V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.5-3.6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 8.5h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M13.5 9.5l2 2"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9.5 16h-19L12 4z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>统一门锁 · 界面与提醒方案对比<span class="tag">2026-12-27 · 仅 UI 待拍板</span></h1>
+  <p class="sub">模型与规则已写进 <code>.ai/decisions/统一门锁与钥匙坯房间-定稿.md</code>。按你拍板的流程，这一页只把还没定的 <b>3 处界面长法</b>画成手机实物对比给你挑。拍完回填定稿、落施工单，<b>在此之前不动生产代码</b>。</p>
+
+  <div style="background:#e7f7f1;border:1px solid #b6e6d3;border-radius:12px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#0b6e4f">
+    <b>已拍板定稿存档（2026-12-27）</b>：默认屏 <b>N1</b> 连体 Split Button ｜ 展开 PIN 态 <b>N4</b> 六槽光标盘 ｜ 取消指纹 <b>B1</b> 保持当前态 ｜ 设置开关 <b>2A</b> 三行独立 ｜ 弱 PIN 提醒 <b>3A</b> 内联警示卡（锁定三档彩蛋 S0 本期不做）。
+    以下方案对比保留作决策依据；施工依据已落 Docs/progress/unified-doorlock-keyring-rework.md。
+  </div>
+
+  <div class="locked-bar">
+    <h2>已经拍板、本页不再投票的部分</h2>
+    <div class="pills">
+      <span class="pill">指纹 / PIN / 密码平权，包同一把房钥匙</span>
+      <span class="pill">锁库 = 全屋真锁，废除假锁与后台免密恢复</span>
+      <span class="pill">解锁只开目标库，其余库按需毫秒秒开、不预开变绿</span>
+      <span class="pill">KDBX 信封存钥匙坯（30s Argon2 → 毫秒级，不落主密码明文）</span>
+      <span class="pill">删掉默认库自动清指针 → 新库按选项 1 自动成为默认库</span>
+    </div>
+  </div>
+
+  <!-- ============ 2025-2026 最新流行趋势灵感 ============ -->
+  <div class="sec-head" style="margin-top:0">
+    <h2>参考最新流行设计 · 解锁屏新灵感（N1 ~ N4 + 预设彩蛋）<span class="tag">2026-12 检索 · 趋势滤镜版</span></h2>
+    <span>借新趋势的形状与层级，全部剔除弹跳变形与抖动（守项目 8.8 / 8.13 纪律）</span>
+  </div>
+
+  <div class="src-line" style="margin-bottom:16px">
+    <b>趋势出处（2025–2026 最新动态）：</b>
+    ① Google Material 3 Expressive 在 2026 主推 <b>Split Button（连体按钮）</b> 与 <b>Button Groups</b>，研究称重点动作辨识速度最高快 4 倍（<a href="https://m3.material.io/" target="_blank">m3.material.io</a>）；
+    ② Apple Liquid Glass 经历 iOS 26 全透明风潮后，在 2026 收敛为<b>「玻璃只放在控制层（悬浮按钮/工具条），绝不垫在输入表单下」</b>以保证可读性；
+    ③ <b>1Password</b> 2025-11 推出三档解锁预设（方便 / 平衡 / 严格），2026 持续更新液态玻璃按钮与多账号解锁联动；
+    ④ 2026 字体排版趋势（Flexible Typography）让密码验证走向「大字号字符 + 极简槽位、去九宫格方框」。
+    <br>全部用 Vaultix 自己的滤镜过了一遍：<b>不借形状变形、不借夸张回弹、禁止错误抖动；液态玻璃复用项目已有的 Haze 底座，不引新库</b>。
+  </div>
+
+  <div class="grid grid-2">
+    <!-- N1 -->
+    <div class="panel pick">
+      <div class="panel-head"><h3>连体 Split Button · 一枚按钮管所有解锁</h3><div><span class="code-badge">N1</span> <span class="pick-badge">新潮又最实用</span></div></div>
+      <p class="lead">灵感来自 Google 2026 主推的 <b>Split Button</b>：左边一大块实心蓝「指纹解锁」，右边紧贴着一小块浅蓝下拉片（中间只留 3px 细缝、外圆内方）。<b>所有备选解锁方式全收进右边那一片的弹出小菜单里</b>，页面上再无一堆零散文字链。</p>
+      <div class="stage">
+        <div class="phone" style="width:248px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:486px">
+            <div class="emblem" style="width:80px;height:80px;border-radius:24px;margin:34px 0 14px"><svg class="ic" style="width:38px;height:38px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg" style="font-size:22px">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+
+            <div class="split-wrap">
+              <div class="split-l"><svg class="ic" style="width:21px;height:21px"><use href="#i-finger"/></svg>指纹解锁</div>
+              <div class="split-r" title="其它解锁方式"><svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M7 10l5 5 5-5"/></svg></div>
+            </div>
+            <div style="font-size:11.5px;color:var(--ink-3);margin-top:12px">点右侧 <b>⌄</b> 可选 PIN、密码或库主密码</div>
+
+            <div class="links-row" style="justify-content:center;margin-top:auto;width:100%">
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 2026 最新 M3 标志性形状，但<b>静态不弹跳</b>，只保留外圆内方的漂亮比例</div>
+        <div class="p">+ 极致收拢：主按钮只露「指纹」，PIN/密码/库主密码全藏右片小菜单，桌面超干净</div>
+        <div class="c">− 开 PIN 或密码要在右片菜单里多点一下（如果你想 PIN 一键直达，也可让右片直接弹 PIN 键盘、菜单再放库主密码）</div>
+      </div>
+    </div>
+
+    <!-- N2 -->
+    <div class="panel">
+      <div class="panel-head"><h3>克制液态玻璃岛 · 玻璃只包控制层</h3><div><span class="code-badge">N2</span> <span class="kv-tag">最贴合你已有的玻璃底栏</span></div></div>
+      <p class="lead">2026 年玻璃设计最聪明的用法：<b>文字区保持纯实色清晰，玻璃只托在底部悬浮操作条上</b>（复用项目现有 Haze 玻璃底座）。底下衬两块柔和的静态色块，让玻璃有真实的色彩可以折射，而不是一块灰板。</p>
+      <div class="stage">
+        <div class="phone" style="width:248px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:486px">
+            <div class="emblem" style="width:76px;height:76px;border-radius:23px;margin:32px 0 14px"><svg class="ic" style="width:36px;height:36px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg" style="font-size:22px">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+
+            <div class="glass-stage">
+              <div class="blob-a"></div>
+              <div class="blob-b"></div>
+              <div class="glass-bar">
+                <div class="glass-main"><svg class="ic" style="width:20px;height:20px"><use href="#i-finger"/></svg>指纹解锁</div>
+                <div class="glass-alt" title="使用 PIN / 密码"><svg class="ic" style="width:22px;height:22px"><use href="#i-key"/></svg></div>
+              </div>
+            </div>
+
+            <div style="font-size:11px;color:var(--ink-3);margin-top:4px">点右侧小键，在纯白卡上输入 PIN 或密码</div>
+            <div class="links-row" style="justify-content:center;margin-top:auto;width:100%">
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 跟 Vaultix 进 App 后的「液态玻璃底栏」是同一套材质语言，像一家人</div>
+        <div class="p">+ 玻璃右侧配的是<b>圆角方键</b>而不是第二个圆饼，守住「不出现圆框叠放」</div>
+        <div class="p">+ 输入框坚决不垫毛玻璃，避免 iOS 26 早期「字叠字看不清」的翻车点</div>
+      </div>
+    </div>
+
+    <!-- N3 -->
+    <div class="panel">
+      <div class="panel-head"><h3>灵动胶囊原位展开（去动效版）</h3><div><span class="code-badge">N3</span> <span class="kv-tag">形态最有巧思</span></div></div>
+      <p class="lead">借灵动岛「同一个东西变成另一个形态」的思路，但<b>去掉所有弹簧抖动</b>：默认屏中央是一枚深墨色圆头小胶囊；点它或需要输口令时，它在<b>原位置直接长开成那张口令卡</b>。</p>
+      <div class="stage" style="justify-content:space-between;padding:14px 12px;gap:10px">
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center">
+          <div class="phone" style="width:100%;max-width:206px">
+            <div class="status" style="padding:6px 12px 2px;font-size:9px"><span>9:41</span><span>●●</span></div>
+            <div class="scr center-col" style="min-height:390px;padding:6px 10px 10px">
+              <div class="emblem" style="width:52px;height:52px;border-radius:15px;margin:18px 0 10px"><svg class="ic" style="width:26px;height:26px"><use href="#i-shield"/></svg></div>
+              <div style="font-size:16px;font-weight:600">解锁 Vaultix</div>
+              <div class="dyn-pill" style="margin:52px 0 12px;width:138px;height:50px;font-size:12px"><svg class="ic" style="width:20px;height:20px"><use href="#i-finger"/></svg>触碰解锁</div>
+              <div style="font-size:11px;color:var(--ink-3)">也可点此用 PIN / 密码</div>
+              <div class="link" style="margin-top:auto;font-size:10.5px;color:var(--ink-3)">换一个库</div>
+              <div class="home-bar"></div>
+            </div>
+          </div>
+          <div class="phone-cap">1. 默认：一枚小胶囊</div>
+        </div>
+        <div style="align-self:center;color:var(--ink-3);font-size:18px;font-weight:600">→</div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center">
+          <div class="phone" style="width:100%;max-width:206px">
+            <div class="status" style="padding:6px 12px 2px;font-size:9px"><span>9:41</span><span>●●</span></div>
+            <div class="scr" style="min-height:390px;padding:6px 10px 10px">
+              <div style="display:flex;flex-direction:column;align-items:center">
+                <div class="emblem" style="width:52px;height:52px;border-radius:15px;margin:18px 0 10px"><svg class="ic" style="width:26px;height:26px"><use href="#i-shield"/></svg></div>
+                <div style="font-size:16px;font-weight:600">解锁 Vaultix</div>
+              </div>
+              <div class="dyn-card" style="margin-top:18px;padding:10px;border-radius:22px">
+                <div style="font-size:10.5px;color:var(--brand);font-weight:500">PIN / 密码</div>
+                <div style="font-size:14px;letter-spacing:2px;margin-top:2px;color:var(--ink)">●●●●</div>
+                <div style="margin-top:8px;height:32px;border-radius:9px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600">解锁</div>
+              </div>
+              <div class="link brand" style="margin-top:8px;font-size:10.5px;color:var(--brand)">收起 · 回到指纹胶囊</div>
+              <div class="link" style="margin-top:auto;font-size:10.5px;color:var(--ink-3)">换一个库</div>
+              <div class="home-bar"></div>
+            </div>
+          </div>
+          <div class="phone-cap">2. 原地长开口令卡</div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 全程视线只盯「一枚东西」，展开时空间位置连续、不生硬蹦出新面板</div>
+        <div class="p">+ 默认胶囊可以做成深墨色（上图）也可以做成品牌蓝，都比两个圆饼灵动得多</div>
+        <div class="c">− 动画只许做 180ms 平滑尺寸过渡（不做回弹），且系统开「减少动态效果」时直接硬切</div>
+      </div>
+    </div>
+
+    <!-- N4 -->
+    <div class="panel">
+      <div class="panel-head"><h3>展开态颜值升级 · 无框字盘 + 槽位光标</h3><div><span class="code-badge">N4</span> <span class="kv-tag">推荐配进展开态</span></div></div>
+      <p class="lead">解决「点开 PIN 后」的观感：左边是常见的<b>九宫格带框键盘 + 悬空小圆点</b>；右边换成 2026 流行的<b>槽位光标 + 去格线纯字键盘</b>，数字放大靠留白分区，立刻现代一个时代。</p>
+      <div class="stage" style="justify-content:space-between;padding:14px 12px;gap:10px">
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center">
+          <div class="phone" style="width:100%;max-width:206px">
+            <div class="scr" style="min-height:390px;padding:12px 12px 10px">
+              <div style="font-size:13px;font-weight:600;text-align:center">旧：九宫格方框</div>
+              <div class="dots" style="margin:16px 0 10px;gap:9px">
+                <span class="dot fill" style="width:11px;height:11px"></span><span class="dot fill" style="width:11px;height:11px"></span><span class="dot fill" style="width:11px;height:11px"></span><span class="dot" style="width:11px;height:11px"></span><span class="dot" style="width:11px;height:11px"></span><span class="dot" style="width:11px;height:11px"></span>
+              </div>
+              <div class="keypad" style="gap:6px">
+                <div class="key" style="height:36px;font-size:13px">1</div><div class="key" style="height:36px;font-size:13px">2</div><div class="key" style="height:36px;font-size:13px">3</div>
+                <div class="key" style="height:36px;font-size:13px">4</div><div class="key" style="height:36px;font-size:13px">5</div><div class="key" style="height:36px;font-size:13px">6</div>
+                <div class="key" style="height:36px;font-size:13px">7</div><div class="key" style="height:36px;font-size:13px">8</div><div class="key" style="height:36px;font-size:13px">9</div>
+                <div class="key" style="height:36px"></div><div class="key" style="height:36px;font-size:13px">0</div><div class="key" style="height:36px;font-size:13px">⌫</div>
+              </div>
+            </div>
+          </div>
+          <div class="phone-cap">传统方框盘 · 视觉碎</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center">
+          <div class="phone" style="width:100%;max-width:206px">
+            <div class="scr" style="min-height:390px;padding:12px 12px 10px;display:flex;flex-direction:column">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:12.5px;font-weight:600">输入 PIN 码</span>
+                <span style="font-size:10.5px;color:var(--brand)">收起</span>
+              </div>
+              <div class="slot-row" style="gap:5px;margin:18px 0 10px">
+                <div class="slot" style="width:23px;height:38px"><span class="in" style="width:8px;height:8px"></span></div>
+                <div class="slot" style="width:23px;height:38px"><span class="in" style="width:8px;height:8px"></span></div>
+                <div class="slot" style="width:23px;height:38px"><span class="in" style="width:8px;height:8px"></span></div>
+                <div class="slot cur" style="width:23px;height:38px"></div>
+                <div class="slot" style="width:23px;height:38px"></div>
+                <div class="slot" style="width:23px;height:38px"></div>
+              </div>
+              <div class="plain-pad" style="gap:2px 8px">
+                <div class="plain-key" style="height:40px;font-size:20px">1</div><div class="plain-key" style="height:40px;font-size:20px">2</div><div class="plain-key" style="height:40px;font-size:20px">3</div>
+                <div class="plain-key" style="height:40px;font-size:20px">4</div><div class="plain-key" style="height:40px;font-size:20px;background:#eaf0ff">5</div><div class="plain-key" style="height:40px;font-size:20px">6</div>
+                <div class="plain-key" style="height:40px;font-size:20px">7</div><div class="plain-key" style="height:40px;font-size:20px">8</div><div class="plain-key" style="height:40px;font-size:20px">9</div>
+                <div class="plain-key" style="height:40px;font-size:11px;color:var(--ink-2)">字母</div><div class="plain-key" style="height:40px;font-size:20px">0</div><div class="plain-key" style="height:40px;color:var(--ink-2)">⌫</div>
+              </div>
+            </div>
+          </div>
+          <div class="phone-cap">N4 无框字盘 · 通透利落</div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 槽位自带「当前输入到哪一格」的小光标，位数一目了然，比散落圆点精致</div>
+        <div class="p">+ 去掉 12 个方框线，数字放大（落地时 24sp / 48dp 触控区），下排「字母」键可一键切全键盘</div>
+        <div class="p">+ 严守 8.13 纪律：输错只变红和文案提示，<b>绝不抖动 shake</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1Password 三档预设彩蛋 -->
+  <div class="combo" style="margin-top:18px">
+    <div class="combo-head">
+      <h3>顺手分享一个设置页的彩蛋 · 1Password 最新「三档解锁预设」</h3>
+      <span class="kv-tag">可选 · 跟新锁模型绝配</span>
+    </div>
+    <p style="margin:8px 0 0;font-size:13px;color:var(--ink-2)">
+      1Password 在 2025 年底的 UnlockUpdate 里把让人头大的「超时时间 + 生物识别 + 锁屏联动」参数砍成了三张预设卡（Convenient / Balanced / Strict）。
+      放到咱们刚定稿的「锁 = 全屋真锁」模型上特别合适：<b>Never 档不再偷偷后台免密恢复</b>，三档都只是决定「多久触发真锁」，安全感很好解释。
+    </p>
+    <div class="preset-grid">
+      <div class="preset">
+        <h4>方便</h4>
+        <p>切后台不自动锁；手动点锁或杀后台立即全锁。<br>适合：在家自用、嫌频繁验证麻烦。</p>
+      </div>
+      <div class="preset on">
+        <h4>平衡 <span class="pick-badge">推荐</span></h4>
+        <p>离开 App 超过 5 分钟自动真锁；指纹 / PIN 秒解。<br>适合：大多数人日常通勤使用。</p>
+      </div>
+      <div class="preset">
+        <h4>严格</h4>
+        <p>一离开 App 立刻全屋真锁；每次回来都要过指纹 / PIN / 密码。<br>适合：高安全环境。</p>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:10px">下方保留一行小字入口「自定义锁定时长 ›」，想选 1 分钟 / 15 分钟等精细档位的人仍能用现有 VaultTimeout。</div>
+  </div>
+
+  <!-- ============ 去双圆 · 默认屏视觉精修 ============ -->
+  <div class="sec-head" style="margin-top:0">
+    <h2>默认解锁屏「去双圆」精修 · 4 选 1<span class="tag">按你的审美反馈重做</span></h2>
+    <span>只留一枚徽标当主角，指纹放进按钮或细线条里，不再有两个圆盘叠着</span>
+  </div>
+
+  <div class="grid grid-2">
+    <!-- V1 -->
+    <div class="panel pick">
+      <div class="panel-head"><h3>品牌徽标为主，指纹放进主按钮</h3><div><span class="code-badge">V1</span> <span class="pick-badge">推荐</span></div></div>
+      <p class="lead">上方是一枚有层次的<b>圆角方形徽标</b>（外浅蓝内白双层方角，不是圆）；下方是一枚实心蓝的<b>「使用指纹解锁」大按钮</b>。这也正好呼应你以前定的原则：<b>库/品牌是主角，指纹在按钮里就够了</b>。</p>
+      <div class="stage">
+        <div class="phone" style="width:248px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:486px;padding-top:8px">
+            <div class="squircle-box"><div class="squircle-in"><svg class="ic" style="width:30px;height:30px"><use href="#i-shield"/></svg></div></div>
+            <div class="title-lg" style="font-size:22px">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+            <div class="mini-stat">本机离线验证 · 不上传生物信息</div>
+
+            <div style="width:100%;margin-top:auto">
+              <div class="cta-fp"><svg class="ic" style="width:20px;height:20px"><use href="#i-finger"/></svg>使用指纹解锁</div>
+              <div class="cta-sub"><svg class="ic" style="width:16px;height:16px;color:var(--ink-2)"><use href="#i-key"/></svg>使用 PIN / 密码</div>
+              <div class="links-row" style="width:100%;margin-top:12px">
+                <span class="link" style="font-size:11.5px;color:var(--ink-3)">库主密码绑定</span>
+                <span class="link" style="font-size:11.5px;color:var(--ink-3)">换一个库</span>
+              </div>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 视觉重心唯一：一眼先看到 Vaultix 徽标，再看主按钮</div>
+        <div class="p">+ 实心蓝按钮和下方白底口令按钮主次分明，完全不呆板</div>
+        <div class="p">+ 主按钮靠下，拇指一伸就能够到（进页面仍会自动弹一次系统指纹框）</div>
+      </div>
+    </div>
+
+    <!-- V2 -->
+    <div class="panel">
+      <div class="panel-head"><h3>上方图标徽标 + 底部拇指操作岛</h3><div><span class="code-badge">V2</span> <span class="kv-tag">最有设计感</span></div></div>
+      <p class="lead">上半屏只放一枚<b>桌面 App 图标风格的蓝底方角徽标</b>，下半屏拇指区浮一枚<b>白色胶囊操作岛</b>：左边指纹、右边「PIN / 密码」收在同一个岛里，中间一道细竖线分开。</p>
+      <div class="stage">
+        <div class="phone" style="width:248px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:486px">
+            <div class="hero-sq"><svg class="ic" style="width:40px;height:40px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg" style="font-size:22px">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+            <div class="mini-stat">本机离线验证 · 安全加密保护中</div>
+
+            <div class="island" style="padding:0 6px;height:60px">
+              <div class="island-fp" style="width:40px;height:40px"><svg class="ic" style="width:23px;height:23px"><use href="#i-finger"/></svg></div>
+              <span style="font-size:12.5px;font-weight:600;color:var(--ink);margin-left:8px;white-space:nowrap;flex-shrink:0">指纹解锁</span>
+              <span style="flex:1;min-width:4px"></span>
+              <span style="width:1px;height:22px;background:#e6ebf4;flex-shrink:0"></span>
+              <span style="font-size:12.5px;font-weight:600;color:var(--brand);padding:0 8px;white-space:nowrap;flex-shrink:0">PIN/密码</span>
+            </div>
+            <div class="links-row" style="justify-content:center;gap:22px;width:100%;margin-top:12px">
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">库主密码绑定</span>
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:4px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 上下分区极有秩序：上面是品牌身份，下面是单手操作岛</div>
+        <div class="p">+ 指纹与口令入口紧挨着，都在拇指自然落点，切换顺手</div>
+        <div class="c">− 胶囊岛左右分区窄，「PIN / 密码」文字要精简（不能塞太长说明）</div>
+      </div>
+    </div>
+
+    <!-- V3 -->
+    <div class="panel">
+      <div class="panel-head"><h3>无圆盘 · 纯线条大指纹</h3><div><span class="code-badge">V3</span> <span class="kv-tag">最素雅通透</span></div></div>
+      <p class="lead">上方只放一枚小而淡的方角徽标；中间是一枚<b>没有任何圆形底色框</b>的纯线条指纹图标，靠线条粗细和留白撑住画面，干净通透。</p>
+      <div class="stage">
+        <div class="phone" style="width:248px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:486px">
+            <div class="emblem" style="width:64px;height:64px;border-radius:18px;margin:26px 0 12px"><svg class="ic" style="width:32px;height:32px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+
+            <div style="color:var(--brand);margin-top:38px;margin-bottom:12px">
+              <svg viewBox="0 0 24 24" style="width:74px;height:74px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round"><path d="M12 11c0 3.5-.6 6.8-1.8 9.8M7.5 18.5c1-2.6 1.5-5.2 1.5-7.5a3 3 0 0 1 6 0c0 2.5-.2 5.2-.8 7.8M4.6 16.2c.8-2.2 1.4-4 1.4-6.2a6 6 0 0 1 12 0c0 2.5-.2 5-.6 7.3M5.3 7.5A8 8 0 0 1 20 10"/></svg>
+            </div>
+            <div style="font-size:14.5px;font-weight:600;color:var(--brand)">轻触指纹解锁</div>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:6px">指纹数据只留在手机安全芯片内</div>
+
+            <div class="links-row" style="flex-direction:column;gap:4px;margin-top:auto;width:100%">
+              <span class="link brand" style="font-size:12.5px">使用 PIN / 密码</span>
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">库主密码绑定  ·  换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 完全没有「圆饼框」的存在感，线条和留白显得轻盈高级</div>
+        <div class="p">+ 加了句「指纹只留安全芯片」的安心小字，不空洞</div>
+        <div class="c">− 纯图标没有按钮边界，第一次用的人可能习惯找按钮（进页会自动弹指纹框，所以实际不怕点不到）</div>
+      </div>
+    </div>
+
+    <!-- V4 -->
+    <div class="panel">
+      <div class="panel-head"><h3>下半部聚焦白卡 · 双按钮面板</h3><div><span class="code-badge">V4</span> <span class="kv-tag">M3 卡片分组</span></div></div>
+      <p class="lead">上半屏放一枚白底细描边的方角徽标与标题；下半部用<b>一张浮起的白色圆角卡片</b>把「指纹解锁」和「PIN / 密码」两个按钮整齐收在一起。</p>
+      <div class="stage">
+        <div class="phone" style="width:248px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:486px">
+            <div class="emblem" style="width:80px;height:80px;border-radius:24px;background:#fff;border:1.5px solid #dbe5ff;margin:28px 0 14px"><svg class="ic" style="width:38px;height:38px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg" style="font-size:22px">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+
+            <div class="card-panel" style="margin-top:38px">
+              <div style="font-size:11.5px;color:var(--ink-2);text-align:left;margin:0 0 10px 2px">解锁应用</div>
+              <div class="cta-fp" style="background:var(--brand-soft);color:var(--brand-ink);box-shadow:none;height:50px">
+                <svg class="ic" style="width:20px;height:20px"><use href="#i-finger"/></svg>指纹解锁
+              </div>
+              <div class="cta-sub" style="height:46px;margin-top:10px">
+                <svg class="ic" style="width:16px;height:16px;color:var(--ink-2)"><use href="#i-key"/></svg>使用 PIN / 密码
+              </div>
+            </div>
+            <div class="links-row" style="width:100%;margin-top:14px">
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">库主密码绑定</span>
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 卡片把操作区框得很整，按钮层级清晰（浅蓝底 = 主推，白底 = 备选）</div>
+        <div class="p">+ 最贴合现在 Vaultix 圆角白卡 + 淡蓝底按钮的全局组件语言</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 统一展开态 -->
+  <div class="combo" style="margin-top:18px;background:#f8faff">
+    <div class="combo-head"><h3>不管上面选 V1 / V2 / V3 / V4，点口令入口后都进同一套「展开口令态」</h3></div>
+    <div class="combo-grid" style="grid-template-columns:auto 1fr;align-items:center;margin-top:14px">
+      <div class="phone" style="width:236px">
+        <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+        <div class="scr" style="min-height:430px;padding:8px 14px 10px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span style="font-size:13.5px;font-weight:600">输入 PIN / 密码</span>
+            <span class="link brand" style="font-size:11.5px">收起</span>
+          </div>
+          <div class="field" style="margin-top:10px;min-height:50px">
+            <div class="lbl"><span>PIN 码 / 解锁密码</span></div>
+            <div class="val" style="font-size:13px"><span>●●●●●●</span><svg class="ic" style="width:15px;height:15px;color:var(--ink-3)"><use href="#i-eye"/></svg></div>
+          </div>
+          <div class="btn primary" style="margin-top:10px;height:42px;font-size:13.5px">解锁</div>
+          <div class="keypad" style="margin-top:auto;gap:7px">
+            <div class="key" style="height:40px;font-size:14px">1</div><div class="key" style="height:40px;font-size:14px">2</div><div class="key" style="height:40px;font-size:14px">3</div>
+            <div class="key" style="height:40px;font-size:14px">4</div><div class="key" style="height:40px;font-size:14px">5</div><div class="key" style="height:40px;font-size:14px">6</div>
+            <div class="key" style="height:40px;font-size:14px">7</div><div class="key" style="height:40px;font-size:14px">8</div><div class="key" style="height:40px;font-size:14px">9</div>
+            <div class="key" style="height:40px"></div><div class="key" style="height:40px;font-size:14px">0</div><div class="key" style="height:40px;color:var(--ink-2)">⌫</div>
+          </div>
+        </div>
+      </div>
+      <div class="combo-desc">
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--ink)"><b>把「默认屏好不好看」和「输口令好不好输」拆成两个独立状态，界面反而更干净。</b></p>
+        <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--ink-2);line-height:1.8">
+          <li><b>只开 PIN 时</b>（上图）：展开后顶对齐（沿用现有 PIN 让位骨架），下方直接顶起拇指区数字键盘，点「解锁」或键盘回车提交；右上角一键「收起」回到你选的那个漂亮默认屏。</li>
+          <li><b>开了密码锁时</b>：不弹底部自带数字键盘，改用<b>系统全键盘</b>，口令框带眼睛显隐，支持输入字母与数字。</li>
+          <li><b>没开指纹锁时</b>：进入解锁页直接就是这张展开屏（自动聚焦弹键盘），不让你多点一步。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <details class="archive">
+    <summary>早期 A1 / A2 / A3「双圆版」示意（默认屏外观已淘汰，仅留档查看旧交互稿，点击展开）</summary>
+  <!-- ============ 口令框收起细化（你刚提的） ============ -->
+  <!-- A1 -->
+  <div class="combo pick">
+    <div class="combo-head">
+      <h3><span class="code-badge">A1</span> 默认完全隐藏输入框，只留一枚小胶囊按钮 <span class="pick-badge">推荐 · 最像你要的「不展示」</span></h3>
+    </div>
+    <div class="combo-grid">
+      <div>
+        <div class="phone" style="width:236px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:410px">
+            <div class="emblem lg" style="margin-top:26px"><svg class="ic" style="width:40px;height:40px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+            <div class="fp-hero" style="width:86px;height:86px;margin:30px 0 10px"><svg class="ic" style="width:44px;height:44px"><use href="#i-finger"/></svg></div>
+            <div style="font-size:13px;font-weight:600;color:var(--brand)">轻触指纹解锁</div>
+            <div class="ghost-pill">使用 PIN / 密码</div>
+            <div class="links-row" style="margin-top:auto;width:100%">
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">库主密码绑定</span>
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="phone-cap">默认进来：完全没有输入框</div>
+      </div>
+      <div>
+        <div class="phone" style="width:236px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr" style="min-height:410px;padding:8px 14px 8px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-size:13px;font-weight:600">输入 PIN / 密码</span>
+              <span class="link" style="font-size:11px;color:var(--brand)">收起</span>
+            </div>
+            <div class="field" style="margin-top:8px;min-height:48px">
+              <div class="lbl"><span>PIN 码 / 解锁密码</span></div>
+              <div class="val" style="font-size:13px"><span>●●●●●●</span><svg class="ic" style="width:15px;height:15px;color:var(--ink-3)"><use href="#i-eye"/></svg></div>
+            </div>
+            <div class="btn primary" style="margin-top:8px;height:40px;font-size:13px">解锁</div>
+            <div class="keypad" style="margin-top:auto;gap:6px">
+              <div class="key" style="height:38px;font-size:14px">1</div><div class="key" style="height:38px;font-size:14px">2</div><div class="key" style="height:38px;font-size:14px">3</div>
+              <div class="key" style="height:38px;font-size:14px">4</div><div class="key" style="height:38px;font-size:14px">5</div><div class="key" style="height:38px;font-size:14px">6</div>
+              <div class="key" style="height:38px;font-size:14px">7</div><div class="key" style="height:38px;font-size:14px">8</div><div class="key" style="height:38px;font-size:14px">9</div>
+              <div class="key" style="height:38px"></div><div class="key" style="height:38px;font-size:14px">0</div><div class="key" style="height:38px;color:var(--ink-2)">⌫</div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-cap">点了胶囊后：瞬间展开 + 弹键盘</div>
+      </div>
+      <div class="combo-desc">
+        <p style="margin:0 0 10px;color:var(--ink-2);font-size:13px">默认态就是一枚干净的指纹屏，<b>没有任何输入框、没有分割线、没有多余大按钮</b>，只在下方放一枚轻量胶囊「使用 PIN / 密码」。点它一下才瞬时展开口令框并拉起键盘（无花哨动画），也可以随时点「收起」缩回去。</p>
+        <div class="pros-cons" style="border-top:none;padding-top:0;margin-top:0">
+          <div class="p">+ 视觉最干净、最突出指纹；想输口令也只要多点 1 下</div>
+          <div class="p">+ 展开后数字键盘走拇指区，手不用往上够（沿用现有 PIN 模式让位逻辑）</div>
+          <div class="c">− 比 A2 多一步点击才能开始打字（但换来了默认态完全无输入框）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A2 -->
+  <div class="combo">
+    <div class="combo-head">
+      <h3><span class="code-badge">A2</span> 默认缩成一条「单行细胶囊」，点一下直接打字 <span class="kv-tag">你说的「缩小」方案</span></h3>
+    </div>
+    <div class="combo-grid">
+      <div>
+        <div class="phone" style="width:236px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:410px">
+            <div class="emblem lg" style="margin-top:26px"><svg class="ic" style="width:40px;height:40px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+            <div class="fp-hero" style="width:86px;height:86px;margin:26px 0 8px"><svg class="ic" style="width:44px;height:44px"><use href="#i-finger"/></svg></div>
+            <div style="font-size:13px;font-weight:600;color:var(--brand)">轻触指纹解锁</div>
+
+            <div class="mini-input-bar">
+              <svg class="ic" style="width:15px;height:15px;color:var(--ink-3)"><use href="#i-key"/></svg>
+              <span>输入 PIN 或密码</span>
+              <span class="send-dot" style="background:#f0f3f9;color:var(--ink-3)">→</span>
+            </div>
+            <div class="links-row" style="margin-top:auto;width:100%">
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">库主密码绑定</span>
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="phone-cap">默认进来：缩成 42dp 细条，无独立解锁按钮</div>
+      </div>
+      <div>
+        <div class="phone" style="width:236px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr" style="min-height:410px;padding:8px 14px 8px">
+            <div class="center-col">
+              <div class="emblem" style="width:42px;height:42px;margin:4px 0 6px"><svg class="ic" style="width:22px;height:22px"><use href="#i-shield"/></svg></div>
+              <div style="font-size:14px;font-weight:600">解锁 Vaultix</div>
+            </div>
+            <div class="mini-input-bar focus" style="margin-top:12px">
+              <span style="letter-spacing:2px;color:var(--ink)">●●●●●●</span>
+              <span class="send-dot">→</span>
+            </div>
+            <div class="keypad" style="margin-top:auto;gap:6px">
+              <div class="key" style="height:38px;font-size:14px">1</div><div class="key" style="height:38px;font-size:14px">2</div><div class="key" style="height:38px;font-size:14px">3</div>
+              <div class="key" style="height:38px;font-size:14px">4</div><div class="key" style="height:38px;font-size:14px">5</div><div class="key" style="height:38px;font-size:14px">6</div>
+              <div class="key" style="height:38px;font-size:14px">7</div><div class="key" style="height:38px;font-size:14px">8</div><div class="key" style="height:38px;font-size:14px">9</div>
+              <div class="key" style="height:38px;font-size:10px;color:var(--brand)">收起</div><div class="key" style="height:38px;font-size:14px">0</div><div class="key" style="height:38px;color:var(--ink-2)">⌫</div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-cap">点细条后：弹键盘，点右箭头或回车即解锁</div>
+      </div>
+      <div class="combo-desc">
+        <p style="margin:0 0 10px;color:var(--ink-2);font-size:13px">不把框藏起来，而是<b>把它压扁成一条 42dp 高的胶囊输入条</b>，并砍掉外面那个占地方的独立「解锁」大按钮——提交按钮内嵌在胶囊右侧的小圆箭头里，键盘回车也能直接解锁。</p>
+        <div class="pros-cons" style="border-top:none;padding-top:0;margin-top:0">
+          <div class="p">+ 省掉一步点击：想输口令时直接点细条就能打字，顺手</div>
+          <div class="p">+ 占位比原来的「框 + 大按钮」缩小了约一半</div>
+          <div class="c">− 默认态还是能看到输入条（不是完全隐藏）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A3 -->
+  <div class="combo">
+    <div class="combo-head">
+      <h3><span class="code-badge">A3</span> 纯指纹极简屏，口令收进最底部小字链接</h3>
+    </div>
+    <div class="combo-grid">
+      <div>
+        <div class="phone" style="width:236px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:410px">
+            <div class="emblem lg" style="margin-top:36px;width:96px;height:96px"><svg class="ic" style="width:46px;height:46px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg" style="margin-top:6px">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能打开你的密码库</div>
+            <div class="fp-hero" style="width:96px;height:96px;margin:40px 0 12px;background:var(--brand);color:#fff"><svg class="ic" style="width:50px;height:50px"><use href="#i-finger"/></svg></div>
+            <div style="font-size:13.5px;font-weight:600;color:var(--brand)">轻触指纹解锁</div>
+            <div class="links-row" style="margin-top:auto;justify-content:center;gap:16px">
+              <span class="link brand" style="font-size:11.5px">PIN / 密码</span>
+              <span style="color:var(--ink-3);font-size:11px">|</span>
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">库主密码</span>
+              <span style="color:var(--ink-3);font-size:11px">|</span>
+              <span class="link" style="font-size:11.5px;color:var(--ink-3)">换库</span>
+            </div>
+            <div class="home-bar" style="margin-top:4px"></div>
+          </div>
+        </div>
+        <div class="phone-cap">默认进来：整屏只有指纹，最底一排小字</div>
+      </div>
+      <div>
+        <div class="phone" style="width:236px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col" style="min-height:410px;padding:0">
+            <div style="padding:10px 14px 0;width:100%" class="center-col">
+              <div class="emblem" style="width:44px;height:44px;margin:6px 0"><svg class="ic" style="width:24px;height:24px"><use href="#i-shield"/></svg></div>
+              <div style="font-size:14px;font-weight:600;color:var(--ink-2)">解锁 Vaultix</div>
+            </div>
+            <div class="dim-overlay" style="position:relative;top:auto;inset:auto;width:100%;margin-top:auto;background:transparent;display:block">
+              <div class="sheet" style="box-shadow:0 -4px 20px rgba(0,0,0,.06);border:1px solid var(--line)">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="font-size:13px;font-weight:600;color:var(--ink)">使用 PIN / 密码解锁</span>
+                  <span class="link" style="font-size:12px;color:var(--ink-3)">✕</span>
+                </div>
+                <div class="field" style="margin-top:10px;min-height:46px">
+                  <div class="val" style="margin-top:0;font-size:13px"><span>●●●●●●</span><svg class="ic" style="width:15px;height:15px;color:var(--ink-3)"><use href="#i-eye"/></svg></div>
+                </div>
+                <div class="btn primary" style="margin-top:10px;height:40px;font-size:13px">解锁</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-cap">点了底部「PIN / 密码」后：底部弹小抽屉</div>
+      </div>
+      <div class="combo-desc">
+        <p style="margin:0 0 10px;color:var(--ink-2);font-size:13px">默认态做成<b>像手机系统锁屏一样的纯指纹画面</b>：中央一枚实心蓝色大指纹主按钮，底下连胶囊都不放，只把「PIN / 密码、库主密码、换库」排成一行最轻的小字。点「PIN / 密码」从底部升一个小抽屉输口令。</p>
+        <div class="pros-cons" style="border-top:none;padding-top:0;margin-top:0">
+          <div class="p">+ 三个里默认态最极致、最像系统原生锁屏</div>
+          <div class="c">− 次要入口全挤在底部一行小字里，发现性略弱</div>
+          <div class="c">− 展开口令用底部抽屉浮层，多一层视觉层级</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 共通规则 -->
+  <div class="combo" style="background:#f8faff">
+    <div class="combo-head"><h3>不管选 A1 / A2 / A3，这两条默认规则自动跟着走</h3></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:10px;font-size:13px;color:var(--ink-2)">
+      <div>
+        <b style="color:var(--ink)">① 没启用指纹锁时，口令框一律默认展开</b><br>
+        如果你只开了 PIN 或只开了密码锁（或指纹传感器暂不可用），进来就是「右侧展开态」并直接弹键盘——没有指纹可按的时候，绝不让你多点一步。
+      </div>
+      <div>
+        <b style="color:var(--ink)">② 弹出的指纹被取消后，要不要自动展开口令？（顺手回我一个编号）</b><br>
+        <span class="kv-tag">B1</span> <b style="color:var(--ink)">保持收起（推荐）</b>：取消指纹就安静停在指纹屏，你想输口令再点一下（配 A1 / A3 最协调）。<br>
+        <span class="kv-tag">B2</span> <b style="color:var(--ink)">自动展开并弹键盘</b>：取消指纹默认你就是想改输密码了，直接给你键盘（少点一下，但键盘会顶上来）。
+      </div>
+    </div>
+  </div>
+
+  </details>
+
+  <!-- ============ 第一部分 ============ -->
+  <div class="sec-head">
+    <h2>附：1A / 1B / 1C 原始整体布局参考</h2>
+    <span>你已看中 1A 方向，口令框收法直接看上面的 A1 / A2 / A3 即可（下面留作对照）</span>
+  </div>
+
+  <div class="grid grid-3">
+    <!-- 1A -->
+    <div class="panel">
+      <div class="panel-head"><h3>统一解锁框型（原始大框版）</h3><div><span class="code-badge">1A</span> <span class="tag" style="margin:0">口令收法见上方 A1~A3</span></div></div>
+      <p class="lead">首屏主角是<b>「解锁 App 门锁」</b>而不是某一个库。指纹是大主按钮；输入框统一叫 <b>PIN 码 / 解锁密码</b>（不再叫主密码）。「库主密码」退到下方次级入口，只在首次绑定新库时用。</p>
+      <div class="stage">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col">
+            <div class="emblem lg"><svg class="ic" style="width:40px;height:40px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg">解锁 Vaultix</div>
+            <div class="sub-t">指纹、PIN 或密码都能解锁</div>
+
+            <div class="fp-hero"><svg class="ic" style="width:36px;height:36px"><use href="#i-finger"/></svg></div>
+            <div style="font-size:12.5px;font-weight:600;color:var(--brand)">轻触指纹解锁</div>
+
+            <div class="divider">或使用口令</div>
+            <div class="field">
+              <div class="lbl"><span>PIN 码 / 解锁密码</span></div>
+              <div class="val"><span>●●●●●●</span><svg class="ic" style="width:17px;height:17px;color:var(--ink-3)"><use href="#i-eye"/></svg></div>
+            </div>
+            <div class="btn primary">解锁</div>
+
+            <div class="links-row" style="margin-top:auto">
+              <span class="link">库主密码绑定</span>
+              <span class="link">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 彻底分开「App 口令」与「库主密码」，不会输错框</div>
+        <div class="p">+ 开了密码锁后同一个框就能收字母数字；只开 PIN 时弹数字键盘</div>
+        <div class="c">− 不再显示某一个库的库名（改成进主界面后显示活跃库）</div>
+      </div>
+    </div>
+
+    <!-- 1B -->
+    <div class="panel">
+      <div class="panel-head"><h3>指纹 / 口令分段切换</h3><div><span class="code-badge">1B</span></div></div>
+      <p class="lead">顶部用分段控件在<b>「指纹」</b>与<b>「PIN / 密码」</b>之间切换。<b>点下面手机里的两个分段可以试着切换</b>——保留现在的 6 位圆点 + 九宫格数字键盘体验。</p>
+      <div class="stage">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col">
+            <div class="emblem md"><svg class="ic" style="width:28px;height:28px"><use href="#i-shield"/></svg></div>
+            <div class="title-lg">解锁</div>
+            <div class="seg" style="width:100%" id="seg-1b">
+              <div class="on" onclick="sw1b(true)">指纹</div>
+              <div id="seg-1b-r" onclick="sw1b(false)">PIN / 密码</div>
+            </div>
+
+            <div id="p1b-fp" class="center-col" style="width:100%">
+              <div class="fp-hero" style="width:92px;height:92px;margin:34px 0 14px"><svg class="ic" style="width:48px;height:48px"><use href="#i-finger"/></svg></div>
+              <div class="title-md">轻触指纹</div>
+              <div class="sub-t">一次认证即可进入，全部库按需秒开</div>
+              <div class="hint-box">若只设置了 PIN 或密码，分段页会默认停在对的那一边，不显示多余分段。</div>
+            </div>
+
+            <div id="p1b-pin" style="width:100%;display:none">
+              <div class="dots" style="margin-top:22px">
+                <span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              </div>
+              <div class="keypad">
+                <div class="key">1</div><div class="key">2</div><div class="key">3</div>
+                <div class="key">4</div><div class="key">5</div><div class="key">6</div>
+                <div class="key">7</div><div class="key">8</div><div class="key">9</div>
+                <div class="key" style="font-size:11px;color:var(--ink-2)">密码</div><div class="key">0</div><div class="key" style="color:var(--ink-2)">⌫</div>
+              </div>
+            </div>
+
+            <div class="links-row" style="margin-top:auto">
+              <span class="link">库主密码绑定</span>
+              <span class="link">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ PIN 用户继续用熟悉的圆点 + 大号数字键盘，盲输快</div>
+        <div class="p">+ 指纹页非常干净，只有一枚大指纹钮</div>
+        <div class="c">− 多一层 Tab 切换；三种方式全开时比 1A 多一次点按</div>
+      </div>
+    </div>
+
+    <!-- 1C -->
+    <div class="panel">
+      <div class="panel-head"><h3>保守最小改造型</h3><div><span class="code-badge">1C</span></div></div>
+      <p class="lead">完全沿用现在的「库徽标 + 库名 + 主密码框」骨架，只把指纹放大成带文字的按钮、补上密码入口。改动最少，但<b>「库主密码」和「PIN/密码」同时在首屏</b>。</p>
+      <div class="stage">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col">
+            <div class="emblem bw"><svg class="ic" style="width:30px;height:30px"><use href="#i-shield"/></svg></div>
+            <div class="title-md">我的 Bitwarden</div>
+            <div class="sub-t">chaniug@ccwu.cc</div>
+
+            <div style="width:100%;margin-top:18px">
+              <div class="field plain">
+                <div class="lbl"><span>库主密码</span></div>
+                <div class="val"><span class="placeholder">输入当前密码库的密码</span><svg class="ic" style="width:17px;height:17px;color:var(--ink-3)"><use href="#i-eye"/></svg></div>
+              </div>
+            </div>
+
+            <div class="btn outline"><svg class="ic" style="width:18px;height:18px"><use href="#i-finger"/></svg>指纹解锁全部</div>
+            <div style="display:flex;justify-content:center;gap:18px">
+              <span class="link brand">PIN 码解锁</span>
+              <span class="link brand">密码解锁</span>
+            </div>
+            <div class="btn toned" style="margin-top:10px">解锁当前库</div>
+
+            <div class="links-row" style="justify-content:center;margin-top:auto">
+              <span class="link">换一个库</span>
+            </div>
+            <div class="home-bar" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 代码改动最小，老用户一眼认得原页面</div>
+        <div class="c">− 页面上同时有「库主密码框」+「PIN/密码入口」，用户容易把密码输进错的框</div>
+        <div class="c">− 仍挂着「某个库」的标题，弱化门锁全局统一的感觉</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 第二部分 ============ -->
+  <div class="sec-head">
+    <h2>2. 设置页「解锁方式」怎么摆这三把锁</h2>
+    <span>核心分歧：PIN 和密码是「可以同时开」还是「二选一」？</span>
+  </div>
+
+  <div class="grid grid-2">
+    <!-- 2A -->
+    <div class="panel pick">
+      <div class="panel-head"><h3>三行独立开关</h3><div><span class="code-badge">2A</span> <span class="pick-badge">推荐</span></div></div>
+      <p class="lead">指纹、PIN、密码<b>各占一行独立开关</b>，互不绑定、可以同时开。开关负责启停，点行进入修改对应的 PIN 或密码。三把锁包的是同一把房钥匙，多开一把没有任何库数据迁移。</p>
+      <div class="stage">
+        <div class="phone" style="width:290px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr" style="min-height:420px">
+            <div class="topbar"><svg class="ic" style="width:18px;height:18px"><use href="#i-chev"/></svg>解锁方式</div>
+            <div class="group">
+              <div class="srow">
+                <div class="sicon"><svg class="ic"><use href="#i-finger"/></svg></div>
+                <div class="stxt"><div class="t">指纹解锁</div><div class="s">所有库通用 · 点按或自动弹窗验证</div></div>
+                <div class="sw on"></div>
+              </div>
+              <div class="srow">
+                <div class="sicon"><svg class="ic"><use href="#i-pin"/></svg></div>
+                <div class="stxt"><div class="t">PIN 码解锁</div><div class="s">6 位以上数字 · 点行可修改 PIN</div></div>
+                <div class="sw on"></div>
+              </div>
+              <div class="srow">
+                <div class="sicon"><svg class="ic"><use href="#i-key"/></svg></div>
+                <div class="stxt"><div class="t">密码解锁 <span class="mini-tag">新增</span></div><div class="s">字母与数字组合 · 至少 8 位</div></div>
+                <div class="sw on"></div>
+              </div>
+            </div>
+            <div class="fnote">三种方式打开的是同一把应用锁。你可以只开其中一种，也可以全开；添加、更换或删除密码库都不需要重新设置它们。</div>
+
+            <div style="font-size:12px;color:var(--ink-2);font-weight:600;margin:18px 0 8px">自动锁定</div>
+            <div class="group">
+              <div class="srow">
+                <div class="stxt"><div class="t">锁定时长</div><div class="s">离开 App 多久后真锁；手动锁立即全锁</div></div>
+                <div style="font-size:12px;color:var(--ink-2)">1 分钟 ›</div>
+              </div>
+            </div>
+            <div class="home-bar" style="margin-top:auto"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 想「平时指纹 + 手湿时用 PIN」的人不用在指纹和密码间取舍</div>
+        <div class="p">+ 改 PIN 或改密码只重包那一把门锁信封（毫秒级，不问库密码）</div>
+      </div>
+    </div>
+
+    <!-- 2B -->
+    <div class="panel">
+      <div class="panel-head"><h3>两行紧凑（口令二选一）</h3><div><span class="code-badge">2B</span></div></div>
+      <p class="lead">列表只留<b>指纹</b>和<b>口令</b>两行。口令行点进去在「数字 PIN」和「字母数字密码」里二选一。更省一行，但 PIN 和密码<b>不能同时启用</b>。</p>
+      <div class="stage">
+        <div class="phone" style="width:290px">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr" style="min-height:420px">
+            <div class="topbar"><svg class="ic" style="width:18px;height:18px"><use href="#i-chev"/></svg>解锁方式</div>
+            <div class="group">
+              <div class="srow">
+                <div class="sicon"><svg class="ic"><use href="#i-finger"/></svg></div>
+                <div class="stxt"><div class="t">指纹解锁</div><div class="s">所有库通用 · 点按或自动弹窗验证</div></div>
+                <div class="sw on"></div>
+              </div>
+              <div class="srow">
+                <div class="sicon"><svg class="ic"><use href="#i-key"/></svg></div>
+                <div class="stxt"><div class="t">口令解锁</div><div class="s">当前：数字 PIN</div></div>
+                <div class="sw on"></div>
+              </div>
+            </div>
+            <div class="fnote">口令形式（切换会重设一次口令，不需要重新配置各密码库）：</div>
+            <div class="group" style="margin-top:8px">
+              <div class="srow">
+                <div class="radio on"></div>
+                <div class="stxt"><div class="t">数字 PIN</div><div class="s">纯数字，6 位以上，快捷九宫格输入</div></div>
+              </div>
+              <div class="srow">
+                <div class="radio"></div>
+                <div class="stxt"><div class="t">字母数字密码</div><div class="s">至少 8 位，抗猜测能力更强</div></div>
+              </div>
+            </div>
+            <div class="home-bar" style="margin-top:auto"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 设置项更紧凑（两行），对选择困难的人更直白</div>
+        <div class="c">− PIN 和密码互斥：想同时保留 PIN 又备一个密码做不到</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 第三部分 ============ -->
+  <div class="sec-head">
+    <h2>3. 设置 PIN 命中弱口令时怎么提醒</h2>
+    <span>前提已定：只警告不硬拦（用户坚持就能用）；这里选「用什么形式警告」</span>
+  </div>
+
+  <div class="grid grid-3">
+    <!-- 3A -->
+    <div class="panel pick">
+      <div class="panel-head"><h3>内联琥珀色警示卡</h3><div><span class="code-badge">3A</span> <span class="pick-badge">推荐</span></div></div>
+      <p class="lead">输入 <code>123456</code> 后直接在圆点下方浮出黄卡，讲清「为什么弱」，并把<b>「换一组」</b>和<b>「仍要用」</b>两个动作都摆在眼前。</p>
+      <div class="stage">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col">
+            <div class="topbar" style="align-self:flex-start"><svg class="ic" style="width:18px;height:18px"><use href="#i-chev"/></svg>设置 PIN 码</div>
+            <div style="font-size:12px;color:var(--ink-2);margin-top:6px">设置应用解锁 PIN（6 位以上数字）</div>
+            <div class="dots" style="margin:22px 0 6px">
+              <span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span>
+            </div>
+
+            <div class="warn-card">
+              <svg class="ic" style="width:18px;height:18px"><use href="#i-warn"/></svg>
+              <div>
+                <div class="wt">这个 PIN 过于常见</div>
+                <div class="wb">“123456” 排在常见弱口令前列，可能在 5 次重试限制前就被猜到。建议换无规律数字，或改用密码解锁。</div>
+              </div>
+            </div>
+
+            <div class="btn primary" style="margin-top:14px">换一组 PIN</div>
+            <div class="btn plain-w" style="margin-top:8px;height:38px;font-size:12.5px;color:var(--ink-2)">我了解风险，仍要用这个 PIN</div>
+            <div class="link brand" style="margin-top:6px">改用字母数字密码解锁</div>
+            <div class="home-bar" style="margin-top:auto"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 不弹窗打断；理由、换法、强行继续三条路同屏一目了然</div>
+        <div class="p">+ 把「改用密码解锁」直接变成顺手选项</div>
+      </div>
+    </div>
+
+    <!-- 3B -->
+    <div class="panel">
+      <div class="panel-head"><h3>底部确认弹层</h3><div><span class="code-badge">3B</span></div></div>
+      <p class="lead">点「确认 PIN」时如果命中弱口令，底部升起模态弹层逼用户做一次明确选择。警示力度最强，但多一步点击。</p>
+      <div class="stage">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col">
+            <div class="topbar" style="align-self:flex-start">设置 PIN 码</div>
+            <div class="dots" style="margin:24px 0">
+              <span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span>
+            </div>
+
+            <div class="dim-overlay" style="top:88px">
+              <div class="sheet">
+                <div class="grabber"></div>
+                <div style="display:flex;align-items:center;gap:8px;color:var(--warn)">
+                  <svg class="ic" style="width:20px;height:20px;color:#d97706"><use href="#i-warn"/></svg>
+                  <span style="font-size:15px;font-weight:600;color:var(--ink)">确认使用简单 PIN？</span>
+                </div>
+                <p style="font-size:12px;color:var(--ink-2);margin:8px 0 4px;line-height:1.6">“123456” 这类常见数字组合在头几次尝试内就可能被猜到。虽然连续输错 5 次会锁定 PIN，但挡不住排在最前面的弱口令。</p>
+                <div class="btn primary" style="margin-top:14px">换一组更安全的 PIN</div>
+                <div class="btn outline" style="margin-top:8px;color:var(--ink-2);border-color:var(--line);font-weight:500">我了解风险，仍然使用</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 不可能被用户忽略，风险确认是显式动作</div>
+        <div class="c">− 每次输到弱口令都要多弹一次、多点一下才能重输或继续</div>
+      </div>
+    </div>
+
+    <!-- 3C -->
+    <div class="panel">
+      <div class="panel-head"><h3>极简强度条提示</h3><div><span class="code-badge">3C</span></div></div>
+      <p class="lead">像密码强度计那样，只在 PIN 下方放一条红色强度条加一行小字，按钮照常可点。最轻量、零摩擦，但提示最容易被略过。</p>
+      <div class="stage">
+        <div class="phone">
+          <div class="status"><span>9:41</span><span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span></div>
+          <div class="scr center-col">
+            <div class="topbar" style="align-self:flex-start"><svg class="ic" style="width:18px;height:18px"><use href="#i-chev"/></svg>设置 PIN 码</div>
+            <div style="font-size:12px;color:var(--ink-2);margin-top:6px">设置应用解锁 PIN（6 位以上数字）</div>
+            <div class="dots" style="margin:22px 0 0">
+              <span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span><span class="dot fill"></span>
+            </div>
+
+            <div style="width:100%">
+              <div class="sbar"><i class="red"></i><i></i><i></i><i></i></div>
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--danger)">
+                <span style="font-weight:600">强度：弱</span>
+                <span>常见连续数字</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-2);text-align:left;margin-top:6px;line-height:1.5">避免使用 123456、000000 等排列，以免在重试限制前被猜到。</div>
+            </div>
+
+            <div class="btn primary" style="margin-top:20px">下一步</div>
+            <div class="keypad" style="margin-top:14px">
+              <div class="key">1</div><div class="key">2</div><div class="key">3</div>
+              <div class="key">4</div><div class="key">5</div><div class="key">6</div>
+            </div>
+            <div class="home-bar" style="margin-top:auto"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pros-cons">
+        <div class="p">+ 输入过程完全无打扰，改 PIN 时顺手改就完事</div>
+        <div class="c">− 警示力度最弱，用户很容易直接点「下一步」滑过去</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 速查表 ============ -->
+  <div class="cheat">
+    <h2>拍板速查表</h2>
+    <table>
+      <thead><tr><th style="width:110px">部位</th><th>选项</th><th style="width:90px">推荐</th></tr></thead>
+      <tbody>
+        <tr><td><b>默认屏（趋势组）</b></td><td><b>N1</b> Split Button 连体解锁钮（左指纹主片 + 右下拉备选片） · <b>N2</b> 克制液态玻璃悬浮岛（复用 Haze，圆角方键） · <b>N3</b> 灵动深墨胶囊原位展开成口令卡 · <b>也可选下方 V1~V4</b></td><td>看喜好</td></tr>
+        <tr><td><b>展开 PIN 盘</b></td><td><b>N4</b> 槽位光标 + 去格线纯字大键盘（下排带「字母」切全键盘键，推荐） · 或保留现在的圆点九宫格盘</td><td><b>N4</b></td></tr>
+        <tr><td><b>取消指纹后</b></td><td><b>B1</b> 保持默认屏不展开（推荐） · <b>B2</b> 自动展开口令框并弹键盘</td><td><b>B1</b></td></tr>
+        <tr><td><b>2. 设置开关</b></td><td><b>2A</b> 三行独立开关（指纹 / PIN / 密码可同时开） · <b>2B</b> 两行紧凑（PIN 与密码二选一互斥）</td><td><b>2A</b></td></tr>
+        <tr><td><b>3. 弱 PIN 提醒</b></td><td><b>3A</b> 内联琥珀色警示卡（就地换 PIN 或仍要用） · <b>3B</b> 底部确认弹层 · <b>3C</b> 极简强度条提示</td><td><b>3A</b></td></tr>
+        <tr><td><b>彩蛋·锁定预设</b></td><td><b>S1</b> 采用三档预设卡（方便/平衡/严格 + 自定义入口） · <b>S0</b> 暂不加，保留原锁定时长下拉</td><td>可选</td></tr>
+      </tbody>
+    </table>
+    <div class="reply">最省事的回法：直接说 <b>「N2，配 N4，其他按推荐」</b> 这样的组合（也可以从下面 V1~V4 里挑，比如 <b>「V1 + N4，其他按推荐」</b>）。我会把选中的 UI 回填进定稿并在 <code>Docs/progress/</code> 写好分批施工工作单，仍先不动生产代码，等你点头再开工。</div>
+  </div>
+</div>
+
+<script>
+function sw1b(isFp) {
+  var seg = document.getElementById('seg-1b').children;
+  seg[0].className = isFp ? 'on' : '';
+  seg[1].className = isFp ? '' : 'on';
+  document.getElementById('p1b-fp').style.display = isFp ? 'flex' : 'none';
+  document.getElementById('p1b-pin').style.display = isFp ? 'none' : 'block';
+}
+</script>
+</body>
+</html>

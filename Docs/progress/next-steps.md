@@ -22,6 +22,7 @@
 
 | 项 | 说明 |
 |---|---|
+| 统一门锁与钥匙坯（**已实施，待真机手验**） | 6 批代码已全部落盘：三门锁统一 + `KV2` 钥匙坯跳 Argon2 + 锁=全屋真锁 + `N1`/`N4`/`B1`/`2A`/`3A`；本地 `detekt`/编译/出包绿、9 模块 2229 例单测 0 失败；荣耀 `BKQ-AN00` 已覆盖安装（SHA-256 核证一致），待用户手验后决定 commit/push。见 `Docs/progress/unified-doorlock-keyring-rework.md` §5 与 `.ai/SESSION-2026-12-27-unified-doorlock-keyring.md` |
 | 发版（已完成） | v0.15.4 已发布；下次发版先 bump `VERSION` 再合入 `rele`，`git tag -f` 会覆盖同号已发布版 |
 | 自动填充 P1（可选） | 字段识别补齐（Bitwarden PM-47903 `contentDescription` 信号 + 原生 WebView/GeckoView 身份裁决 + `FLAG_DELAY_SAVE`）；见 `Docs/progress/autofill-inline-p0-workorder.md` |
 | 身份地址字段（可选） | `FieldHint` 补 `ADDRESS_STREET`/`CITY`/`STATE`/`COUNTRY`，守住「孤立 EMAIL 不触发」门槛 |
