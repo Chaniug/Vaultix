@@ -152,6 +152,16 @@
             android:exported="true"
             android:theme="@style/Theme.Vaultix.Transparent" />
 
+        <!-- 单条 TOTP 点选回调（对齐 Bitwarden AutofillCallbackActivity）：singleTop + noHistory + 透明主题，
+             立即回传单条 Dataset 并复制该条 TOTP，不带 NEW_TASK、不留栈、不碰 AutofillActivity 认证流。 -->
+        <activity
+            android:name=".autofill.AutofillTotpCallbackActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:noHistory="true"
+            android:theme="@style/Theme.Vaultix.Transparent" />
+
         <!-- 系统自动填充服务（M2-a）：密码填充走 AutofillService（API 26+）。
              系统通过 BIND_AUTOFILL_SERVICE 权限绑定本服务；settingsActivity 指向
              MainActivity（承载设置导航）。行为在后续里程碑（M2-a.2~a.6）逐步接入。 -->

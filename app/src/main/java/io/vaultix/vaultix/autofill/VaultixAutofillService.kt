@@ -11,6 +11,7 @@
  */
 package io.vaultix.vaultix.autofill
 
+import android.app.assist.AssistStructure
 import android.content.Intent
 import android.os.Build
 import android.os.CancellationSignal
@@ -43,8 +44,8 @@ import io.vaultix.vaultix.autofill.save.AutofillSaveMatcher
 import io.vaultix.vaultix.autofill.save.AutofillSaveIntents
 import io.vaultix.vaultix.autofill.save.PendingSaveStore
 import io.vaultix.vaultix.session.ActiveVaultStore
-import io.vaultix.vaultix.util.VaultixClipboard
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,10 +82,6 @@ class VaultixAutofillService : AutofillService() {
     @Inject
     lateinit var pendingFillStore: PendingFillStore
 
-    /** 安全剪贴板（自动复制 TOTP 用；IS_SENSITIVE + 按偏好自动清除）。 */
-    @Inject
-    lateinit var clipboard: VaultixClipboard
-
     /** 填充辅助规则（站点级选择器）；拉不到时行为等同没有它。 */
     @Inject
     lateinit var fillAssistRepository: FillAssistRepository
@@ -98,15 +95,32 @@ class VaultixAutofillService : AutofillService() {
     @Inject
     lateinit var pendingSaveStore: PendingSaveStore
 
+    @Inject
+    lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
+
+    @Inject
+    lateinit var totpTickets: TotpTicketStore
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var activeJob: Job? = null
+    private val responseMerger = AutofillRequestMerger<FillResponse?>(resultTtlMs = REQUEST_RESULT_TTL_MS)
 
     override fun onCreate() {
         super.onCreate()
-        // 冷路径一次性预加载热路径偏好（200ms 上限、失败降级默认），
-        // 之后由观测协程持续刷新，消除每次 onFillRequest 冷起 DataStore 的开销。
-        AutofillConfigCache.preload(prefs)
+        // 预热一律放 Default 后台协程：主线程绝不 runBlocking，否则进程被系统强停后冷拉起时，
+        // Service 的 runBlocking 会直接堵住系统在主线程派发的 onFillRequest（实测可达 200ms+）。
         AutofillConfigCache.observe(scope, prefs)
+        scope.launch { AutofillConfigCache.preload(prefs) }
+        scope.launch { runCatching { fillAssistRepository.warmUp() }.let { } }
+        // 规则刷新后台异步触发（对齐 Bitwarden FillAssistManagerImpl），填充热路径只读本地快照。
+        fillAssistRepository.refreshIfStaleAsync(scope)
+        scope.launch {
+            runCatching { neverAutoUnlock.restoreIfNeeded() }.let { }
+            // Keyguard / Bitwarden 同款：Service 起来就把已解锁库的候选共享流提前热好，点击输入框时走内存热值。
+            runCatching {
+                val unlocked = vaultRepository.observeUnlockedVaultIds().first()
+                if (unlocked.isNotEmpty()) candidates.collectCandidates(unlocked)
+            }.let { }
+        }
     }
 
     override fun onFillRequest(
@@ -120,66 +134,75 @@ class VaultixAutofillService : AutofillService() {
             callback.onSuccess(null)
             return
         }
-        // 键盘内联建议规格（API 30+）：从本次 FillRequest 取首个 spec；
-        // 低版本 / 无内联请求时为 null，整条内联分支零开销。
         val inlineSpec: InlinePresentationSpec? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             request.inlineSuggestionsRequest?.inlinePresentationSpecs?.firstOrNull()
         } else {
             null
         }
-        // 新请求先取消上一笔（对齐 Bitwarden `AutofillProcessorImpl`）：Firefox 等浏览器
-        // 同一时刻会连发多笔 fillRequest，旧请求继续跑只会白耗 CPU/内存并抢数据库资源。
-        activeJob?.cancel()
-        val job = scope.launch {
-            // 填充辅助开关（设置 → 自动填充 → 填充行为），读 onCreate 预热缓存。
-            // 关掉后**完全不读规则表**：识别退回纯启发式，行为与搬运 Fill Assist 之前一致。
-            val fillAssistEnabled = AutofillConfigCache.fillAssistEnabled
-            // 填充辅助：按站点选择器精确识别字段（读内存/磁盘缓存，廉价）。
-            val parsed = AssistStructureParser.parse(
-                structure = structure,
-                fillAssistRules = if (fillAssistEnabled) {
-                    fillAssistRepository.currentRules()
-                } else {
-                    FillAssistRules.EMPTY
-                },
-            )
-            // 诊断（仅元数据）：浏览器填充静默失效时靠它定位「是没解析到字段，还是没匹配到条目」；
-            // `targets=0` 表示页面上没有值得填充的字段（搜索框 / 昵称框 …）→ 本次有意不响应。
-            // `seq=` 是**字段序列**（语义+可见性），用于定位「账号框为什么没被认成 USERNAME」
-            // —— 只看计数分不清「真账号框是 UNKNOWN」还是「被假 USERNAME 占了位」。
-            AutofillLogger.d(
-                "fillRequest pkg=${parsed.packageName} webDomain=${parsed.webDomain} " +
-                    "fallback=${parsed.fallbackWebDomain} webView=${parsed.webView} " +
-                    "fields=${parsed.fields.size} hints=${parsed.fields.groupingBy { it.hint }.eachCount()} " +
-                    "targets=${AutofillFillTargetPolicy.fillTargets(parsed).size} " +
-                    "user=${parsed.usernameId != null} pass=${parsed.passwordId != null} " +
-                    "seq=${fieldSequence(parsed)}",
-            )
-            // 对齐 Bitwarden blocked URIs：系统界面 / 设置 / 本应用自身不提供填充。
-            if (AutofillRequestContextPolicy.isBlockedPackage(parsed.packageName, packageName)) {
-                withContext(Dispatchers.Main) { callback.onSuccess(null) }
+        // scope 是 Dispatchers.Default：解析结构 / 首次读规则快照也挪到后台，主线程只留系统入口与回调。
+        val deliveryJob: Job = scope.launch {
+            val parsed = parseRequestStructure(structure)
+            if (parsed == null || AutofillRequestContextPolicy.isBlockedPackage(parsed.packageName, packageName)) {
+                completeWithResponse(cancellationSignal, callback, null)
                 return@launch
             }
-            // 规则表刷新（6 小时节流、失败静默）：只影响**后续**填充，绝不阻塞本次。
-            // 开关关闭时不刷新 —— 省掉无意义的联网与磁盘写。
-            if (fillAssistEnabled) runCatching { fillAssistRepository.refreshIfStale() }
-            val response = runCatching { buildResponse(parsed, inlineSpec) }
-                .onFailure { AutofillLogger.d("buildResponse failed: ${it.javaClass.simpleName}") }
-                .getOrNull()
-            // 内联建议最小响应延迟（对齐 Keyguard ea1476c9）：Gboard 等输入法会丢掉
-            // 紧随请求到达的 inline 响应。仅内联启用、按实际耗时抵扣，协程 delay
-            // 不持唤醒锁、不阻塞线程；非内联请求零延迟。
+            if (AutofillConfigCache.fillAssistEnabled) fillAssistRepository.refreshIfStaleAsync(scope)
+            val response = responseMerger.result(scope, mergeKeyOf(parsed)) {
+                logFillRequest(parsed)
+                runCatching { buildResponse(parsed, inlineSpec) }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        AutofillLogger.d("buildResponse failed: ${it.javaClass.simpleName}")
+                    }
+                    .getOrNull()
+            }
             if (inlineSpec != null) {
                 val remaining = INLINE_MIN_RESPONSE_MS -
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - receivedAtNanos)
                 if (remaining > 0) delay(remaining)
             }
-            withContext(Dispatchers.Main) {
-                if (!cancellationSignal.isCanceled) callback.onSuccess(response)
-            }
+            completeWithResponse(cancellationSignal, callback, response)
         }
-        activeJob = job
-        cancellationSignal.setOnCancelListener { job.cancel() }
+        cancellationSignal.setOnCancelListener { deliveryJob.cancel() }
+    }
+
+    private suspend fun parseRequestStructure(structure: AssistStructure): ParsedStructure? =
+        withContext(Dispatchers.Default) {
+            runCatching {
+                val rules = if (AutofillConfigCache.fillAssistEnabled) {
+                    fillAssistRepository.currentRules()
+                } else {
+                    FillAssistRules.EMPTY
+                }
+                AssistStructureParser.parse(structure = structure, fillAssistRules = rules)
+            }.onFailure {
+                if (it is CancellationException) throw it
+                AutofillLogger.d("parseStructure failed: ${it.javaClass.simpleName}")
+            }.getOrNull()
+        }
+
+    private suspend fun completeWithResponse(
+        cancellationSignal: CancellationSignal,
+        callback: FillCallback,
+        response: FillResponse?,
+    ) {
+        withContext(Dispatchers.Main) {
+            if (!cancellationSignal.isCanceled) callback.onSuccess(response)
+        }
+    }
+
+    private fun mergeKeyOf(parsed: ParsedStructure): String =
+        "${parsed.packageName}|${parsed.webDomain}|${fieldSequence(parsed)}|${AutofillDatasets.allFillableIds(parsed).size}"
+
+    private fun logFillRequest(parsed: ParsedStructure) {
+        AutofillLogger.d(
+            "fillRequest pkg=${parsed.packageName} webDomain=${parsed.webDomain} " +
+                "fallback=${parsed.fallbackWebDomain} webView=${parsed.webView} " +
+                "fields=${parsed.fields.size} hints=${parsed.fields.groupingBy { it.hint }.eachCount()} " +
+                "targets=${AutofillFillTargetPolicy.fillTargets(parsed).size} " +
+                "user=${parsed.usernameId != null} pass=${parsed.passwordId != null} " +
+                "seq=${fieldSequence(parsed)}",
+        )
     }
 
     /**
@@ -267,7 +290,6 @@ class VaultixAutofillService : AutofillService() {
         )
 
     override fun onDestroy() {
-        activeJob?.cancel()
         scope.cancel()
         super.onDestroy()
     }
@@ -301,18 +323,15 @@ class VaultixAutofillService : AutofillService() {
         }
 
         val unlockedNow = vaultRepository.observeUnlockedVaultIds().first()
-        // ★ 自动恢复等待窗口（2026-09-29，对齐 Bitwarden AutofillCipherProviderImpl
-        //   isVaultLocked 的 firstWithTimeoutOrNull(500) { status != UNLOCKING }）：
-        //   「从不」档进程被杀后，AutoRestoreTrigger 正在后台恢复会话（解信封 →
-        //   逐库开房间，纯软件、无 KDF、无网络，量级在几十毫秒）。
-        //   先等它一小会，恢复完成就**直接列条目**，不打扰用户解锁；
-        //   超时（非 Never 档 / 信封不可解 / 冷启动太慢）才走「解锁 Vaultix」回灌。
+        // Never 档自动恢复（对齐 Bitwarden 官方 userAutoUnlockKey）：仅当信封在或恢复在跑时才真的执行恢复
+        // （Keystore 解密 + 房间信封秒开通常几十毫秒）；真锁后信封已焚则零等待直给解锁入口，绝不空等。
         val unlocked = if (unlockedNow.isNotEmpty()) {
             unlockedNow
+        } else if (neverAutoUnlock.hasEnvelope() || neverAutoUnlock.isRestoring.value) {
+            withTimeoutOrNull(AUTO_RESTORE_WAIT_MS) { neverAutoUnlock.restoreIfNeeded() }
+            vaultRepository.observeUnlockedVaultIds().first()
         } else {
-            withTimeoutOrNull(AUTO_RESTORE_WAIT_MS) {
-                vaultRepository.observeUnlockedVaultIds().first { it.isNotEmpty() }
-            }.let { restored -> restored ?: unlockedNow }
+            unlockedNow
         }
         // 「库里一条都没有」是锁态/无匹配两个分支的共同短路条件：
         // 解锁一个空库没有意义，在空库里搜索也永远搜不到 —— 两者都不该弹填充面板。
@@ -382,8 +401,8 @@ class VaultixAutofillService : AutofillService() {
         )
 
         val saveInfo = buildSaveInfoOrNull(parsed)
-        // 随填充响应直接复制验证码（对齐 Bitwarden，受 autoCopyTotp 开关门控；
-        // 不再走 MODE_COPY_TOTP 认证回灌，避免 Firefox session 失效导致不填充）
+        // 带 TOTP 的条目挂点选专用轻回调（AutofillTotpCallbackActivity），点选哪条才复制哪条验证码
+        // （受 autoCopyTotp 开关门控）；普通无 TOTP 条目一律框架直填，不走 MODE_COPY_TOTP。
         val copyTotp = AutofillConfigCache.autoCopyTotp
         // 上限保护：FillResponse 经 Binder 传输有大小限制，条目多时不截断会导致
         // 整个响应失败（表现为「浏览器里一点反应都没有」）。
@@ -407,6 +426,8 @@ class VaultixAutofillService : AutofillService() {
                     suggestion = suggestion,
                     icon = icons[index],
                     inlineSpec = inlineSpec,
+                    copyTotpEnabled = copyTotp,
+                    totpTickets = totpTickets,
                 )
                 if (dataset != null) {
                     b.addDataset(dataset)
@@ -433,12 +454,6 @@ class VaultixAutofillService : AutofillService() {
                 "matched=${matched.size} datasets=$added",
         )
         if (response != null) {
-            AutofillDatasetFactory.copyTotpIfEnabled(
-                suggestions = suggestions,
-                enabled = copyTotp,
-                autoClearMs = { AutofillConfigCache.clipboardClearMs },
-                clipboard = clipboard,
-            )
             return response
         }
 
@@ -545,7 +560,10 @@ class VaultixAutofillService : AutofillService() {
          * 每库一次 AES-GCM），几十毫秒量级；窗口给到秒级只兜「冷启动时 DataStore
          * 首值晚到」的尾部（Bitwarden 同位置的等待是 500ms，只等 UNLOCKING 终态）。
          */
-        const val AUTO_RESTORE_WAIT_MS = 1_000L
+        const val AUTO_RESTORE_WAIT_MS = 1_200L
+
+        /** 同构填充请求完成结果的短缓存窗口（毫秒）：吸收焦点抖动连发的同构请求。 */
+        const val REQUEST_RESULT_TTL_MS = 400L
 
         /** 字段序列诊断串最多打几项（避免长页面把日志刷爆）。 */
         const val LOG_FIELD_SEQ_LIMIT = 12

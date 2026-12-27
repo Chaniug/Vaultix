@@ -518,7 +518,18 @@ class AutofillActivity : FragmentActivity() {
      * ⇒ 问**一次**就够，然后在内存里做集合过滤。与解锁页保持**同一实现口径**，
      * 避免两处再次漂移（本类与该 ViewModel 的漂移已两次造成问题）。
      */
+    @Inject
+    lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
+
+    @Inject
+    lateinit var activeVaultStore: io.vaultix.vaultix.session.ActiveVaultStore
+
     private suspend fun prepareBiometricUnlock(): BiometricUnlockOutcome {
+        if (vaultRepository.observeUnlockedVaultIds().first().isNotEmpty()) {
+            return BiometricUnlockOutcome.Ready
+        }
+        // Never 档且未被真锁（仅系统回收进程）⇒ 先走 Keystore 信封无感恢复，成功直接回填不弹指纹。
+        neverAutoUnlock.restoreIfNeeded()
         if (vaultRepository.observeUnlockedVaultIds().first().isNotEmpty()) {
             return BiometricUnlockOutcome.Ready
         }
@@ -532,7 +543,9 @@ class AutofillActivity : FragmentActivity() {
         val unlockable = vaults
             .filter { !it.unlocked && it.id in enrolled }
             .map { it.id }
-        val first = unlockable.firstOrNull() ?: return BiometricUnlockOutcome.Fallback
+        val first = activeVaultStore.resolve()?.takeIf { it in unlockable }
+            ?: unlockable.firstOrNull()
+            ?: return BiometricUnlockOutcome.Fallback
         // 门锁是全局的（房子化）：cipher 不再按库取，一次认证解门锁、逐库开房间。
         val cipher = runCatching { vaultRepository.prepareFingerprintUnlock() }.getOrNull()
         if (cipher == null) {
@@ -850,18 +863,14 @@ class AutofillActivity : FragmentActivity() {
                     parsed = parsed,
                     suggestion = suggestion,
                     icon = icons[index],
+                    copyTotpEnabled = copyTotp,
+                    totpTickets = totpTickets,
                 ) ?: return@forEachIndexed
                 builder.addDataset(dataset)
                 added++
             }
             AutofillLogger.d("buildPendingResponse: datasets=$added")
             if (added > 0) {
-                AutofillDatasetFactory.copyTotpIfEnabled(
-                    suggestions = suggestions,
-                    enabled = copyTotp,
-                    autoClearMs = { prefs.clipboardClearMs.first() },
-                    clipboard = clipboard,
-                )
                 builder.build()
             } else {
                 null

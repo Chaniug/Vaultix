@@ -93,8 +93,16 @@ private const val CARD_COLOR = 0xFF0E5A8A.toInt()
 /** 身份类别固定砖红（与「人像」语义一致，不参与哈希）。 */
 private const val IDENTITY_COLOR = 0xFF7D3C4A.toInt()
 
+/** 最终成品圆形图标内存 LRU 容量（24dp 小图每张约几十 KB，64 张仅约 1~2MB）。 */
+private const val MAX_MEMORY_ICONS = 64
+
+private val iconMemoryCache = AutofillIconLruCache<Bitmap>(MAX_MEMORY_ICONS)
+
 /**
  * 填充面板条目的图标位图（同步、本地）。
+ *
+ * 先查成品圆形 Bitmap 的内存 LRU；未命中再读 Coil 磁盘缓存并圆形化 / 画字母头像并回填。
+ * 站点图标与字母头像使用不同 key，避免「首次磁盘未命中画字母头像」把后续已缓存的站点图标盖住。
  *
  * @param iconUrl 站点图标 URL（`<服务器>/icons/<域名>/icon.png`）；为 null 直接走字母头像。
  * @param title 条目标题（取首字母）。
@@ -107,11 +115,41 @@ fun createAutofillItemIcon(
     category: FillCategory,
 ): Bitmap {
     val size = (ICON_DP * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
-    val cached = iconUrl?.let { readCachedIcon(context, it) }
-    return if (cached != null) {
-        circular(cached, size, backdropColor(context))
-    } else {
-        letterAvatar(title, category, size)
+    val backdrop = backdropColor(context)
+    val siteKey = iconUrl?.takeIf { it.isNotBlank() }?.let { "site|$size|$backdrop|$it" }
+    if (siteKey != null) {
+        iconMemoryCache.get(siteKey)?.let { return it }
+        val cached = readCachedIcon(context, iconUrl)
+        if (cached != null) {
+            return circular(cached, size, backdrop).also { iconMemoryCache.put(siteKey, it) }
+        }
+    }
+    val letterKey = "letter|$size|$category|$title"
+    return iconMemoryCache.get(letterKey) ?: letterAvatar(title, category, size)
+        .also { iconMemoryCache.put(letterKey, it) }
+}
+
+/**
+ * 泛型化的最小访问序 LRU（纯 JVM 实现便于单测）。相同 key 复用同一个已绘制 Bitmap 实例，
+ * `RemoteViews` 只做只读序列化传输，多 Dataset 共享安全。
+ */
+internal class AutofillIconLruCache<T>(private val maxEntries: Int) {
+    private val entries = object : LinkedHashMap<String, T>(INITIAL_CAPACITY, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?): Boolean =
+            size > maxEntries
+    }
+
+    fun get(key: String): T? = synchronized(entries) { entries[key] }
+
+    fun put(key: String, value: T) {
+        synchronized(entries) { entries[key] = value }
+    }
+
+    val size: Int get() = synchronized(entries) { entries.size }
+
+    private companion object {
+        const val INITIAL_CAPACITY = 32
+        const val LOAD_FACTOR = 0.75f
     }
 }
 

@@ -93,6 +93,8 @@ class CredentialProviderEntryBuilder @Inject constructor(
     private val vaultRepository: VaultRepository,
     private val itemRepository: ItemRepository,
     private val activeVaultStore: ActiveVaultStore,
+    private val neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator? = null,
+    private val doorLocks: io.vaultix.domain.HouseDoorLockRepository? = null,
 ) {
 
     /**
@@ -150,7 +152,7 @@ class CredentialProviderEntryBuilder @Inject constructor(
         //
         // 对齐 Bitwarden `CredentialProviderProcessorImpl`：`!activeAccount.isVaultUnlocked`
         // —— 只看**活跃账号/活跃库**，不存在「lockedCount」这个概念。
-        val unlocked = vaultRepository.observeUnlockedVaultIds().first()
+        val unlocked = unlockedSourcesReadyForLookup()
         log("GET unlocked=${unlocked.size}")
 
         if (unlocked.isEmpty()) {
@@ -219,6 +221,23 @@ class CredentialProviderEntryBuilder @Inject constructor(
      * [unlocked] 非空已由调用方保证；解析结果不在其中时退化成「字典序最小的已解锁库」，
      * **仍然只取一个**，绝不回退成遍历全部。
      */
+    private suspend fun unlockedSourcesReadyForLookup(): Set<String> {
+        val initialUnlocked = vaultRepository.observeUnlockedVaultIds().first()
+        if (initialUnlocked.isEmpty() && neverAutoUnlock != null) {
+            neverAutoUnlock.restoreIfNeeded()
+        }
+        var unlocked = vaultRepository.observeUnlockedVaultIds().first()
+        val doorRepo = doorLocks
+        if (doorRepo != null && doorRepo.isHouseKeyInMemory()) {
+            val activeId = activeVaultStore.resolve()
+            if (activeId != null && activeId !in unlocked) {
+                runCatching { doorRepo.ensureVaultUnlocked(activeId) }
+                unlocked = vaultRepository.observeUnlockedVaultIds().first()
+            }
+        }
+        return unlocked
+    }
+
     private suspend fun singleActiveVault(unlocked: Set<String>): Set<String> {
         val active = activeVaultStore.resolve()
         if (active != null && active in unlocked) return setOf(active)

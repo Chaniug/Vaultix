@@ -65,6 +65,8 @@ class AutofillCandidateSource @Inject constructor(
     suspend fun anyVaultHasItems(): Boolean {
         val vaults = runCatching { vaultRepository.observeVaults().first() }
             .getOrDefault(emptyList())
+        // 冷启动首帧 Room 可能还没吐出库列表（拿到空表）⇒ 绝不能据此断定「空库」并走 save-only 吞掉解锁入口。
+        if (vaults.isEmpty()) return true
         return vaults.any { vault ->
             runCatching { itemRepository.hasAnyItems(vault.id) }.getOrDefault(true)
         }

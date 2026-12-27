@@ -242,9 +242,11 @@ object AutofillDatasets {
             is IconSource.FromUrl -> createAutofillItemIcon(context, icon.url, title, category)
             IconSource.None -> createAutofillItemIcon(context, null, title, category)
         }
-        val inlinePresentation = inlineSpec
-            ?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R }
-            ?.let { inlinePresentationOf(context, it, title, subtitle) }
+        val inlinePresentation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlineSpec != null) {
+            inlinePresentationOf(context, inlineSpec, title, subtitle)
+        } else {
+            null
+        }
         val builder = datasetBuilder(presentation(context, title, subtitle, iconBitmap), inlinePresentation)
         entries.forEach { (id, value) -> builder.setValue(id, AutofillValue.forText(value)) }
         datasetId?.let { builder.setId(it) }
