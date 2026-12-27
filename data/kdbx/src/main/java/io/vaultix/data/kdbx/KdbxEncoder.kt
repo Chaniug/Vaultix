@@ -89,8 +89,18 @@ internal object KdbxEncoder {
      * ⚠️ 捕获错了**不会**写坏库：`verifyEncoded` 会用这份缓存去解自己刚写的字节，
      *   密钥不对就解不开 ⇒ `isSafeToWrite = false`，一个字节都不会落盘。
      */
-    fun encode(database: KeePassDatabase): ByteArray {
+    fun encode(database: KeePassDatabase, bridge: KdbxDerivedKeyBridge? = null): ByteArray {
         val out = ByteArrayOutputStream()
+        if (bridge != null) {
+            database.encode(
+                outputStream = out,
+                cipherProviders = KDBX_CIPHER_PROVIDERS,
+                kdfProvider = bridge.providerForEncode(),
+            )
+            val encoded = out.toByteArray()
+            bridge.commitEncoded(encoded)
+            return encoded
+        }
         val capture = KdbxTransformKeyCache.captureProvider()
         database.encode(
             outputStream = out,

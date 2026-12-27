@@ -22,10 +22,12 @@
  */
 package io.vaultix.data.kdbx;
 
+import app.keemobile.kotpass.cryptography.KeyTransform;
 import app.keemobile.kotpass.cryptography.format.BaseKdfProvider;
 import app.keemobile.kotpass.cryptography.format.KdfProvider;
+import app.keemobile.kotpass.database.Credentials;
 
-/** 取 kotpass `decode` 默认使用的那个 KDF 实现，供 {@link KdbxTransformKeyCache} 包装。 */
+/** 取 kotpass `decode` 默认使用的那个 KDF 实现与 compositeKey 算法（绕过 Kotlin internal 可见性）。 */
 public final class KotpassKdfBridge {
 
     private KotpassKdfBridge() {
@@ -33,5 +35,10 @@ public final class KotpassKdfBridge {
 
     public static KdfProvider defaultProvider() {
         return BaseKdfProvider.INSTANCE;
+    }
+
+    /** 与 kotpass `KeyTransform.compositeKey` 逐字节一致的合成密钥（同 Java 桥接原因）。 */
+    public static byte[] compositeKey(Credentials credentials) {
+        return KeyTransform.INSTANCE.compositeKey(credentials);
     }
 }

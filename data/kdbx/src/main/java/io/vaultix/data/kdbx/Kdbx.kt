@@ -376,6 +376,7 @@ object Kdbx {
             bytes = remoteBytes,
             credentials = current.credentials,
             label = current.credentialLabel,
+            bridge = current.bridge,
         ).getOrElse { error ->
             val failure = error as? KdbxFailure
                 ?: KdbxFailure(KdbxOpenError.Unknown(error.message.orEmpty()), error)
@@ -819,12 +820,13 @@ object Kdbx {
                 content = content,
                 credentialLabel = session.credentialLabel,
                 credentials = session.credentials,
+                bridge = session.bridge,
             ),
         )
         // ⚠️ 会话已先行提交 ⇒ 编码失败时 **persist 还没被调用**，没人会替我们回滚。
         //    必须就地退回旧会话并丢掉快照，否则又变成「内存删了、文件没动」。
         val bytes = try {
-            KdbxEncoder.encode(result.database)
+            KdbxEncoder.encode(result.database, session.bridge)
         } catch (error: Exception) {
             KdbxSessionStore.put(vaultId, session)
             KdbxSessionStore.discardRollback(previousSessionToken)
@@ -1039,9 +1041,9 @@ object Kdbx {
         val session = KdbxSessionStore.get(vaultId)
             ?: return Result.failure(KdbxFailure(KdbxOpenError.NotUnlocked))
 
-        val checked = KdbxRoundTrip.verify(
-            database = session.database,
-            credentials = session.credentials,
+        val encoded = KdbxEncoder.encode(session.database, session.bridge)
+        val checked = KdbxRoundTrip.verifyEncoded(
+            encoded, session.database, session.credentials, session.bridge,
         )
         if (!checked.isSafeToWrite) {
             return Result.failure(KdbxWriteFailure.RoundTripFailed(checked))
@@ -1095,7 +1097,9 @@ object Kdbx {
 
         // ⚠️ 比对基准必须是**当前会话里的那个库**：它正是 `mutate` 编码时的输入
         //    （`mutate` 结尾已经把新会话换回去了），不是"随便一份旧内容"。
-        val checked = KdbxRoundTrip.verifyEncoded(bytes, session.database, session.credentials)
+        val checked = KdbxRoundTrip.verifyEncoded(
+            bytes, session.database, session.credentials, session.bridge,
+        )
         return if (checked.isSafeToWrite) {
             Result.success(checked)
         } else {
@@ -1146,6 +1150,7 @@ object Kdbx {
                 bytes = remoteBytes,
                 credentials = session.credentials,
                 label = session.credentialLabel,
+                bridge = session.bridge,
             ).getOrNull() ?: return@withLock false
             val same = KdbxEncoder.contentFingerprint(opened.content) ==
                 KdbxEncoder.contentFingerprint(session.content)
@@ -1156,10 +1161,9 @@ object Kdbx {
     /**
      * 锁定单个库（丢弃明文与它的写锁）。幂等。
      *
-     * ⚠️ **不清派生密钥缓存**：那是 #246 第五批「秒解」的关键 —— 清了就等于没做，
-     *    用户抱怨的正是「锁定之后再解锁很慢」。锁库丢掉的是**整库明文**，
-     *    留下的是一条 32 字节的派生结果（只活在内存，见 [KdbxTransformKeyCache]）。
-     *    真要「彻底忘记」走 [lockAll] 或 [forgetDerivedKeys]。
+     * ⚠️ 单库 `lock` 不动进程内派生密钥缓存（[KdbxTransformKeyCache]）；
+     *    全屋真锁 [lockAll] 会把派生缓存连同会话一起清零。
+     *    快解时的加速由房钥匙信封内的加速器承担，不靠锁外滞留派生密钥。
      *
      * ⚠️ 两步的顺序**不能反**：先 `close` 会话，再丢锁。反过来的话，在两个动作之间
      * 挤进来的写会先 `getOrPut` 造一把**新锁**，而它刚拿到的会话马上就没了 ——
@@ -1175,21 +1179,11 @@ object Kdbx {
         writeLocks.remove(vaultId)
     }
 
-    /**
-     * 彻底忘记所有派生密钥（退出数据库 / 删除库 / 主密码变更）。
-     *
-     * ⚠️ 与 [lockAll] 的关键差别：这里**连落盘缓存一起删**。
-     *    用户说"退出数据库"时，语义就是本机不再留任何能解开这个库的东西；
-     *    而超时全锁只是"这一会儿不让看"，盘上那条还得留着，否则下次又是 30 秒。
-     */
-    fun forgetDerivedKeys() = KdbxTransformKeyCache.clear(includeDisk = true)
-
-    /** 锁定全部（退出数据库 / 全量锁定）。幂等。 */
+    /** 锁定全部（退出数据库 / 全量锁定）。连内存派生密钥缓存一并清零。幂等。 */
     fun lockAll() {
         KdbxSessionStore.closeAll()
         KdbxBaseStore.clearAll()
-        // 全量锁定只清**内存**派生密钥：落盘那份是加密的，且用户马上就会重新解锁，
-        // 删掉它就等于把 #247 的冷启动秒解又作废（见 KdbxTransformKeyCache.clear KDoc）。
+        // 单一真锁层：锁外不滞留任何派生密钥，重开加速由房钥匙信封内的加速器承担。
         KdbxTransformKeyCache.clear()
         // 自定义图标的字节也随库一起丢：它们是**库内容**，全量锁定之后本机不该再留着。
         // （单个库 lock 不清 —— 见 `KdbxCustomIconStore` 的生命周期说明。）
@@ -1278,7 +1272,7 @@ object Kdbx {
         // ⚠️ 字节只算一次：主写路径由调用方把 `mutate` 现成的字节递进来（避免多跑一遍
         //    KDF 级别的编码）；没有递进来时（强制覆盖 / 旧路径）才在这里补一次。
         // ★ 2026-12-23：上传路径现在也递脏缓存字节（`KdbxFileSource.pendingLocalBytes()`）。
-        val bytes = encodedBytes ?: KdbxEncoder.encode(session.database)
+        val bytes = encodedBytes ?: KdbxEncoder.encode(session.database, session.bridge)
 
         // ★★ 基线与内容对账（`.ai/ISSUES.md` #185）：令牌对得上 ≠ 内容来源对得上。
         //
@@ -1301,19 +1295,14 @@ object Kdbx {
             return Result.failure(KdbxWriteFailure.StaleBaseline())
         }
 
-        var checked = KdbxRoundTrip.verify(
-            database = session.database,
-            credentials = session.credentials,
-            encoded = bytes,
+        var checked = KdbxRoundTrip.verifyEncoded(
+            bytes, session.database, session.credentials, session.bridge,
         )
         if (!checked.isSafeToWrite && encodedBytes != null) {
-            // 复用的脏缓存字节与当前会话不一致（读完缓存后又改了一笔）⇒ 退回现编码当前会话，
-            // 既不能把旧内容推上去，也不能把「只是落后」误报成损坏。
-            val fresh = KdbxEncoder.encode(session.database)
-            checked = KdbxRoundTrip.verify(
-                database = session.database,
-                credentials = session.credentials,
-                encoded = fresh,
+            // 复用的脏缓存字节与当前会话不一致（读完缓存后又改了一笔）⇒ 退回现编码当前会话。
+            val fresh = KdbxEncoder.encode(session.database, session.bridge)
+            checked = KdbxRoundTrip.verifyEncoded(
+                fresh, session.database, session.credentials, session.bridge,
             )
         }
         if (!checked.isSafeToWrite) {
