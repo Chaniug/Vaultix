@@ -130,8 +130,9 @@
 
 ## 5. 12-28 00:00~00:18 补充轮（WAL fsync / BW 400·409 / 品牌折纸 V 定稿，发版 v0.15.7）
 
-- **加固落地与推送**：本地 commit `4dff2e61`（WAL fsync）、`cb40ed8a`（BW Vaultwarden 400 out-of-date 防弃单 + 409 无损重推）、
-  `7ff383fb` + `17352551`（解锁页徽记定稿）以及 docs 一并推送 main 并补发正式版 **v0.15.7**。
+- **加固落地与推送（✅ v0.15.7 已发布 Latest）**：本地 commit `4dff2e61`（WAL fsync）、`cb40ed8a`（BW Vaultwarden 400 out-of-date 防弃单 + 409 无损重推）、
+  `7ff383fb` + `17352551`（解锁页徽记定稿）以及 docs 一并推送 main（`270d6bb3` CI 双绿），`rele` `d6e139d5` 发布 **v0.15.7**
+  （run `52136844899` success，`Vaultix-v0.15.7.apk` 7,963,570 B，SHA-256 `18fc2b22b15174dcb96262cb6ed1ce50f792274ed15f2a8ff9c67255c854108f`，签名指纹与 v0.15.6 一致）。详档 `./SESSION-2026-12-28-release-v0.15.7.md`。
 - **解锁页品牌徽记定稿**：不要底框、不要通用盾牌，采用**无底框镂空折纸 V**（新组件 `app/.../ui/unlock/VaultixFoldedV.kt`）：
   - 几何逐点与 `tools/icon` 生成的 `ic_launcher_foreground` 一致；按 V 自身 bbox（34×34，左上 (37,40)）居中缩放；
   - 墨阱用 `graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)` + `BlendMode.Clear` **真透明镂空**，不带背景补丁；

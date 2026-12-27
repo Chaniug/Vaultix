@@ -2,7 +2,11 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-28 · **v0.15.7 发版推送**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
+## 🔄 最新状态（2026-12-28 · **v0.15.7 已正式发布（Latest）**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
+
+- **✅ 发布与 CI 全绿**：`main` `270d6bb3` CI 双绿（`52136323818` / `52136323783`）→ `rele` `d6e139d5`（`--no-ff`）→ `Android Stable Release` `52136844899` success。
+- **✅ 产物与签名**：`Vaultix-v0.15.7.apk` **7,963,570 B**，SHA-256 `18fc2b22b15174dcb96262cb6ed1ce50f792274ed15f2a8ff9c67255c854108f`（与远端 checksums 一致）；
+  签名 `CN=Vaultix, O=Vaultix` 指纹 `7e6c8c07…1fd8` 与 v0.15.5 / v0.15.6 一致，可直接覆盖安装。存档：[SESSION-2026-12-28-release-v0.15.7.md](./SESSION-2026-12-28-release-v0.15.7.md)。
 
 - **相对 v0.15.6 新增**：
   - `4dff2e61`：KDBX WAL 补 `flush + fd.sync`（物理断电也不丢最后一条已确认 Queued 的写入），补跨实例恢复与 fsync 单测（`repo` 402 全绿）；
