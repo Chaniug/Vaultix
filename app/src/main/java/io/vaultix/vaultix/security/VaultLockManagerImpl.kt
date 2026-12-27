@@ -45,6 +45,7 @@ import io.vaultix.vaultix.util.SensitiveCache
 import io.vaultix.vaultix.util.VaultixClipboard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -103,13 +104,6 @@ class VaultLockManagerImpl @Inject constructor(
      * 而 `cacheDir` 下这几个目录**只有本应用会写**，所以无条件清。
      */
     private val sensitiveCache: SensitiveCache,
-    /**
-     * 「从不」档的**界面门禁**（2026-10-30，用户诉求见 `AutoViewGate` 文件头）。
-     *
-     * ⚠️ 只由 [onScreenOff] 调用；**切后台不调** —— 普通切后台触发门禁会把
-     * 「从不」档退化成「立即」，用户复制密码去粘贴回来就要指纹。
-     */
-    private val autoViewGate: AutoViewGate,
 ) : VaultLockManager {
 
     // 进程级短任务 scope（启动/取消定时器）。项目当前唯一的调度器限定符是
@@ -169,8 +163,9 @@ class VaultLockManagerImpl @Inject constructor(
     @Volatile
     private var activeVaultId: String? = null
 
-    /** 每个库的运行中定时器（对齐 Bitwarden `userIdTimerJobMap`）。 */
+    /** 每个库的运行中定时器（对齐 Bitwarden `userIdTimerJobMap`）。所有读写必须在 [timerLock] 下。 */
     private val timerJobMap = mutableMapOf<String, TimeoutJobData>()
+    private val timerLock = Any()
 
     /**
      * 「这一次熄屏」的凭据（2026-10-30）。
@@ -284,27 +279,18 @@ class VaultLockManagerImpl @Inject constructor(
     override fun isVaultUnlocking(vaultId: String): Boolean = _isActiveUserUnlockingFlow.value
 
     override fun lockVault(vaultId: String, isUserInitiated: Boolean) {
-        // 用户主动锁定：立即取消任何在跑的定时器（对齐 Bitwarden `lockVault` 先清 job）。
-        cancelTimer(vaultId)
-        setVaultToLocked(vaultId)
+        // 统一门锁：任何锁入口都归一为全屋真锁（单库锁已退役）。
+        lockAll(isUserInitiated)
     }
 
-    /**
-     * 锁定**全部**已解锁库。
-     *
-     * ⚠️ 2026-10-18：取代原来的 `lockVaultForCurrentUser`（只锁 `activeVaultId`）。
-     * 那个实现与唯一调用方 `AutoLockController.lockAllNow()` 承诺的「全部库」矛盾，
-     * 多库下会静默留下未锁的库。见接口 KDoc。
-     *
-     * 先撤**全部**定时器再锁：锁定后残留的 job 到点还会再锁一次（幂等但多余），
-     * 更糟的是它会在 `timerJobMap` 里留下一个已锁库的条目，被 [onScreenOn] 拿去补偿。
-     */
     override fun lockAll(isUserInitiated: Boolean) {
-        timerJobMap.keys.toList().forEach { cancelTimer(it) }
+        cancelAllTimers()
         scope.launch {
             // 锁态由仓储的 `observeVaults()` 回流更新（与 `lockVault` 同一条路径），
             // 不在这里手工改 `_vaultUnlockDataStateFlow` —— 状态只有一个真源。
             vaultRepository.lockAll()
+            runCatching { clipboard.clearNow() }
+            runCatching { sensitiveCache.clearAll() }
             // 事件逐个库发：`AutoLockController` 收 `Locked` 即自增代次（导航回根），
             // 发多个也只是多自增几次、UI 幂等地回根。
             _vaultUnlockDataStateFlow.value.forEach { data ->
@@ -356,7 +342,7 @@ class VaultLockManagerImpl @Inject constructor(
         //   旧实现只撤 `activeVaultId`，别的库的 job 会继续跑到点 ——
         //   于是「用户明明在 App 里看着，另一个库却被锁了」。
         //   直接按 map 清，不用再查快照：快照可能不含已锁库的残留 job。
-        timerJobMap.keys.toList().forEach { cancelTimer(it) }
+        cancelAllTimers()
     }
 
     /**
@@ -402,7 +388,7 @@ class VaultLockManagerImpl @Inject constructor(
 
         // 先快照：下面的 handleTimeoutActionWithDelay 会改写 timerJobMap，
         // 不能边遍历边改。
-        val snapshot = timerJobMap.toList()
+        val snapshot = synchronized(timerLock) { timerJobMap.toList() }
         if (snapshot.isEmpty()) return
 
         snapshot.forEach { (vaultId, data) ->
@@ -434,13 +420,6 @@ class VaultLockManagerImpl @Inject constructor(
      */
     override fun onScreenOff() {
         onAppBackgrounded()
-        // ★ 2026-10-30：「从不」档的界面门禁（只管界面，不动密钥 ⇒ 填充直通）。
-        //   与下面的系统锁检查是**两件事**，都保留：
-        //   - 本行：Never / OnAppRestart 档打 viewLock 标记（进 App 要指纹）；
-        //   - 下一行：OnSystemLock 档真锁（清密钥）。
-        //   若两者同时命中，`handleTimeoutAction` 的 lock 会清掉标记（`VaultSessionManager.lock`），
-        //   最终用户看到的是主密码解锁页 —— 那是更强的那个结果，正确。
-        scope.launch { autoViewGate.gateUnlockedVaults() }
         scheduleSystemLockCheck()
     }
 
@@ -692,21 +671,31 @@ class VaultLockManagerImpl @Inject constructor(
      * 先取消同库旧 job（避免同时刻存在多个定时器），再启动新的。
      */
     private fun handleTimeoutActionWithDelay(vaultId: String, delayMs: Long) {
-        cancelTimer(vaultId)
-        val job = scope.launch {
-            delay(timeMillis = delayMs)
-            timerJobMap.remove(vaultId)
-            handleTimeoutAction(vaultId)
+        val job = synchronized(timerLock) {
+            timerJobMap.remove(vaultId)?.job?.cancel()
+            val created = scope.launch(start = CoroutineStart.LAZY) {
+                delay(timeMillis = delayMs)
+                // 身份核对：只有我仍是表中该库当前那个 job 才执行，杜绝「过期旧 job 醒后误删/误触发新 timer」。
+                val stillCurrent = synchronized(timerLock) {
+                    if (timerJobMap[vaultId]?.job === coroutineContext[Job]) {
+                        timerJobMap.remove(vaultId)
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (stillCurrent) handleTimeoutAction(vaultId)
+            }
+            timerJobMap[vaultId] = TimeoutJobData(
+                job = created,
+                // ★ 单调时钟（对齐 Bitwarden `realtimeManager.elapsedRealtimeMs`）：不受系统改时间影响。
+                startTimeMs = SystemClock.elapsedRealtime(),
+                durationMs = delayMs,
+            )
+            created
         }
-        timerJobMap[vaultId] = TimeoutJobData(
-            job = job,
-            // ★ 单调时钟（对齐 Bitwarden `realtimeManager.elapsedRealtimeMs`）。
-            //   必须是 elapsedRealtime 而非 currentTimeMillis：后者会被用户改系统时间、
-            //   被 NTP 校时、被时区切换推动 —— 一旦被往前拨，`durationMs - durationSoFarMs`
-            //   就会算错，导致定时器提前或延后触发。亮屏补偿的等差全靠这个基准。
-            startTimeMs = SystemClock.elapsedRealtime(),
-            durationMs = delayMs,
-        )
+        // LAZY 先入表再启动：避免 delay(0) 在线程池上先跑完、随后又被写回 map 留下死任务条目。
+        job.start()
     }
 
     /** 执行锁定（对齐 Bitwarden `handleTimeoutAction` 的 `LOCK` 分支）。 */
@@ -739,14 +728,24 @@ class VaultLockManagerImpl @Inject constructor(
      * 测试就能用"反复 `runCurrent()` 直到计数稳定"来收敛（见测试里的 `settle`），
      * 把"跑几轮"这种脆弱的手工算术换成可断言的信号。
      *
-     * ⚠️ 别把它当产品 API：将来若有人真的需要"当前有几个定时器在跑"，
-     * 应当新增一个正式方法并想清楚并发语义（`timerJobMap` 当前不是线程安全的）。
+     * ⚠️ 别把它当产品 API：只供单测观察；`timerJobMap` 的所有读写均由 `timerLock` 保护。
      */
-    internal fun timerCountForTest(): Int = timerJobMap.size
+    internal fun timerCountForTest(): Int = synchronized(timerLock) { timerJobMap.size }
 
     /** 取消并移除指定库的定时器。 */
     private fun cancelTimer(vaultId: String) {
-        timerJobMap.remove(vaultId)?.job?.cancel()
+        val old = synchronized(timerLock) { timerJobMap.remove(vaultId) }
+        old?.job?.cancel()
+    }
+
+    /** 原子清空全部定时器并取消 job（消除「先快照再逐个 remove 期间新塞进来的 job 漏撤」窗口）。 */
+    private fun cancelAllTimers() {
+        val jobs = synchronized(timerLock) {
+            val list = timerJobMap.values.map { it.job }
+            timerJobMap.clear()
+            list
+        }
+        jobs.forEach { it.cancel() }
     }
 
     /**
@@ -755,8 +754,10 @@ class VaultLockManagerImpl @Inject constructor(
      * 会话密钥清零由仓储层执行；本管理器只负责发事件。
      */
     private fun setVaultToLocked(vaultId: String) {
+        // 锁是全屋真锁：原子撤全部兄弟定时器，避免两个库同刻到期各自触发一次重复 lockAll。
+        cancelAllTimers()
         scope.launch {
-            vaultRepository.lockVault(vaultId)
+            vaultRepository.lockAll()
             // ★ 锁库即清剪贴板（#188，2026-10-26）。
             //   为什么挂在这里而不是"复制时排的那个定时器"：定时器依赖进程活着
             //   且不被冻结，而**锁定是"用户已经离开"的唯一可靠信号** —— 它在

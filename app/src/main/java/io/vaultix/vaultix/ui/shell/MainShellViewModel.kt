@@ -15,11 +15,14 @@ package io.vaultix.vaultix.ui.shell
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.vaultix.common.logging.VaultixLog
 import io.vaultix.datastore.VaultixPreferences
+import io.vaultix.domain.HouseDoorLockRepository
 import io.vaultix.domain.VaultRepository
 import io.vaultix.vaultix.session.ActiveVaultStore
 import io.vaultix.vaultix.util.VaultixClipboard
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -33,7 +36,63 @@ class MainShellViewModel @Inject constructor(
     vaultRepository: VaultRepository,
     private val clipboard: VaultixClipboard,
     private val preferences: VaultixPreferences,
+    private val doorLocks: HouseDoorLockRepository,
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch {
+            activeVaultStore.activeVaultId
+                .collectLatest { vaultId ->
+                    if (vaultId.isNullOrBlank()) return@collectLatest
+                    val keyReady = runCatching { doorLocks.isHouseKeyInMemory() }.getOrDefault(false)
+                    if (!keyReady) return@collectLatest
+                    val startNs = System.nanoTime()
+                    // collectLatest：快切 A→B 时取消 A 的在途开库；取消异常显式重抛，不被 runCatching 吞掉。
+                    runCatching { doorLocks.ensureVaultUnlocked(vaultId) }
+                        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                        .onSuccess { outcome ->
+                            val totalMs = (System.nanoTime() - startNs) / NS_PER_MS
+                            VaultixLog.d(TAG_SWITCH) { "原地按需开库完成 outcome=$outcome totalMs=$totalMs" }
+                        }
+                }
+        }
+    }
+
+    /** 房钥匙是否已在内存（决定切库能否跳过门锁页与前摇）。 */
+    suspend fun isHouseKeyReady(): Boolean =
+        runCatching { doorLocks.isHouseKeyInMemory() }.getOrDefault(false)
+
+    /**
+     * 智能切库：已解锁或房钥匙在手 ⇒ 直接设为活跃库并回主界面（[init] 收集器并行开房间）；
+     * 房钥匙不在 ⇒ 走 [onNeedDoorLock] 过门锁页。
+     *
+     * 活跃库未变（StateFlow 等值不重发）时手动补一次开库，避免原地卡在锁定态。
+     */
+    fun switchVaultSmart(
+        vaultId: String,
+        alreadyUnlocked: Boolean,
+        onEnterMainShell: () -> Unit,
+        onNeedDoorLock: (String) -> Unit,
+    ) {
+        if (alreadyUnlocked) {
+            activeVaultStore.select(vaultId)
+            onEnterMainShell()
+            return
+        }
+        viewModelScope.launch {
+            if (!isHouseKeyReady()) {
+                onNeedDoorLock(vaultId)
+                return@launch
+            }
+            val sameActive = activeVaultStore.current() == vaultId
+            activeVaultStore.select(vaultId)
+            if (sameActive) {
+                runCatching { doorLocks.ensureVaultUnlocked(vaultId) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            }
+            onEnterMainShell()
+        }
+    }
 
     /**
      * 库总数 —— 决定「切换密码库」入口是否出现（>1 才显示）。
@@ -63,5 +122,10 @@ class MainShellViewModel @Inject constructor(
                 autoClearMs = preferences.clipboardClearMs.first(),
             )
         }
+    }
+
+    private companion object {
+        const val TAG_SWITCH = "VaultixSwitch"
+        const val NS_PER_MS = 1_000_000L
     }
 }

@@ -110,9 +110,6 @@ class VaultLockManagerImplSystemLockTest {
             preferences = relaxedPreferences(),
             clipboard = mockk(relaxed = true),
             sensitiveCache = mockk(relaxed = true),
-            // 2026-10-30：「从不」档界面门禁（熄屏 / 冷启动后打 viewLock）。
-            // 本文件断言的是"有没有真锁"，门禁是另一层，relaxed mock 足够。
-            autoViewGate = mockk(relaxed = true),
         )
         // 先注入虚拟调度器，再启动观察 —— 顺序颠倒的话收集协程会永久跑在
         // Dispatchers.Default 上，虚拟时钟推不动它（详见 NeverTest 的踩坑记录）。
@@ -143,7 +140,7 @@ class VaultLockManagerImplSystemLockTest {
     }
 
     private fun assertLockedOnce(repository: VaultRepository, vaultId: String) {
-        coVerify(exactly = 1) { repository.lockVault(vaultId) }
+        coVerify(exactly = 1) { repository.lockAll() }
     }
 
     private fun assertNoLock(repository: VaultRepository) {

@@ -38,7 +38,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vaultix.datastore.OnboardingPreferences
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.VaultRepository
-import io.vaultix.domain.VaultSessionRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -89,7 +88,6 @@ sealed class RootNavState {
 @HiltViewModel
 class RootNavViewModel @Inject constructor(
     vaultRepository: VaultRepository,
-    sessionRepository: VaultSessionRepository,
     private val preferences: VaultixPreferences,
     private val onboardingPreferences: OnboardingPreferences,
 ) : ViewModel() {
@@ -126,35 +124,12 @@ class RootNavViewModel @Inject constructor(
     val rootNavState: StateFlow<RootNavState> = combine(
         vaultRepository.observeVaults(),
         vaultRepository.observeUnlockedVaultIds(),
-        sessionRepository.observeViewLockedVaultIds(),
         preferences.defaultVaultId,
-    ) { vaults, unlockedIds, viewLockedIds, defaultVaultId ->
-        // 已被删除的库可能残留标记：先按当前库列表过滤，避免把用户钉在空库上。
-        val validViewLocked = viewLockedIds.filterTo(mutableSetOf()) { id ->
-            vaults.any { it.id == id }
-        }
-        // 手动查看锁 = 用户按了主页锁按钮点名的那一库，必须继续钉住（ISSUES #60）。
-        // 自动查看锁 = 熄屏 / 冷启动恢复时给「从不」库批量打的标记，不代表用户选了谁。
-        val manualViewLocked = validViewLocked.firstOrNull { id ->
-            !sessionRepository.isAutoViewLocked(id)
-        }
-        // 默认库是「冷启动先开谁」的唯一权威。它必须真的是一个待解锁目标
-        // （锁着，或带了查看锁）才交给解锁页；已解锁且无标记的默认库不该被拿去弹密码框。
-        val defaultUnlockTarget = defaultVaultId?.takeIf { id ->
-            vaults.any { vault -> vault.id == id && (!vault.unlocked || id in validViewLocked) }
-        }
+    ) { vaults, unlockedIds, defaultVaultId ->
         when {
-            manualViewLocked != null -> RootNavState.VaultLocked(manualViewLocked)
-            // 自动门禁：只是收回界面，不指定库；解锁页按默认库解析目标。
-            validViewLocked.isNotEmpty() -> RootNavState.VaultLocked(defaultUnlockTarget)
-            // 双源交叉校验：`VaultSummary.unlocked` 与 `unlockedIds` 任一为真即视为已解锁。
-            // 二者同源（都来自会话表），差异只可能是极短的时间窗；取"或"可避免
-            // 把内存中确有密钥的会话误判成锁定（从而误弹解锁页）。
+            // 单一真锁层：没有任何「密钥还在但界面锁」的假锁态；有钥匙即可进主界面。
             unlockedIds.isNotEmpty() || vaults.any { it.unlocked } -> RootNavState.VaultUnlockedGraph
-            // 一个库都没有：首次使用，不是"锁定"（锁定态必须有可解锁的库）
             vaults.isEmpty() -> RootNavState.Onboarding
-            // 全锁：优先把**用户设的默认库**交给解锁页；为空 / 已被删则退回
-            // 「列表第一个」（DAO 的 ORDER BY createdAt ⇒ 与既有行为一致）。
             else -> RootNavState.VaultLocked(
                 vaultId = defaultVaultId?.takeIf { id -> vaults.any { it.id == id } }
                     ?: vaults.firstOrNull()?.id,
@@ -166,27 +141,6 @@ class RootNavViewModel @Inject constructor(
         initialValue = RootNavState.Splash,
     )
 
-    /**
-     * 是否要**先看引导**再进库列表（2026-10-24，#184）。
-     *
-     * ## 为什么放在这里而不是塞进 [RootNavState]
-     *
-     * [RootNavState] 的每个分支表达的都是一条**数据事实**（有没有库、锁没锁），
-     * 而"看过引导"是一条 **UI 记录**。混进去会让 `when` 的每个分支都要回答两个问题，
-     * 而这个 sealed 类的判定顺序已经被启动死锁那次的修复绑死了
-     * （见 [RootNavState.Splash] 的 KDoc）。
-     *
-     * ## 判定 = 「无库」且「没看过」
-     *
-     * 反过来单独用任何一半都不成立：
-     * - 只看"没看过" ⇒ 已有库的老用户（从旧版本升级上来、那个键根本不存在）
-     *   会被引导页拦一次，而他根本不需要；
-     * - 只看"无库" ⇒ 删光库的老用户每次都要重看一遍。
-     *
-     * ⚠️ **初值取 `false`**（= 不拦）：引导页晚出现一帧只是慢，而"闪一下引导页再被
-     * 收到主界面"会让用户以为点错了。宁可少拦，不可错拦 —— 想看的用户下次冷启动
-     * 仍会看到（键没被写，条件依然成立）。
-     */
     val showOnboarding: StateFlow<Boolean> = combine(
         vaultRepository.observeVaults(),
         onboardingPreferences.onboardingSeen,

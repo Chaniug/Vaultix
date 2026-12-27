@@ -289,14 +289,11 @@
     <!-- 查看层锁（主页锁按钮）：密钥仍在内存，只需一次认证 -->
     <!-- 2026-11-15：只留一句。眉题 / 状态徽标 / 页脚说明这类解释性文字会把
          「密码库」这个主角挤没（用户反馈「文案不需要这么多」）；装饰一律走纯视觉。 -->
-    <string name="unlock_view_locked_hint">验证身份即可返回，无需重输主密码</string>
     <!-- ★ 2026-12-12：系统自动给的查看锁要说明"为什么突然要验证"（对齐 Keyguard 锁定原因）。
          手动锁维持原文案；这一条只在 viewLockAuto=true 时用，避免两态说同一句话。 -->
-    <string name="unlock_view_locked_hint_auto">离开设备后已自动锁定，验证身份即可返回</string>
     <!-- #245：查看锁分支的忙碌文案。原先复用了「正在派生密钥并解锁…（约需 1–3 秒）」，
          而这一页**根本不做任何派生**（密钥已在内存，只等一次生物识别）—— 那句话让用户
          以为卡在密码学运算上，于是去等、去怀疑。文案必须描述**真实在做的事**。 -->
-    <string name="unlock_view_lock_verifying">正在等待身份验证…</string>
 
     <!-- 错误文案 -->
     <string name="error_fields_missing">请填写邮箱和主密码</string>
@@ -350,7 +347,7 @@
          与**锁的超时**（自动锁定），与 Android「设置 → 安全 → 屏幕锁定」同构。
          设置首页那一行的标题也用同一个串（同一件事，两处必须同名）。 -->
     <string name="lock_and_security_title">锁与安全</string>
-    <string name="unlock_method_scope_note">两项都作用于全部密码库：打开其中任意一项，所有库都用它解锁。</string>
+    <string name="unlock_method_scope_note">三种方式打开的是同一个应用锁。你可以只开其中一种，也可以全开；添加、更换或删除密码库都不需要重新设置它们。</string>
     <string name="settings_add_vault_desc">连接 Bitwarden 云端，或打开本机 .kdbx 文件</string>
     <!-- 已有一个库时的措辞：避免「连接 Bitwarden」暗示要改当前库（见 .ai/decisions/设置页信息架构-定稿.md §5.2） -->
     <string name="settings_add_vault_desc_another">添加另一个密码库：Bitwarden 云端或本机 .kdbx 文件</string>
@@ -686,7 +683,6 @@
     <string name="action_open">打开</string>
 
     <!-- 本地快速解锁（Keystore 包裹 + 生物识别/设备 PIN） -->
-    <string name="quick_unlock_biometric_button">使用生物识别 / 设备 PIN 解锁</string>
     <string name="quick_unlock_biometric_title">解锁 Vaultix</string>
     <string name="quick_unlock_biometric_subtitle">验证身份以打开密码库</string>
     <string name="quick_unlock_enroll_title">启用生物识别解锁</string>
@@ -946,8 +942,6 @@
 
     <!-- 应用内 PIN 解锁（定位：解锁便利，**不是**找回手段） -->
     <string name="pin_unlock_enter">使用 PIN 解锁</string>
-    <string name="pin_unlock_backspace">退格</string>
-    <string name="pin_unlock_use_master">改用主密码</string>
     <string name="pin_section_title">应用内 PIN</string>
     <!-- ⚠️ 自 2026-09-15 三改起**暂无代码引用**（一库一卡后，卡内不再放长说明；
          引导语统一由 quick_unlock_section_scope 的那句承担）。
@@ -1038,9 +1032,6 @@
     <string name="auto_lock_on_system_lock">系统锁屏时</string>
     <!-- 2026-10-30：「从不」档的界面门禁。档位管"密钥要不要清"，这一层只管"界面要不要挡"。
          措辞刻意点明「自动填充不受影响」—— 这既是用户诉求，也是它与「立即锁定」的唯一区别。 -->
-    <string name="auto_view_gate_title">进入 App 时仍需验证</string>
-    <string name="auto_view_gate_desc_on">熄屏或重启 App 后，打开 Vaultix 要指纹；自动填充不受影响</string>
-    <string name="auto_view_gate_desc_off">已关闭：熄屏或重启 App 后不再验证，打开即用（自动填充一直不受影响）</string>
     <string name="auto_lock_on_system_lock_note">设备锁屏时才锁定，切到后台不会。未设置锁屏密码时此档不生效。</string>
     <string name="auto_lock_minutes_fmt">%1$d 分钟</string>
     <string name="auto_lock_hour_fmt">%1$d 小时</string>
@@ -2116,4 +2107,36 @@
     <string name="glass_gen_desc">自定义长度与字符规则</string>
     <string name="dock_add_wifi">WiFi 网络</string>
     <string name="dock_add_barcode">二维码</string>
+    <string name="pass_lock_title">密码解锁</string>
+    <string name="pass_lock_summary_on">已启用 · 字母与数字组合，可用于解锁全部密码库</string>
+    <string name="pass_lock_summary_off">字母与数字组合（至少 8 位），与指纹、PIN 独立</string>
+    <string name="pass_lock_enroll_title">开启密码解锁</string>
+    <string name="pass_lock_change_title">修改解锁密码</string>
+    <string name="pass_lock_input_hint">至少 8 位，需同时包含字母和数字。它只作为本应用的解锁口令，不会修改任何密码库的库主密码。</string>
+    <string name="pass_lock_field_current">当前解锁密码</string>
+    <string name="pass_lock_field_new">新解锁密码</string>
+    <string name="pass_lock_field_confirm">确认新解锁密码</string>
+    <string name="pass_lock_err_weak">密码至少 8 位，且需同时包含字母和数字</string>
+    <string name="pass_lock_err_mismatch">两次输入的密码不一致</string>
+    <string name="pass_lock_err_current_required">请输入当前解锁密码</string>
+    <string name="pass_lock_err_house_key_not_ready">请先用指纹或 PIN 解锁一次应用（使应用钥匙进入内存），再来设置密码解锁</string>
+    <string name="pass_lock_err_locked_out">解锁密码连续输错次数已达上限，请使用其它方式解锁后重设</string>
+    <string name="pass_lock_change_done_title">解锁密码已更新</string>
+    <string name="pass_lock_change_done_body">下次锁定后可用新解锁密码打开应用。</string>
+    <string name="pin_weak_warn_title">这个 PIN 过于常见</string>
+    <string name="pin_weak_warn_body">“%1$s” 属于常见弱口令组合，可能在 5 次重试限制前被猜到。建议换无规律数字，或改用密码解锁。</string>
+    <string name="pin_weak_reset">换一组 PIN</string>
+    <string name="pin_weak_use_anyway">仍要用这个 PIN</string>
+    <string name="door_unlock_title">解锁 Vaultix</string>
+    <string name="door_unlock_subtitle">指纹、PIN 或密码都能解锁</string>
+    <string name="door_unlock_fingerprint">指纹解锁</string>
+    <string name="door_unlock_more_methods">更多解锁方式</string>
+    <string name="door_unlock_master_password">库主密码解锁</string>
+    <string name="door_unlock_master_password_hint">输入该密码库的库主密码（用于首次绑定新库，或门锁不可用时的兜底）。</string>
+    <string name="door_unlock_collapse">收起</string>
+    <string name="door_unlock_use_password_short">密码</string>
+    <string name="door_unlock_switch_to_pin">改用数字 PIN</string>
+    <string name="door_unlock_back_to_doors">返回快速解锁</string>
+    <string name="pass_lock_input_label">解锁密码</string>
+    <string name="door_unlock_backspace_desc">删除一位</string>
 </resources>

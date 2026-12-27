@@ -970,6 +970,16 @@ private fun ItemsBody(
         showIcon = showIcon,
     )
     if (visibleItems.isEmpty()) {
+        if (state.autoOpening) {
+            // 房钥匙在手正在后台秒开当前库：只画克制的加载进度，不闪「已锁定 / 暂无密码」空态。
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(top = listTopInset + Spacing.xxl),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                VaultixMorphingProgress()
+            }
+            return
+        }
         // 空态 / 搜不到 / 被筛选筛空：同样要让位，否则文案与插画被半透明顶栏压住。
         // ⚠️ 库锁定时**不能**显示「还没有保存的密码」——那是本页最误导人的一句话
         // （2026-09-15 用户报的空白页 bug）：条目都在，只是密文读不出来。

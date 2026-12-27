@@ -15,7 +15,6 @@ import io.vaultix.domain.RoomResealRepository
 import io.vaultix.domain.RoomUnlockOutcome
 import io.vaultix.domain.UnlockRecoveryRepository
 import io.vaultix.domain.VaultRepository
-import io.vaultix.domain.VaultSessionRepository
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
 import kotlinx.coroutines.Dispatchers
@@ -123,9 +122,6 @@ class StaleRoomResealTest {
         coEvery { repository.completeFingerprintUnlock(any()) } returns FingerprintUnlockResult.Opened
         coEvery { repository.unlockVaultFromRoom(any()) } returns firstOutcome
 
-        val sessions = mockk<VaultSessionRepository>(relaxed = true)
-        every { sessions.observeViewLockedVaultIds() } returns flowOf(emptySet())
-        every { sessions.isViewLocked(any()) } returns false
 
         // ⚠️ 范围偏好：候选库筛选现在直接读它（2026-09-29 提速修复，不再逐库过 Keystore）。
         // 本文件只关心核心库的 Stale 重包，范围给空集即可（没有"其余库"要顺带开）。
@@ -144,7 +140,6 @@ class StaleRoomResealTest {
         val vm = UnlockViewModel(
             SavedStateHandle(mapOf(UnlockViewModel.ARG_VAULT_ID to vaultId)),
             repository,
-            sessions,
             mockk<UnlockRecoveryRepository>(relaxed = true),
             reseal,
             prefs,
@@ -277,13 +272,11 @@ class StaleRoomResealTest {
         val repository = mockk<VaultRepository>(relaxed = true)
         every { repository.observeVaults() } returns flowOf(listOf(vault))
         every { repository.quickUnlockEntryAvailable() } returns flowOf(true)
+        io.mockk.every { repository.fingerprintLockAvailable() } returns kotlinx.coroutines.flow.flowOf(true)
         every { repository.fingerprintQuickUnlockAvailable(any()) } returns flowOf(true)
         every { repository.pinLockAvailable() } returns flowOf(false)
         coEvery { repository.prepareFingerprintUnlock() } returns null
         coEvery { repository.fingerprintUnlockFailureReason() } returns reason
-        val sessions = mockk<VaultSessionRepository>(relaxed = true)
-        every { sessions.observeViewLockedVaultIds() } returns flowOf(emptySet())
-        every { sessions.isViewLocked(any()) } returns false
         val prefs = mockk<VaultixPreferences>(relaxed = true)
         every { prefs.quickUnlockScope() } returns flowOf(emptySet())
         val seams = UnlockViewModelSeams().apply {
@@ -294,7 +287,6 @@ class StaleRoomResealTest {
         return UnlockViewModel(
             SavedStateHandle(mapOf(UnlockViewModel.ARG_VAULT_ID to vaultId)),
             repository,
-            sessions,
             mockk<UnlockRecoveryRepository>(relaxed = true),
             mockk<RoomResealRepository>(relaxed = true),
             prefs,

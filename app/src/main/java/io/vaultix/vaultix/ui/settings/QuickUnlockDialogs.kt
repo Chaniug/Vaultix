@@ -627,6 +627,17 @@ private fun PinEntryDialog(
                 onValueChange = controller::onPinConfirmChange,
             )
             state.error?.let { DialogErrorText(it) }
+            if (io.vaultix.domain.WeakPinChecker.isWeak(state.pin)) {
+                Spacer(Modifier.height(Spacing.md))
+                io.vaultix.vaultix.ui.common.WeakPinWarningCard(
+                    pin = state.pin,
+                    onResetPin = {
+                        controller.onPinChange("")
+                        controller.onPinConfirmChange("")
+                    },
+                    modifier = Modifier.padding(horizontal = Spacing.xl),
+                )
+            }
             Spacer(Modifier.height(Spacing.sm))
             DialogActions {
                 // ⚠️ 破坏性动作与主操作**必须分开站位**（8.4「动作区两端对齐」）。
@@ -647,7 +658,13 @@ private fun PinEntryDialog(
                 }
                 DialogBackButton(controller::dismiss)
                 DialogPrimaryButton(
-                    text = stringResource(R.string.action_continue),
+                    text = stringResource(
+                        if (io.vaultix.domain.WeakPinChecker.isWeak(state.pin)) {
+                            R.string.pin_weak_use_anyway
+                        } else {
+                            R.string.action_continue
+                        },
+                    ),
                     onClick = if (isChange) controller::submitChangePin else controller::submitPin,
                     enabled = !state.isSubmitting,
                 )

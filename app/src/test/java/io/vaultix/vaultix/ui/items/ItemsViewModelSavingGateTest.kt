@@ -15,7 +15,6 @@ import io.vaultix.domain.KdbxSyncRepository
 import io.vaultix.domain.OrganizationRepository
 import io.vaultix.domain.VaultRepository
 import io.vaultix.domain.VaultSaveOutcome
-import io.vaultix.domain.VaultSessionRepository
 import io.vaultix.model.VaultItem
 import io.vaultix.model.VaultItemType
 import io.vaultix.vaultix.session.ActiveVaultStore
@@ -156,7 +155,6 @@ class ItemsViewModelSavingGateTest {
     private fun itemsViewModel(repository: ItemRepository): ItemsViewModel {
         val vaultRepository = mockk<VaultRepository>(relaxed = true)
         coEvery { vaultRepository.observeVaults() } returns flowOf(emptyList())
-        val sessions = mockk<VaultSessionRepository>(relaxed = true)
         val orchestrator = mockk<BitwardenSyncOrchestrator>(relaxed = true)
         // 状态流是 `StateFlow<Map<String, VaultSyncStatus>>`（不是普通 Flow）：
         // init 里被三处 combine 收集，类型必须给准，否则编译期就炸。
@@ -174,7 +172,6 @@ class ItemsViewModelSavingGateTest {
         return ItemsViewModel(
             savedStateHandle = SavedStateHandle(mapOf(ItemsViewModel.ARG_VAULT_ID to VAULT_ID)),
             vaultRepository = vaultRepository,
-            sessionRepository = sessions,
             itemRepository = repository,
             syncOrchestrator = orchestrator,
             kdbxSyncRepository = kdbxSync,

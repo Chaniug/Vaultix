@@ -101,6 +101,7 @@ fun UnlockMethodScreen(
     var showAutoLockDialog by rememberSaveable { mutableStateOf(false) }
     // ★ 2026-12-23：剪贴板自动清除对话框随该行从设置首页搬入本页。
     var showClipboardDialog by rememberSaveable { mutableStateOf(false) }
+    val passLockVm: PassLockSettingsViewModel = hiltViewModel()
 
     SubpageShell(
         title = stringResource(R.string.lock_and_security_title),
@@ -134,6 +135,8 @@ fun UnlockMethodScreen(
                     onForgetPin = viewModel.quickUnlock::onForgetPin,
                 )
                 SettingsDivider()
+                PassLockSettingsRow(viewModel = passLockVm)
+                SettingsDivider()
                 // ★ 2026-09-30 晚搬入：**锁的超时**与锁的方式同页 ——
                 //   它就是"多久自动锁上"，本就是同一件事的参数（Android 亦同屏）。
                 //   此前它在设置首页单独占一行，理由（"独立一个设置、全局生效"）依然成立，
@@ -146,46 +149,6 @@ fun UnlockMethodScreen(
                     },
                     onClick = { showAutoLockDialog = true },
                 )
-                // ★ 2026-10-30：「从不」档的**界面门禁**（用户诉求 = 对齐 Bitwarden 的保护强度）。
-                //
-                //   为什么只在「从不」档显示：
-                //   - `N 分钟` / `立即` 档有自己的真锁（会清密钥），本来就要验证，再加一层是重复；
-                //   - `重启 App 时` / `系统锁屏时` 档的**卖点就是切后台不打扰**，
-                //     给它们叠"熄屏就验证"会直接破坏所选档位的语义。
-                //   只有「从不」档是"进程活着期间永不免验证"的空白区，这一行就是补它。
-                //
-                //   为什么还要判指纹已启用：本门禁的唯一解锁手段是生物识别
-                //   （`UnlockScreen` 的查看锁分支只给指纹按钮）。没有指纹时它只能
-                //   降级成"每次回来输主密码" —— 比不做门禁更糟，所以**不显示**
-                //   （显示一个"拨了没效果"的开关就是 #93「谎报状态的开关」）。
-                if (globalTimeout == VaultTimeout.Never &&
-                    quickUnlockState.biometric is QuickUnlockController.CapabilityState.On
-                ) {
-                    val autoGate by viewModel.autoViewGateOnNever.collectAsStateWithLifecycle()
-                    SettingsDivider()
-                    SettingsRow(
-                        icon = { Icon(Icons.Filled.Fingerprint, contentDescription = null) },
-                        title = stringResource(R.string.auto_view_gate_title),
-                        // ⚠️ 数据还没读出时不写副标题 —— 拿「开」的文案冒充当前状态，
-                        //    就是首帧假开的另一半。与上方 globalTimeout 那行同一口径。
-                        subtitle = autoGate?.let { enabled ->
-                            stringResource(
-                                if (enabled) {
-                                    R.string.auto_view_gate_desc_on
-                                } else {
-                                    R.string.auto_view_gate_desc_off
-                                },
-                            )
-                        },
-                        trailing = {
-                            SettingsSwitch(
-                                value = autoGate,
-                                // 同向透传：`SettingsSwitch` 回调传入的已经是新值（#213）。
-                                onCheckedChange = viewModel::setAutoViewGateOnNever,
-                            )
-                        },
-                    )
-                }
             }
             // ★ 2026-12-23（用户拍板第七轮）：隐私三行从设置首页下沉到本页「隐私」组 ——
             //   防截屏 / 备注默认遮罩 / 剪贴板自动清除。与门锁同属本页"安全"那一半，
@@ -272,6 +235,7 @@ fun UnlockMethodScreen(
 
     // 流程宿主：各库主密码 / PIN 输入 / 指纹认证 / 结果（见类 KDoc）。
     QuickUnlockHost(viewModel.quickUnlock)
+    PassLockSettingsHost(viewModel = passLockVm)
 }
 
 /**

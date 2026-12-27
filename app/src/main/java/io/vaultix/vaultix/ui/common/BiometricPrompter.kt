@@ -40,7 +40,7 @@ class BiometricPrompter(
          *   见 `AutoPromptQuickUnlock` 的 `autoPromptAborts`。
          */
         onError: (message: String, cancelled: Boolean, systemAbort: Boolean) -> Unit,
-    ) {
+    ): () -> Unit {
         val executor = ContextCompat.getMainExecutor(activity)
         // ★ 一次性收口：成功 / error / 生命周期终止三者谁先到谁生效，绝不重复回调。
         //   否则锁屏触发 ON_STOP 后系统迟到的 ERROR_CANCELED 会二次调 onError，
@@ -112,6 +112,15 @@ class BiometricPrompter(
         }
 
         prompt.authenticate(builder.build(), BiometricPrompt.CryptoObject(cipher))
+
+        // 返回取消句柄：供宿主页面在离开组合（如开库成功跳主界面）时主动撤掉系统弹窗。
+        // 已 settled（成功/失败已回调）时 compareAndSet 失败 ⇒ 幂等无副作用。
+        return cancel@{
+            if (settled.compareAndSet(false, true)) {
+                detach()
+                runCatching { prompt.cancelAuthentication() }
+            }
+        }
     }
 
     companion object {

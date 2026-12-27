@@ -225,14 +225,16 @@ private const val ADD_ROW_STROKE_WIDTH_DP = 1f
 private fun rememberSwitchingVault(
     vaults: List<VaultSummary>?,
     onOpen: (VaultSummary) -> Unit,
+    skipPrelude: Boolean,
 ): MutableState<String?> {
     val switching = remember { mutableStateOf<String?>(null) }
     // 240ms 延迟期间列表 / 回调都可能更新（同步刷新、库被移除），读最新值而不是启动时快照。
     val latestVaults by rememberUpdatedState(vaults)
     val latestOnOpen by rememberUpdatedState(onOpen)
-    LaunchedEffect(switching.value) {
+    LaunchedEffect(switching.value, skipPrelude) {
         val id = switching.value ?: return@LaunchedEffect
-        delay(SWITCH_PRELUDE_MS)
+        // 房钥匙在手时直接原地切库回主界面，跳过 240ms 卡片入场前摇。
+        if (!skipPrelude) delay(SWITCH_PRELUDE_MS)
         val target = latestVaults?.firstOrNull { it.id == id }
         if (target != null) {
             latestOnOpen(target)
@@ -259,6 +261,7 @@ fun VaultListScreen(
     onOpenVault: (VaultSummary) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: VaultListViewModel = hiltViewModel(),
+    skipSwitchPrelude: Boolean = false,
 ) {
     // ⚠️ 可空：`null` = 库列表查询还没返回（**不是**"没有库"）。见 [VaultListViewModel.vaults]。
     val vaults by viewModel.vaults.collectAsStateWithLifecycle()
@@ -273,7 +276,11 @@ fun VaultListScreen(
 
     // 切库状态与 240ms 前置动画：抽成独立 composable（[rememberSwitchingVault]），
     // 避免主函数圈复杂度越界 —— 它本来就管着「加载中 / 真的没有 / 有库」三支。
-    val switchingVault = rememberSwitchingVault(vaults = vaults, onOpen = onOpenVault)
+    val switchingVault = rememberSwitchingVault(
+        vaults = vaults,
+        onOpen = onOpenVault,
+        skipPrelude = skipSwitchPrelude,
+    )
 
     /**
      * ★ 待用户拍板的冲突（null = 不显示对话框）。

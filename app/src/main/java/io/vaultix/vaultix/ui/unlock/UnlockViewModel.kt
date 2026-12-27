@@ -18,7 +18,8 @@ import io.vaultix.domain.RoomUnlockOutcome
 import io.vaultix.domain.UnlockRecoveryRepository
 import io.vaultix.domain.UnlockResult
 import io.vaultix.domain.VaultRepository
-import io.vaultix.domain.VaultSessionRepository
+import io.vaultix.domain.EnsureVaultUnlockOutcome
+import io.vaultix.domain.HouseDoorLockRepository
 import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
 import io.vaultix.vaultix.R
@@ -55,8 +56,8 @@ import javax.inject.Inject
  * 两条**语义完全不同**的路径（`.ai/ISSUES.md` #60）：
  * | 来源 | 状态 | 页面内容 | 恢复成本 |
  * |---|---|---|---|
- * | 真锁（超时 / 冷启动 / 退出数据库）| [UiState.viewLocked] = false | 主密码（+2FA）+ 生物识别 | 联网重登 |
- * | 查看层锁（主页锁按钮）| [UiState.viewLocked] = true | **只有生物识别** | 一次认证 |
+ * | 真锁（超时 / 冷启动 / 退出数据库）| `doorPane` = false | 主密码（+2FA）+ 生物识别 | 联网重登 |
+ * | 查看层锁（主页锁按钮）| `doorPane` = true | **只有生物识别** | 一次认证 |
  *
  * ⚠️ 查看层锁分支**绝不能**渲染主密码 / 2FA 区块：那会让用户以为密钥被清了，
  * 而实际上密钥就在内存里 —— 用户原话「填充时解锁完还要再验证一次，逻辑太稀烂」。
@@ -65,7 +66,6 @@ import javax.inject.Inject
 class UnlockViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val vaultRepository: VaultRepository,
-    private val sessionRepository: VaultSessionRepository,
     /**
      * 指纹门锁失效后的善后（批次 4，定稿 §6）。
      *
@@ -85,7 +85,7 @@ class UnlockViewModel @Inject constructor(
      * ⚠️ 为**解锁提速**而注入（2026-09-29）：候选库筛选需要「哪些库在快速解锁
      * 范围内」这一个事实，而它就在偏好里（DataStore，**零 Keystore**）。
      * 旧实现绕道 `VaultRepository.fingerprintQuickUnlockAvailable(id)` ——
-     * 那条路每个库都要过一次 Keystore（见 [candidateVaultIds] 的 KDoc）。
+     * 快速解锁判定走轻量全局状态流，不逐库过 Keystore。
      */
     private val preferences: VaultixPreferences,
     /**
@@ -135,6 +135,7 @@ class UnlockViewModel @Inject constructor(
 
     /** 本页所有"后台活"用的调度器。生产 = `Dispatchers.IO`，测试 = [UnlockViewModelSeams.io]。 */
     private val io: CoroutineDispatcher get() = seams.io ?: Dispatchers.IO
+    private val doorLocks: HouseDoorLockRepository? get() = seams.doorLocks
 
     /**
      * 真正执行"后台活"的调度器。生产 = [io]；测试 = [UnlockViewModelSeams.ioContextOverride]。
@@ -163,81 +164,32 @@ class UnlockViewModel @Inject constructor(
 
     data class UiState(
         val vault: VaultSummary? = null,
-        /**
-         * 库列表**已经到达**但解析不出可解锁的库（一个库都没有 / 该库已被移除）。
-         *
-         * 与 `vault == null` 的区别：`vault == null` 也可能是"首帧还没到"（此时要继续
-         * loading）；本值为 true 表示"确认没有可解锁的库"，UI 必须立刻离开解锁页，
-         * 否则就是永久转圈（2026-09-12 修复的启动死锁）。
-         */
         val noVaultToUnlock: Boolean = false,
         val password: String = "",
         val passwordVisible: Boolean = false,
         val submitting: Boolean = false,
         val error: UnlockUiError? = null,
         val twoFactor: TwoFactorUi? = null,
-        /**
-         * 快速解锁入口是否可见（指纹图标 / 自动弹认证 / PIN 按钮）。
-         *
-         * ★ #243 起判据 = **装过任意一把门锁**（`quickUnlockEntryAvailable`），
-         * **不再**要求"该库已在快速解锁范围里"。原因：房间信封能在认证那一刻补建，
-         * 而拿"在不在范围里"当入口判据，会让还没封房间的库永远没有入口 ⇒
-         * 永远补不上（真机 2026-11-04 报障：「该库未纳入快速解锁」）。
-         */
         val localUnlockAvailable: Boolean = false,
-        /**
-         * **自动弹出被系统侧终止**的累计次数。
-         *
-         * 为什么值得进 state：`AutoPromptQuickUnlock` 用一次性守卫 `prompted` 保证「自动弹一次」，
-         * 但那个守卫是在**弹窗真正出现之前**置位的。系统侧终止（冷启动首帧窗口还没可见 /
-         * 生物硬件尚未就绪）会把这一次机会白白吃掉 ⇒ 用户什么都没做却再也不弹
-         * （2026-09-13 用户报告「生物验证不是 100% 能在覆盖安装后弹出」）。
-         * 这个计数就是让 UI 把机会还回来的信号。
-         * ⚠️ **用户主动放弃不计入** —— 那种情况必须继续保持「不再打扰」。
-         */
-        val autoPromptAborts: Int = 0,
-        /**
-         * 目标库处于**查看层锁**（密钥仍在内存）。
-         *
-         * true 时页面走「仅认证」分支：只弹生物识别，不渲染主密码 / 2FA，
-         * 认证通过即 `clearViewLock` 回主界面。
-         */
-        val viewLocked: Boolean = false,
-        /**
-         * ★ 这次查看层锁是**系统自动给的**（熄屏 / 冷启动恢复，`AutoViewGate` 打的标记）。
-         *
-         * 为什么必须与手动查看锁分开（#245，2026-11-04 真机）：
-         * 手动查看锁是用户的一次**显式指令**，被系统取消后不该自己消失；
-         * 自动门禁则是"离开设备后回来确认一次身份"——用户主动取消（去拿眼镜 / 手湿）
-         * 完全合理，而且用户的真实诉求是**自己按指纹的那一刻**才认证，而不是一进页面
-         * 就被系统弹窗拦一道。两者用同一个 `viewLocked` 渲染，但退出策略不同。
-         */
-        val viewLockAuto: Boolean = false,
-        /** 本次生物识别是为查看层锁发起的（成功分支据此只清标记、不重建会话）。 */
-        val viewUnlockStarted: Boolean = false,
-        /** 应用内 PIN 入口是否可见（按库）。取向同 [localUnlockAvailable]：只看持久化开关。 */
+        val fingerprintLockEnabled: Boolean = false,
         val pinUnlockAvailable: Boolean = false,
-        /** 是否已切到 PIN 输入模式。 */
-        val pinMode: Boolean = false,
-        /**
-         * 已输入的 PIN **位数**（界面只画圆点）。
-         *
-         * ⚠️ 刻意**不把 PIN 本身放进 state**：state 会被反复读取/比较（重组、日志、
-         * 状态转储），让一个明文口令在里面流动没有意义 —— 它只在下一次提交时需要，
-         * 存在 [pinBuffer] 里、提交后立即抹掉就够了。
-         */
+        val passLockEnabled: Boolean = false,
+        val doorPane: DoorPane = DoorPane.MasterPassword,
         val pinLength: Int = 0,
         val pinError: String? = null,
         val pinSubmitting: Boolean = false,
-        /**
-         * 用户**主动放弃**生物识别的次数（不含系统侧终止，见 [onBiometricPromptError]）。
-         *
-         * 供解锁页在用户取消指纹后**延迟**把焦点交给主密码框 —— 对齐 Keyguard 的
-         * "Looks super junky" 处理：认证弹窗收起的瞬间立刻弹键盘会挤一下布局，
-         * 晚一拍再聚焦，用户抬手就能直接打字，不必再点一次输入框。
-         * 用**计数器**而不是布尔：连续取消多次也要每次都重新触发聚焦。
-         */
+        val passLength: Int = 0,
+        val passError: String? = null,
+        val passSubmitting: Boolean = false,
+        val autoPromptAborts: Int = 0,
+        /** B1 定稿：取消指纹不再自动聚焦弹键盘 ⇒ 恒 0（保留字段兼容 MasterPassword 表单签名）。 */
         val biometricCancelTick: Int = 0,
+        /**
+         * 房钥匙是否在内存（三态，别把「未知」塌成 false 去抢弹指纹）：
+         * `null` = 初始探测尚未完成（不自动弹）；`false` = 房钥匙不在，可走正常门锁；
+         * `true` = 腰间房钥匙已在手，切任何已纳入库只开房间信封，**绝不**再弹指纹。
+         */
+        val houseKeyInMemory: Boolean? = null,
     )
 
     sealed interface Event {
@@ -275,20 +227,11 @@ class UnlockViewModel @Inject constructor(
      * 构造期就定下查看锁：路由带 vaultId 时（查看层锁场景）必须**同步**读标记。
      *
      * 为什么不能只靠下面的流订阅：自动弹认证的判定（[UnlockScreen]）在首帧就生效，
-     * 若 `viewLocked` 要等一帧才到，首帧会按「真锁」分支去弹本地快速解锁 ——
+     * 锁状态一律由仓库解锁流给出（单一真锁层）。
      * 没启用快速解锁的用户在那一步什么都点不出来。
      */
-    private val _state = MutableStateFlow(
-        UiState(
-            viewLocked = vaultId.isNotBlank() && sessionRepository.isViewLocked(vaultId),
-            // ⚠️ **构造期恒 false**：这里不知道"是系统自动给的标记还是用户手动锁的"，
-            //   猜错两个方向都坏事（猜自动 ⇒ 用户的手动锁被一次取消抹掉；
-            //   猜手动 ⇒ 自动门禁又变成"一进来就弹窗"）。由 [observersStarted] 之后
-            //   的第一帧按 `isAutoViewLocked` 如实补上（见 `refreshViewLockOf`）。
-            viewLockAuto = false,
-        ),
-    )
-    val state: StateFlow<UiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(UiState())
+        val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val _events = Channel<Event>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
@@ -305,6 +248,14 @@ class UnlockViewModel @Inject constructor(
      * 每次提交后立刻抹掉，不让它比这次提交活得更久。
      */
     private var pinBuffer: String = ""
+    private var passBuffer: String = ""
+    private var paneTouched: Boolean = false
+    private val autoOpenAttempted = mutableSetOf<String>()
+
+    // ⚠️ 必须在下方 `init` 块**之前**声明：生产 init 会同步调 startObservers() → tryOpenWithExistingHouseKey()，
+    //    若这两个字段声明在 init 之后，构造期字段仍是 null，会当场抛 NPE 闪退（2026-12-27 真机事故实证）。
+    private val secretAttemptSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    private val reconcileScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
      * ★ 「本次会话里用户为**哪个库**输过主密码」+ 那个密码（#243）。
@@ -344,6 +295,60 @@ class UnlockViewModel @Inject constructor(
         lastPassword = ""
     }
 
+    /** App 门已开（房钥匙在内存）时，用户点开某个锁着的库 → 直接用钥匙坯秒开，不再索要指纹/密码。 */
+    private fun tryOpenWithExistingHouseKey(id: String) {
+        val repo = doorLocks ?: run {
+            _state.update { it.copy(houseKeyInMemory = false) }
+            return
+        }
+        val attemptId = secretAttemptSeq.incrementAndGet()
+        val startNs = System.nanoTime()
+        scope.launch {
+            val keyReady = withContext(ioContext) {
+                runCatching { repo.isHouseKeyInMemory() }.getOrDefault(false)
+            }
+            if (!keyReady) {
+                _state.update { it.copy(houseKeyInMemory = false, submitting = false) }
+                return@launch
+            }
+            _state.update { it.copy(houseKeyInMemory = true) }
+            val outcome = withContext(ioContext) {
+                runCatching { repo.ensureVaultUnlocked(id) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    .getOrNull()
+            }
+            val costMs = (System.nanoTime() - startNs) / 1_000_000L
+            VaultixLog.d("VaultixSwitch") { "解锁页自动秒开结束 outcome=$outcome costMs=$costMs" }
+            if (outcome is EnsureVaultUnlockOutcome.Opened || outcome is EnsureVaultUnlockOutcome.AlreadyUnlocked) {
+                if (attemptId != secretAttemptSeq.get()) return@launch
+                _state.update { it.copy(submitting = false, error = null) }
+                _events.send(Event.Unlocked)
+                reconcileInBackground()
+                return@launch
+            }
+            if (attemptId != secretAttemptSeq.get()) return@launch
+            when (outcome) {
+                EnsureVaultUnlockOutcome.NeedsDoorLock -> {
+                    // 房钥匙中途被锁（如超时全锁）⇒ 交还门锁层，允许重新走指纹。
+                    _state.update { it.copy(houseKeyInMemory = false, submitting = false) }
+                }
+                EnsureVaultUnlockOutcome.NeedsMasterPassword -> {
+                    // 目标库缺房间信封/需库主密码 ⇒ 直接给库主密码表单，绝不弹指纹。
+                    _state.update { it.copy(doorPane = DoorPane.MasterPassword, submitting = false) }
+                }
+                is EnsureVaultUnlockOutcome.Failed -> {
+                    _state.update {
+                        it.copy(
+                            submitting = false,
+                            error = UnlockUiError.Unknown(context.getString(R.string.quick_unlock_local_failed)),
+                        )
+                    }
+                }
+                else -> Unit
+            }
+        }
+    }
+
     /**
      * 启动各条观察协程。
      *
@@ -373,165 +378,217 @@ class UnlockViewModel @Inject constructor(
      * —— 详见 `init` 上的说明。
      */
     internal fun startObservers() {
-        // 幂等守卫：测试工厂可能先构造、设完接缝再调一次，而 init 已经起过一份。
-        // 用 CAS 而不是布尔判断，避免"检查与设置"之间被并发插入。
         if (!observersStarted.compareAndSet(false, true)) return
+        // 路由已带目标库时立即起跑自动秒开，不等 Room observeVaults 首次查询多跑一拍。
+        vaultId.takeIf { it.isNotBlank() }
+            ?.takeIf { autoOpenAttempted.add(it) }
+            ?.let(::tryOpenWithExistingHouseKey)
+        scope.launch {
+            val keyInMem = doorLocks?.let { repo ->
+                withContext(ioContext) {
+                    runCatching { repo.isHouseKeyInMemory() }.getOrDefault(false)
+                }
+            } ?: false
+            _state.update { it.copy(houseKeyInMemory = keyInMem) }
+        }
+        scope.launch {
+            val hasPass = runCatching { doorLocks?.hasPassLock() ?: false }.getOrDefault(false)
+            _state.update { st ->
+                st.copy(
+                    passLockEnabled = hasPass,
+                    doorPane = if (!paneTouched) {
+                        defaultDoorPane(st.fingerprintLockEnabled, st.pinUnlockAvailable, hasPass)
+                    } else {
+                        st.doorPane
+                    },
+                )
+            }
+        }
         scope.launch {
             vaultRepository.observeVaults().collect { vaults ->
                 if (vaultId.isBlank()) vaultId = resolveTargetVaultId(vaults)
                 val target = vaults.firstOrNull { v -> v.id == vaultId }
-                _state.update {
-                    it.copy(
-                        vault = target,
-                        viewLocked = target != null && sessionRepository.isViewLocked(target.id),
-                        // ★ 必须与 viewLocked **同一次**更新：两者分开写会出现一帧
-                        //   "锁着但不知是自动还是手动"的中间态，而自动弹认证正好读它（#245）。
-                        viewLockAuto = target != null && sessionRepository.isAutoViewLocked(target.id),
-                        // 首帧未到（vaults 尚未发射）时不会走到这里，故此处可判定为"确认无库"
-                        noVaultToUnlock = target == null,
-                    )
+                _state.update { it.copy(vault = target, noVaultToUnlock = target == null) }
+                if (target != null && !target.unlocked && autoOpenAttempted.add(target.id)) {
+                    tryOpenWithExistingHouseKey(target.id)
                 }
             }
         }
-        // 查看层锁标记变化：**只更新、不新建** viewLocked（用户认证成功清掉标记时这里会归位）。
         scope.launch {
-            sessionRepository.observeViewLockedVaultIds().collect { locked ->
-                _state.update { it.copy(viewLocked = vaultId.isNotBlank() && vaultId in locked) }
-            }
-        }
-        scope.launch {
-            // ⚠️ 这里**绝不能**读 `var vaultId`：负责补它的那条流与本条**并发**收集同一个
-            // `observeVaults()`，谁先处理同一次发射是不确定的。若本条先到，读到的还是空串
-            // ⇒ 提前跳过；而 `localUnlockAvailable` 的**唯一写入点**正在下面
-            // ⇒ 状态永久停在初值 `false` ⇒ **指纹入口不渲染、生物识别也不自动弹**。
-            // 用户实测症状（2026-09-13）：「必须清掉后台重开才看得到指纹解锁」——
-            // 因为重建 ViewModel 才会有一次重掷的机会（#88）。
-            // 现改为**从本次发射自己解析**目标库（[resolveTargetVaultId]），
-            // 不再依赖任何跨协程写入 ⇒ 竞态从根上消失。
             vaultRepository.observeVaults()
                 .map { vaults -> resolveTargetVaultId(vaults) }
                 .filter { it.isNotBlank() }
                 .distinctUntilChanged()
-                .collectLatest { id ->
-                    // 目标库确定后再校正一次查看锁（标记流可能先于选库到达）。
-                    _state.update {
-                        it.copy(
-                            viewLocked = sessionRepository.isViewLocked(id),
-                            viewLockAuto = sessionRepository.isAutoViewLocked(id),
-                        )
-                    }
-                    // 房子化（2026-09-28）：入口可见性曾 = 全局指纹门锁 && 该库房间信封在。
-                    //
-                    // ★ #243（2026-11-04）：后半句去掉了 —— 入口只由**门锁**决定。
-                    //   理由见 `VaultRepository.quickUnlockEntryAvailable` 的 KDoc：
-                    //   房间信封可以在按指纹那一刻补建（`LocalUnlockFanout.RoomEnroller`），
-                    //   而用它当入口判据
-                    //   会让「还没封房间」的库**永远**没有入口 ⇒ 永远补不上 ⇒ 用户只能
-                    //   一直输主密码（真机报障原文：「该库未纳入快速解锁」，而他连按指纹
-                    //   的地方都看不到）。
-                    //   ⚠️ 流与具体库**无关**了，但仍留在 `collectLatest` 里：
-                    //   目标库一变就重订一次拿当前值，少一次状态滞后的可能。
+                .collectLatest {
                     vaultRepository.quickUnlockEntryAvailable().collect { available ->
                         _state.update { it.copy(localUnlockAvailable = available) }
                         if (available) prewarmCipher()
                     }
                 }
         }
-        // PIN 门锁可用性：门锁是**全局**的（房子化后不再按库），不需要解析目标库 ——
-        // 直接订阅即可。上面那条 `collectLatest` 永不结束的告诫依旧成立，故仍单独起协程。
+        scope.launch {
+            vaultRepository.fingerprintLockAvailable().collect { available ->
+                _state.update { st ->
+                    st.copy(
+                        fingerprintLockEnabled = available,
+                        doorPane = if (!paneTouched) {
+                            defaultDoorPane(available, st.pinUnlockAvailable, st.passLockEnabled)
+                        } else {
+                            st.doorPane
+                        },
+                    )
+                }
+            }
+        }
         scope.launch {
             vaultRepository.pinLockAvailable().collect { available ->
-                _state.update { it.copy(pinUnlockAvailable = available) }
+                _state.update { st ->
+                    st.copy(
+                        pinUnlockAvailable = available,
+                        doorPane = if (!paneTouched) {
+                            defaultDoorPane(st.fingerprintLockEnabled, available, st.passLockEnabled)
+                        } else {
+                            st.doorPane
+                        },
+                    )
+                }
             }
         }
     }
 
-    // ---- 应用内 PIN 解锁（解锁便利，非找回手段）----
+    // ---- 统一门锁（指纹 / PIN / 密码）---- 门后只开一个目标房间 ----
 
-    /** 切到 PIN 输入模式。仅在 [UiState.pinUnlockAvailable] 为真时有意义。 */
-    fun enterPinMode() {
-        if (!_state.value.pinUnlockAvailable) return
+    /** 切换解锁口令面板；只有启用指纹锁时才允许收起回 `DefaultSplit`。 */
+    fun selectDoorPane(pane: DoorPane) {
+        val st = _state.value
+        if (pane == DoorPane.DefaultSplit && !st.fingerprintLockEnabled) return
+        // 用户换门：作废旧门在途结果（不立刻清对方 submitting，由在途协程自己收尾，避免重入）。
+        secretAttemptSeq.incrementAndGet()
+        paneTouched = true
         pinBuffer = ""
+        passBuffer = ""
         _state.update {
-            it.copy(pinMode = true, pinLength = 0, pinError = null, error = null)
+            it.copy(
+                doorPane = pane,
+                pinLength = 0,
+                pinError = null,
+                passLength = 0,
+                passError = null,
+                error = null,
+            )
         }
     }
 
+    fun enterPinMode() = selectDoorPane(DoorPane.PinSlots)
+
     fun exitPinMode() {
-        pinBuffer = ""
-        _state.update { it.copy(pinMode = false, pinLength = 0, pinError = null) }
+        if (_state.value.fingerprintLockEnabled) selectDoorPane(DoorPane.DefaultSplit)
     }
 
-    /**
-     * 输入一位数字。
-     *
-     * ★ **满 [PIN_MIN_LENGTH] 位即自动提交**：6 位数字之后再要按一次「确认」是多余动作
-     * （系统锁屏同款）。因此设置页建 PIN 时也要求**恰好** 6 位 —— 否则自动提交会
-     * 把长于 6 位的 PIN 提前截断提交，用户永远解不开。
-     */
     fun onPinDigit(digit: Char) {
         val current = _state.value
-        if (!current.pinMode || current.pinSubmitting) return
+        if (current.doorPane != DoorPane.PinSlots || current.pinSubmitting) return
         if (digit !in '0'..'9') return
         if (pinBuffer.length >= PIN_MIN_LENGTH) return
         pinBuffer += digit
         _state.update { it.copy(pinLength = pinBuffer.length, pinError = null) }
         if (pinBuffer.length == PIN_MIN_LENGTH) {
-            scope.launch { submitPin() }
+            // 同步置提交旗标再 launch：不依赖 Main.immediate 是否立即执行，杜绝满 6 位连点重入。
+            val attemptId = secretAttemptSeq.incrementAndGet()
+            _state.update { it.copy(pinSubmitting = true, pinError = null) }
+            scope.launch { submitPin(attemptId) }
         }
     }
 
     fun onPinBackspace() {
         val current = _state.value
-        if (!current.pinMode || current.pinSubmitting) return
+        if (current.doorPane != DoorPane.PinSlots || current.pinSubmitting) return
         if (pinBuffer.isEmpty()) return
         pinBuffer = pinBuffer.dropLast(1)
         _state.update { it.copy(pinLength = pinBuffer.length, pinError = null) }
     }
 
-    /**
-     * 提交 PIN。
-     *
-     * 房子化（2026-09-28）后是**两段**：先 `openHouseWithPin` 开全局门锁
-     * （房钥匙进内存），再 `unlockVaultFromRoom` 开目标库。库类型分流已下沉到
-     * repository 一侧，这里不再感知 —— 旧「Bitwarden / KDBX 各调一个方法」
-     * 的分叉随每库信封一起消失。
-     */
-    private suspend fun submitPin() {
+    private suspend fun submitPin(attemptId: Long) {
         val id = vaultId
         val vault = _state.value.vault
         if (id.isBlank() || vault == null) {
-            // 库都定位不到，PIN 无从谈起 ⇒ 退回主密码界面，别把用户卡在一个空面板上
             pinBuffer = ""
-            _state.update { it.copy(pinMode = false, pinLength = 0, pinSubmitting = false) }
+            _state.update { it.copy(pinLength = 0, pinSubmitting = false) }
             return
         }
         val pin = pinBuffer
-        _state.update { it.copy(pinSubmitting = true, pinError = null) }
+        pinBuffer = ""
         val outcome = withContext(ioContext) {
             when (val house = vaultRepository.openHouseWithPin(pin)) {
-                // ★ #243：门锁（PIN）已开 ⇒ 若这个库还没有房间信封，同一套「补建 + 重试」
-                //   在这里也必须成立 —— 否则「只用 PIN、不用指纹」的用户走房间信封的路
-                //   一样会卡在「该库未纳入快速解锁」，而他的入口（PIN 圆点）明明就在眼前。
                 PinUnlockOutcome.Opened -> openRoomWithEnrollFallback(id).toPinOutcome()
-                // WrongPin / LockedOut / Unavailable 原样透传（文案四态各不相同）。
                 else -> house
             }
         }
-        // 无论成败都把 PIN 从内存抹掉：它不该活过这次提交。
-        pinBuffer = ""
-        if (outcome == PinUnlockOutcome.Opened) {
-            _state.update { it.copy(pinSubmitting = false, pinMode = false, pinLength = 0) }
-            _events.send(Event.Unlocked)
-            return
+        finishSecretUnlock(outcome, isPin = true, attemptId = attemptId)
+    }
+
+    fun onPassInputChange(value: String) {
+        val st = _state.value
+        if (st.doorPane != DoorPane.Passphrase || st.passSubmitting) return
+        passBuffer = value
+        _state.update { it.copy(passLength = value.length, passError = null) }
+    }
+
+    fun submitPass() {
+        val st = _state.value
+        if (st.doorPane != DoorPane.Passphrase || st.passSubmitting || passBuffer.isBlank()) return
+        val pass = passBuffer
+        passBuffer = ""
+        _state.update { it.copy(passSubmitting = true, passError = null) }
+        val attemptId = secretAttemptSeq.incrementAndGet()
+        scope.launch {
+            val outcome = withContext(ioContext) {
+                val house = doorLocks?.openHouseWithPass(pass)
+                    ?: PinUnlockOutcome.Unavailable(context.getString(R.string.quick_unlock_local_failed))
+                when (house) {
+                    PinUnlockOutcome.Opened -> openRoomWithEnrollFallback(vaultId).toPinOutcome()
+                    else -> house
+                }
+            }
+            finishSecretUnlock(outcome, isPin = false, attemptId = attemptId)
         }
-        _state.update {
-            it.copy(
+    }
+
+    private suspend fun finishSecretUnlock(outcome: PinUnlockOutcome, isPin: Boolean, attemptId: Long) {
+        val isCurrent = attemptId == secretAttemptSeq.get()
+        _state.update { st -> reduceSecretFinish(st, outcome, isPin, isCurrent) }
+        if (!isCurrent || outcome != PinUnlockOutcome.Opened) return
+        _events.send(Event.Unlocked)
+        reconcileInBackground()
+    }
+
+    private fun reduceSecretFinish(
+        st: UiState,
+        outcome: PinUnlockOutcome,
+        isPin: Boolean,
+        isCurrent: Boolean,
+    ): UiState {
+        if (!isCurrent) {
+            // 过期结果只收掉自己那把锁的 submitting 旗标，绝不动新尝试的错误、面板或跳转。
+            return if (isPin) st.copy(pinSubmitting = false) else st.copy(passSubmitting = false)
+        }
+        if (outcome == PinUnlockOutcome.Opened) {
+            return st.copy(
                 pinSubmitting = false,
-                // 清空圆点：用户下一次输入从头开始（保留已输入的位会让人以为多输了）
                 pinLength = 0,
-                pinError = pinFailureText(outcome),
+                pinError = null,
+                passSubmitting = false,
+                passLength = 0,
+                passError = null,
+                error = null,
+                twoFactor = null,
             )
+        }
+        val msg = pinFailureText(outcome)
+        return if (isPin) {
+            st.copy(pinSubmitting = false, pinLength = 0, pinError = msg)
+        } else {
+            st.copy(passSubmitting = false, passLength = 0, passError = msg)
         }
     }
 
@@ -560,15 +617,17 @@ class UnlockViewModel @Inject constructor(
      */
     private suspend fun openRoomWithEnrollFallback(id: String): RoomUnlockOutcome {
         val first = runCatching { vaultRepository.unlockVaultFromRoom(id) }
+            .rethrowCancellation()
             .getOrElse { RoomUnlockOutcome.Unavailable(openFailedText(it)) }
         if (first !is RoomUnlockOutcome.Unavailable) return first
         val enrolled = runCatching {
             vaultRepository.enrollVaultAfterFingerprintUnlock(id) { target ->
                 if (target == lastPasswordVaultId) lastPassword else null
             }
-        }.getOrDefault(false)
+        }.rethrowCancellation().getOrDefault(false)
         if (!enrolled) return first
         return runCatching { vaultRepository.unlockVaultFromRoom(id) }
+            .rethrowCancellation()
             .getOrElse { RoomUnlockOutcome.Unavailable(openFailedText(it)) }
     }
 
@@ -620,54 +679,20 @@ class UnlockViewModel @Inject constructor(
     private suspend fun resolveTargetVaultId(vaults: List<VaultSummary>): String {
         val routed = vaultId
         if (routed.isNotBlank()) {
-            // 路由带参进入（从库列表点某个锁定的库 / 查看层锁）：**只认这个库**。
-            // 它已不在列表里 ⇒ 视为「没有可解锁的目标」（保持既有语义：不另选一个库顶上）。
             return if (vaults.any { it.id == routed }) routed else ""
         }
-        val manualViewLocked = vaults.firstOrNull { vault ->
-            sessionRepository.isViewLocked(vault.id) &&
-                !sessionRepository.isAutoViewLocked(vault.id)
-        }
-        if (manualViewLocked != null) return manualViewLocked.id
-        // 默认库必须真的是待解锁目标（锁着或带查看锁）：已解锁且无标记时别弹密码框。
         val defaultId = runCatching { preferences.defaultVaultId.first() }.getOrNull()
         if (defaultId != null && isUnlockTargetOf(defaultId, vaults)) return defaultId
-        // 无参数进入（根导航直达）：退回查看层锁，再第一个未锁定的库。
-        val viewLocked = vaults.firstOrNull { sessionRepository.isViewLocked(it.id) }
-        val firstLocked = vaults.firstOrNull { !it.unlocked }
-        return (viewLocked ?: firstLocked)?.id.orEmpty()
+        return (vaults.firstOrNull { !it.unlocked } ?: vaults.firstOrNull())?.id.orEmpty()
     }
 
-    /** 该库是否值得弹出解锁页：锁着（真锁）或带了查看锁。 */
     private fun isUnlockTargetOf(vaultId: String, vaults: List<VaultSummary>): Boolean {
         val target = vaults.firstOrNull { it.id == vaultId } ?: return false
-        return !target.unlocked || sessionRepository.isViewLocked(target.id)
+        return !target.unlocked
     }
 
     /** 用户点了「生物识别 / 设备 PIN 解锁」：准备解密 Cipher 并交给 UI 弹认证。 */
-    fun startLocalUnlock() = startBiometricUnlock(viewLock = false)
-
-    /**
-     * 准备指纹门锁失败给用户的那句话（2026-12-23 A3）。
-     *
-     * 永久失效（[FingerprintUnlockFailureReason.Invalidated]）点明原因与出路（重新启用）；
-     * 其余沿用原来的笼统提示。放在这里而不是 UI 层：ViewModel 的 `context` 是唯一能
-     * 把领域原因翻译成资源的层（UI 只拿到成品文案，不用再判一次原因）。
-     */
-    private fun localUnlockUnavailableMessage(reason: FingerprintUnlockFailureReason): String =
-        if (reason == FingerprintUnlockFailureReason.Invalidated) {
-            context.getString(R.string.local_unlock_biometric_invalidated)
-        } else {
-            context.getString(R.string.quick_unlock_local_failed)
-        }
-
-    /**
-     * 查看层锁的认证入口：**同一套生物识别，语义只是"证明是本人"**。
-     *
-     * 与 [startLocalUnlock] 的唯一区别是成功分支不同（见 [completeLocalUnlock]）：
-     * 这里不清会话、不重建密钥，只把查看锁标记抹掉。
-     */
-    fun startViewUnlock() = startBiometricUnlock(viewLock = true)
+    fun startLocalUnlock() = startBiometricUnlock()
 
     /**
      * 后台把 BiometricPrompt 要用的 cipher 先备好。
@@ -680,6 +705,13 @@ class UnlockViewModel @Inject constructor(
      * 房子化后门锁是**全局**的（不再按库取 cipher），参数只留作日志锚点也失去意义，
      * 故无参。
      */
+    private fun localUnlockUnavailableMessage(reason: FingerprintUnlockFailureReason): String =
+        if (reason == FingerprintUnlockFailureReason.Invalidated) {
+            context.getString(R.string.local_unlock_biometric_invalidated)
+        } else {
+            context.getString(R.string.quick_unlock_local_failed)
+        }
+
     private fun prewarmCipher() {
         if (preparedCipher != null) return
         scope.launch {
@@ -689,26 +721,26 @@ class UnlockViewModel @Inject constructor(
         }
     }
 
-    private fun startBiometricUnlock(viewLock: Boolean) {
+    private fun startBiometricUnlock() {
         val current = _state.value
-        if (current.submitting) return
-        if (viewLock && !current.viewLocked) return
-        if (!viewLock && current.localUnlockAvailable.not()) return
-        _state.update { it.copy(submitting = true, viewUnlockStarted = viewLock, error = null) }
+        if (current.submitting || !current.fingerprintLockEnabled) return
+        if (current.houseKeyInMemory == true) {
+            val target = current.vault?.id?.takeIf { it.isNotBlank() } ?: vaultId
+            if (target.isNotBlank()) tryOpenWithExistingHouseKey(target)
+            return
+        }
+        _state.update { it.copy(submitting = true, error = null) }
         scope.launch {
-            // ⚠️ Keystore / 解密都在**后台**做：`viewModelScope` 默认跑在主线程，
-            // 而 `prepareFingerprintUnlock` 要初始化一个 AES Cipher（首次还会触发
-            // keystore 解密），冷启动或覆盖安装后首次进入时足以让首帧渲染卡住 ——
-            // 表现就是用户看到的「指纹弹窗不能第一时间出来」。
             val cipher = preparedCipher ?: withContext(ioContext) {
                 vaultRepository.prepareFingerprintUnlock()
             }
+            if (_state.value.houseKeyInMemory == true) {
+                _state.update { it.copy(submitting = false) }
+                val target = _state.value.vault?.id?.takeIf { it.isNotBlank() } ?: vaultId
+                if (target.isNotBlank()) tryOpenWithExistingHouseKey(target)
+                return@launch
+            }
             if (cipher == null) {
-                // 密钥包不可用（KEK 被指纹变更失效 / 从未启用）。
-                // ⚠️ 查看锁分支要**摘掉查看锁**再落回主密码表单：否则页面会停在
-                // 「只有生物识别按钮、但按钮必然失败」的死角（用户点不出任何出路）。
-                // ★ 2026-12-23 A3：先问一次具体原因 —— 永久失效要给「重新启用」的出路，
-                //   不能只说笼统的「本地解锁不可用」。
                 val reason = withContext(ioContext) {
                     runCatching { vaultRepository.fingerprintUnlockFailureReason() }
                         .getOrDefault(FingerprintUnlockFailureReason.Unavailable)
@@ -716,150 +748,38 @@ class UnlockViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         submitting = false,
-                        viewUnlockStarted = false,
-                        viewLocked = if (viewLock) false else it.viewLocked,
                         error = UnlockUiError.Unknown(localUnlockUnavailableMessage(reason)),
                     )
                 }
             } else {
-                // cipher 一次性：交出去就作废缓存，下次重新准备。
                 preparedCipher = null
-                // ★ 一并带上"其余待解锁的库"：用户诉求是**一次指纹开所有库**，
-                //   而不是只开被点的那一个（2026-09-16）。
-                // ⚠️ 查看锁场景没有"其余库"可言 —— 它的语义只是"证明是本人"，
-                //   不涉及任何库的解封，多带列表只会白跑一轮。
-                val rest = if (viewLock) emptyList() else candidateVaultIds(vaultId)
-                _events.send(Event.PromptForUnlock(cipher, rest))
+                _events.send(Event.PromptForUnlock(cipher = cipher, rest = emptyList()))
             }
         }
     }
 
     /**
-     * 除 [target] 之外，本次还应当顺带开房间的库（**只挑已建房间信封的锁定库**）。
-     *
-     * ## 为什么必须过滤成"已建房间信封"的
-     *
-     * 库列表里可能有尚未封房间的库（待首次解锁后自动纳入）。对它们调
-     * `unlockVaultFromRoom` 必然 NotEnrolled，白跑一趟还多算一次"失败"，
-     * 结果页会报一堆莫名其妙的"未打开" —— 而用户根本没打算开它们。
-     * 判据 2026-12-27 起改为**房间信封真源**（`quickUnlockEnrolledVaultIds`），
-     * 不再读 `QUICK_UNLOCK_SCOPE` 偏好镜像（镜像会漂移）。
-     *
-     * ## 为什么不包含已解锁的库
-     *
-     * 已经解锁的库密钥就在内存里，再开一次房间是纯浪费（同
-     * [completeLocalUnlock] 对查看锁分支的告诫）。
-     *
-     * ## ★ 为什么改成"一次快照"而不是逐库问（2026-09-29 提速修复）
-     *
-     * 旧实现是 `.filter { fingerprintQuickUnlockAvailable(it).first() }` ——
-     * **每个库各订阅一次 Flow**。而那条 Flow 内部含
-     * `localUnlockKeyStore.keyAvailable`，即**一次 Keystore 往返**
-     * （源码注释自述「冷启动可达数百毫秒」）。N 个库 ⇒ **N 次串行 Keystore**，
-     * 且全部发生在「指纹认证成功 → 结果返回」之间 ⇒ 用户感知「指纹过了却要等好几秒」。
-     *
-     * 正确的判据是**两个全局事实**相乘，与"具体哪个库"无关：
-     * 1. 指纹门锁是否可用 —— **全局一份**（房子化后门锁只有一把）；
-     * 2. 该库是否在生效范围内 —— 一次读偏好（`house_room::` 的镜像）。
-     *
-     * ⇒ 问**一次**就够，然后在内存里做集合过滤。Keystore 往返从 N 次降到 1 次
-     * （且那次 `fingerprintLockAvailable()` 在解锁页首帧已经预取过）。
-     *
-     * ⚠️ 这里刻意**不**再调 `fingerprintQuickUnlockAvailable(id)`：它逐库求值
-     * 的样子看着"更精确"，实际上是把两个全局量重复计算了 N 遍。
+     * 指纹认证成功：只开目标库 [vaultId]（不扇出其余库），放行后在后台跑纯对账补封房间信封。
+     * 形参 [forViewLock] / [rest] 仅为旧调用点签名兼容保留，已不再消费（假锁与扇出均退役）。
      */
-    private suspend fun candidateVaultIds(target: String): List<String> =
-        withContext(ioContext) {
-            runCatching {
-                val vaults = vaultRepository.observeVaults().first()
-                // 一次读房间信封真源（不是偏好镜像），与库列表在内存里求交。
-                val enrolled = vaultRepository.quickUnlockEnrolledVaultIds()
-                vaults
-                    .filter { it.id != target && !it.unlocked && it.id in enrolled }
-                    .map { it.id }
-            }.getOrDefault(emptyList())
-        }
-
-    /**
-     * BiometricPrompt 认证成功（携带本次 cipher）：解门锁 → 开目标库（+顺带库）。
-     *
-     * ## ★ 为什么「先开核心库」再异步补开其余库（2026-09-29 提速修复）
-     *
-     * 旧实现一次性把「核心库 + 其余库」交给 `LocalUnlockFanout.unlockAll`，
-     * **等全部开完**才发 [Event.Unlocked]。而「其余库」是**附加收益**，
-     * 却挡在了用户的核心诉求（"我要进我点的那一个库"）前面 ——
-     * 库多时（每个库要解信封 + 开库，KDBX 还要解析整个文件）就是好几秒。
-     *
-     * 现在拆成两段：
-     * 1. **核心库同步开**（用户等着的那一个）→ 立刻发 [Event.Unlocked] 放行；
-     * 2. **其余库异步补开**（`viewModelScope` 里，发完事件之后）——
-     *    它们本来就只是"顺便也让别的库能用"，慢一点无所谓，
-     *    且其中任何失败都不该影响"我已经进去了"这个事实。
-     *
-     * ⚠️ 门锁解不开时的 rearm / 降级善后**仍属核心段**（在 fanout 里）——
-     * 那是用户必须知道的结论，不能推到后台异步里。
-     *
-     * @param forViewLock 本次认证是为查看层锁发起的 → 只清标记，**不重新解封密钥**
-     *   （密钥本来就在会话里；再解封一次等于把同一把密钥写第二遍，白做一轮 KDF 派生）。
-     *   ⚠️ 清的是**所有库的自动门禁**，不是只清 [vaultId] —— 见方法体内注释与
-     *   `VaultSessionRepository.clearAutoViewLocks` 的 KDoc（一次指纹够全部库）。
-     * @param rest 除目标库之外可顺带开房间的库（见 [Event.PromptForUnlock.rest]）；
-     *   查看锁场景传空。
-     */
+    @Suppress("UNUSED_PARAMETER")
     fun completeLocalUnlock(
         cipher: javax.crypto.Cipher,
-        forViewLock: Boolean,
+        forViewLock: Boolean = false,
         rest: List<String> = emptyList(),
     ) {
         scope.launch {
-            if (forViewLock) {
-                // ★ 2026-10-31：清**所有库**的自动门禁，不只当前库 —— 见
-                //   [VaultSessionRepository.clearAutoViewLocks] 的 KDoc。
-                //
-                // 用户报告的「进来要验两次指纹」就是这里：熄屏时 AutoViewGate 给
-                // **每个**已解锁的「从不」库各打了一个标记，而这里原来只清当前库。
-                // 根导航看到别的库还带着标记 ⇒ 又判成 VaultLocked ⇒ 再验一次。
-                //
-                // ⚠️ 一次认证之所以够：指纹是**全局**的（房子化后只有一把门锁），
-                //   "验过是本人"与"哪个库"无关。分区标记只是 UI 的实现细节，
-                //   不该把它升格成"每个库各验一次"。
-                //
-                // ⚠️ 手动查看锁**不动**：那是用户对单个库的显式指令，
-                //   不能被一次身份确认顺手撤销（此方法内部只清自动子集）。
-                sessionRepository.clearAutoViewLocks()
-                _state.update {
-                    it.copy(submitting = false, viewUnlockStarted = false, error = null)
-                }
-                _events.send(Event.Unlocked)
-                return@launch
-            }
-            // 核心段：一次门锁 + 只开用户点的那个库（其余库延后）。
-            // 库类型分流已随房子化下沉到 repository（unlockVaultFromRoom 内部按 kind 分流）。
             val fanout = withContext(ioContext) {
                 LocalUnlockFanout.unlockAll(
                     repository = vaultRepository,
                     first = vaultId,
-                    // ★ 其余库不在这一段里 —— 见本方法 KDoc「先开核心库」。
                     rest = emptyList(),
                     cipher = cipher,
-                    // 门锁解不开时的分叉（rearm / 降级）在 fanout 里，
-                    // 判据 = 房钥匙在不在内存（定稿 §6，批次 4）。
                     recovery = unlockRecovery,
-                    // ★ #243：门锁刚开（房钥匙在内存）⇒ 顺手给「信封不在 / 坏了」的
-                    //   目标库补建房间信封。不补的话解锁页永远不渲染指纹入口，
-                    //   每次都回主密码（用户 2026-11-04 报障）。
-                    //   ⚠️ 「只在信封缺失时才调」由 `LocalUnlockFanout` 判断
-                    //   （它拿着开库结论），这里不再重复一遍，避免两处判据漂移。
                     roomEnroller = { target, _ ->
-                        // 只认「用户刚刚在本次会话里为这个库输过的那一个」
-                        // （[lastPasswordVaultId] 判库 id，不是拿别人的密码去试）。
-                        // Bitwarden 库凭据是会话密钥，[masterPasswordOf] 给 null 即可。
                         val enrolled = vaultRepository.enrollVaultAfterFingerprintUnlock(target) { id ->
                             if (id == lastPasswordVaultId) lastPassword else null
                         }
-                        // ★ 封好就把明文忘掉：这份密码的唯一用途就是建这个信封，
-                        //   信封建好后它再没有任何读者 —— 留在 ViewModel 字段里
-                        //   只是给内存转储多一个窗口（项目里"明文不过夜"的同一条纪律）。
                         if (enrolled) forgetPassword()
                         enrolled
                     },
@@ -868,116 +788,36 @@ class UnlockViewModel @Inject constructor(
             when (val result = fanout.first) {
                 RoomUnlockOutcome.Opened -> {
                     _state.update {
-                        it.copy(
-                            submitting = false,
-                            viewUnlockStarted = false,
-                            password = "",
-                            twoFactor = null,
-                            error = null,
-                        )
+                        it.copy(submitting = false, password = "", twoFactor = null, error = null)
                     }
                     _events.send(Event.Unlocked)
-                    // ★ 放行之后**才**去补开其余库（异步，失败无人问津）。
-                    openRemainingInBackground(fanout.lockOpened, rest)
+                    reconcileInBackground()
                 }
-                // 主密码在别处改过（只可能来自 KDBX）：给「输新密码」的指引，
-                // 别让用户误以为指纹坏了（定稿 §4.4 D3）。
-                //
-                // ★ 2026-09-29（批次 4，定稿 §6 目标 3）：与旧行为的关键差别 ——
-                //   用户**之前**在本次会话里为这个库输过的新主密码，会被顺手用来
-                //   重包它的房间信封。旧行为是「当次能开、但信封没换」，于是下次
-                //   快速解锁又 Stale，用户每周都要重输一遍（真实体感：指纹解锁废了）。
                 RoomUnlockOutcome.StaleCredentials -> {
                     resealStaleRoomIfPossible()
                     _state.update {
                         it.copy(
                             submitting = false,
-                            viewUnlockStarted = false,
                             error = UnlockUiError.Unknown(localUnlockFailureText(isKdbx = true)),
                         )
                     }
                 }
                 is RoomUnlockOutcome.Unavailable -> {
-                    // 仓储给的**具体原因**优先（例如「文件读不到了，请重新选择」），
-                    // 没有具体原因时才用按库类型区分的兜底文案。
-                    //
-                    // ⚠️ 2026-10-21 §3.4：`detail` 有两种来源 —— 门锁失败时
-                    //   fanout 填的是 [LocalUnlockMessage] 的 `name`（**内部标识**，
-                    //   绝不能上屏），其余情况是仓储翻译好的一句话。先按标识认一次，
-                    //   认不出才当成人话用。判据与 `QuickUnlockController` 的
-                    //   `SEAL_NO_HOUSE_KEY` 完全一致。
                     val isKdbx = _state.value.vault?.kind == VaultKind.KDBX
                     val message = lockMessageOf(result.detail)?.resolve(context)
                         ?: result.detail.ifBlank { localUnlockFailureText(isKdbx) }
                     _state.update {
-                        it.copy(
-                            submitting = false,
-                            viewUnlockStarted = false,
-                            error = UnlockUiError.Unknown(message),
-                        )
+                        it.copy(submitting = false, error = UnlockUiError.Unknown(message))
                     }
                 }
             }
         }
     }
 
-    /**
-     * 补开「其余库」用的**进程级** scope（多库锁模型定稿 **D5**，2026-09-29）。
-     *
-     * ## 为什么不能用 `viewModelScope`
-     *
-     * 用户点开的核心库一旦打开就**立刻放行导航**，解锁页随即销毁 ⇒ `viewModelScope`
-     * 被取消 ⇒ 补开 job 一起被取消。真机实测的后果（`.ai/issues/04-锁与解锁.md` #133）：
-     *
-     * ```
-     * fanout rest=onedrive:… → Unavailable(Job was cancelled)
-     * VaultixUnlockVm: 其余库补开失败（不影响已进入的库）：Job was cancelled
-     * ```
-     *
-     * ⇒ 用户被迫为「一次认证开多库」**再按一次指纹**。本 scope 的存在就是为了让
-     * 这段工作活过导航。
-     *
-     * 形态与 `AutofillActivity.restOpenScope` 一致（同类问题、同一处置）：自建
-     * `SupervisorJob` 的短任务 scope —— 工作只有「解几个房间信封」，秒级完成；
-     * 失败也不影响任何用户可见结论（旧 KDoc 的「无人问津」取向不变）。
-     */
-    @Suppress("InjectDispatcher")
-    private val restOpenScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    /**
-     * 放行之后异步补开「其余库」（2026-09-29 提速修复的第二段）。
-     *
-     * ## 为什么是"发完事件之后"而不是"和核心库一起"
-     *
-     * 见 [completeLocalUnlock] 的 KDoc：其余库是附加收益，用户等的是他点的那一个。
-     *
-     * ## 为什么可以"无人问津"
-     *
-     * 这些库的成败**不改变任何用户可见结论** —— 用户已经进库了。
-     * 它们唯一的用途是"下次跨库搜索/填充时这些库也是可用的"，失败时
-     * 用户下次解锁会自然重试。把结果塞进 UI 反而是噪音
-     * （旧实现在结果页报"有 N 个库未打开"，而用户根本没打算开它们）。
-     *
-     * ⚠️ 跑在 [restOpenScope]（**进程级**）而不是 `viewModelScope` —— 后者会在
-     * 放行导航时被取消，那正是 D5 要修的病（见该 scope 的 KDoc）。
-     *
-     * @param lockOpened 门锁是否已开（房钥匙在不在内存）。false 时补开必全败，直接跳过。
-     */
-    private fun openRemainingInBackground(lockOpened: Boolean, rest: List<String>) {
-        if (rest.isEmpty()) return
-        restOpenScope.launch {
-            runCatching {
-                withContext(ioContext) {
-                    LocalUnlockFanout.openRest(
-                        repository = vaultRepository,
-                        rest = rest,
-                        houseKeyInMemory = lockOpened,
-                    )
-                }
-            }.onFailure {
-                VaultixLog.w(TAG, it) { "其余库补开失败（不影响已进入的库）" }
-            }
-        }
+    /** 放行后后台跑「纯对账补封」：只补房间信封、绝不开其它库（进程级 scope 活过导航）。 */
+    private fun reconcileInBackground() {
+        val repo = doorLocks ?: return
+        reconcileScope.launch { runCatching { repo.reconcileRooms() } }
     }
 
     /**
@@ -1036,7 +876,7 @@ class UnlockViewModel @Inject constructor(
 
     /** 认证对话框被系统错误终止（非用户取消）时收起 busy 态。 */
     fun onBiometricPromptDismissed() {
-        _state.update { it.copy(submitting = false, viewUnlockStarted = false) }
+        _state.update { it.copy(submitting = false) }
     }
 
     /**
@@ -1057,16 +897,11 @@ class UnlockViewModel @Inject constructor(
         _state.update {
             it.copy(
                 submitting = false,
-                viewUnlockStarted = false,
-                error = if (cancelled) it.error else UnlockUiError.Unknown(message),
+                    error = if (cancelled) it.error else UnlockUiError.Unknown(message),
                 autoPromptAborts = if (systemAbort) it.autoPromptAborts + 1 else it.autoPromptAborts,
                 // 只有**用户主动放弃**才计焦点移交次数；系统侧终止会重新自动弹，
                 // 若也跟着聚焦主密码框，键盘会挤住下一次认证弹窗（Keyguard 同款坑）。
-                biometricCancelTick = if (cancelled && !systemAbort) {
-                    it.biometricCancelTick + 1
-                } else {
-                    it.biometricCancelTick
-                },
+                biometricCancelTick = it.biometricCancelTick,
             )
         }
     }
@@ -1140,18 +975,16 @@ class UnlockViewModel @Inject constructor(
                 }
                 // 成功解锁 = 密钥已在内存 → 查看锁标记失去意义（真锁 / 退出数据库后
                 // 残留的标记若不清，根导航会立刻把用户弹回解锁页）。
-                sessionRepository.clearViewLock(vaultId)
                 _state.update {
                     it.copy(
                         submitting = false,
-                        viewLocked = false,
-                        viewUnlockStarted = false,
                         password = "",
                         twoFactor = null,
                         error = null,
                     )
                 }
                 _events.send(Event.Unlocked)
+                reconcileInBackground()
             }
             is UnlockResult.TwoFactorRequired -> {
                 // 切到验证码步骤；主密码保留在内存直到完成/放弃
@@ -1190,19 +1023,6 @@ class UnlockViewModel @Inject constructor(
     }
 
     // ---- ★ #174：给单测的两个把手（不含任何业务逻辑，见各自 KDoc）----
-
-    /**
-     * 把 [candidateVaultIds] 的筛选结果原样交出去。
-     *
-     * 为什么值得开这个口子：筛选语义（"不是目标 + 还锁着 + 在范围内"）是这一页最
-     * 容易改错、也最需要钉死的三条判据，而它们原本只能"真的走到弹认证、再从事件里
-     * 捞回来"才测得到 —— 那条路末尾有一次真实的线程跳转，在 CI 上会踩被卸下的
-     * `Dispatchers.Main`（#174 的事故现场），也让每条用例都多花一次真实往返。
-     *
-     * ⚠️ 这里**不做任何新逻辑**，只是转发；"筛出来的结果确实随事件发出去"另由
-     * `UnlockViewModelTest.promptCarriesTheFilteredCandidateVaults` 端到端钉死。
-     */
-    internal suspend fun candidateVaultIdsForTest(target: String): List<String> = candidateVaultIds(target)
 
     /** 把本 VM 实际使用的 [scope] 交出去（调用方用 Job 同一性判定）。 */
     internal fun probeOwnScope(): CoroutineScope = scope
@@ -1278,4 +1098,10 @@ class UnlockViewModelSeams @Inject constructor() {
      * 详见 `UnlockViewModel.ioContext` 的 KDoc（#176：为什么只有 [io] 还不够）。
      */
     internal var ioContextOverride: CoroutineDispatcher? = null
+
+    internal var doorLocks: HouseDoorLockRepository? = null
 }
+
+/** `runCatching` 不吞协程取消：文件级扩展避免每个调用点各写一个 `throw` 顶破 detekt `ThrowsCount`。 */
+private fun <T> Result<T>.rethrowCancellation(): Result<T> =
+    onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
