@@ -1,6 +1,5 @@
 package io.vaultix.vaultix.ui.unlock
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,20 +51,12 @@ internal fun DoorLockDefaultPane(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 品牌徽记：与桌面自适应图标同源（深海军蓝底板 + 折纸 V 前景，含背景色墨阱），
-        // 替代通用盾牌占位。固定品牌配色不随主题漂移，浅/深色背景上对比度均稳定。
+        // 品牌徽记（无底框纯折纸 V）：外层保留 80dp 占位使整组居中位置不变，V 本体 60dp 更醒目。
         Box(
-            modifier = Modifier
-                .size(80.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(colorResource(R.color.ic_launcher_background)),
+            modifier = Modifier.size(80.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = null,
-                modifier = Modifier.size(80.dp),
-            )
+            VaultixFoldedV(modifier = Modifier.size(60.dp))
         }
         Spacer(Modifier.height(Spacing.lg))
         Text(
