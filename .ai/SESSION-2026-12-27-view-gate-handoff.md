@@ -50,6 +50,10 @@
 - **发版规矩**（读 `release.yml` 核实）：`main` 推上去等 `Android CI` + `AI docs consistency` 双绿；
   再 `git checkout rele && git merge --no-ff main && git push origin rele` 触发 `Android Stable Release`，
   版本号读仓库根 `VERSION`，**绝不能对已发布的同号 tag 重复推**（`0.15.5` 已发布，本轮已 bump 到 `0.15.6`）。
+- **✅ v0.15.6 已发布（2026-12-27 23:32）**：`origin/main` `18edb635`（Android CI `52128871936` + AI docs `52128871998` 双绿）；
+  `rele` 合并提交 `43ef114b`，`Android Stable Release` run `52129796201` success；`Vaultix v0.15.6` 已为 Latest，
+  产物 `Vaultix-v0.15.6.apk` **7,947,186 B**、SHA-256 `fc3a50a1284fa46e563891ea38e972562aed683abdf14d840a99a18a3445a7da`、
+  签名 `CN=Vaultix, O=Vaultix` 指纹 `7e6c8c07…1fd8`（与 v0.15.5 一致，可直接覆盖安装）。
 
 ## 4. 明天接力清单（按优先级，直接可开工）
 
@@ -80,6 +84,22 @@
 3. **ManualFillViewModel 边缘**：当前活跃库未开但其它库开着时可能短暂空列表
    （全仓 18 处 `observeUnlockedVaultIds` 已扫，只需修这一处）。
 4. **`et_code` 验证码框识别**：21:36:40 日志中该 App 把验证码框标成 `UNKNOWN`，可按包名/资源 id 补规则。
+
+### P2.5 · KDBX 上传/下载慢因（23:16~23:23 真机日志实测，明天可接着优化）
+- **时间线实锤**：WAL 秒回内存 72ms（`23:21:08`）→ 后台合并编码落脏缓存 **9.2s**（`23:21:17`，88KB）→
+  自动上传 **6.0s**（`23:21:17.515 → 23:21:23.490`，上一轮 5.36s）；远端换缓存到 `replaceSession` **16.2s / 14.6s**
+  （`23:22:45 → 23:23:01`、`23:19:01 → 23:19:16`）；另有一次 `23:17:18 → 23:17:38` 后台合并编码 `RoundTripFailed` 保留 WAL 待重试。
+- **根因不是 88KB 带宽，而是串行往返 + 本地编码**：
+  1. `KdbxSyncOrchestrator.sync` 先 `source.stat()` 取 eTag（OneDrive Graph 单次 1–2.8s，注释已记）；
+  2. `OneDriveKdbxFileSource.write` 做 `graph.upload()` PUT 后**强制整份下载读回逐字节比对**（`verifyReadBack`，
+     防「以为存好了其实没写进去」），再加 `CachedKdbxFileSource.write` 刷新令牌 ⇒ 一次保存 3~4 次串行 Graph RTT；
+  3. WAL 后台 `KdbxSessionFlusher` 合并编码 + 全量 RoundTrip 自检（9.2s，偶发 `RoundTripFailed` 重试），
+     荣耀 `iawared` 还把 `kdbx-kdf-shared` 标为高负载（43%）；
+  4. 远端变更路径 `markStalePending`（`stat + download` 换缓存）→ `onRemoteChanged`（`markRemoteChanged + preWarmRooms`）
+     → `replaceSession` 解密 217 条（Argon2 KDF）串在一起。已有缓存令牌短路「跳过整份下载」生效，没重复拉整库。
+- **可优化方向（别牺牲安全）**：自动上传复用已知 eTag 少一次 `stat`；写后读回改为「分级/异步后置」（分片、重试、非条件写必验，
+  普通 `If-Match` 成功可延后核验）；WAL 自检由全量 RoundTrip 改为轻量校验避免 9s/RoundTripFailed；
+  `preWarmRooms` 与 `replaceSession` 错峰，别同时抢 KDF/CPU。
 
 ### P3 · 性能 B 方案（讨论过、尚未实施，需先量化收益再动）
 - B1 去 `observeAll` 前置 / B2 `distinctUntilChanged` / B3 日志白算 SHA-256 / B4 单条直查 / B5 轻候选投影。

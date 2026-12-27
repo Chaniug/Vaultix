@@ -2,7 +2,7 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-27 深夜 · **「从不」档进 App 验证门禁回归 + 自动锁定弹窗重做，已装机、VERSION=0.15.6 待发版**）
+## 🔄 最新状态（2026-12-27 深夜 · **「从不」档进 App 验证门禁回归 + 弹窗重做，v0.15.6 已正式发布**）
 
 - **本地 6 个 commit（基于 `b1714909`）**：`cc5b1906` WAL/假冲突/切库预开 → `6924bf24` Never 恢复信封与保存目标 →
   `0e3cc8c7` Autofill/TOTP/Passkey 修复与热路径提速 → `d4dddadc` docs 归档 →
@@ -17,7 +17,8 @@
 - **弹窗 UI 重做**：两列紧凑选择卡 + 分组标签 + 按选中项显示提示 + 严格限高（修底部按钮出屏）；「从不」下挂开关卡，去掉大红砖。
 - **门禁与装机**：`detekt` 全绿；`app` **1013** / `data:repository` **400** / `data:kdbx` **298** / `data:bitwarden` **139** 及 core/domain 全 0 失败
   （`core:datastore` 3 例 Windows `renameTo` 为既有平台差异）；23:15:50 覆盖装机（只装未点），SHA-256 双向一致 `d9728151…2483`（44,025,585 B）。
-- **接力第一站**：[深夜分篇与次日优化清单](./SESSION-2026-12-27-view-gate-handoff.md)（含 KDBX 批 3、冷拉起瘦身、WAL `fsync`、Bitwarden 409、ManualFill、性能 B 的逐项入口）。
+- **✅ v0.15.6 已发布**：main `18edb635` CI 双绿 → rele `43ef114b` release success；`Vaultix-v0.15.6.apk` 7,947,186 B，SHA-256 `fc3a50a1…7da`，签名指纹与 v0.15.5 一致。
+- **接力第一站**：[深夜分篇与次日优化清单](./SESSION-2026-12-27-view-gate-handoff.md)（含 KDBX 批 3、冷拉起瘦身、KDBX 上传/下载慢因实测、WAL `fsync`、Bitwarden 409、ManualFill、性能 B 的逐项入口）。
 - 真源：[WAL/假冲突实施分篇](./SESSION-2026-12-27-kdbx-wal-and-fake-conflict.md) · [自动填充/Never/热路径分篇](./SESSION-2026-12-27-autofill-never-and-hotpath.md) · [施工总览](../Docs/progress/kdbx-local-first-sync-merge-rework.md)
 
 > 前一批统一门锁+钥匙坯与竞态审计已推送 `origin/main`（`7ec9947f`~`b1714909`，GitHub CI 双绿、真机验收切库秒开不闪解锁页）：存档 [主篇](./SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [竞态+UI 分篇](./SESSION-2026-12-27-race-audit-and-unlock-polish.md)。
