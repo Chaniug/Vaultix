@@ -13,8 +13,6 @@ import io.vaultix.crypto.PinKeyWrapper
 import io.vaultix.crypto.PinUnwrapResult
 import io.vaultix.crypto.SecureBytes
 import io.vaultix.crypto.VaultixCrypto
-import io.vaultix.datastore.AutoUnlockDecryptResult
-import io.vaultix.datastore.AutoUnlockKeyStore
 import io.vaultix.datastore.LocalUnlockKekStatus
 import io.vaultix.datastore.LocalUnlockKeyStore
 import io.vaultix.datastore.SecureCredentialStore
@@ -140,7 +138,6 @@ sealed interface LockEnrollResult {
  * ```
  * （另有第三把「从不」档免认证恢复锁，不画进主图：它只在 `vaultTimeout = Never`
  * 时存在，包的也是同一把房钥匙；见 [enrollAutoEnvelope] 与
- * `AutoUnlockKeyStore` 的 KDoc。）
  *
  * ## 硬约束（定稿 §4，逐条对应到代码；#1 含 2026-09-29 修订）
  * 1. **房钥匙绝不以明文落盘** —— 本类落盘的只有「被门锁包过的密文」（指纹 / PIN /
@@ -176,10 +173,8 @@ sealed interface LockEnrollResult {
  * |---|---|
  * | `house_lock_fingerprint` | KEK 包裹的房钥匙（`iv.b64|cipher.b64`，[LocalUnlockKeyStore.wrap] 产物） |
  * | `house_lock_pin` | Argon2id(PIN) 包裹的房钥匙（`PV1:…`，[PinKeyWrapper.wrap] 产物） |
- * | `house_lock_auto` | **仅 Never 档**：免认证 Keystore 密钥包裹的房钥匙（[AutoUnlockKeyStore] 产物；主动锁库即删） |
  * | `house_pin_attempts` | PIN 全局失败计数（**一份**，定稿 §6：门锁是全局的） |
  * | `house_room::<vaultId>` | 房钥匙纯软件封装的库凭据（`VG1.…`，AAD 绑 vaultId） |
- * | `house_user_locked::<vaultId>` | **每库「用户主动锁」标记**（值 `"1"`；多库锁模型定稿 D1，2026-09-29） |
  */
 /** 指纹门锁信封（KEK 包裹的房钥匙）。A3 失效原因判定与 HouseKeyStore 共用。 */
 internal const val FINGERPRINT_ENVELOPE_KEY = "house_lock_fingerprint"
@@ -191,12 +186,32 @@ class HouseKeyStore @Inject constructor(
     private val pinKeyWrapper: PinKeyWrapper,
     private val crypto: VaultixCrypto,
     /** 「从不」档自动恢复门禁（见 [enrollAutoEnvelope]；与指纹/PIN 门锁平行）。 */
-    private val autoUnlockKeyStore: AutoUnlockKeyStore,
+    /** 密码门锁信封存储（独立类，Hilt 注入；单测按旧 5 参构造时用默认实例）。 */
+    private val passLockStore: PassLockStore = PassLockStore(credentials, pinKeyWrapper),
+    pendingKeyMaterialStore: PendingKeyMaterialStore = PendingKeyMaterialStore(),
 ) {
 
     /** 内存里的房子钥匙；`null` = 未解出 / 已锁（硬约束 #1：**明文**仅存内存）。 */
+    /** 「待封信封」进程内暂存表（随房钥匙 `lock()` 一并清零）。 */
+    val pendingMaterials: PendingKeyMaterialStore = pendingKeyMaterialStore
+
+    /** 密码门锁（第三把平行门锁）：通过属性挂接编排，不占本类函数名额。 */
+    val passLock: PassLockDoor = PassLockDoor(
+        store = passLockStore,
+        obtainKey = this::obtainKeyForLockEnrollment,
+        adoptKeyAtEpoch = ::adoptHouseKeyAtEpoch,
+        trimIfNoLocks = { trimRoomsIfNoLocksRemain() },
+        currentEpoch = { lockEpoch.get() },
+    )
+
+    @Volatile
     private var houseKey: SecureBytes? = null
     private val pinMutex = Mutex()
+    private val houseLockGuard = Any()
+    private val lockEpoch = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** 当前锁世代号（只增不减；每次真锁 [lock] +1，供会话层判别在途解锁是否已过期）。 */
+    val currentLockEpoch: Long get() = lockEpoch.get()
 
     /** 房钥匙是否在内存（= 门锁开过且尚未 [lock]）。 */
     val isUnlocked: Boolean get() = houseKey != null
@@ -217,21 +232,25 @@ class HouseKeyStore @Inject constructor(
      * 房钥匙内存态的可观察版本（「从不」档自动恢复协调用）。
      *
      * ⚠️ 仅供协调器观察，**不要**拿来替代「锁库」动作 —— 它只是 [isUnlocked]
-     * 的镜像，写点只有钥匙真实变动处（[adoptHouseKey] / [obtainKeyForLockEnrollment] /
+     * 的镜像，写点只有钥匙真实变动处（[adoptHouseKeyAtEpoch] / [obtainKeyForLockEnrollment] /
      * [lock]）。
      */
     val isUnlockedFlow: StateFlow<Boolean> = _isUnlockedFlow.asStateFlow()
 
     /**
-     * 锁：房钥匙清零（硬约束 #4）。
+     * 锁：房钥匙清零（硬约束 #4）。递增 [lockEpoch] 使所有在途解锁收编动作失效。
      *
      * 门锁一刀切全屋 —— 房间信封仍在盘上，但没了房钥匙谁也解不开；
      * 重新进门 = 再过一次门锁（指纹/PIN）。
      */
     fun lock() {
-        houseKey?.zero()
-        houseKey = null
-        _isUnlockedFlow.value = false
+        synchronized(houseLockGuard) {
+            lockEpoch.incrementAndGet()
+            houseKey?.zero()
+            houseKey = null
+            _isUnlockedFlow.value = false
+        }
+        pendingMaterials.clearAll()
     }
 
     // ===== 门锁信封存在性（真源；偏好层镜像见 VaultixPreferences）=====
@@ -270,9 +289,9 @@ class HouseKeyStore @Inject constructor(
         credentials.keysWithPrefix(PIN_ENVELOPE_KEY).isNotEmpty()
     }
 
-    /** 至少一把门锁信封存在（房间信封的创建前置条件，定稿 §5 顺序约束）。 */
+    /** 至少一把门锁信封存在（含指纹、PIN、密码三把；房间信封创建与孤儿守卫的前置）。 */
     suspend fun hasAnyLock(): Boolean =
-        hasFingerprintEnvelope() || hasPinEnvelope()
+        hasFingerprintEnvelope() || hasPinEnvelope() || passLockStore.hasEnvelope()
 
     /** 某库的房间信封是否存在。 */
     suspend fun hasRoom(vaultId: String): Boolean = withContext(Dispatchers.IO) {
@@ -329,6 +348,7 @@ class HouseKeyStore @Inject constructor(
      */
     suspend fun completeFingerprintUnlock(cipher: Cipher): FingerprintUnlockResult =
         withContext(Dispatchers.IO) {
+            val epoch = lockEpoch.get()
             val payload = credentials.getString(FINGERPRINT_ENVELOPE_KEY)
                 ?: return@withContext if (hasFingerprintEnvelope()) {
                     FingerprintUnlockResult.TemporarilyUnavailable
@@ -337,7 +357,7 @@ class HouseKeyStore @Inject constructor(
                 }
             runCatching { localUnlockKeyStore.unwrap(cipher, payload) }.fold(
                 onSuccess = { plain ->
-                    if (adoptHouseKey(plain)) {
+                    if (adoptHouseKeyAtEpoch(plain, epoch)) {
                         FingerprintUnlockResult.Opened
                     } else {
                         FingerprintUnlockResult.Unavailable
@@ -428,7 +448,7 @@ class HouseKeyStore @Inject constructor(
                 val minimum = (outcome as? PinEnrollOutcome.PinTooShort)?.minimum ?: PIN_MIN_LENGTH
                 return@withLock PinChangeOutcome.PinTooShort(minimum)
             }
-            when (val opened = openWithPinLocked(currentPin)) {
+            when (val opened = openWithPinLocked(currentPin, lockEpoch.get())) {
                 PinOpen.Opened -> {
                     val enrolled = enrollPinLockLocked(newPin)
                     if (enrolled == LockEnrollResult.Enrolled) {
@@ -455,16 +475,17 @@ class HouseKeyStore @Inject constructor(
      * 不必等「各库真开出来」才清（旧每库信封时代的告诫在此模型下不适用）。
      */
     suspend fun openWithPin(pin: String): PinOpen = withContext(Dispatchers.IO) {
-        pinMutex.withLock { openWithPinLocked(pin) }
+        val epoch = lockEpoch.get()
+        pinMutex.withLock { openWithPinLocked(pin, epoch) }
     }
 
-    private fun openWithPinLocked(pin: String): PinOpen {
+    private fun openWithPinLocked(pin: String, expectedEpoch: Long): PinOpen {
         val envelope = credentials.getString(PIN_ENVELOPE_KEY)
             ?: return PinOpen.Unavailable("未启用 PIN 解锁")
         if (pinAttempts() >= PIN_MAX_ATTEMPTS) return PinOpen.LockedOut
         return when (val result = pinKeyWrapper.unwrap(pin, envelope)) {
             is PinUnwrapResult.Opened ->
-                if (adoptHouseKey(result.payload)) {
+                if (adoptHouseKeyAtEpoch(result.payload, expectedEpoch)) {
                     credentials.remove(PIN_ATTEMPTS_KEY)
                     PinOpen.Opened
                 } else {
@@ -495,113 +516,50 @@ class HouseKeyStore @Inject constructor(
         trimRoomsIfNoLocksRemain()
     }
 
-    // ===== 「从不」档自动恢复信封（第三把锁，免认证，对齐 Bitwarden autoUnlockKey）=====
 
     /**
      * 自动恢复信封是否存在。
      *
      * 取向同 [hasFingerprintEnvelope]：只读键名，不过 Keystore 解密。
      */
-    suspend fun hasAutoEnvelope(): Boolean = withContext(Dispatchers.IO) {
-        credentials.keysWithPrefix(AUTO_ENVELOPE_KEY).isNotEmpty()
-    }
-
     /**
      * 写自动恢复信封：用免认证 Keystore 密钥包裹房钥匙落盘。
      *
-     * **幂等**：信封已存在则跳过（Bitwarden `storeUserAutoUnlockKeyIfNecessary`
      * 同款 —— 房钥匙在门锁存续期内恒定，旧信封包的就是同一把钥匙，重写无益）。
      *
      * @return false = 房钥匙不在内存（无法包裹）。调用方（协调器）靠
      *   [isUnlockedFlow] 变化重试，不在这里轮询。
      */
-    suspend fun enrollAutoEnvelope(): Boolean = withContext(Dispatchers.IO) {
-        if (credentials.keysWithPrefix(AUTO_ENVELOPE_KEY).isNotEmpty()) return@withContext true
-        val key = houseKey ?: return@withContext false
-        // useBytes 非 inline，判空必须在 lambda 外做（return@withContext 进不去）。
-        val wrapped = key.useBytes { bytes -> autoUnlockKeyStore.encrypt(bytes) }
-        if (wrapped == null) return@withContext false
-        credentials.putString(AUTO_ENVELOPE_KEY, wrapped)
-        true
-    }
-
     /**
      * 解自动恢复信封：房钥匙回内存（进程死亡后的自动恢复第一步）。
      *
      * @return false = 信封不存在 / 不可解。仅永久失效或损坏会删除信封；
      *   暂时故障保留信封，后续冷启动可重试。
      */
-    suspend fun openAutoEnvelope(): Boolean = withContext(Dispatchers.IO) {
-        val payload = credentials.getString(AUTO_ENVELOPE_KEY)
-            ?: return@withContext false
-        when (val result = autoUnlockKeyStore.decrypt(payload)) {
-            is AutoUnlockDecryptResult.Opened -> adoptHouseKey(result.plain)
-            AutoUnlockDecryptResult.Unavailable,
-            AutoUnlockDecryptResult.Damaged,
-            -> {
-                credentials.remove(AUTO_ENVELOPE_KEY)
-                false
-            }
-            AutoUnlockDecryptResult.TemporarilyUnavailable -> false
-        }
-    }
-
     /**
      * 删自动恢复信封（**不删 Keystore 密钥** —— 密钥无害且可复用）。
      *
      * 调用点：① 主动锁库（lockVault/lockAll —— 用户表达「锁」的意图，自动恢复
-     * 让位，对齐 Bitwarden `setVaultToLocked` 清 autoUnlockKey）；② 档位离开
      * Never（协调器）；③ 门锁全删（[trimRoomsIfNoLocksRemain]）。
      */
-    suspend fun removeAutoEnvelope() {
-        withContext(Dispatchers.IO) { credentials.remove(AUTO_ENVELOPE_KEY) }
-    }
-
-    // ===== 每库「用户主动锁」标记（多库锁模型定稿 D1，2026-09-29）=====
-
-    /**
+        /**
      * 标记「这个库是**用户主动锁**的」（[VaultRepositoryImpl.lockVault] 写）。
      *
      * ## 为什么需要这个状态（而不是继续用「删自动恢复信封」表达锁的意图）
      *
-     * 旧实现：锁单库 ⇒ 删掉**全局**的 `house_lock_auto` 信封。删的**本意是对的**
      * （不删则下次冷启动会把刚锁的库悄悄开回来，「锁定」被静默撤销），
      * 但**粒度错了** —— 那个信封包的是**全局房钥匙**，用一次单库动作删它，
      * 会连带掐掉**其它库**的冷启动恢复能力（多库锁模型定稿 §4 第 2 条 / #131）。
      *
      * ⇒ 改成**每库**一份持久标记：`autoRestore` 逐库判定时跳过被标记的库
-     * （见 [AutoUnlockRepositoryImpl.restore]）。于是两件事同时成立：
      * - 锁 A **不影响** B 的恢复能力；
      * - A 也**不会**在冷启动被悄悄开回来。
      *
      * 清除时机：该库**重新解锁成功** —— 由 `AutoRestoreTrigger` 的解锁成功钩子
-     * 统一调 [AutoUnlockRepository.clearUserLock]，避免在 5 条解锁路径上各写一遍。
      */
-    suspend fun markUserLocked(vaultId: String) {
-        withContext(Dispatchers.IO) { credentials.putString(userLockedKey(vaultId), "1") }
-    }
-
     /** 解除「用户主动锁」标记（该库重新解锁成功时调用）。幂等。 */
-    suspend fun clearUserLocked(vaultId: String) {
-        withContext(Dispatchers.IO) { credentials.remove(userLockedKey(vaultId)) }
-    }
-
     /** 该库当前是否处于「用户主动锁」态。 */
-    suspend fun isUserLocked(vaultId: String): Boolean = withContext(Dispatchers.IO) {
-        credentials.keysWithPrefix(userLockedKey(vaultId)).isNotEmpty()
-    }
-
     /** 处于「用户主动锁」态的全部库 id（`autoRestore` 的跳过名单）。 */
-    suspend fun userLockedVaultIds(): Set<String> = withContext(Dispatchers.IO) {
-        credentials.keysWithPrefix(USER_LOCKED_PREFIX)
-            .map { it.removePrefix(USER_LOCKED_PREFIX) }
-            .toSet()
-    }
-
-    private fun userLockedKey(vaultId: String) = USER_LOCKED_PREFIX + vaultId
-
-    // ===== 房间信封（每库一份，纯软件）=====
-
     /**
      * 建房间信封：用房钥匙 AES-GCM 封装该库凭据。
      *
@@ -671,14 +629,20 @@ class HouseKeyStore @Inject constructor(
      * @return false = 长度不是 32 字节（信封里躺的不是房钥匙 —— 门锁信封损坏），
      *   此时明文就地清零、内存钥匙保持原状（半路换钥匙比没有钥匙更糟）。
      */
-    private fun adoptHouseKey(bytes: ByteArray): Boolean {
+    private fun adoptHouseKeyAtEpoch(bytes: ByteArray, expectedEpoch: Long): Boolean {
         if (bytes.size != HOUSE_KEY_BYTES) {
             bytes.fill(0)
             return false
         }
-        houseKey = SecureBytes.of(bytes, wipeSource = true)
-        _isUnlockedFlow.value = true
-        return true
+        synchronized(houseLockGuard) {
+            if (lockEpoch.get() != expectedEpoch) {
+                bytes.fill(0)
+                return false
+            }
+            houseKey = SecureBytes.of(bytes, wipeSource = true)
+            _isUnlockedFlow.value = true
+            return true
+        }
     }
 
     /**
@@ -693,7 +657,6 @@ class HouseKeyStore @Inject constructor(
         withContext(Dispatchers.IO) {
             val rooms = credentials.keysWithPrefix(ROOM_ENVELOPE_PREFIX)
             rooms.forEach { credentials.remove(it) }
-            credentials.remove(AUTO_ENVELOPE_KEY)
             if (rooms.isNotEmpty()) _roomsVersion.value += 1
         }
         lock()
@@ -784,7 +747,6 @@ class HouseKeyStore @Inject constructor(
          * 生命周期由 vaultTimeout 档位驱动（见 [enrollAutoEnvelope]），
          * 与指纹/PIN 两把门锁平行。
          */
-        const val AUTO_ENVELOPE_KEY = "house_lock_auto"
 
         /** 房间信封键前缀。 */
         const val ROOM_ENVELOPE_PREFIX = "house_room::"
@@ -792,11 +754,9 @@ class HouseKeyStore @Inject constructor(
         /**
          * 「每库用户主动锁」标记前缀（多库锁模型定稿 D1，2026-09-29）。
          *
-         * 键 = `house_user_locked::<vaultId>`，值 `"1"`。放 [SecureCredentialStore]
          * 而与房间信封同层：它是**安全状态**不是用户偏好，要与信封同生共死
          * （清偏好不该动它）。
          */
-        const val USER_LOCKED_PREFIX = "house_user_locked::"
 
         /** 房间信封 AAD 前缀（再拼 vaultId）。 */
         const val ROOM_AAD_PREFIX = "vaultix-room-v1:"

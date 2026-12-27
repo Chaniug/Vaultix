@@ -9,6 +9,7 @@
 package io.vaultix.data.repository
 
 import io.vaultix.data.kdbx.Kdbx
+import io.vaultix.data.kdbx.KdbxKeyMaterial
 import io.vaultix.data.repository.kdbx.KdbxFileSourceResolver
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.database.dao.VaultDao
@@ -167,31 +168,25 @@ class LocalUnlockEnrollment @Inject constructor(
         // keyfile 与库文件走同一套解析；读不到会是 null，届时 `verify` 自然验不过
         // （不是降级成"仅主密码"，而是**如实**：少一个 keyfile 字节就是开不了）。
         val keyFileBytes = kdbxFileSources.readBytes(keyFileUri)
-        // ★ 先校验、后组装。`sealRoom` 只负责封字节、不管字节对不对。
-        val verified = Kdbx.verify(
-            source = source,
-            password = masterPassword,
-            keyFileBytes = keyFileBytes,
-        )
-        if (!verified) {
-            // 校验不过有两种可能：密码错，或文件读不到。分辨它们对用户很重要 ——
-            // 前者该重输，后者该重新选文件（读不到时 `KdbxFileSource.read` 会抛）。
-            val readable = runCatching { source.read() }.isSuccess
-            return if (readable) {
-                LocalUnlockPrepareOutcome.InvalidCredentials
-            } else {
-                LocalUnlockPrepareOutcome.SourceUnavailable("读不到该库文件，请重新选择")
+        try {
+            // ★ 先校验、后组装（一次完成）：verifyKeyMaterial 内部真跑解码验证，并顺手带回刚算出的
+            //   `compositeKey` 与加速器 ⇒ 信封不再存主密码明文，也不额外多烧一遍 Argon2。
+            val material = KdbxKeyMaterial.verify(source, masterPassword, keyFileBytes) ?: run {
+                val readable = runCatching { source.read() }.isSuccess
+                return if (readable) {
+                    LocalUnlockPrepareOutcome.InvalidCredentials
+                } else {
+                    LocalUnlockPrepareOutcome.SourceUnavailable("读不到该库文件，请重新选择")
+                }
             }
+            val payload = KdbxRoomPayload.encode(
+                material.compositeKey, material.transformedKey, material.kdfDigest,
+            )
+            material.compositeKey.fill(0)
+            return LocalUnlockPrepareOutcome.Ready(Prepared(vaultId, displayName, payload))
+        } finally {
+            keyFileBytes?.fill(0)
         }
-        // ⚠️ keyfile 读不出来时**拒绝**而不是降级成"仅主密码"：keyfile 不是可选装饰，
-        //    少它一个字节就是开不了。静默降级会让信封里躺一组永远解不开的凭据。
-        return LocalUnlockPrepareOutcome.Ready(
-            Prepared(
-                vaultId = vaultId,
-                displayName = displayName,
-                plaintext = KdbxUnlockPayload.encode(masterPassword, keyFileBytes),
-            ),
-        )
     }
 
     /**
@@ -338,7 +333,10 @@ class LocalUnlockEnrollment @Inject constructor(
         vaultId: String,
         masterPasswordOf: suspend (String) -> String? = { null },
     ): Boolean = withContext(Dispatchers.IO) {
-        if (!houseKeyStore.isUnlocked) return@withContext false
+        if (!houseKeyStore.isUnlocked) {
+            captureUnlockedKdbxMaterial(vaultId)
+            return@withContext false
+        }
         autoEnrollUnlocked(vaultId, masterPasswordOf)
     }
 
@@ -441,6 +439,70 @@ class LocalUnlockEnrollment @Inject constructor(
      *   （`houseKeyStore` / `preferences`）本来就在本类；放在 `VaultRepositoryImpl`
      *   会让那个类的函数数顶破 detekt 上限（见那里的说明）。
      */
+    /**
+     * 刷新钥匙坯房间的加速器（`openKdbxFromRoom` 补算派生后调用）。
+     * 纯软件重封不碰门锁；房钥匙不在内存时跳过（不影响本次已开好的库，下次开再补）。
+     */
+    /**
+     * 库已在内存解锁但房钥匙不在时，把它的 `compositeKey`（纯 SHA-256 零 KDF）暂存到 `pendingMaterials`。
+     * 不返回主密码、不落盘明文；`HouseKeyStore.lock()` 会清零本暂存表。
+     */
+    suspend fun captureUnlockedKdbxMaterial(vaultId: String) = withContext(Dispatchers.IO) {
+        if (!Kdbx.isUnlocked(vaultId)) return@withContext
+        val composite = KdbxKeyMaterial.compositeKeyOf(vaultId) ?: return@withContext
+        val snap = KdbxKeyMaterial.snapshot(vaultId)
+        houseKeyStore.pendingMaterials.put(
+            vaultId, composite, snap?.transformedKey, snap?.kdfDigest,
+        )
+        composite.fill(0)
+    }
+
+    suspend fun refreshKeyMaterialRoom(vaultId: String): Boolean = withContext(Dispatchers.IO) {
+        if (!houseKeyStore.isUnlocked) return@withContext false
+        val snap = KdbxKeyMaterial.snapshot(vaultId) ?: return@withContext false
+        val key = snap.transformedKey ?: return@withContext false
+        val digest = snap.kdfDigest ?: return@withContext false
+        val encoded = KdbxRoomPayload.encode(snap.compositeKey, key, digest)
+        snap.compositeKey.fill(0)
+        runCatching {
+            houseKeyStore.sealRoom(vaultId, encoded)
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * 把旧 `KDXP` 房间信封原地升级为不含主密码的 `KV2`（加速器留空首次开自动补）。
+     * [onlyIfLegacy] = true 时先读现有房间确认仍是 `KDXP` 才重写，绝不把已有加速器的 `KV2` 抹掉加速器。
+     */
+    suspend fun upgradeLegacyRoomEnvelope(
+        vaultId: String,
+        onlyIfLegacy: Boolean = false,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!houseKeyStore.isUnlocked) return@withContext false
+        if (onlyIfLegacy) {
+            val current = houseKeyStore.openRoom(vaultId)
+            if (current is RoomOpen.Opened) {
+                try {
+                    if (KdbxRoomPayload.isKeyMaterialPayload(current.payload)) return@withContext true
+                } finally {
+                    current.payload.fill(0)
+                }
+            } else {
+                return@withContext false
+            }
+        }
+        val composite = KdbxKeyMaterial.compositeKeyOf(vaultId) ?: return@withContext false
+        val encoded = KdbxRoomPayload.encode(composite)
+        composite.fill(0)
+        runCatching {
+            houseKeyStore.sealRoom(vaultId, encoded)
+            true
+        }.getOrElse {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            false
+        }
+    }
+
     suspend fun removeRoom(vaultId: String) {
         houseKeyStore.removeRoom(vaultId)
         val scope = preferences.quickUnlockScope().first()
@@ -491,9 +553,18 @@ class LocalUnlockEnrollment @Inject constructor(
         masterPasswordOf: suspend (String) -> String?,
     ): Boolean = withContext(Dispatchers.IO) {
         // 房钥匙不在内存 ⇒ 物理上封不了（别落一个谁也解不开的孤儿信封）。
-        // ⚠️ 先判它再备料：KDBX 的备料要跑一次完整 KDF，没有房钥匙时那条路
-        //   必然在 `sealRoom` 抛异常 —— 白烧一次 Argon2 再失败，用户白等。
-        if (!houseKeyStore.isUnlocked) return@withContext false
+        if (!houseKeyStore.isUnlocked) {
+            // 房钥匙不在内存封不了，但该库刚用主密码开过 ⇒ 从已建会话算 compositeKey（纯哈希零 KDF）暂存，
+            // 等用户随后开门锁时由 RoomReconciler 取走自动补封。
+            captureUnlockedKdbxMaterial(vaultId)
+            return@withContext false
+        }
+        // 房钥匙已在内存：若该库还挂着旧 KDXP 房间信封，当场纯哈希升级为 KV2（零 KDF），
+        // 不必等到下次走房间开库才消灭盘上主密码信封；已是 KV2 的信封只读跳过，不动加速器。
+        if (!force && houseKeyStore.hasRoom(vaultId) && Kdbx.isUnlocked(vaultId)) {
+            runCatching { upgradeLegacyRoomEnvelope(vaultId, onlyIfLegacy = true) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        }
         autoEnrollUnlocked(vaultId, masterPasswordOf, force = force)
     }
 }
