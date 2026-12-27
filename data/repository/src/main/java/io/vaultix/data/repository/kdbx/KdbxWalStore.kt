@@ -18,6 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.io.FileOutputStream
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -154,12 +155,16 @@ class FileKdbxWalStore(
             val encrypted = crypto.encrypt(bytes)
             val target = File(dir, fileName(seq))
             val tmp = File(dir, "${target.name}.tmp")
-            tmp.writeBytes(encrypted)
+            // 文件内容必须 fsync 成功才算落盘（物理断电时只靠 OS page cache 会丢最后一条已返回 Queued 的写入）；
+            // 失败如实抛出让上层报保存失败、不碰内存会话，绝不静默降级成「以为写稳了」。
+            writeFileAndSync(tmp, encrypted)
             if (target.exists()) target.delete()
             if (!tmp.renameTo(target)) {
                 tmp.delete()
                 error("WAL 文件落盘失败")
             }
+            // 目录项持久化 best-effort（Android/Linux 支持对目录 fsync；部分桌面文件系统不支持对目录开流则忽略）。
+            runCatching { FileOutputStream(dir).use { it.fd.sync() } }
             seq
         }
     }
@@ -242,6 +247,15 @@ class InMemoryKdbxWalStore : KdbxWalStore {
 
 private const val BYTE_MASK = 0xff
 private const val SHORT_HASH_LEN = 24
+
+/** 参考 Monica（D:\Vaultix-refs\monica-android）原子写：write → flush → fd.sync() → close 后再 rename。 */
+private fun writeFileAndSync(file: File, bytes: ByteArray) {
+    FileOutputStream(file).use { output ->
+        output.write(bytes)
+        output.flush()
+        output.fd.sync()
+    }
+}
 
 private fun shortHash(input: String): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
