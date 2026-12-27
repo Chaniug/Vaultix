@@ -2,7 +2,7 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-27 · **快速解锁「全局门锁覆盖全部库」：新库/换库自动纳入修复 + 待纳入状态** · main 待推送）
+## 🔄 最新状态（2026-12-27 · **快速解锁「全局门锁覆盖全部库」：新库/换库自动纳入修复 + 待纳入状态** · main `a4aaaaa1`）
 
 - **用户三问**：排查指纹/PIN 在新库入库、老库变换后能否加载；评估「PIN/指纹为最高层统管全部库」；关联 bug。
   ⇒ 方向与房子化定稿一致（全局两门锁 → 一把房钥匙 → 每库房间信封），但实现只做了一半。
@@ -21,6 +21,8 @@
 - **验证**：全量模块单测（9 个模块）通过；`detekt` 全仓绿；`check_orphan_strings --gate`（114/114）、
   硬编码文案 / 孤儿状态 / 生产安全 / 文档门禁通过；`VaultRepositoryBitwardenEnrollTest`（新，4 例）、
   `LocalUnlockEnrollmentAutoEnrollTest`（19 例）、`QuickUnlockControllerTest`（22 例）。
+- **CI**：`Android CI (Debug)` run `52058734956` success、`AI docs consistency` run `52058735048` success；
+  preview 发布由 Android CI 末尾自动执行（本环境抓 GitHub 页面受限流，产物名未取到实证）。
 - 真源：[SESSION-2026-12-27-unlock-all-vaults-coverage.md](./SESSION-2026-12-27-unlock-all-vaults-coverage.md)
 
 ## 📦 前序状态（2026-12-25 · **v0.15.4 正式版已发布（Latest）** · rele `6a9685c5` / main `3164cf56`）

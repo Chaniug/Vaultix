@@ -95,3 +95,14 @@
   已覆盖目标库；主密码解锁路径已覆盖 KDBX + Bitwarden 两型）。
 - 旧的 `QUICK_UNLOCK_SCOPE_CONFIRMED` 偏好键仍可能留在旧设备上，但已无读取点；`QUICK_UNLOCK_SCOPE`
   仍会被写入作展示镜像（`syncScopeMirror` / `removeRoom` / 禁用最后门锁的清理）。
+
+## 5. 提交与 CI
+
+- 代码 + 测试：`955c4ce7`（main）；文档：`a4aaaaa1`（main，推送时两提交一起推，触发对 head `a4aaaaa1` 的 CI）。
+- `Android CI (Debug)` run `52058734956` **completed / success**（作业页完成标签）；
+  `AI docs consistency` run `52058735048` **completed / success**。
+- preview Release 由 `Android CI (Debug)` 在单测通过后自动发布（`Publish Debug APK to preview Release`，
+  `files: app/build/outputs/apk/*/debug/*.apk`，`fail_on_unmatched_files: true`）。
+  本次收尾时本环境访问 GitHub 页面被限流 / 返回旧缓存（`releases/tag/preview` 仍显示上上版 `b2a9acf`），
+  未能取到新 APK 文件名实证；以 GitHub Releases 页面为准（按约定为 `Vaultix-<7位短SHA>.apk`，
+  标题 `v0.15.5-dev-a4aaaaa · Preview`）。
