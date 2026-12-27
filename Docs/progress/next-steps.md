@@ -7,23 +7,24 @@
 
 ---
 
-## 当前状态（2026-12-25 · main `3164cf56` / rele `6a9685c5` · 最新正式版 **v0.15.4**）
+## 当前状态（2026-12-27 深夜 · 本地 main `cfba6862` · 最新正式版 **v0.15.5**，已备 **v0.15.6** 待发）
 
 | 项 | 值 |
 |---|---|
-| 分支 | `main` 已与 `origin/main` 对齐；`rele` 停在 `6a9685c5`（v0.15.4）；**日常只推 main，发版须用户点头并先 bump VERSION** |
-| 版本 | 仓库 `VERSION` = `0.15.4`，已发 tag `v0.15.4` / Latest；下次发版前必须 bump（否则 `git tag -f` 覆盖已发布版） |
-| 今日闭环 | 自动填充 P0 内联呈现 + Firefox TOTP 直填 + 冷启动预热/取消旧请求 + 设置页误报修复；深色玻璃 B 版定稿、默认冷净白色板、按钮三态、底栏稳定底色与按住局部放大镜（含中央「+」正圆去双弧线、状态下沉消除拖动卡顿）；16 条文案优化；演示 KDBX 库与展示截图替换；README 英文版与官网口径统一 |
-| 门禁 | detekt / `compileFullDebugKotlin` / `testFullDebugUnitTest`（1001 例）三关分开单跑全绿；静态门禁（生产安全 / 孤儿字符串 / UI 硬编码 / 文档链接）全绿 |
-| CI | DEV/preview 走 `assembleFullDebug`（最快出包，约 42MB）；`release.yml` 未动，正式版仍 R8 混淆（约 7.9MB） |
-| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部 + `.ai/SESSION-2026-12-25-*.md` 各主题分篇 |
+| 分支 | 本地 `main` 领先 `origin/main`（`b1714909`）6 个 commit；`rele` 停在 v0.15.5；**发版须 main CI 双绿后 `--no-ff` 合入 rele 推 rele** |
+| 版本 | 仓库 `VERSION` = `0.15.6`（已 bump，未发 tag）；`v0.15.5` 已发布，严禁同号重推 |
+| 今日闭环 | KDBX 加密 WAL 秒写回 + 假冲突基线根治 + 切库预开；Never 恢复信封 + 保存目标房钥匙开库；Autofill 合并器/TOTP 回调/Passkey 修复与热路径提速；恢复「从不」档进 App 验证门禁（全局单态 `AppViewGate` + `UnlockHouseKeyGate`）并借 `autoViewGateOnNever` 旧偏好；自动锁定弹窗重做并修底部按钮出屏 |
+| 门禁 | `detekt` 全绿；8 模块 2318 例单测 0 失败（`core:datastore` 3 例 Windows `renameTo` 为既有平台差异）；23:15:50 装机 SHA-256 `d9728151…2483` |
+| CI | DEV/preview 走 `assembleFullDebug`（约 44MB）；`release.yml` 未动，正式版仍 R8 混淆 |
+| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部 + [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md)（含明日全部后续优化入口） |
 
 ## 待办（按优先级）
 
 | 项 | 说明 |
 |---|---|
-| KDBX 本地优先保存与智能同步合并（**第一批已实施并本地提交装机；批 3（3B）已拍板待开工**） | 第一批（加密 WAL 秒写回 + 假冲突基线根治 + Base 快照 + 切库预开）已落地于本地 commit `cc5b1906` 并装机验证（未 push）；下一步批 3 为按 UUID 三方合并 + 3B 双卡对比 Sheet + `<History>` 后悔药。UI 对比 [`kdbx-sync-merge-conflict-ui-options-2026-12-27.html`](./kdbx-sync-merge-conflict-ui-options-2026-12-27.html)，施工单 [`kdbx-local-first-sync-merge-rework.md`](./kdbx-local-first-sync-merge-rework.md) |
-| 自动填充 Never/热路径与 Passkey/TOTP 修复（**已本地提交装机，待真机复验与 push 决策**） | `6924bf24`（Never 恢复信封 + 保存目标开库）与 `0e3cc8c7`（请求合并器 + TOTP 专用回调 + Passkey 修复 + fill-assist 异步非阻塞/主线程瘦身/图标 LRU）。主链已获 21:33~21:38 真机日志验证；冷启动剩余大头为荣耀 `iAwareF` 强停后重拉进程（~645ms 初始化段），后续可选 autofill 拉起时延后非必要后台子系统初始化。详档 [`.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md`](../../.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md) |
+| KDBX 批 3（**P0 · 3B 已拍板待开工**） | 按 UUID 三方合并 + 双卡对比 Sheet + `<History>` 后悔药（`historyMaxItems` 0/1 保底）；Base 快照已备。UI 对比 [`kdbx-sync-merge-conflict-ui-options-2026-12-27.html`](./kdbx-sync-merge-conflict-ui-options-2026-12-27.html)，施工单 [`kdbx-local-first-sync-merge-rework.md`](./kdbx-local-first-sync-merge-rework.md)，入口与明日顺序见 [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
+| 冷拉起瘦身与可靠性加固（**P1/P2 · 待开工**） | 荣耀强停后冷拉填充 ~645ms 初始化段瘦身（非必需后台任务延后 + 轻候选投影）；WAL `fsync`、Bitwarden 409 重推、`ManualFillViewModel` 边缘空列表、`et_code` 识别、性能 B 方案。逐项文件入口见 [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
+| 自动填充 Never/热路径与「从不」界面门禁（**已实施装机**） | `6924bf24` / `0e3cc8c7` / `0d3cf2b3`；主链已获 21:33~21:38 真机日志验证，界面门禁按用户拍板恢复（熄屏+冷启动、默认开、不影响填充）。详档 [`.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md`](../../.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md) 与 [深夜分篇](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
 | 统一门锁与钥匙坯（**已实施并推送 main**） | 5 个 commit 已推送 `origin/main`（`7ec9947f`~`b1714909`），GitHub `Android CI` 与 `AI docs consistency` **双绿**；真机已验收：切库不再弹指纹、不闪解锁页、切库仅几十至几百毫秒。详档见 [`.ai/SESSION-2026-12-27-unified-doorlock-keyring.md`](../../.ai/SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [`.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md`](../../.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md) |
 | 发版（已完成） | v0.15.4 已发布；下次发版先 bump `VERSION` 再合入 `rele`，`git tag -f` 会覆盖同号已发布版 |
 | 自动填充 P1（可选） | 字段识别补齐（Bitwarden PM-47903 `contentDescription` 信号 + 原生 WebView/GeckoView 身份裁决 + `FLAG_DELAY_SAVE`）；见 `Docs/progress/autofill-inline-p0-workorder.md` |

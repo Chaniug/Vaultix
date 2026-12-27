@@ -2,24 +2,23 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-27 · **WAL/假冲突 + 切库预开 + Never/自动填充/TOTP/Passkey 热路径修复已本地分 commit 落袋并装机验证** · 本地 `main` 领先 `origin/main`，未 push、未碰 `rele`）
+## 🔄 最新状态（2026-12-27 深夜 · **「从不」档进 App 验证门禁回归 + 自动锁定弹窗重做，已装机、VERSION=0.15.6 待发版**）
 
-- **本地新增 4 个 commit（基于 `b1714909`）**：`cc5b1906`（KDBX 加密 WAL 秒写回 + 假冲突基线根治 + KDF 单飞与房间预开）→
-  `6924bf24`（Never 档免密恢复信封 + 保存目标房钥匙自动开库）→ `0e3cc8c7`（自动填充合并器、TOTP 专用回调、Passkey 修复与热路径提速）→ 本次 docs 提交。
-- **KDBX 本地优先与提速**：条目写先落 Keystore AES-GCM 加密 WAL（`kdbx_wal`）+ 只改内存会话立即返回 `Queued`，后台 `KdbxSessionFlusher` 合并编码自检 + `writeGate` CAS 指纹核对原子落盘；
-  解锁/重启幂等重放（`forcedUuid`）。删 `pull` 假冲突短路与 `REMOTE_CHANGED` 拒写，远端明文指纹 == 基线指纹直接 `If-Match` 推本地；密文 Base 快照已备（批 3 待开工）。
-  `KotpassKdfBridge.deriveShared` 同参单飞、`KdbxRoomPreWarmer` 闲时串行预开 KV2 房间，切库不再撞 10s Argon2 卡段。
-- **自动填充 / TOTP / Passkey（21:33~21:38 真机日志已实证核心链路）**：Never 恢复信封（Keystore 加密，真锁/切档即焚）在反复清后台换进程后均直接出候选、零重复指纹；
-  `AutofillRequestMerger` 消除 `JobCancellationException` 互杀；TOTP 改 `AutofillTotpCallbackActivity` 点选哪条复制哪条（21:38:06 真机跑通）；GitHub Passkey UV 后 `PK assertion ready` 成功。
-- **填充「偶尔第一次慢、第二次快」根因与本轮热路径治理**：主因是荣耀 `iAwareF[SystemManager]` 强停进程后系统重拉冷进程（端到端 855~917ms，其中 ~645ms 耗在进程起到进入 `onFillRequest` 前；
-  进程存活时仅 104~156ms）；次因是旧代码在 `buildResponse` 前串行 `await` GitHub 规则刷新（6h 过期或失败后无退避重试）。本轮已改为**后台异步刷新 + 3s/5s 超时 + 失败退避持久化 + 元数据小文件**，
-  `preload` / `AssistStructure` 解析 / `currentRules` 全部移出主线程，成品图标加内存 LRU。**尚待观察/下一轮**：`VaultixApplication` 冷启动重后台任务在 autofill 拉起时延后启动、
-  Bitwarden 式「先轻候选过滤再解详情」投影、荣耀后台白名单引导；WAL `fsync`、Bitwarden 409 `revisionDate` 重推亦未做。
-- **门禁与装机**：`detekt` 与 CI 源码契约脚本（含 `check_autofill_main_thread.py` 等）全绿；单测 `app` **1005** / `data:repository` **398** / `data:kdbx` **298** 及 crypto/common/model/bitwarden/domain 全 0 失败
-  （`core:datastore` 3 例 Windows `renameTo` 失败为干净 HEAD 可复现的既有平台差异）；`lintFullDebug` 在 CI 为 `continue-on-error`，本地剩 1 条既有 `UnlockScreen.kt:120` 提示。
-  22:16:06 覆盖装机成功（只装未点），APK SHA-256 双向一致 `3dd8fa23…96fc`（44,569,965 B）。
-- **下一步**：真机复验本轮热路径与填充冷启动体感 → 决定是否 push `main` 让 GitHub CI 复核；KDBX 批 3（三方合并 + 已拍板 **3B** 双卡对比 + `<History>` 后悔药）随时可开工。
-- 真源：[WAL/假冲突实施分篇](./SESSION-2026-12-27-kdbx-wal-and-fake-conflict.md) · [自动填充/Never/热路径分篇](./SESSION-2026-12-27-autofill-never-and-hotpath.md) · [施工总览](../Docs/progress/kdbx-local-first-sync-merge-rework.md) · [批次明细](../Docs/progress/kdbx-local-first-sync-merge-batches.md)
+- **本地 6 个 commit（基于 `b1714909`）**：`cc5b1906` WAL/假冲突/切库预开 → `6924bf24` Never 恢复信封与保存目标 →
+  `0e3cc8c7` Autofill/TOTP/Passkey 修复与热路径提速 → `d4dddadc` docs 归档 →
+  `0d3cf2b3` `AppViewGate` 界面门禁回归 + 自动锁定弹窗重做 → `cfba6862` `VERSION=0.15.6`。
+- **Bitwarden「从不」结论**：单一库锁态（`vaultUnlockDataStateFlow`），`Never` 不算超时；`userAutoUnlockKey`
+  让进程死后后台免指纹解库，填充等 `UNLOCKING` 结束而 UI 抢跑弹指纹框。用户找回下午退役的旧开关
+  `autoViewGateOnNever`（10/30 按用户原话做的「进 App 要指纹、填充不受影响」），拍板**照旧触发（熄屏 + 清后台冷启动）、默认开启继承旧偏好**，
+  开关挂在「自动锁定 → 从不」正下方。
+- **新门禁纪律**：`AppViewGate` 全局单态布尔态；根导航排在已解锁分支前，返回键无后门；指纹/PIN/密码/主密码过验后仅撤门禁不清房钥匙；
+  自动填充与 Passkey 完全不读门禁态；手动真锁仍是真锁（焚 Never 信封，填充也要解锁）。`UnlockHouseKeyGate` 单飞等待 Never 后台恢复，
+  恢复在途不抢弹指纹，门禁态绝不自动放行；锁世代校验防真锁后复活。
+- **弹窗 UI 重做**：两列紧凑选择卡 + 分组标签 + 按选中项显示提示 + 严格限高（修底部按钮出屏）；「从不」下挂开关卡，去掉大红砖。
+- **门禁与装机**：`detekt` 全绿；`app` **1013** / `data:repository` **400** / `data:kdbx` **298** / `data:bitwarden` **139** 及 core/domain 全 0 失败
+  （`core:datastore` 3 例 Windows `renameTo` 为既有平台差异）；23:15:50 覆盖装机（只装未点），SHA-256 双向一致 `d9728151…2483`（44,025,585 B）。
+- **接力第一站**：[深夜分篇与次日优化清单](./SESSION-2026-12-27-view-gate-handoff.md)（含 KDBX 批 3、冷拉起瘦身、WAL `fsync`、Bitwarden 409、ManualFill、性能 B 的逐项入口）。
+- 真源：[WAL/假冲突实施分篇](./SESSION-2026-12-27-kdbx-wal-and-fake-conflict.md) · [自动填充/Never/热路径分篇](./SESSION-2026-12-27-autofill-never-and-hotpath.md) · [施工总览](../Docs/progress/kdbx-local-first-sync-merge-rework.md)
 
 > 前一批统一门锁+钥匙坯与竞态审计已推送 `origin/main`（`7ec9947f`~`b1714909`，GitHub CI 双绿、真机验收切库秒开不闪解锁页）：存档 [主篇](./SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [竞态+UI 分篇](./SESSION-2026-12-27-race-audit-and-unlock-polish.md)。
 
