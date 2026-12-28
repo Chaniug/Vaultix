@@ -48,3 +48,9 @@ naming:
     # Compose 约定：@Composable 函数用 PascalCase（官方推荐），detekt 默认只认
     # camelCase，此处放行标注了 @Composable 的函数
     ignoreAnnotated: ['Composable']
+  MatchingDeclarationName:
+    # 2026-12-28 实测 detekt 2.0-alpha8：默认 mustBeFirst:true 在「文件仅 1 个类声明」时强制文件名==该类名，
+    # 不认同文件内的主 @Composable 函数（如 HeroCard.kt 里放 1 个 State 数据类就被逼改文件名）；
+    # 而改成 mustBeFirst:false 反而会去查 Theme.kt 的 ThemeMode 等非首类（误伤 8 个存量文件），且本版无 ignoreAnnotated 参数。
+    # ⇒ 保留默认 mustBeFirst:true，仅对 Compose UI 目录豁免；data / domain / core 逻辑层仍严格执行单类同名约束。
+    excludes: ['**/ui/**']
