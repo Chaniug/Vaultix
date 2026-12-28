@@ -2,7 +2,7 @@
 
 > 总览与红线：[`kdbx-local-first-sync-merge-rework.md`](./kdbx-local-first-sync-merge-rework.md)（开工前先读其 §3 六条红线）
 > UI 拍板对比：[`kdbx-sync-merge-conflict-ui-options-2026-12-27.html`](./kdbx-sync-merge-conflict-ui-options-2026-12-27.html)
-> 状态：批次 1、2 已实施、本地门禁全绿并装机验证，已落本地 commit `cc5b1906`（未 push）；批次 3（3B 已拍板）待开工。
+> 状态：批次 1、2 已实施、本地门禁全绿并装机验证，已推送 main 并随 **v0.15.6** 正式发布、真机已验证（原 commit `cc5b1906`）；批次 3（3B 已拍板）待开工。
 >
 > ⚠️ **落地实现说明**：下文本章 §1.1 初稿中的 `KdbxWriteCoordinator` 方案，实际实施时升级为更稳的**加密 WAL 方案**
 > （`KdbxWalStore` 先落加密日志 → `KdbxItemRepository` 立即改内存会话并返回 `Queued` → `KdbxSessionFlusher` 后台合并编码自检 +
@@ -88,7 +88,12 @@
 
 ---
 
-## 批次 3：按 UUID 三方合并引擎 + 冲突交互（第二批，按 HTML 拍板 3A 或 3B 二选一）
+> **当前状态（2026-12-28 核销）**：⬜ 本批**仍未施工**，是合并线唯一剩余大项。
+> - **3B 已由用户拍板，3A（自动静默合并）已明确否决——3A 无需施工、永不落码**，下文涉及 3A 的段落仅作对比存档。
+> - 前置地基已就绪并验证：`KdbxBaseSnapshotStore` 密文 Base 快照、假冲突根治（批 2）、写回基线收敛（2026-12-28 `9dbd96db`，真机日志 `写回基线按远端版本对齐 ok=true`）。
+> - 建议分 3 个里程碑推进：M1 纯 `KdbxMerger` + ≥25 用例（不碰 UI）→ M2 双卡对比 Sheet + History 后悔药（`historyMaxItems` 0/1 保底）→ M3 CAS 回写（`If-Match` 用合并所基于的 `remoteToken`，412 不 `force`）。
+
+## 批次 3：按 UUID 三方合并引擎 + 3B 冲突交互（已拍板只做 3B，3A 已否决不做）
 
 这章回答：真分叉时怎样只合并差异、绝不丢任何一边的有效改动，并给用户清爽可控的界面？
 
@@ -121,7 +126,7 @@
     - 若两者 `signature` 实际相同（只是时间戳被刷新）⇒ 视为一致，合并双方 `history` 按时间去重后取较新者，不判冲突；
     - 否则按下面的 **3A 或 3B** 处理；若需自动决胜（如用户选了「按最新修改时间」兜底），先比 `lastModificationTime`，**时间完全相等时用内容签名 SHA-256 字符串字典序决胜**（保证多端各自算都收敛到同一胜者）。
 
-### 3.4 两个子方案（按用户在 HTML 上的拍板只实施其一）
+### 3.4 两个子方案（已拍板只做 3B；3A ❌ 已否决，禁止施工）
 
 **子方案 3A · 确定性冲突副本留底（零弹窗全自动）**：
 - 分叉项的本地版本原位保留；同时生成一条「远端冲突副本」放在原 `groupPath`：
