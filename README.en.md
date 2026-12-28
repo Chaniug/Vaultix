@@ -13,7 +13,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 
-[**Website**](https://vaultix.valkjin.top) · [**Download APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**Preview builds**](https://github.com/Chaniug/Vaultix/releases/tag/preview) · [简体中文](./README.md)
+[**Website**](https://vaultix.valkjin.top) · [**Download APK**](https://github.com/Chaniug/Vaultix/releases/latest) · [**Preview builds**](https://github.com/Chaniug/Vaultix/releases/tag/preview) · [**Wiki**](https://github.com/Chaniug/Vaultix/wiki) · [简体中文](./README.md)
 
 </div>
 

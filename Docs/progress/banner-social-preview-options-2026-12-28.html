@@ -17,7 +17,7 @@
   .preview-box img, .preview-box svg, .preview-box canvas { width: 100%; height: auto; display: block; }
 
   /* 纯画布导出模式：无 body 背景干扰，尺寸严格等于目标像素 */
-  body.export-mode { background: transparent; overflow: hidden; }
+  body.export-mode { background: transparent; overflow: hidden; margin: 0; }
   body.export-mode .page { display: none; }
   #export-stage { display: none; }
   body.export-mode #export-stage { display: block; position: fixed; left: 0; top: 0; }
@@ -335,7 +335,7 @@ function renderP3Social() {
 function phoneBezel(w, h) {
   return `<div style="width:${w}px;height:${h}px;border-radius:38px;padding:7px;background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.06));box-shadow:0 32px 64px rgba(4,5,12,.7),0 0 0 1px rgba(255,255,255,.1);">
     <div style="width:100%;height:100%;border-radius:31px;overflow:hidden;background:#0c0d13;position:relative;">
-      <img src="file:///D:/Vaultix/.workbuddy/phone-screen-now.png" style="width:100%;height:auto;display:block;margin-top:-2px;"/>
+      <img src="../assets/screenshots/home-violet.webp" style="width:100%;height:auto;display:block;margin-top:-2px;"/>
       <div style="position:absolute;top:10px;left:50%;transform:translateX(-50%);width:74px;height:20px;border-radius:10px;background:#000;"></div>
     </div>
   </div>`;
@@ -425,7 +425,10 @@ const params = new URLSearchParams(location.search);
 const exp = params.get('export');
 if (exp && MAP[exp]) {
   document.body.classList.add('export-mode');
-  document.getElementById('export-stage').innerHTML = MAP[exp]();
+  const stage = document.getElementById('export-stage');
+  stage.innerHTML = MAP[exp]();
+  const scale = params.get('scale');
+  if (scale) stage.style.zoom = scale;
 } else {
   buildIndex();
 }
