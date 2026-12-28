@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>密码库管理 · F3 紫色减负与舒适感对比（2026-12-28）</title>
+<style>
+  :root {
+    --p: #D0BCFF;
+    --on-p: #381E72;
+    --pc: #4F378B;
+    --on-pc: #EADDFF;
+    --bg: #161615;
+    --card: #1F1F1E;
+    --card2: #2A2A28;
+    --text: #ECEAE6;
+    --sub: #A8A5A0;
+    --line: rgba(255,255,255,.09);
+    --dialog: #2B2A29;
+    --page-bg: #0E0E10;
+    --panel: #17171A;
+    --green: #4ADE80;
+  }
+  html[data-mode="light"] {
+    --bg: #F8F7F5;
+    --card: #FFFFFF;
+    --card2: #F1F0EE;
+    --text: #1C1B1A;
+    --sub: #6E6B66;
+    --line: rgba(0,0,0,.08);
+    --dialog: #FFFFFF;
+    --page-bg: #EFEEF2;
+    --panel: #FFFFFF;
+    --green: #15803D;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page-bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    transition: background .25s, color .25s;
+  }
+  header { padding: 26px 28px 14px; max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  .lead { color: var(--sub); font-size: 13.5px; line-height: 1.75; margin: 0; }
+  .toolbar {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--panel) 93%, transparent);
+    backdrop-filter: blur(14px); border-bottom: 1px solid var(--line);
+    padding: 10px 20px; margin-bottom: 22px;
+  }
+  .tb-inner { max-width: 960px; margin: 0 auto; }
+  .tb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 5px 0; }
+  .tb-label { font-size: 12px; color: var(--sub); width: 88px; flex-shrink: 0; font-weight: 600; }
+  .tbtn {
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    font-family: inherit; transition: all .15s;
+  }
+  .tbtn.active { background: var(--p); color: var(--on-p); border-color: var(--p); font-weight: 600; }
+  .grid2x2 {
+    display: grid; grid-template-columns: repeat(2, 418px); gap: 24px;
+    justify-content: center; padding: 0 20px 36px; max-width: 960px; margin: 0 auto;
+  }
+  @media (max-width: 920px) { .grid2x2 { grid-template-columns: 418px; } }
+  .board {
+    background: var(--panel); border: 1.5px solid var(--line); border-radius: 32px; padding: 16px 13px 18px;
+  }
+  .board.rec { border-color: color-mix(in srgb, var(--p) 55%, transparent); }
+  .board-tag { font-size: 14.5px; font-weight: 700; padding: 0 6px 4px; display: flex; justify-content: space-between; align-items: center; }
+  .board-sub { font-size: 12px; color: var(--sub); padding: 0 6px 12px; line-height: 1.55; min-height: 38px; }
+  .phone {
+    position: relative; background: var(--bg); color: var(--text);
+    border-radius: 26px; overflow: hidden; border: 1px solid var(--line);
+    min-height: 690px; padding-bottom: 20px;
+  }
+  .statusbar { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 11px; font-weight: 600; opacity: .8; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 4px 16px 8px; }
+  .topbar .back { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--card); }
+  .topbar .ttl { font-size: 19px; font-weight: 700; }
+  .sec-title { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 20px 7px; font-size: 12.5px; font-weight: 600; color: var(--sub); }
+  .sec-title .hint { font-size: 10.5px; font-weight: 400; opacity: .8; }
+  .group-card { margin: 0 16px; background: var(--card); border-radius: 26px; position: relative; }
+
+  /* ---- 四种「紫色减负」摘要卡样式 ---- */
+  .hero-L1 {
+    background: var(--pc); color: var(--on-pc); border-radius: 28px; padding: 18px; margin: 4px 16px 0;
+  }
+  .hero-L2 {
+    /* Compose 对应：primary.copy(alpha = 0.09f) 叠在 surfaceContainerLow 上 */
+    background: color-mix(in srgb, var(--p) 9%, var(--card));
+    color: var(--text); border-radius: 28px; padding: 18px; margin: 4px 16px 0;
+    border: 1px solid color-mix(in srgb, var(--p) 14%, transparent);
+  }
+  .hero-L3 {
+    background: var(--card); color: var(--text); border-radius: 28px; padding: 18px; margin: 4px 16px 0;
+  }
+  .hero-L4 {
+    background: linear-gradient(135deg,
+      color-mix(in srgb, var(--p) 18%, var(--card)) 0%,
+      color-mix(in srgb, var(--p) 9%, var(--card)) 55%,
+      var(--card) 100%);
+    color: var(--text); border-radius: 28px; padding: 18px; margin: 4px 16px 0;
+    border: 1px solid color-mix(in srgb, var(--p) 26%, transparent);
+  }
+
+  .inset-neutral { background: var(--card2); border-radius: 18px; padding: 10px 12px; }
+  .inset-pc { background: color-mix(in srgb, var(--on-pc) 8%, transparent); border-radius: 18px; padding: 10px 12px; }
+  .soft-div { height: 1px; margin: 14px -18px 0; background: var(--line); }
+  .hero-L1 .soft-div { background: color-mix(in srgb, var(--on-pc) 14%, transparent); }
+
+  .row { display: flex; align-items: center; gap: 10px; }
+  .between { justify-content: space-between; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--sub); }
+  .onpc-muted { color: color-mix(in srgb, var(--on-pc) 76%, transparent); }
+  .icon-box {
+    width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0;
+    background: color-mix(in srgb, var(--p) 15%, transparent); color: var(--p);
+  }
+  .icon-box.solid-grad {
+    background: linear-gradient(135deg, var(--p), color-mix(in srgb, var(--p) 72%, #6D28D9));
+    color: var(--on-p);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--p) 26%, transparent);
+  }
+  html[data-mode="dark"] .icon-box.solid-grad { color: #2A165C; }
+  html[data-mode="light"] .icon-box.solid-grad { color: #FFFFFF; }
+  .icon-box.neutral { background: var(--card2); color: var(--p); }
+  .svg { width: 20px; height: 20px; display: block; }
+
+  .pill {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    padding: 8px 14px; border: none; font-family: inherit; white-space: nowrap;
+    transition: transform .1s, filter .15s;
+  }
+  .pill:hover { filter: brightness(1.06); }
+  .pill:active { transform: scale(.97); }
+  .pill-primary { background: var(--p); color: var(--on-p); }
+  html[data-mode="light"] .pill-primary { color: #FFFFFF; }
+  .pill-tonal { background: color-mix(in srgb, var(--p) 15%, transparent); color: var(--p); }
+  .pill-ghost { background: var(--card2); color: var(--text); }
+  .pill-sm { padding: 5px 11px; font-size: 11px; }
+  .pill-on-pc { background: color-mix(in srgb, var(--on-pc) 14%, transparent); color: var(--on-pc); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600;
+    padding: 3px 9px; border-radius: 999px;
+  }
+  .badge-tonal { background: color-mix(in srgb, var(--p) 16%, transparent); color: var(--p); }
+  .badge-pc { background: color-mix(in srgb, var(--on-pc) 14%, transparent); color: var(--on-pc); }
+  .badge-pc-solid { background: var(--on-pc); color: var(--pc); }
+
+  .big-num { font-size: 34px; font-weight: 800; line-height: 1.08; letter-spacing: -1px; }
+  .num-accent { color: var(--p); }
+  .mini-stat { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--sub); }
+  .mini-stat b { color: var(--text); font-weight: 700; margin-left: auto; }
+  .mini-stat svg { color: var(--p); }
+  .seg-bar { height: 7px; border-radius: 99px; overflow: hidden; display: flex; gap: 2px; margin-top: 12px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 10.5px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+  /* 来源坞（外置中性卡 or 摘要卡内嵌） */
+  .src-card { margin: 10px 16px 0; background: var(--card); border-radius: 26px; padding: 14px; }
+  .src-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 9px; }
+  .src-btn {
+    background: var(--card2); color: var(--text); border: none; border-radius: 18px;
+    padding: 11px 4px 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    font-family: inherit; transition: background .15s, transform .1s;
+  }
+  .src-btn:hover { background: color-mix(in srgb, var(--p) 12%, var(--card2)); }
+  .src-btn:active { transform: scale(.97); }
+  .src-btn .ic { color: var(--p); }
+  .src-btn .t { font-size: 11.5px; font-weight: 700; }
+  .src-btn .s { font-size: 9.5px; color: var(--sub); }
+  .src-btn.on-pc { background: color-mix(in srgb, var(--on-pc) 11%, transparent); color: var(--on-pc); }
+  .src-btn.on-pc .s { color: color-mix(in srgb, var(--on-pc) 72%, transparent); }
+
+  .account-line {
+    display: flex; align-items: center; gap: 10px; padding: 9px 4px 2px; margin-top: 10px;
+    cursor: pointer; border: none; background: transparent; width: 100%; text-align: left;
+    color: var(--text); font-family: inherit;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+  /* 列表与统计 */
+  .v-row { display: flex; align-items: center; gap: 11px; padding: 11px 14px; cursor: pointer; }
+  .v-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .v-row.focused { background: color-mix(in srgb, var(--p) 9%, transparent); }
+  .v-div { height: 1px; background: var(--line); margin-left: 61px; }
+  .v-name { font-size: 13.5px; font-weight: 600; }
+  .v-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+  .icon-btn { width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent; color: var(--sub); display: grid; place-items: center; cursor: pointer; }
+  .icon-btn:hover { background: var(--card2); color: var(--text); }
+
+  .radio-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; cursor: pointer; }
+  .radio-row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--sub); display: grid; place-items: center; flex-shrink: 0; }
+  .radio.checked { border-color: var(--p); }
+  .radio.checked::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--p); }
+
+  .sheet-backdrop, .dialog-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.48); z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; }
+  .dialog-backdrop { justify-content: center; align-items: center; padding: 18px; }
+  .sheet-panel { background: var(--dialog); border-radius: 28px 28px 0 0; padding: 10px 16px 20px; }
+  .grabber { width: 36px; height: 4px; border-radius: 99px; background: var(--sub); opacity: .5; margin: 2px auto 12px; }
+  .dialog-panel { background: var(--dialog); border-radius: 28px; padding: 20px 18px 14px; width: 100%; }
+  .dlg-opt { display: flex; align-items: center; gap: 12px; padding: 11px 8px; border-radius: 16px; cursor: pointer; }
+  .dlg-opt:hover { background: var(--card2); }
+
+  .feedback { margin: 12px 16px 0; padding: 9px 12px; border-radius: 14px; font-size: 11px; line-height: 1.5; background: color-mix(in srgb, var(--p) 11%, var(--card)); color: var(--text); border: 1px solid color-mix(in srgb, var(--p) 22%, transparent); }
+  .pain { margin: 12px 16px 0; padding: 10px 12px; border-radius: 14px; font-size: 11.5px; line-height: 1.6; border: 1.5px dashed rgba(248,113,113,.6); color: #F87171; }
+
+  .doc-section { padding: 6px 24px 50px; max-width: 920px; margin: 0 auto; }
+  .doc-card { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 20px 24px; margin-bottom: 16px; }
+  .doc-card h2 { margin: 0 0 10px; font-size: 16.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.65; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  code { background: var(--card2); padding: 1px 5px; border-radius: 6px; font-size: 11.5px; }
+  .rec-txt { color: var(--p); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>F3 舒适感打磨 · 紫色减负与来源坞外置对比</h1>
+  <p class="lead">
+    针对你提的「特别大一块紫色看着不舒服」，这里做了四级减负对照：<b>L1 整块深紫（上一版对照）</b> → <b>L2 紫雾轻染卡（9% 淡紫混中性底）</b> → <b>L3 纯中性卡 + 紫色只点在按钮/图标上</b> → <b>L4 极光微渐变 + 细紫描边</b>。<br>
+    同时把「来源坞（添加库 + 网盘账号）」从紫色大卡里拿出来，放回跟列表同族的中性卡，让紫色摘要卡瘦回正常大小。四台手机全部可点击，也可以切骨架和场景对比。
+  </p>
+</header>
+
+<div class="toolbar"><div class="tb-inner">
+  <div class="tb-row">
+    <span class="tb-label">骨架</span>
+    <button class="tbtn active" data-sk="g2" onclick="setSkel('g2')">G2 · 内嵌选默认（推荐）</button>
+    <button class="tbtn" data-sk="g1" onclick="setSkel('g1')">G1 · 主从联动卡</button>
+    <button class="tbtn" data-sk="g3" onclick="setSkel('g3')">G3 · 横幅按钮坞</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">来源坞位置</span>
+    <button class="tbtn active" id="btn-src-out" onclick="setSrcPos('out')">外置中性来源卡（推荐·透气）</button>
+    <button class="tbtn" id="btn-src-in" onclick="setSrcPos('in')">内嵌在摘要卡底部</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">场景</span>
+    <button class="tbtn active" data-sc="daily" onclick="applyScene('daily')">日常</button>
+    <button class="tbtn" data-sc="other" onclick="applyScene('other')">点选另一已解锁库</button>
+    <button class="tbtn" data-sc="locked" onclick="applyScene('locked')">当前库未解锁</button>
+    <button class="tbtn" data-sc="empty" onclick="applyScene('empty')">空库新手</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">紫色调</span>
+    <button class="tbtn active" data-p="0" onclick="setPurple(0)">薰衣草紫</button>
+    <button class="tbtn" data-p="1" onclick="setPurple(1)">葡萄深紫</button>
+    <button class="tbtn" data-p="2" onclick="setPurple(2)">电光紫</button>
+    <button class="tbtn" style="margin-left:auto" id="btn-mode" onclick="toggleMode()">切换浅色模式</button>
+  </div>
+</div></div>
+
+<div class="grid2x2" id="boards"></div>
+
+<div class="doc-section">
+  <div class="doc-card">
+    <h2>四种紫色用量的「舒服度」逻辑（以及 Compose 怎么写）</h2>
+    <table>
+      <tr><th style="width:140px">方案</th><th>摘要卡底色</th><th>紫色出现的地方</th><th>视觉感受</th><th>Compose 对应写法</th></tr>
+      <tr>
+        <td><b>L1 · 重紫对照</b></td>
+        <td>整块 <code>primaryContainer</code>（深紫 #4F378B）</td>
+        <td>整张卡都是紫色，内嵌胶囊再叠半透明色</td>
+        <td>信息一多就像一块大紫牌子，内嵌胶囊发灰发闷（你指出的问题）。</td>
+        <td><code>primaryContainer</code> 平铺</td>
+      </tr>
+      <tr>
+        <td class="rec-txt">L2 · 紫雾轻染（推荐）</td>
+        <td><b>primary 9% 透明度叠在中性 surface 上</b> + 14% 极细紫描边</td>
+        <td>紫雾底 + 紫色图标 + 紫色主按钮 + 紫色默认徽章</td>
+        <td>一眼知道这是「主题色卡」，但底是透气的、字是正常黑白灰，久看不累。</td>
+        <td><code>primary.copy(alpha = 0.09f).compositeOver(surfaceContainerLow)</code></td>
+      </tr>
+      <tr>
+        <td><b>L3 · 中性卡紫点睛</b></td>
+        <td>纯中性 <code>surfaceContainerLow</code>（与列表卡完全同色）</td>
+        <td>只在左上角实心渐变紫图标、主数字、主按钮、小徽章上用紫色</td>
+        <td>最像 iOS 设置 / Apple 卡片：页面最安静，紫色饱和度最高的地方反而是按钮，按下去的冲动最强。</td>
+        <td><code>surfaceContainerLow</code> + 渐变 <code>Brush</code> 图标底</td>
+      </tr>
+      <tr>
+        <td><b>L4 · 极光微渐变</b></td>
+        <td>对角微渐变（18% 紫雾 → 9% → 中性底）+ 26% 紫描边</td>
+        <td>渐变光泽 + 紫色按钮与徽章</td>
+        <td>比 L2 多一点「科技感 / 极光感」，不像纯平涂色块那么呆，但比 L1 轻得多。</td>
+        <td><code>Brush.linearGradient</code>（低 alpha 三站渐变）</td>
+      </tr>
+    </table>
+    <p class="lead" style="margin-top:10px">
+      共同点：① 「添加库」三来源胶囊与「网盘账号状态行」默认外置为<b>中性来源卡</b>（跟列表同族），不再挤在紫色块里；② 「设为默认」只在摘要卡里做轻量胶囊或内嵌行；③ 退出/移除/锁定仍留在下方每行 ⋮ 菜单，安全边界不变。
+    </p>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  cloud: '<path d="M17.5 19H7a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 12 3.5 3.5 0 0 1 17.5 19Z"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/>',
+  drive: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 13h17"/><path d="M16.5 16h.01"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  star: '<path d="M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8Z"/>',
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.8-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.7-7.5-9.5V6Z"/><path d="M9 12l2 2 4-4"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+  key: '<circle cx="15" cy="9" r="4.5"/><path d="M11.8 12.2L4 20v-2.5"/>',
+  folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>'
+};
+
+function icon(name, size) {
+  const s = size || 20;
+  if (name === 'starFill') return '<svg class="svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.4l-5.2 2.8 1-5.8-4.2-4.1 5.8-.8Z"/></svg>';
+  if (name === 'more') return '<svg class="svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>';
+  return '<svg class="svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || ICONS.cloud) + '</svg>';
+}
+
+const PURPLES = [
+  { dark: { p: '#D0BCFF', onp: '#381E72', pc: '#4F378B', onpc: '#EADDFF' }, light: { p: '#6750A4', onp: '#FFFFFF', pc: '#EADDFF', onpc: '#21005D' } },
+  { dark: { p: '#C4B5FD', onp: '#3B0764', pc: '#4C1D95', onpc: '#EDE9FE' }, light: { p: '#6D28D9', onp: '#FFFFFF', pc: '#EDE9FE', onpc: '#3B0764' } },
+  { dark: { p: '#B3AAFF', onp: '#1F1580', pc: '#3F3399', onpc: '#E4E0FF' }, light: { p: '#5B4CE6', onp: '#FFFFFF', pc: '#E4E0FF', onpc: '#1B1065' } }
+];
+
+const BASE_VAULTS = [
+  { id: 'v1', name: 'valk.kdbx', kind: 'kdbx-cloud', kindLabel: 'KDBX · OneDrive', unlocked: true, items: 219, totp: 12, passkey: 3, folders: 8, segs: [{ l: '登录', n: 186 }, { l: '笔记', n: 18 }, { l: '卡片', n: 9 }, { l: '身份', n: 6 }], syncable: true },
+  { id: 'v2', name: '个人 Bitwarden', kind: 'bitwarden', kindLabel: 'Bitwarden 云端', unlocked: true, items: 342, totp: 24, passkey: 5, folders: 11, segs: [{ l: '登录', n: 290 }, { l: '笔记', n: 31 }, { l: '卡片', n: 14 }, { l: '身份', n: 7 }], syncable: true },
+  { id: 'v3', name: '公司密码库.kdbx', kind: 'kdbx-local', kindLabel: '本地 KDBX', unlocked: false, syncable: false }
+];
+
+let uiPurple = 0, uiDark = true, uiSkel = 'g2', uiSrcPos = 'out';
+
+function freshPhone(idx, level) {
+  return { idx: idx, level: level, activeId: 'v1', focusId: 'v1', defaultId: 'v1', empty: false, cloudCount: 2, g2Open: false, modal: null, feedback: '' };
+}
+let phones = [freshPhone(0, 'L1'), freshPhone(1, 'L2'), freshPhone(2, 'L3'), freshPhone(3, 'L4')];
+
+function vaultsOf(p) { return p.empty ? [] : BASE_VAULTS; }
+function findVault(p, id) { return vaultsOf(p).find(v => v.id === id) || null; }
+function isL1(p) { return p.level === 'L1'; }
+function kindIcon(v) { return v.kind === 'kdbx-local' ? 'drive' : 'cloud'; }
+
+function segHtml(v, onHeroPc) {
+  const cols = onHeroPc
+    ? ['#EADDFF', 'rgba(234,221,255,.6)', 'rgba(234,221,255,.36)', 'rgba(234,221,255,.18)']
+    : (uiDark ? ['#D0BCFF', 'rgba(208,188,255,.58)', 'rgba(208,188,255,.34)', 'rgba(208,188,255,.17)'] : ['#6750A4', 'rgba(103,80,164,.58)', 'rgba(103,80,164,.34)', 'rgba(103,80,164,.17)']);
+  // L2/L3/L4 用主色段；深色下若 --p 是浅紫也能直接用 currentColor 风格，这里用 primary 不透明度叠加更贴合主题
+  const tot = v.segs.reduce((a, b) => a + b.n, 0);
+  const bar = v.segs.map((s, i) => {
+    const bg = onHeroPc ? cols[i] : ('color-mix(in srgb, var(--p) ' + [100, 58, 34, 17][i] + '%, transparent)');
+    return '<div style="width:' + (s.n * 100 / tot).toFixed(1) + '%;background:' + bg + '"></div>';
+  }).join('');
+  const leg = v.segs.map((s, i) => {
+    const bg = onHeroPc ? cols[i] : ('color-mix(in srgb, var(--p) ' + [100, 58, 34, 17][i] + '%, transparent)');
+    return '<span><i class="dot" style="background:' + bg + '"></i>' + s.l + ' ' + s.n + '</span>';
+  }).join('');
+  const cls = onHeroPc ? 'onpc-muted' : 'muted';
+  return '<div class="seg-bar">' + bar + '</div><div class="legend ' + cls + '">' + leg + '</div>';
+}
+
+function statsBlock(p, v) {
+  const pc = isL1(p);
+  const subCls = pc ? 'onpc-muted' : 'muted';
+  const strongStyle = pc ? 'color:var(--on-pc)' : '';
+  const numCls = pc ? 'big-num' : 'big-num num-accent';
+  const innerBox = pc ? 'inset-pc' : 'inset-neutral';
+  const boxWrap = p.level === 'L3' ? '<div style="margin-top:12px">' : '<div class="' + innerBox + '" style="margin-top:12px">';
+  return boxWrap +
+    '<div class="row between" style="align-items:flex-end">' +
+      '<div><div class="' + subCls + '" style="font-size:11px;margin-bottom:4px">条目总数 · ' + v.name + '</div><span class="' + numCls + '">' + v.items + '</span><span class="' + subCls + '" style="font-size:12px;margin-left:4px">项</span></div>' +
+      '<div style="display:flex;flex-direction:column;gap:5px;width:124px">' +
+        '<div class="mini-stat" style="' + (pc ? 'color:var(--on-pc);opacity:.85' : '') + '">' + icon('key', 13) + '<span class="grow">验证码</span><b style="' + strongStyle + '">' + v.totp + '</b></div>' +
+        '<div class="mini-stat" style="' + (pc ? 'color:var(--on-pc);opacity:.85' : '') + '">' + icon('shield', 13) + '<span class="grow">通行密钥</span><b style="' + strongStyle + '">' + v.passkey + '</b></div>' +
+        '<div class="mini-stat" style="' + (pc ? 'color:var(--on-pc);opacity:.85' : '') + '">' + icon('folder', 13) + '<span class="grow">文件夹</span><b style="' + strongStyle + '">' + v.folders + '</b></div>' +
+      '</div>' +
+    '</div>' + segHtml(v, pc) +
+  '</div>';
+}
+
+function setDefaultPill(p, v, small) {
+  const pc = isL1(p);
+  if (v.id === p.defaultId) {
+    return '<span class="pill ' + (pc ? 'pill-on-pc' : 'pill-tonal') + ' ' + (small ? 'pill-sm' : '') + '" style="cursor:default">' + icon('starFill', 13) + '默认库</span>';
+  }
+  return '<button class="pill pill-primary ' + (small ? 'pill-sm' : '') + '" onclick="quickSetDefault(' + p.idx + ',\'' + v.id + '\')">' + icon('star', 14) + '设为默认</button>';
+}
+
+// 来源坞 HTML：mode='out' 渲染独立中性卡；mode='in' 返回嵌在摘要卡内部的片段
+function sourceDockInner(p, inPcCard) {
+  const t1 = inPcCard ? 'color:var(--on-pc)' : 'color:var(--text)';
+  const t2 = inPcCard ? 'class="onpc-muted"' : 'class="muted"';
+  const btnCls = inPcCard ? 'src-btn on-pc' : 'src-btn';
+  const acctSub = p.cloudCount > 0 ? 'OneDrive 与 WebDAV · 点这里管理凭据' : '登录 OneDrive 或 WebDAV 后可添加网盘库';
+  return '<div class="row between">' +
+      '<span style="font-size:12px;font-weight:700;' + t1 + '">添加密码库</span>' +
+      '<span style="font-size:10.5px" ' + t2 + '>直接选来源 · 一步到位</span>' +
+    '</div>' +
+    '<div class="src-grid">' +
+      '<button class="' + btnCls + '" onclick="srcTap(' + p.idx + ',\'连接 Bitwarden\')"><span class="ic">' + icon('cloud', 21) + '</span><span class="t">Bitwarden</span><span class="s">账号同步</span></button>' +
+      '<button class="' + btnCls + '" onclick="srcTap(' + p.idx + ',\'本地 KDBX\')"><span class="ic">' + icon('file', 21) + '</span><span class="t">本地 KDBX</span><span class="s">支持新建 · 离线</span></button>' +
+      '<button class="' + btnCls + '" onclick="srcTap(' + p.idx + ',\'从网盘添加\')"><span class="ic">' + icon('cloud', 21) + '</span><span class="t">网盘 KDBX</span><span class="s">OneDrive · WebDAV</span></button>' +
+    '</div>' +
+    '<button class="account-line" style="' + t1 + '" onclick="cloudTap(' + p.idx + ')">' +
+      '<span style="position:relative;display:inline-flex;color:var(--p)">' + icon('cloud', 20) + '<i class="status-dot" style="position:absolute;right:-2px;bottom:-1px;background:' + (p.cloudCount > 0 ? 'var(--green)' : 'var(--sub)') + '"></i></span>' +
+      '<div class="grow"><div style="font-size:12.5px;font-weight:700">网盘账号</div><div style="font-size:10.5px" ' + t2 + '>' + acctSub + '</div></div>' +
+      '<span style="font-size:11px" ' + t2 + '>' + (p.cloudCount > 0 ? p.cloudCount + ' 个账号' : '去配置') + '</span>' +
+      icon('chev', 15) +
+    '</button>';
+}
+
+function sourceDockAfter(p) {
+  // 外置模式（或 L1 的内置模式）
+  return '<div class="src-card">' + sourceDockInner(p, false) + '</div>';
+}
+
+function heroWrapOpen(p, extraStyle) {
+  return '<div class="hero-' + p.level + '" style="' + (extraStyle || '') + '">';
+}
+
+// ---------------- 骨架渲染 ----------------
+
+function g2Content(p) {
+  const vs = vaultsOf(p);
+  const dv = findVault(p, p.defaultId);
+  const pc = isL1(p);
+  const inHeroDock = uiSrcPos === 'in' || pc;
+  const subCls = pc ? 'onpc-muted' : 'muted';
+  const strongC = pc ? 'color:var(--on-pc)' : '';
+  const insetCls = pc ? 'inset-pc' : 'inset-neutral';
+  const badgeCls = pc ? 'badge badge-pc' : 'badge badge-tonal';
+  const ghostPill = pc ? 'pill-on-pc' : 'pill-tonal';
+
+  if (!vs.length) {
+    return '<div style="text-align:center;padding:8px 0 6px">' +
+      '<div class="icon-box' + (p.level === 'L3' ? ' solid-grad' : '') + '" style="margin:0 auto 12px;width:52px;height:52px;border-radius:18px">' + icon('shield', 26) + '</div>' +
+      '<div style="font-size:16.5px;font-weight:800">还没有密码库</div>' +
+      '<div class="' + subCls + '" style="font-size:12px;margin-top:5px;line-height:1.6">从下方来源添加 Bitwarden 或 KDBX，<br>加好后可随时在这里指定默认库</div>' +
+    '</div>' + (inHeroDock ? '<div class="soft-div" style="margin-bottom:13px"></div>' + sourceDockInner(p, pc) : '');
+  }
+
+  const unlockedCount = vs.filter(v => v.unlocked).length;
+  let html = '<div class="row between">' +
+      '<div class="row" style="gap:10px">' +
+        (p.level === 'L3' ? '<div class="icon-box solid-grad">' + icon('cloud', 21) + '</div>' : '') +
+        '<div><div style="font-size:15.5px;font-weight:800">密码库总览</div><div class="' + subCls + '" style="font-size:11.5px;margin-top:1px">' + vs.length + ' 个库 · ' + unlockedCount + ' 个已解锁</div></div>' +
+      '</div>' +
+      (dv ? '<span class="' + badgeCls + '">★ 默认库</span>' : '') +
+    '</div>' +
+    '<div class="' + insetCls + '" style="margin-top:13px;padding:10px 12px;cursor:pointer" onclick="toggleG2(' + p.idx + ')">' +
+      '<div class="row between">' +
+        '<div class="row" style="gap:9px;min-width:0"><span style="color:var(--p);flex-shrink:0">' + icon('starFill', 17) + '</span>' +
+        '<div style="min-width:0"><div class="' + subCls + '" style="font-size:10.5px">默认密码库（冷启动先开）</div><div style="font-size:13.5px;font-weight:700;color:' + (pc ? 'var(--on-pc)' : 'var(--text)') + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (dv ? dv.name : '未设置') + '</div></div></div>' +
+        '<button class="pill ' + ghostPill + ' pill-sm" onclick="event.stopPropagation();toggleG2(' + p.idx + ')">' + (p.g2Open ? '收起' : '更改') + '</button>' +
+      '</div>';
+
+  if (p.g2Open) {
+    html += '<div style="margin-top:8px;border-top:1px solid ' + (pc ? 'rgba(255,255,255,.1)' : 'var(--line)') + ';padding-top:4px">';
+    vs.forEach(v => {
+      html += '<div class="radio-row" onclick="event.stopPropagation();pickG2(' + p.idx + ',\'' + v.id + '\')">' +
+        '<span class="radio' + (v.id === p.defaultId ? ' checked' : '') + '"></span>' +
+        '<span class="grow" style="font-size:12.5px;font-weight:600;color:' + (pc ? 'var(--on-pc)' : 'var(--text)') + '">' + v.name + '</span>' +
+        '<span class="' + subCls + '" style="font-size:10.5px">' + (v.unlocked ? '已解锁' : '未解锁可设') + '</span>' +
+      '</div>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  if (inHeroDock) {
+    html += '<div class="soft-div" style="margin-bottom:13px"></div>' + sourceDockInner(p, pc);
+  }
+  return html;
+}
+
+function g1Content(p) {
+  const vs = vaultsOf(p);
+  const pc = isL1(p);
+  const inHeroDock = uiSrcPos === 'in' || pc;
+  const subCls = pc ? 'onpc-muted' : 'muted';
+  if (!vs.length) {
+    return '<div style="font-size:16px;font-weight:800">还没有密码库</div><div class="' + subCls + '" style="font-size:12px;margin-top:4px">在下方选择来源添加第一个库</div>' +
+      (inHeroDock ? '<div class="soft-div" style="margin-bottom:13px"></div>' + sourceDockInner(p, pc) : '');
+  }
+  const fv = findVault(p, p.focusId) || vs[0];
+  let mid = '';
+  if (fv.unlocked) {
+    mid = statsBlock(p, fv);
+  } else {
+    mid = '<div class="' + (pc ? 'inset-pc' : 'inset-neutral') + ' row" style="margin-top:12px;gap:9px">' +
+      icon('lock', 20) + '<div class="grow"><div style="font-size:12.5px;font-weight:700">这个库尚未解锁</div><div class="' + subCls + '" style="font-size:10.5px">解锁后显示统计 · 现在也能设为默认</div></div>' +
+      '<button class="pill pill-primary pill-sm" onclick="toast(' + p.idx + ',\'→ 去解锁页（原逻辑）\')">去解锁</button></div>';
+  }
+  const syncBtn = (fv.syncable && fv.unlocked) ? '<button class="pill ' + (pc ? 'pill-on-pc' : 'pill-ghost') + '" onclick="toast(' + p.idx + ',\'→ 触发同步（原 vaultActions.sync）\')">' + icon('sync', 14) + '同步</button>' : '';
+  let html = '<div class="row between">' +
+      '<div class="row" style="gap:10px">' +
+        '<div class="icon-box' + (p.level === 'L3' ? ' solid-grad' : '') + '">' + icon(kindIcon(fv), 20) + '</div>' +
+        '<div><div style="font-size:16px;font-weight:800">' + fv.name + '</div><div class="' + subCls + '" style="font-size:11px;margin-top:2px">' + fv.kindLabel + '</div></div>' +
+      '</div>' + setDefaultPill(p, fv, true) +
+    '</div>' + mid +
+    '<div class="row" style="margin-top:11px;gap:8px;justify-content:space-between">' +
+      '<div class="row" style="gap:7px">' + (fv.id !== p.defaultId ? setDefaultPill(p, fv, false) : '<span class="' + subCls + '" style="font-size:11.5px">✓ 冷启动将优先打开这个库</span>') + '</div>' +
+      '<div class="row" style="gap:7px">' + syncBtn + '<span class="' + subCls + '" style="font-size:11px;cursor:pointer" onclick="toast(' + p.idx + ',\'→ 密码安全中心\')">安全中心 ›</span></div>' +
+    '</div>';
+  if (inHeroDock) {
+    html += '<div class="soft-div" style="margin-bottom:13px"></div>' + sourceDockInner(p, pc);
+  }
+  return html;
+}
+
+function g3Content(p) {
+  const vs = vaultsOf(p);
+  const dv = findVault(p, p.defaultId);
+  const pc = isL1(p);
+  const inHeroDock = uiSrcPos === 'in' || pc;
+  const subCls = pc ? 'onpc-muted' : 'muted';
+  if (!vs.length) {
+    return '<div style="font-size:16px;font-weight:800">还没有密码库</div>' +
+      (uiSrcPos === 'out' ? '' : '') + (inHeroDock ? '<div class="soft-div" style="margin-bottom:13px"></div>' + sourceDockInner(p, pc) : '');
+  }
+  const unlockedCount = vs.filter(v => v.unlocked).length;
+  let html = '<div class="row between"><div><span class="big-num' + (pc ? '' : ' num-accent') + '" style="color:' + (pc ? 'var(--on-pc)' : '') + '">' + vs.length + '</span><span class="' + subCls + '" style="font-size:13px;margin-left:6px">个密码库</span></div>' +
+    (dv ? '<span class="' + (pc ? 'badge badge-pc' : 'badge badge-tonal') + '">' + icon('starFill', 11) + dv.name + '</span>' : '') + '</div>' +
+    '<div class="' + subCls + '" style="font-size:11px;margin-top:6px">已解锁 ' + unlockedCount + ' / ' + vs.length + '</div>' +
+    '<div class="seg-bar" style="height:5px;margin-top:8px"><div style="width:' + (unlockedCount * 100 / vs.length) + '%;background:' + (pc ? 'var(--on-pc)' : 'var(--p)') + '"></div><div style="flex:1;background:' + (pc ? 'rgba(255,255,255,.15)' : 'color-mix(in srgb,var(--p) 18%,transparent)') + '"></div></div>' +
+    '<div style="margin-top:13px"><button class="pill ' + (pc ? 'pill-primary' : 'pill-primary') + '" style="width:100%;padding:11px" onclick="toast(' + p.idx + ',\'→ 弹出底部单选面板选择默认库\')">' + icon('star', 15) + '更改默认密码库…</button></div>';
+  if (inHeroDock) html += '<div class="soft-div" style="margin-bottom:13px"></div>' + sourceDockInner(p, pc);
+  return html;
+}
+
+function vaultListHtml(p) {
+  const vs = vaultsOf(p);
+  if (!vs.length) return '';
+  let rows = '';
+  vs.forEach((v, i) => {
+    const isAct = v.id === p.activeId && v.unlocked;
+    const sub = [];
+    if (v.id === p.defaultId) sub.push('默认库');
+    sub.push(v.kindLabel);
+    sub.push(v.unlocked ? '已解锁' : '未解锁');
+    rows += (i > 0 ? '<div class="v-div"></div>' : '') +
+      '<div class="v-row" onclick="rowTap(' + p.idx + ',\'' + v.id + '\')">' +
+        '<div class="icon-box neutral" style="width:35px;height:35px;border-radius:11px">' + icon(isAct ? 'check' : kindIcon(v), 18) + '</div>' +
+        '<div class="grow"><div class="v-name">' + v.name + '</div><div class="v-sub">' + sub.join(' · ') + '</div></div>' +
+        (v.syncable ? '<button class="icon-btn" onclick="event.stopPropagation();toast(' + p.idx + ',\'→ 同步 ' + v.name + '\')">' + icon('sync', 17) + '</button>' : '') +
+        '<button class="icon-btn" onclick="event.stopPropagation();toast(' + p.idx + ',\'⋮ 菜单：设为默认 / 锁定 / 退出或移除（保留在行内）\')">' + icon('more', 17) + '</button>' +
+      '</div>';
+  });
+  return '<div class="sec-title"><span>全部密码库</span>' + (uiSkel === 'g1' ? '<span class="hint">点选切换上方卡片</span>' : '') + '</div><div class="group-card">' + rows + '</div>';
+}
+
+function statsCardHtml(p) {
+  if (uiSkel === 'g1') return ''; // G1 已合并统计进摘要卡
+  const v = findVault(p, p.activeId);
+  if (!v || !v.unlocked) {
+    return '<div class="sec-title"><span>库统计与安全</span></div><div class="group-card" style="padding:13px 16px"><div class="row between" style="cursor:pointer" onclick="toast(' + p.idx + ',\'→ 密码安全中心\')"><div class="row" style="gap:9px"><span style="color:var(--p)">' + icon('shield', 19) + '</span><div style="font-size:13px;font-weight:700">密码安全中心</div></div><span class="muted">' + icon('chev', 16) + '</span></div><div class="muted" style="font-size:11px;margin-top:6px">当前库未解锁，解锁后自动显示条目统计（不画成 0 条目）</div></div>';
+  }
+  return '<div class="sec-title"><span>库统计</span><span class="hint">点击进入安全中心 ›</span></div>' +
+    '<div class="group-card" style="padding:14px 16px;cursor:pointer" onclick="toast(' + p.idx + ',\'→ 进入密码安全中心\')">' +
+      statsBlock(p, v).replace('margin-top:12px', 'margin-top:2px') +
+      '<div class="row between" style="margin-top:12px;padding-top:11px;border-top:1px solid var(--line)">' +
+        '<div class="row" style="gap:8px"><span style="color:var(--p)">' + icon('shield', 18) + '</span><span style="font-size:12.5px;font-weight:700">密码安全中心</span><span class="badge badge-tonal" style="font-size:10px;color:var(--green);background:transparent;padding:2px 4px">● 本地无弱密码</span></div>' +
+        '<span class="muted">' + icon('chev', 15) + '</span>' +
+      '</div>' +
+    '</div>';
+}
+
+const META = [
+  { tag: 'L1 · 整块深紫（上一版对照）', sub: '整张卡铺满 primaryContainer，来源坞也塞在紫块里 → 面积大、内嵌发闷', rec: false },
+  { tag: 'L2 · 紫雾轻染卡（推荐）', sub: '9% 主色混中性底 + 极淡紫描边；文字用正常黑/白，紫色只点在图标、数字与按钮上', rec: true },
+  { tag: 'L3 · 纯中性卡 + 紫点睛', sub: '卡片就是普通白/深灰卡（最像 iOS），配一颗渐变紫图标和紫色主按钮，最安静克制', rec: false },
+  { tag: 'L4 · 极光微渐变 + 细紫边', sub: '对角低透明度紫渐变 + 26% 细紫描边，比平涂多一点呼吸光泽感', rec: false }
+];
+
+function renderAll() {
+  let html = '';
+  phones.forEach((p, i) => {
+    const m = META[i];
+    let body = '<div class="hero-' + p.level + '">' + (uiSkel === 'g2' ? g2Content(p) : (uiSkel === 'g1' ? g1Content(p) : g3Content(p))) + '</div>';
+    if (uiSrcPos === 'out' || isL1(p)) {
+      // L1 对照组永远保持「来源坞内嵌在紫块里」以复现上一版的大色块问题；但为了让 L1 能看外置对比，增加说明：
+      // 这里按用户选择：L1 在 out 模式下也展示外置（纯粹对比「颜色块减负」），L1 的内嵌问题由 board-sub 与默认日常说明。
+    }
+    // 统一规则：uiSrcPos==='out' 时全部外置（L1 也外置，只看色块大小与颜色的区别）；uiSrcPos==='in' 时全部内嵌
+    if (uiSrcPos === 'out') {
+      body += sourceDockAfter(p);
+    } else if (!isL1(p)) {
+      // in 模式下 L2/L3/L4 已在各自 Content 末尾内嵌（g1Content/g2Content/g3Content 中 inHeroDock = uiSrcPos==='in' || pc）
+    }
+    body += vaultListHtml(p);
+    body += statsCardHtml(p);
+    if (p.feedback) body += '<div class="feedback">' + p.feedback + '</div>';
+
+    const subText = (uiSrcPos === 'in')
+      ? (isL1(p) ? 'L1 内嵌对照：来源坞塞回大紫块里，色块又变大发闷（正是上一版问题）' : m.sub + '（当前：来源坞内嵌在卡底中性区）')
+      : m.sub;
+
+    html += '<div class="board' + (m.rec ? ' rec' : '') + '">' +
+      '<div class="board-tag"><span>' + m.tag + '</span>' + (m.rec ? '<span class="badge badge-tonal">★ 推荐</span>' : '') + '</div>' +
+      '<div class="board-sub">' + subText + '</div>' +
+      '<div class="phone">' +
+        '<div class="statusbar"><span>20:14</span><span>●●● 5G ▰</span></div>' +
+        '<div class="topbar"><div class="back">' + icon('back', 18) + '</div><div class="ttl">密码库管理</div></div>' +
+        body +
+      '</div>' +
+    '</div>';
+  });
+  document.getElementById('boards').innerHTML = html;
+}
+
+function setSkel(sk) {
+  uiSkel = sk;
+  document.querySelectorAll('[data-sk]').forEach(b => b.classList.toggle('active', b.dataset.sk === sk));
+  phones.forEach(p => { p.g2Open = false; p.feedback = ''; });
+  renderAll();
+}
+function setSrcPos(pos) {
+  uiSrcPos = pos;
+  document.getElementById('btn-src-out').classList.toggle('active', pos === 'out');
+  document.getElementById('btn-src-in').classList.toggle('active', pos === 'in');
+  renderAll();
+}
+function applyScene(sc) {
+  document.querySelectorAll('[data-sc]').forEach(b => b.classList.toggle('active', b.dataset.sc === sc));
+  phones.forEach(p => {
+    const keepLevel = p.level, keepIdx = p.idx;
+    Object.assign(p, freshPhone(idxKeep(keepIdx), keepLevel));
+    if (sc === 'other') { p.activeId = 'v2'; p.focusId = 'v2'; p.feedback = '已点选「个人 Bitwarden」：上方展示/按钮随之变化。'; }
+    if (sc === 'locked') { p.activeId = 'v3'; p.focusId = 'v3'; p.feedback = '当前库未解锁：不画 0 条目；「密码安全中心」入口依然保留。'; }
+    if (sc === 'empty') { p.empty = true; p.defaultId = null; p.cloudCount = 0; p.activeId = null; p.focusId = null; p.feedback = '空库新手态：来源坞与网盘账号入口完整保留。'; }
+  });
+  renderAll();
+}
+function idxKeep(x) { return x; }
+
+function setPurple(i) {
+  uiPurple = i;
+  const pal = PURPLES[i][uiDark ? 'dark' : 'light'];
+  const st = document.documentElement.style;
+  st.setProperty('--p', pal.p); st.setProperty('--on-p', pal.onp); st.setProperty('--pc', pal.pc); st.setProperty('--on-pc', pal.onpc);
+  document.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('active', Number(b.dataset.p) === i));
+  renderAll();
+}
+function toggleMode() {
+  uiDark = !uiDark;
+  document.documentElement.setAttribute('data-mode', uiDark ? 'dark' : 'light');
+  document.getElementById('btn-mode').textContent = uiDark ? '切换浅色模式' : '切换深色模式';
+  setPurple(uiPurple);
+}
+
+// 手机内交互
+function toast(idx, msg) { phones[idx].feedback = msg; renderAll(); }
+function srcTap(idx, label) { toast(idx, '→ 直接执行原添加回调进入「' + label + '」流程（不弹中间三选一窗，少一步）'); }
+function cloudTap(idx) { toast(idx, '→ 进入 onOpenCloudAccounts()「网盘账号」管理页（原页面不动）'); }
+function rowTap(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  if (!v) return;
+  if (uiSkel === 'g1') {
+    p.focusId = id;
+    if (v.unlocked) { p.activeId = id; toast(idx, '上方摘要卡已切换为「' + v.name + '」'); }
+    else toast(idx, '上方预览未解锁库「' + v.name + '」，可直接点「设为默认」');
+  } else if (v.unlocked) {
+    p.activeId = id;
+    toast(idx, '已切换当前浏览库为「' + v.name + '」（库统计同步更新）');
+  } else {
+    toast(idx, '真机将跳转「' + v.name + '」的解锁页');
+  }
+}
+function quickSetDefault(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  p.defaultId = id;
+  if (v && v.unlocked) p.activeId = id;
+  toast(idx, '✓ 已将「' + (v ? v.name : '') + '」设为默认库（下方列表「默认库」标签同步移动）');
+}
+function toggleG2(idx) { phones[idx].g2Open = !phones[idx].g2Open; renderAll(); }
+function pickG2(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  p.defaultId = id; p.g2Open = false;
+  toast(idx, '✓ 默认库已改为「' + (v ? v.name : '') + '」，当前正在浏览的库未被打扰');
+}
+
+setPurple(0);
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>切库与设默认按钮：现状 vs 简化流程对比（2026-12-28）</title>
+<style>
+  :root {
+    --p: #D0BCFF; --on-p: #381E72;
+    --bg: #161615; --card: #1F1F1E; --card2: #2A2A28; --text: #ECEAE6; --sub: #A8A5A0;
+    --line: rgba(255,255,255,.09); --dialog: #2B2A29; --page-bg: #0E0E10; --panel: #17171A;
+    --green: #4ADE80;
+  }
+  html[data-mode="light"] {
+    --p: #6750A4; --on-p: #FFFFFF;
+    --bg: #F8F7F5; --card: #FFFFFF; --card2: #F1F0EE; --text: #1C1B1A; --sub: #6E6B66;
+    --line: rgba(0,0,0,.08); --dialog: #FFFFFF; --page-bg: #EFEEF2; --panel: #FFFFFF;
+    --green: #15803D;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page-bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { padding: 24px 28px 12px; max-width: 1320px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  .lead { color: var(--sub); font-size: 13.5px; line-height: 1.7; margin: 0; }
+  .toolbar { position: sticky; top: 0; z-index: 60; background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 10px 28px; }
+  .tb-in { max-width: 1320px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tbtn { border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 6px 13px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .tbtn.active { background: var(--p); color: var(--on-p); border-color: var(--p); font-weight: 700; }
+  html[data-mode="light"] .tbtn.active { color: #fff; }
+  .switch-box { display: flex; align-items: center; gap: 8px; background: color-mix(in srgb, var(--p) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--p) 25%, transparent); padding: 5px 12px; border-radius: 999px; font-size: 12px; }
+
+  .boards { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; padding: 22px 24px 34px; max-width: 1360px; margin: 0 auto; align-items: flex-start; }
+  .board { width: 400px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 30px; padding: 14px 13px 16px; }
+  .board.rec { border-color: color-mix(in srgb, var(--p) 60%, transparent); }
+  .board-tag { font-size: 14.5px; font-weight: 800; padding: 2px 6px 4px; display: flex; justify-content: space-between; align-items: center; }
+  .board-sub { font-size: 12px; color: var(--sub); padding: 0 6px 10px; line-height: 1.55; min-height: 37px; }
+
+  .phone { position: relative; background: var(--bg); border-radius: 24px; overflow: hidden; border: 1px solid var(--line); height: 560px; display: flex; flex-direction: column; }
+  .statusbar { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+  .appbar { padding: 6px 16px 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+  .screen-body { flex: 1; overflow-y: auto; padding: 12px 14px 90px; position: relative; }
+
+  .menu-sheet {
+    position: absolute; right: 12px; top: 76px; width: 330px; z-index: 15;
+    background: var(--dialog); border-radius: 24px; padding: 10px; box-shadow: 0 14px 38px rgba(0,0,0,.45); border: 1px solid var(--line);
+  }
+  .menu-row-lbl { font-size: 11px; color: var(--sub); padding: 4px 10px 8px; }
+  .m-item { padding: 10px 12px; border-radius: 14px; font-size: 13px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .m-item:hover { background: var(--card2); }
+  .action-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .ab-cell { border: none; background: transparent; color: var(--sub); font-family: inherit; border-radius: 999px; padding: 10px 2px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .ab-cell.hl { background: color-mix(in srgb, var(--p) 18%, var(--card)); color: var(--p); }
+  .ab-cell:hover { filter: brightness(1.15); }
+
+  .item-card { background: var(--card); border-radius: 18px; padding: 12px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+  .i-ic { width: 34px; height: 34px; border-radius: 11px; background: var(--card2); color: var(--p); display: grid; place-items: center; flex-shrink: 0; }
+  .item-title { font-size: 13px; font-weight: 700; }
+  .item-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+
+  .vcard {
+    border-radius: 22px; padding: 14px; margin-bottom: 10px; cursor: pointer; position: relative;
+    border: 1px solid var(--line); background: var(--card);
+  }
+  .vcard:hover { border-color: color-mix(in srgb, var(--p) 40%, transparent); }
+
+  .sheet-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.48); z-index: 25; display: flex; flex-direction: column; justify-content: flex-end; }
+  .sheet-panel { background: var(--dialog); border-radius: 28px 28px 0 0; padding: 10px 14px 16px; max-height: 86%; overflow-y: auto; }
+  .grabber { width: 36px; height: 4px; border-radius: 99px; background: var(--sub); opacity: .45; margin: 2px auto 12px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; font-size: 12px; font-weight: 600; padding: 7px 13px; border: none; cursor: pointer; font-family: inherit; }
+  .pill-p { background: var(--p); color: var(--on-p); }
+  html[data-mode="light"] .pill-p { color: #fff; }
+  .pill-t { background: color-mix(in srgb, var(--p) 15%, transparent); color: var(--p); }
+  .pill-g { background: var(--card2); color: var(--text); }
+  .pill-sm { padding: 5px 10px; font-size: 11px; }
+
+  .star-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
+    display: grid; place-items: center; background: transparent; color: var(--sub); flex-shrink: 0;
+  }
+  .star-btn:hover { background: color-mix(in srgb, var(--p) 12%, transparent); }
+  .star-btn.on { color: var(--p); background: color-mix(in srgb, var(--p) 13%, transparent); }
+
+  .badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: color-mix(in srgb, var(--p) 15%, transparent); color: var(--p); }
+  .badge-g { background: var(--card2); color: var(--sub); }
+
+  .chip-strip { display: flex; align-items: center; gap: 7px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; }
+  .vchip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 8px 13px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .vchip.cur { background: var(--p); color: var(--on-p); border-color: var(--p); }
+  html[data-mode="light"] .vchip.cur { color: #fff; }
+  .def-pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; font-size: 11.5px; font-weight: 700; padding: 7px 11px; border: none; cursor: pointer; font-family: inherit; background: color-mix(in srgb, var(--p) 15%, var(--card)); color: var(--p); flex-shrink: 0; }
+  .def-pill.done { background: color-mix(in srgb, var(--p) 24%, transparent); }
+
+  .drop-title { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 11px; border-radius: 999px; background: color-mix(in srgb, var(--p) 11%, var(--bg)); border: 1px solid color-mix(in srgb, var(--p) 22%, transparent); }
+
+  .recorder { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; margin-top: 12px; padding: 11px 12px; font-size: 11.5px; }
+  .rec-stats { display: flex; gap: 10px; margin-bottom: 7px; flex-wrap: wrap; }
+  .stat-chip { background: var(--card); padding: 4px 9px; border-radius: 8px; font-weight: 700; }
+  .stat-chip b { color: var(--p); font-size: 13px; }
+  .stat-chip.bad b { color: #F87171; }
+  .steps { color: var(--sub); line-height: 1.6; max-height: 76px; overflow-y: auto; }
+  .toast-line { margin: 8px 0 0; font-size: 11.5px; color: var(--p); font-weight: 600; line-height: 1.5; }
+
+  .doc { max-width: 1240px; margin: 0 auto; padding: 0 24px 46px; }
+  .doc-card { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 20px 24px; margin-bottom: 16px; }
+  .doc-card h2 { margin: 0 0 10px; font-size: 16.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.65; }
+  th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  .svg { width: 19px; height: 19px; display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>「切库」与「设默认」按钮，现在简单吗？——亲手点一遍对比</h1>
+  <p class="lead">
+    三台手机都能直接点击。第 1 台是<b>线上现状</b>（主界面菜单里的「切换密码库」按钮 + 「我的密码库」列表 + 设置里的设默认）；第 2、3 台是两种简化方向。<br>
+    每台手机下方都有一个<b>操作记录器</b>，实时统计你「点了几次、跳了几次整页、花了多少步」。
+  </p>
+</header>
+
+<div class="toolbar"><div class="tb-in">
+  <span style="font-size:12px;font-weight:700;color:var(--sub)">核心规则开关：</span>
+  <div class="switch-box">
+    <span>点「设为默认」时：</span>
+    <button class="tbtn active" id="sw-no" onclick="setCarry(false)">只改默认，不动当前浏览（推荐）</button>
+    <button class="tbtn" id="sw-yes" onclick="setCarry(true)">顺带切过去（保持现状规则）</button>
+  </div>
+  <button class="tbtn" style="margin-left:auto" onclick="resetAll()">重置三台演示</button>
+  <button class="tbtn" id="btn-mode" onclick="toggleMode()">切换浅色</button>
+</div></div>
+
+<div class="boards" id="boards"></div>
+
+<div class="doc">
+  <div class="doc-card">
+    <h2>为什么现在「不简单」？代码里查到的三个事实</h2>
+    <table>
+      <tr><th style="width:190px">你点的位置</th><th>代码里实际发生什么</th><th>卡在哪</th></tr>
+      <tr>
+        <td>主界面菜单里的 <b>「⇄ 切换密码库」</b>高亮胶囊<br><code>ItemsScreen.kt:2315</code></td>
+        <td>执行 <code>navigateToRoot(VaultListRoute)</code>（<code>VaultixApp.kt:490</code>）：<b>清空当前页面栈，整页跳回「我的密码库」列表</b>，到列表后再点库卡片才切。</td>
+        <td>名字叫「切换密码库」，实际是「离开当前页、去另一个页面选库」。切一次要 <b>开菜单 → 点按钮 → 跳页 → 点库卡片（4 步）</b>，当前看的页面被清掉了。</td>
+      </tr>
+      <tr>
+        <td>「我的密码库」页卡片 <b>⋮</b><br><code>VaultListScreen.kt:1080</code></td>
+        <td><code>VaultCardMenu</code> 里只有 <b>「同步」和「移除密码库」</b> 两项。</td>
+        <td>主界面切库跳到的这个列表，<b>根本没有「设为默认库」</b>；想设默认得自己绕去「设置 → 密码库管理」。两个列表页菜单不统一。</td>
+      </tr>
+      <tr>
+        <td>设置 → 密码库管理 <b>⋮ → 设为默认库</b><br><code>SettingsViewModel.kt:494</code></td>
+        <td>藏在 ⋮ 二级菜单（已是默认时不显示该项）；点击后代码会<b>顺带执行 <code>selectVault</code> 把当前活跃库也切过去</b>。</td>
+        <td>当年这么定是为了避免「正在看 A、默认却是 B」的观感矛盾——但代价是你只想改个默认，<b>正在看的内容也被切走了</b>。其实用「默认库」小徽章 + 一句明确提示就能消除歧义，不必强切。</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="doc-card">
+    <h2>步数对比（以「切到另一个已解锁库」为例）</h2>
+    <table>
+      <tr><th>动作</th><th>现状</th><th>S1 · 菜单按钮改就地抽屉</th><th>S2 · 顶部库名直接可点（推荐搭配 S1）</th></tr>
+      <tr>
+        <td><b>切到另一个已解锁库</b></td>
+        <td>开菜单 → 切换密码库 → 跳页 → 点卡片 = <b>4 步 + 1 次整页跳走</b></td>
+        <td>开菜单 → 切换密码库 → <b>点抽屉里目标行（原地秒切，抽屉自动收起）</b> = <b>3 步、0 次跳页</b></td>
+        <td><b>点顶部库名胶囊 → 点目标库行</b> = <b>2 步、0 次跳页</b>（原菜单入口保留为备选）</td>
+      </tr>
+      <tr>
+        <td><b>把某库设为默认</b></td>
+        <td>离开主界面去「设置 → 密码库管理」→ 点行尾 ⋮ → 点设为默认（还可能被切走当前库）</td>
+        <td colspan="2">切库抽屉里<b>点该库右侧星标 ☆</b> = 1 步；「我的密码库」卡片的 ⋮ 菜单里也统一补上「设为默认库」</td>
+      </tr>
+      <tr>
+        <td><b>顺手添加一个新库</b></td>
+        <td>去「我的密码库」底部找添加行，或去设置「库的来源」组</td>
+        <td colspan="2">切库抽屉右上角放 <b>「+ 添加」</b> 小胶囊（或三来源小入口），在切换上下文中 1 步直达</td>
+      </tr>
+    </table>
+    <p class="lead" style="margin-top:10px">
+      <b>新增第 ④ 台（S3 常驻胶囊条，库不多时点击最少）</b>：直接点列表上方另一颗库胶囊 = <b>1 步换库</b>；点旁边的「☆ 设默认」= <b>1 步把当前库设为默认</b>（设别的库则点它 1 步 + 设默认 1 步 = 2 步，全程零弹窗、零跳页）。库超过 5 个时横条可左右滑动。<br>
+      <b>安全细节保留</b>：切库抽屉里「当前使用 ✓」只打给已解锁的当前库（未解锁库永不画选中勾，守 2026-09-15 教训）；锁定、退出、移除仍留在库自己的 ⋮ 里，不进切库抽屉乱塞。
+    </p>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  cloud: '<path d="M17.5 19H7a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 12 3.5 3.5 0 0 1 17.5 19Z"/>',
+  drive: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 13h17"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+  swap: '<path d="M7 7h13l-3.5-3.5M17 17H4l3.5 3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  star: '<path d="M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8Z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chevD: '<path d="M6 9l6 6 6-6"/>',
+  more: '<circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/>',
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.8-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.7-7.5-9.5V6Z"/>'
+};
+function icon(name, fill) {
+  if (name === 'starFill') return '<svg class="svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.4l-5.2 2.8 1-5.8-4.2-4.1 5.8-.8Z"/></svg>';
+  if (name === 'more') return '<svg class="svg" viewBox="0 0 24 24" fill="currentColor">' + ICONS.more + '</svg>';
+  return '<svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || ICONS.cloud) + '</svg>';
+}
+
+const BASE = [
+  { id: 'v1', name: 'valk.kdbx', label: 'KDBX · OneDrive', unlocked: true, items: 219 },
+  { id: 'v2', name: '个人 Bitwarden', label: 'Bitwarden 云端', unlocked: true, items: 342 },
+  { id: 'v3', name: '公司密码库.kdbx', label: '本地 KDBX', unlocked: false, items: 0 }
+];
+
+let carrySwitch = false;
+let uiDark = true;
+
+function fresh(i) {
+  return {
+    idx: i,
+    view: 'items',       // items（条目页） | vaultlist（我的密码库） | settings（设置·密码库管理）
+    menuOpen: false,     // 条目页 ⋮ 菜单展开
+    drawerOpen: false,   // S1/S2 就地切库抽屉
+    rowMenu: null,       // 列表页某行的 ⋮ 打开（库 id）
+    activeId: 'v1',      // 当前浏览库
+    defaultId: 'v1',     // 默认库
+    clicks: 0, jumps: 0, switches: 0,
+    steps: ['初始：正在浏览 valk.kdbx'],
+    toast: ''
+  };
+}
+let ps = [fresh(0), fresh(1), fresh(2), fresh(3)];
+
+function findV(p, id) { return BASE.find(v => v.id === id); }
+function vIcon(v) { return v.kind === 'kdbx' ? 'drive' : 'cloud'; }
+BASE[0].kind = 'kdbx'; BASE[1].kind = 'bw'; BASE[2].kind = 'kdbx';
+
+function pushStep(p, text, isJump) {
+  p.clicks++;
+  if (isJump) p.jumps++;
+  p.steps.unshift((p.clicks) + '. ' + text);
+}
+
+// ---------- 各子界面渲染 ----------
+
+function itemsBodyHtml(p) {
+  const av = findV(p, p.activeId) || BASE[0];
+  const sample = av.id === 'v2'
+    ? [['GitHub 工作号', 'github.com'], ['Figma 团队空间', 'figma.com'], ['Linear 协作', 'linear.app']]
+    : [['GitHub', 'github.com'], ['QQ 邮箱', 'mail.qq.com'], ['微信读书', 'weread.qq.com']];
+  let html = '';
+  if (p.idx === 3) html += chipStripHtml(p);
+  html += '<div style="font-size:12px;color:var(--sub);margin:0 2px 8px">当前库：' + av.name + ' · ' + av.items + ' 条目（模拟列表）</div>';
+  sample.forEach(s => {
+    html += '<div class="item-card"><div class="i-ic">' + icon('shield') + '</div><div><div class="item-title">' + s[0] + '</div><div class="item-sub">' + s[1] + '</div></div></div>';
+  });
+  return html;
+}
+
+function menuOverlayHtml(p) {
+  if (!p.menuOpen) return '';
+  const hasSwitch = true;
+  return '<div class="menu-sheet">' +
+    '<div class="menu-row-lbl">条目操作</div>' +
+    '<div class="m-item">排序方式 <span style="margin-left:auto;color:var(--sub);font-size:11px">最近更新 ›</span></div>' +
+    '<div class="m-item">显示设置 <span style="margin-left:auto;color:var(--sub);font-size:11px">›</span></div>' +
+    '<div class="action-bar">' +
+      '<button class="ab-cell" onclick="event.stopPropagation()">' + icon('sync') + '<span>同步</span></button>' +
+      (hasSwitch ? '<button class="ab-cell hl" onclick="onMenuSwitchClick(' + p.idx + ')">' + icon('swap') + '<span>切换密码库</span></button>' : '') +
+      '<button class="ab-cell" onclick="event.stopPropagation()">' + icon('lock') + '<span>锁定</span></button>' +
+    '</div>' +
+  '</div>';
+}
+
+function drawerHtml(p) {
+  if (!p.drawerOpen) return '';
+  const isS1 = p.idx === 1;
+  let rows = '';
+  BASE.forEach(v => {
+    const isAct = v.id === p.activeId && v.unlocked;
+    const isDef = v.id === p.defaultId;
+    rows += '<div style="display:flex;align-items:center;gap:8px;padding:8px 8px;border-radius:18px;background:var(--card);margin-bottom:7px;cursor:pointer" onclick="drawerPickVault(' + p.idx + ',\'' + v.id + '\')">' +
+      '<div class="i-ic">' + icon(v.unlocked ? (isAct ? 'check' : 'cloud') : 'lock') + '</div>' +
+      '<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:700">' + v.name + '</div>' +
+      '<div style="font-size:11px;color:var(--sub);margin-top:2px;display:flex;gap:5px;align-items:center;flex-wrap:wrap">' +
+        (isDef ? '<span class="badge">★ 默认</span>' : '') +
+        '<span>' + (v.unlocked ? (isAct ? '当前使用' : '已解锁') : '未解锁 · 点击去解锁') + '</span>' +
+      '</div></div>' +
+      '<button class="def-pill' + (isDef ? ' done' : '') + '" onclick="event.stopPropagation();starTap(' + p.idx + ',\'' + v.id + '\')">' +
+        (isDef ? '★ 默认库' : '☆ 设默认') +
+      '</button>' +
+    '</div>';
+  });
+  return '<div class="sheet-backdrop" onclick="closeDrawer(' + p.idx + ')">' +
+    '<div class="sheet-panel" onclick="event.stopPropagation()">' +
+      '<div class="grabber"></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px 10px">' +
+        '<div style="font-size:16px;font-weight:800">切换密码库</div>' +
+        '<button class="pill pill-t pill-sm" onclick="addFromDrawer(' + p.idx + ')">' + icon('plus') + '<span style="font-size:11px">添加库</span></button>' +
+      '</div>' +
+      rows +
+      '<div style="font-size:10.5px;color:var(--sub);text-align:center;margin-top:8px;line-height:1.5">点整行 = 立即切换并收起 · 点「设默认」= 就地改默认（受顶部规则开关控制）<br>退出 / 移除仍收在列表页每行 ⋮，不放进这里</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function vaultListBodyHtml(p) {
+  let html = '<div style="font-size:12px;color:var(--sub);margin-bottom:10px">我的密码库（点卡片切库并回条目页）</div>';
+  BASE.forEach(v => {
+    const isAct = v.id === p.activeId;
+    const isDef = v.id === p.defaultId;
+    const tint = v.id === 'v1' ? 'rgba(129,140,248,.10)' : (v.id === 'v2' ? 'rgba(52,211,153,.10)' : 'rgba(251,191,36,.10)');
+    const menu = (p.rowMenu === v.id) ? renderVaultListMenu(p, v) : '';
+    html += '<div style="position:relative">' +
+      '<div class="vcard" style="background:color-mix(in srgb, var(--card) 85%, ' + tint + ')" onclick="pickVaultListCard(' + p.idx + ',\'' + v.id + '\')">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start">' +
+          '<div style="display:flex;gap:10px;align-items:center"><div class="i-ic">' + icon(v.kind === 'bw' ? 'cloud' : 'drive') + '</div>' +
+          '<div><div style="font-size:14.5px;font-weight:800">' + v.name + '</div><div style="font-size:11px;color:var(--sub);margin-top:2px">' + v.label + '</div></div></div>' +
+          '<button class="star-btn" style="width:30px;height:30px" onclick="event.stopPropagation();openRowMenu(' + p.idx + ',\'' + v.id + '\')">' + icon('more') + '</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">' +
+          (isAct ? '<span class="badge">✓ 当前使用</span>' : '') +
+          (isDef ? '<span class="badge">★ 默认库</span>' : '') +
+          '<span class="badge badge-g">' + (v.unlocked ? '已解锁' : '未解锁') + '</span>' +
+        '</div>' +
+      '</div>' + menu +
+    '</div>';
+  });
+  html += '<div class="vcard" style="border-style:dashed;text-align:center;color:var(--p);font-weight:700;font-size:13px" onclick="pushAndRender(' + p.idx + ',\'点击底部「添加密码库」行 → 弹三来源\',false)">＋ 添加密码库</div>';
+  return html;
+}
+
+function renderVaultListMenu(p, v) {
+  let items = '';
+  if (p.idx > 0) {
+    // S1 / S2：补上「设为默认库」，两个库列表统一
+    if (v.id !== p.defaultId) items += '<div class="m-item" style="font-size:12.5px;padding:8px 10px" onclick="event.stopPropagation();setDefaultFromList(' + p.idx + ',\'' + v.id + '\')">' + icon('star') + '<span>设为默认库</span></div>';
+  }
+  items += '<div class="m-item" style="font-size:12.5px;padding:8px 10px" onclick="event.stopPropagation();closeRowMenu(' + p.idx + ')">' + icon('sync') + '<span>同步</span></div>';
+  items += '<div class="m-item" style="font-size:12.5px;padding:8px 10px;color:#F87171" onclick="event.stopPropagation();closeRowMenu(' + p.idx + ')"><span>移除密码库</span></div>';
+  return '<div class="menu-sheet" style="width:190px;top:38px;right:10px;padding:5px" onclick="event.stopPropagation()">' + items + '</div>';
+}
+
+function settingsBodyHtml(p) {
+  let html = '<div style="font-size:12px;color:var(--sub);margin-bottom:8px">设置 → 密码库管理（设默认唯一入口藏在这里）</div>';
+  BASE.forEach(v => {
+    const menu = (p.rowMenu === v.id)
+      ? '<div class="menu-sheet" style="width:180px;top:38px;right:10px;padding:5px" onclick="event.stopPropagation()">' +
+        (v.id !== p.defaultId ? '<div class="m-item" style="font-size:12.5px;padding:8px" onclick="event.stopPropagation();setDefaultFromSettings(' + p.idx + ',\'' + v.id + '\')">★ 设为默认库</div>' : '') +
+        '<div class="m-item" style="font-size:12.5px;padding:8px" onclick="event.stopPropagation();closeRowMenu(' + p.idx + ')">锁定</div>' +
+      '</div>'
+      : '';
+    html += '<div style="position:relative"><div class="vcard" style="cursor:default;border-radius:16px;padding:11px 12px;margin-bottom:6px">' +
+      '<div style="display:flex;align-items:center;gap:8px">' +
+        '<span style="font-size:13px;font-weight:700;flex:1">' + v.name + '</span>' +
+        '<button class="pill pill-g pill-sm" onclick="openRowMenu(' + p.idx + ',\'' + v.id + '\')">⋮ 菜单</button>' +
+      '</div>' +
+      '<div style="font-size:11px;color:var(--sub);margin-top:4px">' + (v.id === p.defaultId ? '默认库 · ' : '') + (v.id === p.activeId && v.unlocked ? '当前使用' : (v.unlocked ? '已解锁' : '未解锁')) + '</div>' +
+    '</div>' + menu + '</div>';
+  });
+  html += '<div class="m-item" style="justify-content:center;color:var(--p);font-size:12px;margin-top:8px" onclick="goBackToItems(' + p.idx + ')">‹ 返回条目页</div>';
+  return html;
+}
+
+function appbarHtml(p) {
+  if (p.view === 'vaultlist') {
+    return '<div class="appbar"><span style="font-size:18px;font-weight:800">我的密码库</span><button class="pill pill-g pill-sm" onclick="goSettingsForDefault(' + p.idx + ')">' + (p.idx === 0 ? '想设默认？去设置 →' : '设置') + '</button></div>';
+  }
+  if (p.view === 'settings') {
+    return '<div class="appbar"><span style="font-size:17px;font-weight:800">密码库管理</span><button class="pill pill-g pill-sm" onclick="goBackToItems(' + p.idx + ')">返回</button></div>';
+  }
+  const av = findV(p, p.activeId) || BASE[0];
+  if (p.idx === 3) {
+    return '<div class="appbar"><span style="font-size:19px;font-weight:800">密码</span><button class="star-btn" onclick="toggleMenu(3)">' + icon('more') + '</button></div>';
+  }
+  if (p.idx === 2) {
+    // S2：顶部库名直接可点
+    return '<div class="appbar" style="padding-left:12px">' +
+      '<div class="drop-title" onclick="topTitleTap(' + p.idx + ')" title="点击直接切换密码库">' +
+        '<span style="font-size:15.5px;font-weight:800">' + av.name + '</span>' + icon('chevD') +
+      '</div>' +
+      '<button class="star-btn" onclick="topMoreMenu(' + p.idx + ')">' + icon('more') + '</button>' +
+    '</div>';
+  }
+  return '<div class="appbar"><span style="font-size:19px;font-weight:800">密码</span>' +
+    '<button class="star-btn" onclick="toggleMenu(' + p.idx + ')">' + icon('more') + '</button></div>';
+}
+
+function recorderHtml(p) {
+  const jumpCls = p.jumps > 0 ? 'stat-chip bad' : 'stat-chip';
+  return '<div class="recorder">' +
+    '<div class="rec-stats">' +
+      '<span class="stat-chip">点击 <b>' + p.clicks + '</b> 次</span>' +
+      '<span class="' + jumpCls + '">整页跳走 <b>' + p.jumps + '</b> 次</span>' +
+      '<span class="stat-chip">完成切库 <b>' + p.switches + '</b> 次</span>' +
+    '</div>' +
+    '<div class="steps">' + p.steps.slice(0, 5).map(s => '<div>' + s + '</div>').join('') + '</div>' +
+    (p.toast ? '<div class="toast-line">' + p.toast + '</div>' : '') +
+  '</div>';
+}
+
+const BOARD_INFO = [
+  { tag: '① 现状流程（线上版本）', sub: '点右上角 ⋮ →「切换密码库」试试：会整页跳走；在跳到的页面试试找「设默认」', rec: false },
+  { tag: '② S1 · 就地切库抽屉', sub: '同样点 ⋮ →「切换密码库」：不再跳页，原地滑出抽屉。点行切库、点 ☆ 设默认', rec: false },
+  { tag: '③ S2 · 顶部库名直接可点', sub: '连 ⋮ 菜单都不用进：直接点左上角「valk.kdbx ▾」弹切库抽屉，2 步换库', rec: false },
+  { tag: '④ S3 · 常驻库胶囊条', sub: '换库 1 步（直接点另一颗库胶囊，连弹窗都不弹）；设默认也 1 步', rec: true }
+];
+
+function renderAll() {
+  let html = '';
+  ps.forEach(p => {
+    const info = BOARD_INFO[p.idx];
+    let bodyContent = p.view === 'items' ? itemsBodyHtml(p) : (p.view === 'vaultlist' ? vaultListBodyHtml(p) : settingsBodyHtml(p));
+    const overlays = (p.view === 'items' ? menuOverlayHtml(p) : '') + ((p.drawerOpen) ? drawerHtml(p) : '');
+    html += '<div class="board' + (info.rec ? ' rec' : '') + '">' +
+      '<div class="board-tag"><span>' + info.tag + '</span>' + (info.rec ? '<span class="badge">★ 最顺手</span>' : '') + '</div>' +
+      '<div class="board-sub">' + info.sub + '</div>' +
+      '<div class="phone" onclick="bgClick(' + p.idx + ')">' +
+        '<div class="statusbar"><span>20:20</span><span>●●● 5G</span></div>' +
+        appbarHtml(p) +
+        '<div class="screen-body">' + bodyContent + '</div>' +
+        overlays +
+      '</div>' +
+      recorderHtml(p) +
+    '</div>';
+  });
+  document.getElementById('boards').innerHTML = html;
+}
+
+// ---------- 交互逻辑 ----------
+
+function toggleMenu(idx) {
+  const p = ps[idx];
+  p.menuOpen = !p.menuOpen;
+  renderAll();
+}
+function bgClick(idx) {
+  const p = ps[idx];
+  if (p.menuOpen || p.rowMenu) { p.menuOpen = false; p.rowMenu = null; renderAll(); }
+}
+function topMoreMenu(idx) {
+  toggleMenu(idx);
+}
+function onMenuSwitchClick(idx) {
+  const p = ps[idx];
+  p.menuOpen = false;
+  if (idx === 0) {
+    // 现状：清栈跳 VaultListRoute
+    pushStep(p, '点「切换密码库」→ 整页跳到「我的密码库」（当前页面栈已清空）', true);
+    p.view = 'vaultlist';
+    p.toast = '注意：你已经离开了条目页。到这里再点一张库卡片，才能真正切过去。';
+  } else {
+    // S1/S2：就地抽屉，不跳页
+    pushStep(p, '点「切换密码库」→ 原地弹出底部切库抽屉（不离开条目页）', false);
+    p.drawerOpen = true;
+    p.toast = '';
+  }
+  renderAll();
+}
+function topTitleTap(idx) {
+  const p = ps[idx];
+  pushStep(p, '直接点顶部库名胶囊 → 弹出切库抽屉（无需进菜单）', false);
+  p.drawerOpen = true;
+  p.menuOpen = false;
+  p.toast = '';
+  renderAll();
+}
+function closeDrawer(idx) {
+  ps[idx].drawerOpen = false;
+  renderAll();
+}
+function drawerPickVault(idx, id) {
+  const p = ps[idx];
+  const v = findV(p, id);
+  if (!v) return;
+  if (!v.unlocked) {
+    p.toast = '「' + v.name + '」未解锁：点行直接拉起它的解锁，解锁成功即切入。';
+    renderAll();
+    return;
+  }
+  const changed = p.activeId !== id;
+  p.activeId = id;
+  p.drawerOpen = false;
+  p.menuOpen = false;
+  p.view = 'items';
+  if (changed) p.switches++;
+  pushStep(p, '点抽屉里的「' + v.name + '」→ 原地切入并自动收起抽屉（回到条目页）', false);
+  p.toast = changed ? '✓ 已切到「' + v.name + '」（0 次整页跳转）' : '已是最当前库，收起抽屉';
+  renderAll();
+}
+function starTap(idx, id) {
+  const p = ps[idx];
+  const v = findV(p, id);
+  if (!v) return;
+  p.defaultId = id;
+  let msg = '★ 已把「' + v.name + '」设为默认（下次冷启动先开它）。';
+  if (carrySwitch && v.unlocked) {
+    const prev = findV(p, p.activeId);
+    p.activeId = id;
+    msg += ' 同时已把当前浏览从「' + (prev ? prev.name : '') + '」切到它。';
+  } else {
+    msg += ' 当前仍在浏览「' + (findV(p, p.activeId) || {}).name + '」，未被打扰。';
+  }
+  p.toast = msg; // 抽屉保持打开，方便连续看星标变化
+  renderAll();
+}
+
+// 现状「我的密码库」页行为
+function pickVaultListCard(idx, id) {
+  const p = ps[idx];
+  const v = findV(p, id);
+  p.rowMenu = null;
+  if (!v.unlocked) {
+    pushStep(p, '点未解锁库卡片 → 跳去解锁页（未直接切入）', true);
+    p.toast = '未解锁库需先去解锁页输密码/指纹';
+    renderAll();
+    return;
+  }
+  const changed = p.activeId !== id;
+  p.activeId = id;
+  p.view = 'items';
+  if (changed) p.switches++;
+  pushStep(p, '点库卡片「' + v.name + '」→ 切库并返回条目页', true);
+  p.toast = changed ? '终于切过来了：这一步又发生了一次页面切换（从列表回条目页）' : '点了当前库，返回条目页';
+  renderAll();
+}
+function goSettingsForDefault(idx) {
+  const p = ps[idx];
+  pushStep(p, '在这个列表找不到「设默认」→ 点右上角去「设置 → 密码库管理」', true);
+  p.view = 'settings';
+  p.rowMenu = null;
+  p.toast = '只好绕到设置里找设默认……';
+  renderAll();
+}
+function openRowMenu(idx, id) {
+  const p = ps[idx];
+  p.rowMenu = p.rowMenu === id ? null : id;
+  renderAll();
+}
+function closeRowMenu(idx) { ps[idx].rowMenu = null; renderAll(); }
+
+function setDefaultFromList(idx, id) {
+  // S1/S2 在「我的密码库」⋮ 里也能设默认（统一）
+  const p = ps[idx];
+  p.rowMenu = null;
+  starTap(idx, id);
+}
+function setDefaultFromSettings(idx, id) {
+  const p = ps[idx];
+  const v = findV(p, id);
+  p.rowMenu = null;
+  p.defaultId = id;
+  pushStep(p, '在设置里点 ⋮ →「设为默认库」', false);
+  if (carrySwitch && v.unlocked) {
+    p.activeId = id;
+    p.toast = '已设默认；按现状规则，当前活跃库也被一并切到了「' + v.name + '」。';
+  } else {
+    p.toast = '已设默认；当前活跃库保持「' + (findV(p, p.activeId) || {}).name + '」不变（仅冷启动生效）。';
+  }
+  renderAll();
+}
+function goBackToItems(idx) {
+  const p = ps[idx];
+  p.view = 'items'; p.rowMenu = null;
+  pushStep(p, '点返回回到条目页', true);
+  renderAll();
+}
+function addFromDrawer(idx) {
+  ps[idx].toast = '→ 弹出添加库来源（Bitwarden / 本地 KDBX / 网盘），流程复用现有页面';
+  renderAll();
+}
+
+function chipStripHtml(p) {
+  let html = '<div class="chip-strip">';
+  BASE.forEach(v => {
+    const cur = v.id === p.activeId;
+    const def = v.id === p.defaultId;
+    html += '<button class="vchip' + (cur ? ' cur' : '') + '" onclick="chipTap(' + p.idx + ',\'' + v.id + '\')">' +
+      (cur && v.unlocked ? '✓ ' : (!v.unlocked ? '🔒 ' : '')) + v.name + (def ? ' ★' : '') +
+    '</button>';
+  });
+  const av = findV(p, p.activeId);
+  const avDef = av && av.id === p.defaultId;
+  html += '<button class="def-pill' + (avDef ? ' done' : '') + '" onclick="chipSetDefaultCur(' + p.idx + ')">' + (avDef ? '★ 当前已默认' : '☆ 设当前为默认') + '</button>';
+  html += '</div>';
+  return html;
+}
+function chipTap(idx, id) {
+  const p = ps[idx];
+  const v = findV(p, id);
+  if (!v) return;
+  p.menuOpen = false;
+  if (!v.unlocked) {
+    pushStep(p, '点胶囊「' + v.name + '」（未解锁）→ 拉起解锁，成功后直接切入', false);
+    p.toast = '未解锁胶囊：真机直接在当前页面上弹解锁，解锁完自动进入（无需跳设置页）';
+    renderAll();
+    return;
+  }
+  const changed = p.activeId !== id;
+  p.activeId = id;
+  if (changed) p.switches++;
+  pushStep(p, '点胶囊「' + v.name + '」→ 1 步原地切库（无弹窗、无跳页）', false);
+  p.toast = changed ? '✓ 只点 1 下就切到「' + v.name + '」！' : '当前已是这个库';
+  renderAll();
+}
+function chipSetDefaultCur(idx) {
+  const p = ps[idx];
+  const av = findV(p, p.activeId);
+  if (!av) return;
+  p.defaultId = av.id;
+  pushStep(p, '点「设当前为默认」→ 1 步将当前库设为默认', false);
+  p.toast = '★ 已将当前库「' + av.name + '」设为默认，下次启动先开它。';
+  renderAll();
+}
+
+function setCarry(on) {
+  carrySwitch = on;
+  document.getElementById('sw-no').classList.toggle('active', !on);
+  document.getElementById('sw-yes').classList.toggle('active', on);
+  ps.forEach(p => { p.toast = on ? '已切换规则：现在点「设为默认」会顺带把当前浏览也切过去。' : '已切换规则：点「设为默认」只改默认库，当前浏览不动。'; });
+  renderAll();
+}
+function resetAll() { ps = [fresh(0), fresh(1), fresh(2), fresh(3)]; renderAll(); }
+function pushAndRender(idx, text, jump) { pushStep(ps[idx], text, jump); renderAll(); }
+function toggleMode() {
+  uiDark = !uiDark;
+  document.documentElement.setAttribute('data-mode', uiDark ? 'dark' : 'light');
+  document.getElementById('btn-mode').textContent = uiDark ? '切换浅色' : '切换深色';
+}
+
+renderAll();
+</script>
+</body>
+</html>

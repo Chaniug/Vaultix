@@ -64,7 +64,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -123,6 +122,7 @@ fun AutofillSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val passkeySupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
     SubpageShell(
         title = stringResource(R.string.group_autofill),
         onBack = onBack,
@@ -137,86 +137,39 @@ fun AutofillSettingsScreen(
         contentModifier = Modifier
             .padding(bottom = Spacing.xxl),
     ) {
-            AutofillStatusCard(
+            AutofillSummaryHeroCard(
                 status = status,
-                onGoToSettings = { openSystemAutofillSettings(context, status.systemEnabled) },
+                passkeySupported = passkeySupported,
+                prefToggles = listOf(
+                    AutofillPrefToggle(
+                        label = stringResource(R.string.setting_auto_copy_totp),
+                        value = autoCopyTotp,
+                        onChange = viewModel::setAutoCopyTotp,
+                    ),
+                    AutofillPrefToggle(
+                        label = stringResource(R.string.setting_copy_next_totp),
+                        value = copyNextOnExpiring,
+                        onChange = viewModel::setTotpCopyNextOnExpiring,
+                    ),
+                    AutofillPrefToggle(
+                        label = stringResource(R.string.setting_autofill_save_prompt),
+                        value = savePrompt,
+                        onChange = viewModel::setAutofillSavePrompt,
+                    ),
+                ),
+                actions = AutofillSummaryActions(
+                    onOpenAutofillSettings = { openSystemAutofillSettings(context, status.systemEnabled) },
+                    onOpenProviderSettings = { openCredentialProviderSettings(context) },
+                    onAddTile = { requestAddTile(context) { tileUnsupported = true } },
+                ),
             )
 
-            // ---- 系统设置 ----
-            SettingsGroupTitle(stringResource(R.string.group_autofill_system))
-            SettingsGroupCard {
-                SettingsRow(
-                    icon = { Icon(Icons.Filled.Password, contentDescription = null) },
-                    title = stringResource(R.string.setting_autofill),
-                    subtitle = stringResource(R.string.setting_autofill_desc),
-                    onClick = { openSystemAutofillSettings(context, status.systemEnabled) },
-                )
-            }
-
-            // ---- 通行密钥（Android 14+ 才有 Credential Provider）----
-            PasskeySection(
-                enabled = status.credentialProviderEnabled,
-                onOpenProviderSettings = { openCredentialProviderSettings(context) },
-            )
-
-            // ---- 填充行为（拆出去守住 detekt LongMethod ≤150）----
             FillBehaviorSection(
                 exactDomainOnly = exactDomainOnly,
                 baseDomainMatch = baseDomainMatch,
                 fillAssistEnabled = fillAssistEnabled,
                 viewModel = viewModel,
-                onAddTile = { requestAddTile(context) { tileUnsupported = true } },
             )
-
-            // ---- 验证器 ----
-            // 链路保持最简：识别到条目 → 填密码 → 验证码进剪贴板。
-            SettingsGroupTitle(stringResource(R.string.group_otp))
-            SettingsGroupCard {
-                SettingsRow(
-                    icon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
-                    title = stringResource(R.string.setting_auto_copy_totp),
-                    subtitle = stringResource(R.string.setting_auto_copy_totp_desc),
-                    trailing = {
-                        SettingsSwitch(
-                            value = autoCopyTotp,
-                            onCheckedChange = viewModel::setAutoCopyTotp,
-                        )
-                    },
-                )
-                SettingsDivider()
-                // ★ 2026-09-21 新增（用户要求把"临期复制下一个码"做成可开关的设置）。
-                // ⚠️ 与上一项的**区别**（两者容易被混为一谈）：
-                //   上一项 = 「**填充后**自动把验证码放进剪贴板」（由填充动作触发）；
-                //   本项   = 「你在**验证码页点复制**时，若当前码只剩几秒，改给下一个码」
-                //            —— 复制动作仍由你触发，不存在后台定时自动复制。
-                SettingsRow(
-                    icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-                    title = stringResource(R.string.setting_copy_next_totp),
-                    subtitle = stringResource(R.string.setting_copy_next_totp_desc),
-                    trailing = {
-                        SettingsSwitch(
-                            value = copyNextOnExpiring,
-                            onCheckedChange = viewModel::setTotpCopyNextOnExpiring,
-                        )
-                    },
-                )
-            }
-
-            // ---- 保存行为 ----
-            SettingsGroupTitle(stringResource(R.string.group_autofill_save))
-            SettingsGroupCard {
-                SettingsRow(
-                    icon = { Icon(Icons.Filled.Save, contentDescription = null) },
-                    title = stringResource(R.string.setting_autofill_save_prompt),
-                    subtitle = stringResource(R.string.setting_autofill_save_prompt_desc),
-                    trailing = {
-                        SettingsSwitch(
-                            value = savePrompt,
-                            onCheckedChange = viewModel::setAutofillSavePrompt,
-                        )
-                    },
-                )
-            }
     }
 
     if (tileUnsupported) {
@@ -228,85 +181,7 @@ fun AutofillSettingsScreen(
     }
 }
 
-/**
- * 顶部状态卡（移植自 Bastion `AutofillSettingsV2Screen` 的状态卡）。
- *
- * 三态配色与 Bastion 一致：未启用 errorContainer / 需注意 tertiaryContainer /
- * 正常 primaryContainer。「需注意」= 密码能填但通行密钥没开——这是 Chromium 浏览器
- * 最常见的半残状态，必须让用户看见，否则会误以为「已经全配好了」。
- *
- * 「前往系统设置」按钮只在未出现「已启用」时出现：已启用时它与下方「系统自动填充」
- * 入口完全重复，语义上也和「已设为默认服务」冲突（Bastion 同处理）。
- *
- * ## 2026-10-24 圆角 28dp → [VaultixCorner.Panel]（16dp）
- *
- * 状态卡下面是 [SettingsGroupCard]（16dp），两者**同宽、同列、上下紧邻**。
- * 外框用 28dp 时左右边缘齐了但**曲率不齐**，并置时会读成"两套规格"
- * （`VaultixCorner` KDoc：28dp 只留给 M3 对话框，不进"面"的三档）。
- * 权限管理页的 `PermissionStatusCard` 是同一个问题、同一次改的 —— 两页保持一致。
- */
-@Composable
-private fun AutofillStatusCard(
-    status: AutofillStatus,
-    onGoToSettings: () -> Unit,
-) {
-    val container = when {
-        !status.systemEnabled -> MaterialTheme.colorScheme.errorContainer
-        status.needsAttention -> MaterialTheme.colorScheme.tertiaryContainer
-        else -> MaterialTheme.colorScheme.primaryContainer
-    }
-    val content = when {
-        !status.systemEnabled -> MaterialTheme.colorScheme.onErrorContainer
-        status.needsAttention -> MaterialTheme.colorScheme.onTertiaryContainer
-        else -> MaterialTheme.colorScheme.onPrimaryContainer
-    }
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-        shape = VaultixCorner.Panel,
-        colors = CardDefaults.cardColors(containerColor = container),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(UiSize.RowVerticalPadding),
-            ) {
-                Icon(
-                    Icons.Filled.Password,
-                    contentDescription = null,
-                    tint = content,
-                )
-                Text(
-                    text = stringResource(
-                        if (status.systemEnabled) {
-                            R.string.autofill_status_enabled
-                        } else {
-                            R.string.autofill_status_disabled
-                        }
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = content,
-                )
-            }
-            Text(
-                text = stringResource(statusDescription(status)),
-                style = MaterialTheme.typography.bodySmall,
-                color = content.copy(alpha = 0.9f),
-            )
-            if (!status.systemEnabled) {
-                OutlinedButton(onClick = onGoToSettings) {
-                    Text(stringResource(R.string.autofill_status_go_to_settings))
-                }
-            }
-        }
-    }
-}
-
-private fun statusDescription(status: AutofillStatus): Int = when {
+internal fun statusDescription(status: AutofillStatus): Int = when {
     !status.systemEnabled -> R.string.autofill_status_disabled_desc
     status.needsAttention -> R.string.autofill_status_attention_desc
     else -> R.string.autofill_status_enabled_desc
@@ -330,7 +205,6 @@ private fun FillBehaviorSection(
     baseDomainMatch: Boolean?,
     fillAssistEnabled: Boolean?,
     viewModel: SettingsViewModel,
-    onAddTile: () -> Unit,
 ) {
     SettingsGroupTitle(stringResource(R.string.group_autofill_behavior))
     SettingsGroupCard {
@@ -372,61 +246,6 @@ private fun FillBehaviorSection(
                     onCheckedChange = viewModel::setFillAssistEnabled,
                 )
             },
-        )
-        SettingsDivider()
-        // 快捷磁贴：国产输入法大多不支持键盘内联建议、部分国产 ROM 会吞掉系统填充弹窗，
-        // 这条「复制 + 粘贴」路径不依赖输入法和无障碍，是最稳的兜底入口（仅说明如何添加）。
-        SettingsRow(
-            icon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-            title = stringResource(R.string.setting_manual_fill_tile),
-            subtitle = stringResource(R.string.setting_manual_fill_tile_desc),
-            onClick = onAddTile,
-        )
-    }
-}
-
-/**
- * 通行密钥分组。
- *
- * Android 14 以下没有 Credential Provider，整组换成一行版本说明（对齐 Bastion
- * `PasskeySettingsScreen` 的 `isPasskeySupported` 分支）。
- *
- * **刻意只留「凭据提供商」一个入口**（对齐 Bastion `SystemSettingsCard` 的思路）：
- * 已保存数量与「通行密钥能做什么」的说明属冗余信息（App 内已有独立的通行密钥列表页），
- * 2026-09-12 按用户要求移除。
- */
-@Composable
-private fun PasskeySection(
-    enabled: Boolean,
-    onOpenProviderSettings: () -> Unit,
-) {
-    SettingsGroupTitle(stringResource(R.string.group_passkey))
-    SettingsGroupCard {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            SettingsRow(
-                icon = { Icon(Icons.Filled.Key, contentDescription = null) },
-                title = stringResource(R.string.setting_credential_provider),
-                subtitle = stringResource(
-                    R.string.passkey_android_version_unsupported,
-                    Build.VERSION.RELEASE,
-                ),
-            )
-            return@SettingsGroupCard
-        }
-        // Credential Provider（Android 14+）：Chromium（Chrome/Edge）取通行密钥只问系统已
-        // 启用的 Provider——App 无法自行启用（安全设置，需用户手动开）。
-        SettingsRow(
-            icon = { Icon(Icons.Filled.Key, contentDescription = null) },
-            title = stringResource(R.string.setting_credential_provider),
-            subtitle = stringResource(
-                if (enabled) {
-                    R.string.setting_credential_provider_enabled_desc
-                } else {
-                    R.string.setting_credential_provider_disabled_desc
-                }
-            ),
-            // 直达「启用本 Provider」的系统界面（Android 14+ createSettingsPendingIntent）。
-            onClick = onOpenProviderSettings,
         )
     }
 }

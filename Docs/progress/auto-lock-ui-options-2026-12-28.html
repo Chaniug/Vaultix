@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>自动锁定设置 UI 方案对比（2026-12-28）</title>
+<style>
+  :root[data-theme="dark"] {
+    --page-bg: #141218; --page-card: #1f1c27; --page-border: #332e40;
+    --text-main: #eee9f1; --text-sub: #b3adbd; --accent: #f0b99a;
+    --p-bg: #141218; --p-on: #ece6ee; --p-sub: #c9c2cc; --p-muted: #9c95a6;
+    --p-dialog: #2b2733; --p-sheet: #211e29; --p-group: #1e1b27;
+    --p-low: #26222e; --p-lowest: #1a1720; --p-line: #3a3545;
+    --p-primary: #f0b99a; --p-on-primary: #44291b;
+    --p-sec-cont: #554135; --p-on-sec: #ffdcc8;
+    --p-sw-track-on: #f0b99a; --p-sw-thumb-on: #44291b;
+    --p-sw-track-off: #494452; --p-sw-thumb-off: #cac4d0;
+    --p-ripple: rgba(240, 185, 154, 0.12);
+  }
+  :root[data-theme="light"] {
+    --page-bg: #f5f2f6; --page-card: #ffffff; --page-border: #e2dce6;
+    --text-main: #1d1a22; --text-sub: #625b6c; --accent: #8b4f32;
+    --p-bg: #fbf7fa; --p-on: #1d1a22; --p-sub: #4e4757; --p-muted: #7a7285;
+    --p-dialog: #ece6f0; --p-sheet: #f8f3f8; --p-group: #f4eff6;
+    --p-low: #f2ecf5; --p-lowest: #ffffff; --p-line: #e5deeb;
+    --p-primary: #8b4f32; --p-on-primary: #ffffff;
+    --p-sec-cont: #ffdbc8; --p-on-sec: #63331b;
+    --p-sw-track-on: #8b4f32; --p-sw-thumb-on: #ffffff;
+    --p-sw-track-off: #e7e0ec; --p-sw-thumb-off: #79717e;
+    --p-ripple: rgba(139, 79, 50, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 22px 26px 40px; background: var(--page-bg); color: var(--text-main);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .2px; }
+  .lead { color: var(--text-sub); font-size: 13.5px; line-height: 1.7; margin: 0 0 16px; max-width: 1180px; }
+  .lead b { color: var(--text-main); }
+  .toolbar {
+    position: sticky; top: 8px; z-index: 50;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--page-card); border: 1px solid var(--page-border);
+    border-radius: 14px; padding: 10px 14px; margin-bottom: 18px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.08);
+  }
+  .tb-label { font-size: 12.5px; color: var(--text-sub); margin-right: 4px; }
+  .btn {
+    border: 1px solid var(--page-border); background: transparent; color: var(--text-main);
+    padding: 6px 13px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+  }
+  .btn.active { background: var(--accent); color: #44291b; border-color: transparent; font-weight: 600; }
+  html[data-theme="light"] .btn.active { color: #fff; }
+  .sep { width: 1px; height: 20px; background: var(--page-border); margin: 0 4px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(330px, 1fr)); gap: 18px; align-items: start; }
+  @media (max-width: 1480px) { .grid { grid-template-columns: repeat(2, minmax(330px, 1fr)); } }
+  .col {
+    background: var(--page-card); border: 1px solid var(--page-border);
+    border-radius: 18px; padding: 16px 14px;
+  }
+  .col.rec { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .badges { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 6px; background: var(--p-low); color: var(--text-sub); font-weight: 600; }
+  .badge.rec { background: var(--accent); color: #44291b; }
+  html[data-theme="light"] .badge.rec { color: #fff; }
+  .col h2 { font-size: 16.5px; margin: 0 0 6px; }
+  .summary { font-size: 12.5px; color: var(--text-sub); line-height: 1.65; margin: 0 0 12px; min-height: 62px; }
+  .summary ul { margin: 4px 0 0; padding-left: 16px; }
+  .summary li { margin-bottom: 2px; }
+
+  /* 手机外框：宽 360dp 比例，自适应缩放显示 */
+  .phone-wrap { width: 100%; max-width: 360px; margin: 0 auto; }
+  .phone {
+    background: var(--p-bg); color: var(--p-on);
+    border-radius: 30px; border: 2px solid var(--p-line);
+    overflow: hidden; position: relative;
+    box-shadow: 0 10px 30px rgba(0,0,0,.22);
+  }
+  .statusbar {
+    height: 30px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 11.5px; font-weight: 600; color: var(--p-on);
+  }
+  .screen-holder { position: relative; min-height: 580px; }
+
+  /* ===== 弹窗（现状 / 方案 A） ===== */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.52); display: flex; align-items: center; justify-content: center; padding: 0 20px; }
+  .dlg {
+    width: 100%; background: var(--p-dialog); border-radius: 26px; overflow: hidden;
+    padding: 20px 20px 10px; box-shadow: 0 12px 32px rgba(0,0,0,.32);
+  }
+  .dlg-title { font-size: 19px; font-weight: 600; margin-bottom: 12px; }
+  .dlg-scroll { max-height: 468px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; }
+  .dlg-scroll::-webkit-scrollbar { display: none; }
+  .dlg-foot { display: flex; justify-content: flex-end; padding-top: 12px; gap: 8px; }
+  .dlg-btn {
+    border: 1px solid var(--p-line); background: transparent; color: var(--p-primary);
+    border-radius: 999px; height: 34px; padding: 0 16px; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .dlg-btn.text-only { border-color: transparent; }
+
+  .group-label { font-size: 11.5px; color: var(--p-primary); font-weight: 600; margin: 6px 0 2px; letter-spacing: .3px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice {
+    background: var(--p-low); color: var(--p-on); border-radius: 10px; min-height: 42px;
+    display: flex; align-items: center; justify-content: space-between; padding: 8px 11px;
+    font-size: 13px; cursor: pointer; border: 1px solid transparent; user-select: none;
+    transition: background .15s;
+  }
+  .choice:hover { background: var(--p-ripple); }
+  .choice.sel { background: var(--p-sec-cont); color: var(--p-on-sec); font-weight: 600; }
+  .choice .chk { font-size: 12px; font-weight: 700; }
+  .radio-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+    cursor: pointer; font-size: 13.5px; background: var(--p-low); user-select: none;
+  }
+  .radio-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--p-muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .radio-dot.on { border-color: var(--p-primary); }
+  .radio-dot.on::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--p-primary); }
+  .dim-card {
+    background: var(--p-low); border-radius: 10px; padding: 9px 11px; opacity: .62;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .dim-card .t { font-size: 12.5px; color: var(--p-on); font-weight: 500; }
+  .dim-card .s { font-size: 10.5px; color: var(--p-sub); margin-top: 2px; }
+  .hint-card {
+    background: var(--p-low); border-radius: 12px; padding: 9px 11px; font-size: 11.5px;
+    color: var(--p-sub); line-height: 1.55; margin-left: 12px;
+  }
+  .inline-note { font-size: 11px; color: var(--p-sub); line-height: 1.5; padding: 0 4px; }
+  .pain-outline { outline: 1.5px dashed #e06c75; outline-offset: 2px; }
+
+  /* 门禁开关子卡（方案 A / B / C） */
+  .gate-card {
+    background: var(--p-low); border-radius: 14px; padding: 12px 12px 11px; margin-top: 2px;
+    display: flex; flex-direction: column; gap: 6px;
+    border: 1px solid color-mix(in srgb, var(--p-primary) 26%, transparent);
+  }
+  .gate-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .gate-title-wrap { display: flex; align-items: center; gap: 8px; }
+  .gate-ico {
+    width: 30px; height: 30px; border-radius: 10px; background: var(--p-sec-cont); color: var(--p-on-sec);
+    display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
+  }
+  .gate-title { font-size: 13px; font-weight: 600; color: var(--p-on); }
+  .gate-sub { font-size: 11px; color: var(--p-sub); line-height: 1.5; }
+  .switch {
+    width: 40px; height: 23px; border-radius: 999px; position: relative; flex-shrink: 0; cursor: pointer;
+    background: var(--p-sw-track-on); transition: background .15s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 4px; right: 4px; width: 15px; height: 15px; border-radius: 50%;
+    background: var(--p-sw-thumb-on); transition: all .15s;
+  }
+  .switch.off { background: var(--p-sw-track-off); }
+  .switch.off::after { right: auto; left: 4px; width: 12px; height: 12px; top: 5.5px; background: var(--p-sw-thumb-off); }
+
+  /* 自定义内嵌区 */
+  .custom-box {
+    background: var(--p-low); border-radius: 14px; padding: 11px 12px; margin-top: 2px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .custom-row { display: flex; align-items: center; gap: 8px; }
+  .custom-input {
+    flex: 1; background: var(--p-bg); border: 1px solid var(--p-primary); border-radius: 10px;
+    padding: 8px 10px; font-size: 13px; color: var(--p-on); min-width: 0;
+  }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip-sm {
+    border: 1px solid var(--p-line); background: transparent; color: var(--p-sub);
+    font-size: 11px; border-radius: 999px; padding: 4px 10px; cursor: pointer;
+  }
+  .mini-save {
+    border: none; background: var(--p-primary); color: var(--p-on-primary); font-weight: 600;
+    border-radius: 999px; height: 34px; padding: 0 14px; font-size: 12px; cursor: pointer;
+  }
+
+  /* ===== 底部抽屉（方案 B） ===== */
+  .sheet-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.5); display: flex; flex-direction: column; justify-content: flex-end; }
+  .sheet {
+    background: var(--p-sheet); border-radius: 26px 26px 0 0; padding: 8px 18px 16px;
+    max-height: 94%; display: flex; flex-direction: column; box-shadow: 0 -8px 28px rgba(0,0,0,.3);
+  }
+  .handle { width: 34px; height: 4px; border-radius: 4px; background: var(--p-muted); margin: 0 auto 12px; opacity: .6; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .sheet-title { font-size: 18px; font-weight: 600; }
+  .sheet-scroll { overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; max-height: 495px; }
+  .sheet-scroll::-webkit-scrollbar { display: none; }
+  .sum-pill {
+    background: var(--p-sec-cont); color: var(--p-on-sec); border-radius: 16px; padding: 10px 12px;
+    display: flex; align-items: center; gap: 10px; margin-bottom: 4px;
+  }
+  .sum-pill .ic { font-size: 20px; }
+  .sum-pill .t { font-size: 13.5px; font-weight: 600; }
+  .sum-pill .s { font-size: 11px; opacity: .85; margin-top: 1px; }
+  .m3-row {
+    display: flex; align-items: center; gap: 11px; padding: 8px 11px; border-radius: 14px;
+    cursor: pointer; user-select: none; background: transparent;
+  }
+  .m3-row:hover { background: var(--p-ripple); }
+  .m3-row.sel { background: var(--p-sec-cont); color: var(--p-on-sec); }
+  .m3-ico { width: 28px; height: 28px; border-radius: 9px; background: var(--p-low); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--p-sub); flex-shrink: 0; }
+  .m3-row.sel .m3-ico { background: rgba(255,255,255,.12); color: inherit; }
+  .m3-row .lbl { flex: 1; font-size: 13px; font-weight: 500; }
+  .m3-row .sub { font-size: 10.5px; color: var(--p-sub); font-weight: 400; margin-top: 1px; }
+
+  /* ===== 独立二级页（方案 C） ===== */
+  .page-screen { background: var(--p-bg); min-height: 610px; display: flex; flex-direction: column; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px 12px; font-size: 19px; font-weight: 600; }
+  .topbar .back { font-size: 20px; font-weight: 400; color: var(--p-on); width: 26px; }
+  .page-body { padding: 0 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .hero-card {
+    background: var(--p-sec-cont); color: var(--p-on-sec); border-radius: 22px; padding: 16px;
+    display: flex; align-items: center; gap: 13px;
+  }
+  .hero-ico {
+    width: 46px; height: 46px; border-radius: 15px; background: rgba(255,255,255,.14);
+    display: flex; align-items: center; justify-content: center; font-size: 23px; flex-shrink: 0;
+  }
+  html[data-theme="dark"] .hero-ico { background: rgba(0,0,0,.12); }
+  .hero-t { font-size: 17px; font-weight: 700; }
+  .hero-s { font-size: 12px; opacity: .88; margin-top: 3px; line-height: 1.45; }
+  .sec-title { font-size: 12px; font-weight: 600; color: var(--p-primary); margin: 4px 2px -4px; }
+  .card-box { background: var(--p-group); border-radius: 20px; padding: 12px; }
+  .flow-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fchip {
+    border-radius: 999px; padding: 8px 14px; font-size: 13px; background: var(--p-low);
+    color: var(--p-on); cursor: pointer; border: 1px solid var(--p-line); user-select: none;
+    display: inline-flex; align-items: center; gap: 5px; font-weight: 500;
+  }
+  .fchip.sel { background: var(--p-primary); color: var(--p-on-primary); border-color: transparent; font-weight: 600; }
+  .fchip .mini-chk { font-size: 11px; }
+  .opt-line { display: flex; align-items: center; justify-content: space-between; padding: 10px 6px; cursor: pointer; font-size: 13.5px; }
+  .opt-line + .opt-line { border-top: 1px solid var(--p-line); }
+  .footnote { font-size: 11px; color: var(--p-muted); line-height: 1.55; padding: 0 4px; }
+
+  /* 底部对比表 */
+  table.cmp { width: 100%; border-collapse: collapse; margin-top: 26px; background: var(--page-card); border-radius: 16px; overflow: hidden; font-size: 12.5px; }
+  table.cmp th, table.cmp td { border-bottom: 1px solid var(--page-border); padding: 11px 14px; text-align: left; vertical-align: top; line-height: 1.55; }
+  table.cmp th { background: rgba(128,120,140,.08); font-weight: 600; font-size: 12.5px; }
+  .rec-box { margin-top: 16px; background: var(--page-card); border: 1px solid var(--page-border); border-left: 4px solid var(--accent); border-radius: 14px; padding: 14px 18px; font-size: 13px; line-height: 1.75; }
+</style>
+</head>
+<body>
+<h1>自动锁定设置 UI · 四套方案并排对比</h1>
+<p class="lead">
+  你现在看到的是 <b>「密码库与解锁」页点「自动锁定」之后</b>的四种形态。第一个面板是当前代码的真实样子（用来对照它哪里别扭），后三个是改进方向。
+  <b>每个手机模型都可以直接点击档位、开关和「自定义」试手感</b>；顶部工具栏可以把四个面板一键切到同一种状态，公平对比「从不」和「其它档位」两种模式下的样子。
+</p>
+
+<div class="toolbar">
+  <span class="tb-label">四机同步状态：</span>
+  <button class="btn" onclick="syncAll('never')">从不（含门禁开关）</button>
+  <button class="btn" onclick="syncAll('min5')">5 分钟（含子开关隐藏对比）</button>
+  <button class="btn" onclick="syncAll('syslock')">系统锁屏时</button>
+  <button class="btn" onclick="syncAll('custom')">自定义 12 分钟</button>
+  <span class="sep"></span>
+  <span class="tb-label">配色：</span>
+  <button class="btn active" id="th-dark" onclick="setTheme('dark')">深色（杏粉主色）</button>
+  <button class="btn" id="th-light" onclick="setTheme('light')">浅色</button>
+</div>
+
+<div class="grid">
+  <div class="col">
+    <div class="badges"><span class="badge">现状对照</span><span class="badge">当前线上代码</span></div>
+    <h2>现状：三种控件混排</h2>
+    <div class="summary">
+      虚线框标出别扭之处。你可以点「5 分钟」试试：那行孤单的「从不」、永远灰着的门禁卡、底部按钮文案横跳都会暴露出来。
+    </div>
+    <div class="phone-wrap"><div class="phone" id="phone-current"></div></div>
+  </div>
+
+  <div class="col">
+    <div class="badges"><span class="badge">方案 A</span><span class="badge rec">改动最小 · 顺手款</span></div>
+    <h2>网格归一 · 子选项就地展开</h2>
+    <div class="summary">
+      不换弹窗容器，只把秩序理顺：「从不」收进时长序列末尾；选中「从不」才出现门禁卡，不选不占位；自定义在弹窗内就地展开，不再弹窗套弹窗。
+    </div>
+    <div class="phone-wrap"><div class="phone" id="phone-a"></div></div>
+  </div>
+
+  <div class="col rec">
+    <div class="badges"><span class="badge">方案 B</span><span class="badge rec">M3 Expressive 手感</span></div>
+    <h2>底部抽屉 + 规则摘要胶囊</h2>
+    <div class="summary">
+      换成 ModalBottomSheet（下滑即关），突破 420dp 限高；顶部一眼看到当前生效规则，档位带图标、纵向列表好扫；自定义同样内嵌展开。
+    </div>
+    <div class="phone-wrap"><div class="phone" id="phone-b"></div></div>
+  </div>
+
+  <div class="col rec">
+    <div class="badges"><span class="badge">方案 C</span><span class="badge rec">最舒展 · 彻底不挤</span></div>
+    <h2>独立「自动锁定」二级设置页</h2>
+    <div class="summary">
+      点「自动锁定」不再弹窗，直接进独立页（只走 translationX 转场）。顶部策略摘要卡 + 时间胶囊流 + 分组列表，完全没有高度上限，扩展新条件也不挤。
+    </div>
+    <div class="phone-wrap"><div class="phone" id="phone-c"></div></div>
+  </div>
+</div>
+
+<table class="cmp">
+  <tr>
+    <th style="width:16%">对比维度</th>
+    <th style="width:21%">现状</th>
+    <th style="width:21%">方案 A · 网格归一（弹窗）</th>
+    <th style="width:21%">方案 B · 底部抽屉 BottomSheet</th>
+    <th style="width:21%">方案 C · 独立二级设置页</th>
+  </tr>
+  <tr>
+    <td><b>容器与高度</b></td>
+    <td>AlertDialog，限高 420dp，小屏/大字号要滚动</td>
+    <td>保留 AlertDialog（限高略提至 ~470dp）</td>
+    <td>ModalBottomSheet，可达屏幕高 85%，下滑手势关</td>
+    <td>独立二级页，整屏自然滚动，永不裁切</td>
+  </tr>
+  <tr>
+    <td><b>「从不」与门禁开关</b></td>
+    <td>从不单独特立通栏；门禁开关卡不选也灰挂占位；另叠说明卡</td>
+    <td>从不入两列网格末位；仅选中从不时门禁卡才出现，说明并进卡内</td>
+    <td>从不作为列表项；选中后在行下就地展开门禁卡与说明</td>
+    <td>从不作胶囊；选中时下方「从不专属」分组整体出现，最干净</td>
+  </tr>
+  <tr>
+    <td><b>自定义分钟</b></td>
+    <td>弹窗里再弹一个 AlertDialog（两层弹窗叠放）</td>
+    <td>弹窗内就地展开输入框 + 15/30/60 快捷 chips</td>
+    <td>抽屉内就地展开输入框 + 快捷 chips</td>
+    <td>页内内嵌输入行，键盘弹出也不遮挡（imePadding）</td>
+  </tr>
+  <tr>
+    <td><b>保存与退出逻辑</b></td>
+    <td>非从不即选即关且底部显示「取消」；从不底部变「完成」，文案横跳</td>
+    <td>统一底部「完成」文字钮；非从不点选即生效（文案不再横跳）</td>
+    <td>选择自动生效，下滑/点外部即关，无常驻底部按钮</td>
+    <td>选择自动生效并即时刷新顶部摘要卡，按返回回上级页</td>
+  </tr>
+  <tr>
+    <td><b>与全 App 风格一致性</b></td>
+    <td>通栏行 + 灰卡 + 网格三种语言混用</td>
+    <td>全弹窗统一两列卡片网格</td>
+    <td>M3 标准 BottomSheet + 图标行 + radio</td>
+    <td>与现有设置二级页 100% 同款 SubpageShell / 分组卡</td>
+  </tr>
+  <tr>
+    <td><b>代码改动量与风险</b></td>
+    <td>—</td>
+    <td>最小：只改 SettingsComponents.kt 的 AutoLockDialog 内部</td>
+    <td>中等：替换容器为 ModalBottomSheet，状态与回调完全不变</td>
+    <td>中等：新增一个二级路由（沿用既有二级页注册模式），逻辑参数不变</td>
+  </tr>
+</table>
+
+<div class="rec-box">
+  <b>我的取舍建议（供你参考，最终听你拍板）：</b><br />
+  • 如果你嫌的不是「弹窗」本身、而是弹窗里太乱 → 选 <b>方案 A</b>，半小时改完，风险最低。<br />
+  • 如果你喜欢弹层的轻量、但希望滑动顺手、看起来更有 M3 质感 → 选 <b>方案 B</b>（我最喜欢的「手感/成本」平衡点：BottomSheet 本来就是 M3 给这种单选场景定的容器，420dp 限高和「弹窗套弹窗」一起消失）。<br />
+  • 如果你觉得「每次想调锁定时间还要对着一个小窗戳」不够痛快、希望以后这页还能放更多锁定条件（例如「充电时不锁」「指定时段不锁」） → 选 <b>方案 C</b>，一步到位做整页。<br />
+  <b>方案之间也可以混搭</b>：比如选 B 的容器（BottomSheet），但里面用 A 的两列网格卡片而不是竖向列表——你看图后可以直接点名组合。
+</div>
+
+<script>
+const ICONS = {
+  never: '∞', timer: '⏱', bolt: '⚡', sys: '🔒', restart: '↻', custom: '✎', shield: '🛡'
+};
+
+const TIMED = [
+  { id: 'imm', label: '立即' },
+  { id: 'min1', label: '1 分钟' },
+  { id: 'min5', label: '5 分钟' },
+  { id: 'min15', label: '15 分钟' },
+  { id: 'min30', label: '30 分钟' },
+  { id: 'hour1', label: '1 小时' },
+  { id: 'hour4', label: '4 小时' },
+  { id: 'never', label: '从不' },
+];
+
+const META = {
+  imm: { label: '立即', long: '立即（切后台即锁）', short: '立即' },
+  min1: { label: '1 分钟', long: '1 分钟' },
+  min5: { label: '5 分钟', long: '5 分钟' },
+  min15: { label: '15 分钟', long: '15 分钟' },
+  min30: { label: '30 分钟', long: '30 分钟' },
+  hour1: { label: '1 小时', long: '1 小时' },
+  hour4: { label: '4 小时', long: '4 小时' },
+  never: { label: '从不', long: '从不自动锁定' },
+  syslock: { label: '系统锁屏时', long: '系统锁屏时', note: '设备锁屏时才锁定，切到后台不会。未设置锁屏密码时此档不生效。' },
+  restart: { label: '重启 App 时', long: '重启 App 时' },
+};
+
+const states = {
+  current: { sel: 'never', gate: true, customOpen: false, customVal: '12' },
+  a: { sel: 'never', gate: true, customOpen: false, customVal: '12' },
+  b: { sel: 'never', gate: true, customOpen: false, customVal: '12' },
+  c: { sel: 'never', gate: true, customOpen: false, customVal: '12' },
+};
+
+const LABEL_TO_ID = {
+  '立即': 'imm', '1 分钟': 'min1', '5 分钟': 'min5', '15 分钟': 'min15', '30 分钟': 'min30',
+  '1 小时': 'hour1', '4 小时': 'hour4', '从不': 'never', '系统锁屏时': 'syslock', '重启 App 时': 'restart'
+};
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.getElementById('th-dark').classList.toggle('active', t === 'dark');
+  document.getElementById('th-light').classList.toggle('active', t === 'light');
+}
+
+function currentLabel(st) {
+  if (st.sel === 'custom') return st.customVal + ' 分钟';
+  return (META[st.sel] && META[st.sel].long) || st.sel;
+}
+
+function switchHtml(on, onclick) {
+  return `<div class="switch ${on ? '' : 'off'}" onclick="event.stopPropagation(); ${onclick}"></div>`;
+}
+
+function gateCardHtml(st, key) {
+  return `
+    <div class="gate-card">
+      <div class="gate-top">
+        <div class="gate-title-wrap">
+          <div class="gate-ico">${ICONS.shield}</div>
+          <div>
+            <div class="gate-title">进入 App 时仍需验证</div>
+            <div class="gate-sub">${st.gate ? '熄屏或重启 App 后验证一次；自动填充不受影响' : '未开启：打开 App 直接查看，密钥常驻内存'}</div>
+          </div>
+        </div>
+        ${switchHtml(st.gate, `toggleGate('${key}')`)}
+      </div>
+      <div class="gate-sub" style="padding-top:2px;">密码库密钥保持解锁，自动填充始终免指纹可用。</div>
+    </div>`;
+}
+
+function customInlineHtml(st, key) {
+  if (st.sel !== 'custom' && !st.customOpen) return '';
+  const open = st.customOpen || st.sel === 'custom';
+  if (!open) return '';
+  return `
+    <div class="custom-box">
+      <div class="custom-row">
+        <input class="custom-input" value="${st.customVal}" inputmode="numeric" oninput="updateCustom('${key}', this.value)" onclick="event.stopPropagation()" />
+        <span style="font-size:12px;color:var(--p-sub);">分钟</span>
+        <button class="mini-save" onclick="applyCustom('${key}')">保存</button>
+      </div>
+      <div class="chip-row">
+        ${[5, 15, 30, 45, 90].map(m => `<button class="chip-sm" onclick="pickChip('${key}', ${m})">${m} 分钟</button>`).join('')}
+      </div>
+    </div>`;
+}
+
+function noteForSelection(st) {
+  if (st.sel === 'syslock') return `<div class="inline-note">${META.syslock.note}</div>`;
+  return '';
+}
+
+/* ---------- 现状 ---------- */
+function renderCurrent() {
+  const st = states.current;
+  const curLabel = currentLabel(st);
+  const html = `
+    <div class="statusbar"><span>19:06</span><span>▲ 5G ▰ 62</span></div>
+    <div class="screen-holder">
+      <div class="scrim">
+        <div class="dlg">
+          <div class="dlg-title">自动锁定</div>
+          <div class="dlg-scroll">
+            <div class="pain-outline">
+              <div class="radio-row" onclick="pick('current','never')">
+                <span class="radio-dot ${st.sel === 'never' ? 'on' : ''}"></span><span>从不</span>
+              </div>
+              <div style="height:8px;"></div>
+              <div class="dim-card" style="${st.sel === 'never' ? 'opacity:1; outline:none;' : ''}">
+                <div><div class="t">进入 App 时仍需验证</div><div class="s">熄屏或重启 App 后验证身份；自动填充不受影响</div></div>
+                ${switchHtml(st.gate, `toggleGate('current')`)}
+              </div>
+              ${st.sel === 'never' ? `<div style="height:8px;"></div><div class="hint-card">密码库密钥保持解锁，自动填充始终可用；担心别人打开 App 翻看条目时可开启上方验证。</div>` : ''}
+            </div>
+            <div class="group-label">空闲多久后锁定</div>
+            <div class="grid2">
+              ${TIMED.filter(t => t.id !== 'never').map(t => `
+                <div class="choice ${st.sel === t.id ? 'sel' : ''}" onclick="pick('current','${t.id}')">
+                  <span>${t.label}</span>${st.sel === t.id ? '<span class="chk">✓</span>' : ''}
+                </div>`).join('')}
+            </div>
+            <div class="group-label">其它锁定时机</div>
+            <div class="grid2">
+              <div class="choice ${st.sel === 'syslock' ? 'sel' : ''}" onclick="pick('current','syslock')"><span>系统锁屏时</span>${st.sel === 'syslock' ? '<span class="chk">✓</span>' : ''}</div>
+              <div class="choice ${st.sel === 'restart' ? 'sel' : ''}" onclick="pick('current','restart')"><span>重启 App 时</span>${st.sel === 'restart' ? '<span class="chk">✓</span>' : ''}</div>
+            </div>
+            <div class="choice ${st.sel === 'custom' ? 'sel' : ''}" style="width:calc(50% - 4px);" onclick="openCustom('current')"><span>${st.sel === 'custom' ? curLabel : '自定义…'}</span></div>
+            ${noteForSelection(st)}
+          </div>
+          <div class="dlg-foot">
+            <button class="dlg-btn">${st.sel === 'never' ? '完成' : '取消'}</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('phone-current').innerHTML = html;
+}
+
+/* ---------- 方案 A ---------- */
+function renderA() {
+  const st = states.a;
+  const curLabel = currentLabel(st);
+  const html = `
+    <div class="statusbar"><span>19:06</span><span>▲ 5G ▰ 62</span></div>
+    <div class="screen-holder">
+      <div class="scrim">
+        <div class="dlg">
+          <div class="dlg-title">自动锁定</div>
+          <div class="dlg-scroll">
+            <div class="group-label">空闲多久后锁定</div>
+            <div class="grid2">
+              ${TIMED.map(t => `
+                <div class="choice ${st.sel === t.id ? 'sel' : ''}" onclick="pick('a','${t.id}')">
+                  <span>${t.label}</span>${st.sel === t.id ? '<span class="chk">✓</span>' : ''}
+                </div>`).join('')}
+            </div>
+            ${st.sel === 'never' ? gateCardHtml(st, 'a') : ''}
+            <div class="group-label">按事件锁定</div>
+            <div class="grid2">
+              <div class="choice ${st.sel === 'syslock' ? 'sel' : ''}" onclick="pick('a','syslock')"><span>系统锁屏时</span>${st.sel === 'syslock' ? '<span class="chk">✓</span>' : ''}</div>
+              <div class="choice ${st.sel === 'restart' ? 'sel' : ''}" onclick="pick('a','restart')"><span>重启 App 时</span>${st.sel === 'restart' ? '<span class="chk">✓</span>' : ''}</div>
+            </div>
+            ${st.sel === 'syslock' ? noteForSelection(st) : ''}
+            <div class="group-label">其它时长</div>
+            <div class="choice ${st.sel === 'custom' ? 'sel' : ''}" onclick="openCustom('a')">
+              <span>${st.sel === 'custom' ? '自定义：' + curLabel : '自定义分钟数…'}</span><span>›</span>
+            </div>
+            ${customInlineHtml(st, 'a')}
+          </div>
+          <div class="dlg-foot">
+            <button class="dlg-btn text-only">完成</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('phone-a').innerHTML = html;
+}
+
+/* ---------- 方案 B ---------- */
+function renderB() {
+  const st = states.b;
+  const curLabel = currentLabel(st);
+  const subPill = st.sel === 'never'
+    ? (st.gate ? '密钥常驻 · 进 App 需验证一次 · 填充免指纹' : '密钥常驻 · 进 App 与填充均免验证')
+    : '所有密码库默认 · 超时后锁定密钥';
+  const row = (id, icon, label, sub = '') => `
+    <div class="m3-row ${st.sel === id ? 'sel' : ''}" onclick="pick('b','${id}')">
+      <div class="m3-ico">${icon}</div>
+      <div class="lbl">${label}${sub ? `<div class="sub">${sub}</div>` : ''}</div>
+      <div class="radio-dot ${st.sel === id ? 'on' : ''}"></div>
+    </div>`;
+  const html = `
+    <div class="statusbar"><span>19:06</span><span>▲ 5G ▰ 62</span></div>
+    <div class="screen-holder">
+      <div class="sheet-scrim">
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="sheet-head"><div class="sheet-title">自动锁定</div><span style="font-size:11px;color:var(--p-muted);">下滑关闭</span></div>
+          <div class="sheet-scroll">
+            <div class="sum-pill">
+              <div class="ic">${st.sel === 'never' ? ICONS.shield : ICONS.timer}</div>
+              <div><div class="t">${curLabel}</div><div class="s">${subPill}</div></div>
+            </div>
+            <div class="group-label">空闲多久后锁定</div>
+            ${row('min1', '⏱', '1 分钟')}
+            ${row('min5', '⏱', '5 分钟')}
+            ${row('min15', '⏱', '15 分钟')}
+            ${row('min30', '⏱', '30 分钟')}
+            ${row('hour1', '⏳', '1 小时')}
+            ${row('hour4', '⏳', '4 小时')}
+            ${row('never', ICONS.never, '从不自动锁定', '密钥常驻内存，自动填充始终可用')}
+            ${st.sel === 'never' ? gateCardHtml(st, 'b') : ''}
+            ${st.sel === 'syslock' ? noteForSelection(st) : ''}
+            <div class="group-label">按事件与自定义</div>
+            ${row('syslock', ICONS.sys, '系统锁屏时')}
+            ${row('restart', ICONS.restart, '重启 App 时')}
+            ${row('custom', ICONS.custom, st.sel === 'custom' ? '自定义：' + curLabel : '自定义分钟数', '点击输入具体空闲分钟')}
+            ${customInlineHtml(st, 'b')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('phone-b').innerHTML = html;
+}
+
+/* ---------- 方案 C ---------- */
+function renderC() {
+  const st = states.c;
+  const curLabel = currentLabel(st);
+  let heroSub = '超过设定空闲时间自动锁定密钥';
+  if (st.sel === 'never') heroSub = st.gate ? '填充免验证 · 熄屏/冷启动进 App 需验证一次' : '密钥常驻内存，进 App 与填充均免验证';
+  if (st.sel === 'syslock') heroSub = META.syslock.note;
+  const heroTitle = st.sel === 'never' ? '从不自动锁定' : (st.sel === 'custom' ? '自定义：' + curLabel : '锁定于：' + curLabel);
+  const chip = (id, label) => `
+    <div class="fchip ${st.sel === id ? 'sel' : ''}" onclick="pick('c','${id}')">
+      ${st.sel === id ? '<span class="mini-chk">✓</span>' : ''}<span>${label}</span>
+    </div>`;
+  const line = (id, label) => `
+    <div class="opt-line" onclick="pick('c','${id}')">
+      <span>${label}</span>
+      <span class="radio-dot ${st.sel === id ? 'on' : ''}"></span>
+    </div>`;
+  const html = `
+    <div class="statusbar"><span>19:06</span><span>▲ 5G ▰ 62</span></div>
+    <div class="page-screen">
+      <div class="topbar"><span class="back">←</span><span>自动锁定</span></div>
+      <div class="page-body">
+        <div class="hero-card">
+          <div class="hero-ico">${st.sel === 'never' ? ICONS.shield : ICONS.timer}</div>
+          <div><div class="hero-t">${heroTitle}</div><div class="hero-s">${heroSub}</div></div>
+        </div>
+
+        <div class="sec-title">空闲多久后锁定</div>
+        <div class="card-box">
+          <div class="flow-chips">
+            ${chip('imm', '立即')}${chip('min1', '1 分钟')}${chip('min5', '5 分钟')}${chip('min15', '15 分钟')}
+            ${chip('min30', '30 分钟')}${chip('hour1', '1 小时')}${chip('hour4', '4 小时')}${chip('never', '从不')}
+          </div>
+        </div>
+
+        ${st.sel === 'never' ? `
+          <div class="sec-title">「从不」档专属保护</div>
+          <div class="card-box" style="padding:6px 12px 12px;">
+            <div class="gate-card" style="background:transparent;border:none;padding:8px 0 0;margin:0;">
+              <div class="gate-top">
+                <div class="gate-title-wrap">
+                  <div class="gate-ico">${ICONS.shield}</div>
+                  <div>
+                    <div class="gate-title">进入 App 时仍需验证</div>
+                    <div class="gate-sub">防别人打开 App 翻看条目；自动填充与通行密钥不受影响</div>
+                  </div>
+                </div>
+                ${switchHtml(st.gate, `toggleGate('c')`)}
+              </div>
+            </div>
+          </div>` : ''}
+
+        <div class="sec-title">其它锁定时机</div>
+        <div class="card-box" style="padding:6px 10px;">
+          ${line('syslock', '系统锁屏时')}
+          ${line('restart', '重启 App 时')}
+          <div class="opt-line" onclick="openCustom('c')">
+            <span>自定义空闲分钟${st.sel === 'custom' ? '（当前 ' + curLabel + '）' : ''}</span><span style="color:var(--p-muted);">›</span>
+          </div>
+          ${customInlineHtml(st, 'c')}
+        </div>
+        ${st.sel === 'syslock' ? `<div class="footnote">${META.syslock.note}</div>` : ''}
+        <div class="footnote">选择后立即生效，所有密码库默认共用此设置。手动点「锁定」仍为彻底锁定。</div>
+      </div>
+    </div>`;
+  document.getElementById('phone-c').innerHTML = html;
+}
+
+function renderAll() {
+  renderCurrent(); renderA(); renderB(); renderC();
+}
+
+function pick(who, id) {
+  states[who].sel = id;
+  states[who].customOpen = false;
+  renderAll();
+}
+
+function openCustom(who) {
+  const st = states[who];
+  st.customOpen = true;
+  st.sel = 'custom';
+  renderAll();
+}
+
+function updateCustom(who, v) {
+  const digits = v.replace(/[^0-9]/g, '').slice(0, 5);
+  states[who].customVal = digits || '1';
+}
+
+function applyCustom(who) {
+  const st = states[who];
+  const n = parseInt(st.customVal || '0', 10);
+  if (n >= 1 && n <= 100000) {
+    st.customVal = String(n);
+    st.sel = 'custom';
+    st.customOpen = false;
+    renderAll();
+  }
+}
+
+function pickChip(who, m) {
+  states[who].customVal = String(m);
+  states[who].sel = 'custom';
+  states[who].customOpen = false;
+  renderAll();
+}
+
+function toggleGate(who) {
+  states[who].gate = !states[who].gate;
+  renderAll();
+}
+
+function syncAll(kind) {
+  ['current', 'a', 'b', 'c'].forEach(k => {
+    states[k].customOpen = false;
+    if (kind === 'never') { states[k].sel = 'never'; }
+    else if (kind === 'min5') { states[k].sel = 'min5'; }
+    else if (kind === 'syslock') { states[k].sel = 'syslock'; }
+    else if (kind === 'custom') { states[k].sel = 'custom'; states[k].customVal = '12'; states[k].customOpen = kind === 'custom' ? false : false; }
+  });
+  // 方案 A/B/C 的自定义内嵌输入在 sel === custom 时也会展示，保证并排看到内嵌形态
+  renderAll();
+}
+
+renderAll();
+</script>
+</body>
+</html>

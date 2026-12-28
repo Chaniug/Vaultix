@@ -27,7 +27,7 @@ Vaultwarden 的业务校验错误一律 HTTP 400；422 基本只来自 Rocket �
 
 - 常量 `HTTP_UNPROCESSABLE_ENTITY = 422` 存在；
 - `DEFINITIVE_HTTP_CODES` 的排除集合里含该常量（不能只声明不接线）；
-- `flushPending` 失败日志调用 `safeErrorBody(...)`；
+- `flushPending` 或其推送子函数 `pushSingleOperation` 失败分支调用 `logFlushFailure(...)`（其内部经 `safeErrorBody` 脱敏）；
 - `safeErrorBody` 里对 EncString / JWT / 长 token 三种形态都做了替换，并限长；
 - `advanceLocalRevision` 里清 `vaultixLocalRevisionDate = null`；
 - 行为测试里 422 留队用例与脱敏用例都在。
@@ -96,9 +96,12 @@ def scan(root: str):
         )
 
     flush = _method(code, "flushPending")
-    if "logFlushFailure(" not in flush:
+    push_single = _method(code, "pushSingleOperation")
+    # 2026-12-27 起单条推送与失败日志从 flushPending 拆进 pushSingleOperation（压圈复杂度）；
+    # 两者任一处调用 logFlushFailure 均认可，但完全删掉则判红。
+    if "logFlushFailure(" not in flush and "logFlushFailure(" not in push_single:
         problems.append(
-            f"{SYNC}: flushPending 失败分支没有调用 logFlushFailure —— "
+            f"{SYNC}: flushPending / pushSingleOperation 失败分支没有调用 logFlushFailure —— "
             "422 的真实原因（missing field / invalid type）进不了日志（#296）"
         )
 

@@ -41,7 +41,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ManualFillViewModel @Inject constructor(
-    vaultRepository: VaultRepository,
+    private val vaultRepository: VaultRepository,
     private val itemRepository: ItemRepository,
     private val notifier: SmartCopyNotifier,
     private val activeVaultStore: ActiveVaultStore,
@@ -59,10 +59,19 @@ class ManualFillViewModel @Inject constructor(
 
     private val query = MutableStateFlow("")
 
-    /** 全部库都锁着 → 界面提示先解锁。 */
-    val locked: StateFlow<Boolean> = vaultRepository.observeUnlockedVaultIds()
-        .map { it.isEmpty() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+    /**
+     * 活跃库未解锁（且活跃库 id 首帧已就绪）→ 界面提示先解锁。
+     *
+     * ⚠️ 旧判据是「全部库都锁着才算 locked」：当活跃库锁着、但其它库已解锁时，`locked=false`
+     * 而候选只取活跃库必为空 ⇒ 页面停在「搜索框 + 没有可填充条目」而不是引导去解锁。
+     * `activeVaultId` 首帧为 null（冷启动还没读出来）时不抢判锁定，避免闪一下解锁提示。
+     */
+    val locked: StateFlow<Boolean> = combine(
+        activeVaultStore.activeVaultId,
+        vaultRepository.observeUnlockedVaultIds(),
+    ) { activeId, unlockedIds ->
+        !activeId.isNullOrBlank() && activeId !in unlockedIds
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** ★ 候选只取**活跃库**（与 autofill / CP 同口径，见迁移文档阶段 2）。 */
     private val credentials: StateFlow<List<Row>> = activeVaultStore.activeVaultId
@@ -106,8 +115,15 @@ class ManualFillViewModel @Inject constructor(
      */
     private fun credentialFlow(vaultId: String?): Flow<List<Row>> {
         if (vaultId.isNullOrBlank()) return flowOf(emptyList())
-        return itemRepository.observeItems(vaultId).map { items ->
-            items.filter { AutofillCredentialMapper.isLoginCandidate(it) }.map { toRow(vaultId, it) }
+        return combine(
+            itemRepository.observeItems(vaultId),
+            vaultRepository.observeUnlockedVaultIds(),
+        ) { items, unlockedIds ->
+            if (vaultId !in unlockedIds) {
+                emptyList()
+            } else {
+                items.filter { AutofillCredentialMapper.isLoginCandidate(it) }.map { toRow(vaultId, it) }
+            }
         }
     }
 

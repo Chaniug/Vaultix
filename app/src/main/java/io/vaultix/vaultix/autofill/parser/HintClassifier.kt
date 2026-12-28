@@ -134,8 +134,21 @@ object HintClassifier {
         if (USERNAME_TERMS.any { t.contains(it) }) return FieldHint.USERNAME
         // 验证码框常常既没有 autofillHints 也没有特殊 inputType，只靠 id/placeholder 文本识别
         if (OTP_TERMS.any { t.contains(it) }) return FieldHint.OTP
+        if (isStandaloneOtpCodeId(text)) return FieldHint.OTP
         if (EMAIL_TERMS.any { t.contains(it) }) return FieldHint.EMAIL_ADDRESS
         return null
+    }
+
+    /**
+     * `et_code` / `sms_code` / `authCode` 这类「独立 `code` 词元」验证码 id（2026-12-28 真机实测「电影猎手」）：
+     * 它把 `id=et_code`、`inputType=0x2`（数字键盘）原样报上来，但 `et_code` 归一化成 `etcode` 后不含 `"otp"`，
+     * 而裸加 `"code"` 会误伤 `zip_code` / `postalCode` / `security_code` 等邮编与卡安全码。
+     * 故先按驼峰与分隔符切词，仅当存在独立 `code` 词元、且不含邮编/卡码/邀请码等排除词时才判 OTP。
+     */
+    private fun isStandaloneOtpCodeId(raw: String): Boolean {
+        val tokens = CODE_SPLIT_REGEX.split(raw).filter { it.isNotEmpty() }.map { it.lowercase() }
+        if (tokens.none { it == "code" }) return false
+        return tokens.none { it in CODE_NEGATIVE_TOKENS }
     }
 
     /** 转小写并去掉 ASCII 分隔符（保留字母 / 数字与非 ASCII 字符，中文不受影响）。 */
@@ -159,5 +172,12 @@ object HintClassifier {
     private val OTP_TERMS = listOf(
         "otp", "onetime", "totp", "2fa", "twofactor", "mfa",
         "verification", "verify", "验证码", "驗證碼", "一次性", "动态码",
+    )
+
+    private val CODE_SPLIT_REGEX = Regex("(?<=[a-z])(?=[A-Z])|[^a-zA-Z0-9]+")
+
+    private val CODE_NEGATIVE_TOKENS = setOf(
+        "postal", "zip", "card", "cc", "cvc", "cvv", "security", "pin",
+        "invite", "invitation", "referral", "promo", "coupon", "discount", "redeem", "area",
     )
 }

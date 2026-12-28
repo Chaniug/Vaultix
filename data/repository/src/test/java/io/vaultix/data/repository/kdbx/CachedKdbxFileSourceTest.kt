@@ -269,6 +269,52 @@ class CachedKdbxFileSourceTest {
         assertEquals("没变就不该上报", 0, reported)
     }
 
+    @Test
+    fun `干净缓存后台校验一致_回调携带干净缓存字节`() = runTest {
+        val cache = FakeCache()
+        cache.save(key, CachedKdbxFile("clean-cached".toByteArray(), "etag-1"))
+        val delegate = source("remote".toByteArray(), token = "etag-1")
+        val received = mutableListOf<ByteArray>()
+        val sut = CachedKdbxFileSource(delegate, cache, key, backgroundScope)
+        sut.onCleanCacheVerified = { received += it }
+
+        sut.read()
+        runCurrent()
+
+        assertEquals(1, received.size)
+        assertEquals("clean-cached", String(received.single()))
+    }
+
+    @Test
+    fun `缓存含未推本地改动时后台校验版本未变_不回调补基线`() = runTest {
+        val cache = FakeCache()
+        cache.save(key, CachedKdbxFile("dirty".toByteArray(), "etag-1", pendingLocalEdits = true))
+        val delegate = source("remote".toByteArray(), token = "etag-1")
+        var calls = 0
+        val sut = CachedKdbxFileSource(delegate, cache, key, backgroundScope)
+        sut.onCleanCacheVerified = { calls++ }
+
+        sut.read()
+        runCurrent()
+
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun `后台校验发现远端已变_不回调补基线`() = runTest {
+        val cache = FakeCache()
+        cache.save(key, CachedKdbxFile("cached".toByteArray(), "etag-1"))
+        val delegate = source("remote".toByteArray(), token = "etag-2")
+        var calls = 0
+        val sut = CachedKdbxFileSource(delegate, cache, key, backgroundScope)
+        sut.onCleanCacheVerified = { calls++ }
+
+        sut.read()
+        runCurrent()
+
+        assertEquals(0, calls)
+    }
+
     // ---- 2/3. 未命中：下载并更新缓存 ----
 
     @Test

@@ -37,6 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +55,10 @@ import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.PrimaryActionButton
 import io.vaultix.vaultix.ui.settings.SettingsDivider
 import io.vaultix.vaultix.ui.settings.SettingsGroupCard
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import io.vaultix.vaultix.ui.common.SummaryHeroCard
+import io.vaultix.vaultix.ui.common.SummaryPill
 import io.vaultix.vaultix.ui.settings.SettingsGroupTitle
 import io.vaultix.vaultix.ui.settings.SettingsRow
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -73,7 +80,7 @@ private const val HTTP_TOO_MANY_REQUESTS = 429
  *
  * 顶栏本身也接入了二级页顶部模糊（与本轮其它设置二级页一致）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VaultSecurityScreen(
     onBack: () -> Unit,
@@ -84,6 +91,7 @@ fun VaultSecurityScreen(
     viewModel: VaultSecurityViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var filter by rememberSaveable { mutableStateOf(SecurityFilter.ALL) }
     SubpageShell(
         title = stringResource(R.string.security_center_title),
         onBack = onBack,
@@ -100,9 +108,11 @@ fun VaultSecurityScreen(
                 return@SubpageShell
             }
             SecurityHeroCard(
-                vaultName = state.vaultName,
                 report = report,
                 state = state,
+                filter = filter,
+                onFilterChange = { filter = it },
+                onStartBreach = viewModel::checkBreaches,
                 onIgnore = { viewModel.setRiskIgnored(true) },
                 onRestore = { viewModel.setRiskIgnored(false) },
             )
@@ -110,46 +120,84 @@ fun VaultSecurityScreen(
                 SecurityRiskSections(
                     state = state,
                     report = report,
-                    onStartBreach = viewModel::checkBreaches,
+                    filter = filter,
                     onOpenItem = onOpenItem,
                 )
             }
     }
 }
 
-/** 未忽略风险时的全部风险区块；忽略后整块不渲染，避免继续提示弱密码 / 复用 / 泄露。 */
+/** 未忽略风险时的风险区块；按摘要卡胶囊 filter 过滤显示。 */
 @Composable
 private fun SecurityRiskSections(
     state: VaultSecurityViewModel.UiState,
     report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
-    onStartBreach: () -> Unit,
+    filter: SecurityFilter,
     onOpenItem: (vaultId: String, itemId: String) -> Unit,
 ) {
-    BreachCard(
-        breach = state.breach,
-        compromisedCount = state.compromisedEntries.size,
-        onStart = onStartBreach,
-    )
-    if (state.compromisedEntries.isNotEmpty()) {
-        SettingsGroupTitle(stringResource(R.string.security_group_compromised))
-        SettingsGroupCard {
-            val shown = state.compromisedEntries.take(MAX_ROWS_PER_GROUP)
-            shown.forEachIndexed { index, entry ->
-                if (index > 0) SettingsDivider()
-                SecurityItemRow(
-                    item = entry.item,
-                    subtitle = stringResource(
-                        R.string.security_item_sub_compromised_fmt,
-                        displayAccount(entry.item.username),
-                        entry.occurrences,
-                    ),
-                    titleError = true,
-                    onClick = { state.vaultId?.let { id -> onOpenItem(id, entry.item.id) } },
-                )
-            }
-            OverflowNote(total = state.compromisedEntries.size)
-        }
+    if (filter != SecurityFilter.ALL && !hasAnyItemInFilter(filter, state, report)) {
+        FilterEmptyHint()
     }
+    CompromisedSection(
+        state = state,
+        visible = isSecuritySectionVisible(filter, SecurityFilter.COMPROMISED),
+        onOpenItem = onOpenItem,
+    )
+    WeakSection(
+        vaultId = state.vaultId,
+        report = report,
+        visible = isSecuritySectionVisible(filter, SecurityFilter.WEAK),
+        onOpenItem = onOpenItem,
+    )
+    ReusedSection(
+        vaultId = state.vaultId,
+        report = report,
+        visible = isSecuritySectionVisible(filter, SecurityFilter.REUSED),
+        onOpenItem = onOpenItem,
+    )
+    MissingSection(
+        vaultId = state.vaultId,
+        report = report,
+        visible = isSecuritySectionVisible(filter, SecurityFilter.MISSING),
+        onOpenItem = onOpenItem,
+    )
+}
+
+@Composable
+private fun CompromisedSection(
+    state: VaultSecurityViewModel.UiState,
+    visible: Boolean,
+    onOpenItem: (vaultId: String, itemId: String) -> Unit,
+) {
+    if (!visible || state.compromisedEntries.isEmpty()) return
+    SettingsGroupTitle(stringResource(R.string.security_group_compromised))
+    SettingsGroupCard {
+        val shown = state.compromisedEntries.take(MAX_ROWS_PER_GROUP)
+        shown.forEachIndexed { index, entry ->
+            if (index > 0) SettingsDivider()
+            SecurityItemRow(
+                item = entry.item,
+                subtitle = stringResource(
+                    R.string.security_item_sub_compromised_fmt,
+                    displayAccount(entry.item.username),
+                    entry.occurrences,
+                ),
+                titleError = true,
+                onClick = { state.vaultId?.let { id -> onOpenItem(id, entry.item.id) } },
+            )
+        }
+        OverflowNote(total = state.compromisedEntries.size)
+    }
+}
+
+@Composable
+private fun WeakSection(
+    vaultId: String?,
+    report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
+    visible: Boolean,
+    onOpenItem: (vaultId: String, itemId: String) -> Unit,
+) {
+    if (!visible) return
     IssueGroupSection(
         title = stringResource(R.string.security_group_weak),
         subtitle = stringResource(R.string.security_group_weak_desc),
@@ -161,35 +209,53 @@ private fun SecurityRiskSections(
                 PasswordStrength.score(item.password),
             )
         },
-        onOpen = { item -> state.vaultId?.let { id -> onOpenItem(id, item.id) } },
+        onOpen = { item -> vaultId?.let { id -> onOpenItem(id, item.id) } },
     )
-    if (report.duplicateGroups.isNotEmpty()) {
-        SettingsGroupTitle(stringResource(R.string.security_group_reused))
-        Text(
-            text = stringResource(R.string.security_group_reused_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-        )
-        SettingsGroupCard {
-            val flat = report.duplicateGroups.flatMap { group -> group.map { it to group.size } }
-            val shown = flat.take(MAX_ROWS_PER_GROUP)
-            shown.forEachIndexed { index, (item, groupSize) ->
-                if (index > 0) SettingsDivider()
-                SecurityItemRow(
-                    item = item,
-                    subtitle = stringResource(
-                        R.string.security_item_sub_reused_fmt,
-                        displayAccount(item.username),
-                        groupSize,
-                    ),
-                    titleError = false,
-                    onClick = { state.vaultId?.let { id -> onOpenItem(id, item.id) } },
-                )
-            }
-            OverflowNote(total = flat.size)
+}
+
+@Composable
+private fun ReusedSection(
+    vaultId: String?,
+    report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
+    visible: Boolean,
+    onOpenItem: (vaultId: String, itemId: String) -> Unit,
+) {
+    if (!visible || report.duplicateGroups.isEmpty()) return
+    SettingsGroupTitle(stringResource(R.string.security_group_reused))
+    Text(
+        text = stringResource(R.string.security_group_reused_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+    )
+    SettingsGroupCard {
+        val flat = report.duplicateGroups.flatMap { group -> group.map { it to group.size } }
+        val shown = flat.take(MAX_ROWS_PER_GROUP)
+        shown.forEachIndexed { index, (item, groupSize) ->
+            if (index > 0) SettingsDivider()
+            SecurityItemRow(
+                item = item,
+                subtitle = stringResource(
+                    R.string.security_item_sub_reused_fmt,
+                    displayAccount(item.username),
+                    groupSize,
+                ),
+                titleError = false,
+                onClick = { vaultId?.let { id -> onOpenItem(id, item.id) } },
+            )
         }
+        OverflowNote(total = flat.size)
     }
+}
+
+@Composable
+private fun MissingSection(
+    vaultId: String?,
+    report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
+    visible: Boolean,
+    onOpenItem: (vaultId: String, itemId: String) -> Unit,
+) {
+    if (!visible) return
     IssueGroupSection(
         title = stringResource(R.string.security_group_missing),
         subtitle = null,
@@ -197,109 +263,203 @@ private fun SecurityRiskSections(
         subtitleOf = { item ->
             stringResource(R.string.security_item_sub_plain, displayAccount(item.username))
         },
-        onOpen = { item -> state.vaultId?.let { id -> onOpenItem(id, item.id) } },
+        onOpen = { item -> vaultId?.let { id -> onOpenItem(id, item.id) } },
+    )
+}
+
+private fun hasAnyItemInFilter(
+    filter: SecurityFilter,
+    state: VaultSecurityViewModel.UiState,
+    report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
+): Boolean = when (filter) {
+    SecurityFilter.ALL -> true
+    SecurityFilter.COMPROMISED -> state.compromisedEntries.isNotEmpty()
+    SecurityFilter.WEAK -> report.weakItems.isNotEmpty()
+    SecurityFilter.REUSED -> report.duplicateGroups.isNotEmpty()
+    SecurityFilter.MISSING -> report.missingPasswordItems.isNotEmpty()
+}
+
+@Composable
+private fun FilterEmptyHint() {
+    Text(
+        text = stringResource(R.string.security_filter_empty_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
     )
 }
 
 @Composable
 private fun SecurityHeroCard(
-    vaultName: String,
     report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
     state: VaultSecurityViewModel.UiState,
+    filter: SecurityFilter,
+    onFilterChange: (SecurityFilter) -> Unit,
+    onStartBreach: () -> Unit,
     onIgnore: () -> Unit,
     onRestore: () -> Unit,
 ) {
-    // 忽略态一律转绿（primaryContainer），不再用 errorContainer 提醒风险。
-    val clean = report.isLocalClean || state.riskIgnored
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-        shape = VaultixCorner.Panel,
-        colors = CardDefaults.cardColors(
-            containerColor = if (clean) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-            },
-        ),
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Icon(
-                    imageVector = if (clean) Icons.Filled.CheckCircle else Icons.Filled.Shield,
-                    contentDescription = null,
-                    tint = if (clean) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-                Text(
-                    text = when {
-                        state.riskIgnored -> stringResource(R.string.security_ignored_title)
-                        report.isLocalClean -> stringResource(R.string.security_hero_title_clean)
-                        else -> stringResource(R.string.security_hero_title_issues_fmt, report.riskItemCount)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Text(
-                text = stringResource(R.string.security_center_scope_fmt, vaultName),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.xs),
-            )
-            Text(
-                text = if (state.riskIgnored) {
-                    stringResource(R.string.security_ignored_desc)
+    SummaryHeroCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Icon(
+                imageVector = if (report.isLocalClean || state.riskIgnored) {
+                    Icons.Filled.CheckCircle
                 } else {
-                    stringResource(R.string.security_center_local_note)
+                    Icons.Filled.Shield
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.xs),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
             )
-            if (state.riskIgnored) {
-                SpacerGap()
-                OutlinedButton(onClick = onRestore) {
-                    Text(stringResource(R.string.security_ignore_restore))
-                }
-                return@Column
-            }
-            SpacerGap()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                HeroMetric(
-                    label = stringResource(R.string.security_hero_metric_weak),
-                    value = report.weakItems.size.toString(),
-                    modifier = Modifier.weight(1f),
+            Text(
+                text = when {
+                    state.riskIgnored -> stringResource(R.string.security_ignored_title)
+                    report.isLocalClean -> stringResource(R.string.security_hero_title_clean)
+                    else -> stringResource(R.string.security_hero_title_issues_fmt, report.riskItemCount)
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            if (!state.riskIgnored) {
+                SummaryPill(
+                    text = stringResource(R.string.security_ignore_action),
+                    onClick = onIgnore,
                 )
-                HeroMetric(
-                    label = stringResource(R.string.security_hero_metric_reused),
-                    value = report.reusedItemCount.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-                HeroMetric(
-                    label = stringResource(R.string.security_hero_metric_breach),
-                    value = if (state.breach.status == VaultSecurityViewModel.BreachStatus.DONE) {
-                        state.compromisedEntries.size.toString()
-                    } else {
-                        stringResource(R.string.security_hero_breach_untested)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            OutlinedButton(onClick = onIgnore) {
-                Text(stringResource(R.string.security_ignore_action))
             }
         }
+        Text(
+            text = stringResource(R.string.security_center_scope_fmt, state.vaultName),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = if (state.riskIgnored) {
+                stringResource(R.string.security_ignored_desc)
+            } else {
+                stringResource(R.string.security_center_local_note)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.riskIgnored) {
+            SummaryPill(
+                text = stringResource(R.string.security_ignore_restore),
+                onClick = onRestore,
+                tonal = true,
+            )
+            return@SummaryHeroCard
+        }
+        SecurityFilterPills(
+            report = report,
+            state = state,
+            filter = filter,
+            onFilterChange = onFilterChange,
+        )
+        BreachQuickRow(breach = state.breach, compromisedCount = state.compromisedEntries.size, onStart = onStartBreach)
+        Text(
+            text = stringResource(R.string.security_breach_desc_idle),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+    }
+}
+
+@Composable
+private fun SecurityFilterPills(
+    report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
+    state: VaultSecurityViewModel.UiState,
+    filter: SecurityFilter,
+    onFilterChange: (SecurityFilter) -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        FilterChipItem(
+            label = stringResource(R.string.security_hero_metric_weak),
+            count = report.weakItems.size.toString(),
+            selected = filter == SecurityFilter.WEAK,
+            onClick = { onFilterChange(nextSecurityFilter(filter, SecurityFilter.WEAK)) },
+        )
+        FilterChipItem(
+            label = stringResource(R.string.security_hero_metric_reused),
+            count = report.reusedItemCount.toString(),
+            selected = filter == SecurityFilter.REUSED,
+            onClick = { onFilterChange(nextSecurityFilter(filter, SecurityFilter.REUSED)) },
+        )
+        if (report.missingPasswordItems.isNotEmpty() || filter == SecurityFilter.MISSING) {
+            FilterChipItem(
+                label = stringResource(R.string.security_group_missing),
+                count = report.missingPasswordItems.size.toString(),
+                selected = filter == SecurityFilter.MISSING,
+                onClick = { onFilterChange(nextSecurityFilter(filter, SecurityFilter.MISSING)) },
+            )
+        }
+        if (state.compromisedEntries.isNotEmpty() || filter == SecurityFilter.COMPROMISED) {
+            FilterChipItem(
+                label = stringResource(R.string.security_hero_metric_breach),
+                count = state.compromisedEntries.size.toString(),
+                selected = filter == SecurityFilter.COMPROMISED,
+                onClick = { onFilterChange(nextSecurityFilter(filter, SecurityFilter.COMPROMISED)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilterChipItem(label: String, count: String, selected: Boolean, onClick: () -> Unit) {
+    SummaryPill(text = "$label $count", selected = selected, tonal = !selected, onClick = onClick)
+}
+
+@Composable
+private fun BreachQuickRow(
+    breach: VaultSecurityViewModel.BreachState,
+    compromisedCount: Int,
+    onStart: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = when (breach.status) {
+                VaultSecurityViewModel.BreachStatus.RUNNING -> stringResource(
+                    R.string.security_breach_running_fmt,
+                    breach.done,
+                    breach.total,
+                )
+                VaultSecurityViewModel.BreachStatus.DONE -> if (compromisedCount == 0) {
+                    stringResource(R.string.security_breach_done_clean_fmt, breach.total)
+                } else {
+                    stringResource(R.string.security_breach_done_hit_fmt, compromisedCount)
+                }
+                VaultSecurityViewModel.BreachStatus.FAILED -> breachErrorText(breach.errorHttpCode)
+                VaultSecurityViewModel.BreachStatus.IDLE -> stringResource(R.string.security_breach_not_checked)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        SummaryPill(
+            text = stringResource(
+                if (breach.status == VaultSecurityViewModel.BreachStatus.DONE ||
+                    breach.status == VaultSecurityViewModel.BreachStatus.FAILED
+                ) {
+                    R.string.security_breach_btn_retry_short
+                } else {
+                    R.string.security_breach_btn_start_short
+                },
+            ),
+            selected = breach.status == VaultSecurityViewModel.BreachStatus.IDLE,
+            tonal = breach.status != VaultSecurityViewModel.BreachStatus.IDLE,
+            enabled = breach.status != VaultSecurityViewModel.BreachStatus.RUNNING,
+            onClick = onStart,
+        )
     }
 }
 
@@ -317,79 +477,6 @@ private fun HeroMetric(label: String, value: String, modifier: Modifier = Modifi
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun BreachCard(
-    breach: VaultSecurityViewModel.BreachState,
-    compromisedCount: Int,
-    onStart: () -> Unit,
-) {
-    SettingsGroupTitle(stringResource(R.string.security_breach_title))
-    SettingsGroupCard {
-        Column(modifier = Modifier.padding(Spacing.lg)) {
-            Text(
-                text = stringResource(R.string.security_breach_desc_idle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SpacerGap()
-            when (breach.status) {
-                VaultSecurityViewModel.BreachStatus.DONE -> {
-                    BreachResultText(
-                        clean = compromisedCount == 0,
-                        text = if (compromisedCount == 0) {
-                            stringResource(R.string.security_breach_done_clean_fmt, breach.total)
-                        } else {
-                            stringResource(R.string.security_breach_done_hit_fmt, compromisedCount)
-                        },
-                    )
-                    SpacerGap()
-                }
-                VaultSecurityViewModel.BreachStatus.FAILED -> {
-                    BreachResultText(clean = false, text = breachErrorText(breach.errorHttpCode))
-                    SpacerGap()
-                }
-                else -> Unit
-            }
-            PrimaryActionButton(
-                text = when (breach.status) {
-                    VaultSecurityViewModel.BreachStatus.DONE,
-                    VaultSecurityViewModel.BreachStatus.FAILED,
-                    -> stringResource(R.string.security_breach_btn_retry)
-                    else -> stringResource(R.string.security_breach_btn_start)
-                },
-                onClick = onStart,
-                busy = breach.status == VaultSecurityViewModel.BreachStatus.RUNNING,
-                busyText = stringResource(
-                    R.string.security_breach_running_fmt,
-                    breach.done,
-                    breach.total,
-                ),
-                icon = Icons.Filled.Security,
-            )
-        }
-    }
-}
-
-@Composable
-private fun BreachResultText(clean: Boolean, text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Icon(
-            imageVector = if (clean) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-            contentDescription = null,
-            tint = if (clean) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(UiSize.InlineIcon),
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
         )
     }
 }

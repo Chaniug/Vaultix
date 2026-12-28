@@ -4,23 +4,12 @@
 > 根因与证据：[`Docs/progress/audit/bitwarden-kdbx-sync-audit.md`](audit/bitwarden-kdbx-sync-audit.md)（下称「报告」）。
 > **论证一律看定稿，不在会话里重新论证。**
 >
-> 状态：🚧 施工中（**批次 1-4 + 批次 5.0 ✅ 2026-09-29 收工（含批次 3.5 真机验收反馈修复），
-> 门禁三关全绿；批次 5（真机验收）未动。**
-> 批次 4（失效矩阵）内容见下方专节；批次 5.0（软锁 + 前台门禁 + 解锁提速）见下方专节；
-> 批次 3.5 内容见下方专节
-> （「从不」档自动恢复对齐 Bitwarden + autofill 解密缓存 + 设置页三行精简）；
-> **接力入口：[`house-rework-batch3-handoff.md`](house-rework-batch3-handoff.md)**——批次 3 的
-> 删五类、判定逻辑可测化、结果页与副标题改动都在那份里；
-> 批次 2（动作表 / 重登记向导）见 [`house-rework-batch2-handoff.md`](house-rework-batch2-handoff.md)；
-> 钥匙层模型速查见 [`house-rework-batch1-handoff.md`](house-rework-batch1-handoff.md)。）
+> 状态：📦 **历史归档，禁止据此续作（2026-12-28 标记）**
 >
-> 门禁纪律（每批次收尾必做，详见 `conventions/8.6-工程质量.md`）：**三关分开单跑**
-> （detekt → compile → test，连跑会触发 daemon 环境崩）；**UP-TO-DATE ≠ 有效门禁**
-> （必要时 `--rerun-tasks`）；**改完 detekt 必须再真跑 compile**（detekt 先于编译，掩蔽编译错误）。
-> 任务名带 Full（flavor 化）；gradle 用解压发行版绝对路径（`./gradlew` 本机不可用）。
-> ⚠️ `VaultRepositoryImpl` 已顶 40 函数上限：**新逻辑进新类，别往它身上堆。**
-
----
+> - 2026-09-29 当时的批次 1、2、3（含 3.5）、4、5.0 **代码均已完成**，当时未跑完的「批次 5 旧真机清单」后来已随整体重构失去执行意义。
+> - **本单的两级钥匙/旧 auto 信封机制已于 2026-12-27 被「统一门锁与钥匙坯房间（`KV2` + 房钥匙 + `NeverAutoUnlockCoordinator`）」整体取代**，旧免密信封与 `kdf_derived/` 已由 `HouseLockLegacyCleanup` 退役清理。
+> - ⛔ 新会话**不要按本单的「批次 3 / 4 / 5」或下方各 `house-rework-batch*` 接力草稿继续做任务**：其中写「未动」「仍必做」的内容全是 9 月当时的快照，且现行 UI 与 Never 语义已完全不同。
+> - 现行门锁与快速解锁真源：[`unified-doorlock-keyring-rework.md`](./unified-doorlock-keyring-rework.md)（全部已完成）与 `.ai/README.md` 顶部最新状态。
 
 ## 批次 0：P0 一分钟实验（用户配合，先做；判别 H1/H2）
 

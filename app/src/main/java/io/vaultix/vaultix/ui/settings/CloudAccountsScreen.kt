@@ -168,6 +168,13 @@ fun CloudAccountsScreen(
             )
             Spacer(Modifier.height(Spacing.lg))
 
+            CloudAccountsSummaryCard(
+                state = state,
+                onOneDriveSignIn = { launchOneDriveFromSummary(activity, viewModel) },
+                onShowAddForm = viewModel::showAddForm,
+                onReconfigure = viewModel::startReconfigure,
+            )
+
             // ⚠️ 「空」有两态必须分开（本项目的老坑）：还在读 vs 真的一个都没有。
             //    塌进一个 isEmpty() 就是**假空态** —— 用户会以为"我配的账号丢了"。
             when {

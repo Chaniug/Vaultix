@@ -8,7 +8,12 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import io.vaultix.vaultix.ui.common.SummaryPill
 
 import io.vaultix.vaultix.ui.common.SubpageShell
 
@@ -39,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.vaultix.datastore.VaultTimeout
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.biometricUnavailableReason
@@ -89,6 +93,7 @@ import io.vaultix.vaultix.ui.theme.Spacing
 @Composable
 fun UnlockMethodScreen(
     onBack: () -> Unit,
+    onOpenAutoLock: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -98,10 +103,9 @@ fun UnlockMethodScreen(
     // 全局默认档位（所有库共用）。⚠️ 可空、初值 null = 还没读出来 ⇒ 那一行先不给副标题
     //（不拿默认档冒充用户的选择，与 SettingsViewModel 顶部那段契约同一条）。
     val globalTimeout by viewModel.globalVaultTimeout.collectAsStateWithLifecycle()
-    var showAutoLockDialog by rememberSaveable { mutableStateOf(false) }
     // ★ 2026-12-23：剪贴板自动清除对话框随该行从设置首页搬入本页。
-    var showClipboardDialog by rememberSaveable { mutableStateOf(false) }
     val passLockVm: PassLockSettingsViewModel = hiltViewModel()
+    val passLockState by passLockVm.state.collectAsStateWithLifecycle()
 
     SubpageShell(
         title = stringResource(R.string.lock_and_security_title),
@@ -117,6 +121,20 @@ fun UnlockMethodScreen(
             //   AutofillStatusCard / PermissionStatusCard 自带的 vertical = md 撑出边距，
             //   本页没有那张卡，只能自己补。
             Spacer(Modifier.height(Spacing.sm))
+            UnlockSummaryHeroCard(
+                state = UnlockSummaryState(
+                    loaded = quickUnlockState.loaded,
+                    biometricOn = quickUnlockState.biometric == QuickUnlockController.CapabilityState.On,
+                    pinOn = quickUnlockState.pin == QuickUnlockController.CapabilityState.On,
+                    passwordOn = passLockState.enabled,
+                    passwordLoaded = passLockState.loaded,
+                ),
+                actions = UnlockSummaryActions(
+                    onToggleBiometric = viewModel.quickUnlock::toggleBiometric,
+                    onTogglePin = viewModel.quickUnlock::togglePin,
+                    onTogglePassword = passLockVm::onSwitchToggle,
+                ),
+            )
             // ⚠️ 不画组标题：本页只有这一组，组名与页面标题会语义重复
             //   （2026-09-17 那条教训的同款，见 QuickUnlockSettingsRows 的 KDoc）。
             SettingsGroupCard {
@@ -147,56 +165,13 @@ fun UnlockMethodScreen(
                     subtitle = globalTimeout?.let {
                         stringResource(R.string.auto_lock_global_summary_fmt, vaultTimeoutLabel(it))
                     },
-                    onClick = { showAutoLockDialog = true },
+                    onClick = onOpenAutoLock,
                 )
             }
             // ★ 2026-12-23（用户拍板第七轮）：隐私三行从设置首页下沉到本页「隐私」组 ——
             //   防截屏 / 备注默认遮罩 / 剪贴板自动清除。与门锁同属本页"安全"那一半，
             //   且都是全局生效（不挑库）。首页「密码库与安全」组因此只剩入口行。
-            SettingsGroupTitle(stringResource(R.string.group_privacy))
-            SettingsGroupCard {
-                SettingsRow(
-                    icon = { Icon(Icons.Filled.Shield, contentDescription = null) },
-                    title = stringResource(R.string.setting_screen_security),
-                    // 2026-11-05：唯一一个「降低安全性却零后果说明」的开关。
-                    // 关闭态换成后果文案；null（还没读出来）不猜，仍显示常态说明。
-                    subtitle = stringResource(
-                        if (state.screenSecurity == false) {
-                            R.string.setting_screen_security_desc_off
-                        } else {
-                            R.string.setting_screen_security_desc
-                        },
-                    ),
-                    trailing = {
-                        SettingsSwitch(
-                            value = state.screenSecurity,
-                            onCheckedChange = viewModel::setScreenSecurity,
-                        )
-                    },
-                )
-                SettingsDivider()
-                // A5（2026-12-23，Keepass2Android #3383 借鉴）：「备注」默认遮罩。
-                // 与防截屏同组、紧挨着：两者都是"别人瞄一眼屏幕时，细节别露出来"的隐私开关。
-                // 三态写法与防截屏一致：null（偏好未读出）不猜状态，仍显示常态说明。
-                NoteMaskRow(viewModel = viewModel)
-                SettingsDivider()
-                SettingsRow(
-                    // 2026-12-23 UI 打磨：与上一行「备注遮罩」共用 VisibilityOff 会显得像重复图标，
-                    // 剪贴板清除用更贴切的 ContentCopy。
-                    icon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
-                    title = stringResource(R.string.setting_clipboard_clear),
-                    subtitle = clipboardClearLabel(state.clipboardClearMs),
-                    onClick = { showClipboardDialog = true },
-                )
-            }
-            // ⚠️ 2026-10-04 观感：这段说明原先写 `horizontal = Spacing.xl`(24dp)，
-            //   而卡片自身的水平外边距是 `Spacing.lg`(16dp)
-            //   ⇒ **左缘比卡片内缩 8dp**，两条竖边对不齐，一眼看过去就是"歪的"。
-            //   且它与卡片之间只有卡片自己那 8dp 下边距 ⇒ 贴得太紧。
-            //   ⇒ ① 与卡片**左缘对齐**（同取 16dp）；② 上间距提到 8dp（合计 16dp，
-            //     正好是"分区之间"那一档，见 8.4「先量再改」）。
-            //   字号**维持 bodySmall 不动**：它是脚注，层级必须低于卡内行副标题
-            //   （bodyMedium）；把它调大只会让"哪句是补充"变得不可读。
+            PrivacySection(viewModel = viewModel)
             Text(
                 text = stringResource(R.string.unlock_method_scope_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -207,34 +182,6 @@ fun UnlockMethodScreen(
                     top = Spacing.sm,
                 ),
             )
-    }
-
-    if (showAutoLockDialog) {
-        // 未读出来时用默认档顶初值：对话框只能由**点击**打开，那时订阅早已建立
-        //（与副标题的"不确定就不显示"不同 —— 这里是用户主动要看的那张表）。
-        val autoViewGate by viewModel.autoViewGateOnNever.collectAsStateWithLifecycle()
-        AutoLockDialog(
-            current = globalTimeout ?: VaultTimeout.DEFAULT,
-            onSelect = {
-                viewModel.setGlobalVaultTimeout(it)
-                // 选中「从不」时保留弹窗，让用户顺手在下方拨「进入 App 时仍需验证」开关；其它档位即选即关。
-                if (it != VaultTimeout.Never) showAutoLockDialog = false
-            },
-            onDismiss = { showAutoLockDialog = false },
-            viewGateEnabled = autoViewGate,
-            onViewGateChange = viewModel::setAutoViewGateOnNever,
-        )
-    }
-
-    if (showClipboardDialog) {
-        ClipboardClearDialog(
-            currentMs = state.clipboardClearMs,
-            onSelect = {
-                viewModel.setClipboardClearMs(it)
-                showClipboardDialog = false
-            },
-            onDismiss = { showClipboardDialog = false },
-        )
     }
 
     // 流程宿主：各库主密码 / PIN 输入 / 指纹认证 / 结果（见类 KDoc）。
@@ -270,35 +217,58 @@ private fun NoteMaskRow(viewModel: SettingsViewModel) {
     )
 }
 
-/** 单选列表对话框：复制后自动清除剪贴板时长（2026-12-23 从设置首页搬入本页）。 */
+/** 隐私组（防截屏 + 备注遮罩 + 剪贴板就地展开时长胶囊；2026-12-28 用户拍板去弹窗）。 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClipboardClearDialog(
-    currentMs: Long,
-    onSelect: (Long) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.setting_clipboard_clear)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+private fun PrivacySection(viewModel: SettingsViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var clipExpanded by rememberSaveable { mutableStateOf(false) }
+    SettingsGroupTitle(stringResource(R.string.group_privacy))
+    SettingsGroupCard {
+        SettingsRow(
+            icon = { Icon(Icons.Filled.Shield, contentDescription = null) },
+            title = stringResource(R.string.setting_screen_security),
+            subtitle = stringResource(
+                if (state.screenSecurity == false) {
+                    R.string.setting_screen_security_desc_off
+                } else {
+                    R.string.setting_screen_security_desc
+                },
+            ),
+            trailing = {
+                SettingsSwitch(
+                    value = state.screenSecurity,
+                    onCheckedChange = viewModel::setScreenSecurity,
+                )
+            },
+        )
+        SettingsDivider()
+        NoteMaskRow(viewModel = viewModel)
+        SettingsDivider()
+        SettingsRow(
+            icon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+            title = stringResource(R.string.setting_clipboard_clear),
+            subtitle = clipboardClearLabel(state.clipboardClearMs),
+            onClick = { clipExpanded = !clipExpanded },
+        )
+        if (clipExpanded) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            ) {
                 SettingsViewModel.CLIPBOARD_PRESETS_MS.forEach { ms ->
-                    SingleChoiceRow(
-                        label = clipboardClearLabel(ms),
-                        selected = ms == currentMs,
-                        onClick = { onSelect(ms) },
+                    SummaryPill(
+                        text = clipboardClearLabel(ms),
+                        selected = ms == state.clipboardClearMs,
+                        onClick = { viewModel.setClipboardClearMs(ms) },
                     )
                 }
             }
-        },
-        // 与 [ThemeModeDialog] 同一条 #282 规范：即选即存 ⇒ 有边框的「取消」按钮。
-        confirmButton = {
-            DialogOutlinedActionButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-            )
-        },
-    )
+        }
+    }
 }
 
 /** 剪贴板清除毫秒 → 文案。 */

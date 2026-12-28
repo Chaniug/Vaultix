@@ -7,27 +7,44 @@
 
 ---
 
-## 当前状态（2026-12-28 · 最新正式版 **v0.15.7** 发版中 · 详见 `.ai/README.md` 顶部最新状态）
+## 当前状态（2026-12-28 深夜 · 正式版 **v0.15.7** 已发布 Latest · `main` 已推送多批改动 · 详见 `.ai/README.md` 顶部最新状态）
 
 | 项 | 值 |
 |---|---|
-| 分支 | `main` 与 `rele` 按发版流程对齐；日常开发在 `main`，发版须 `main` CI 双绿后 `--no-ff` 合入 `rele` |
-| 版本 | 仓库 `VERSION` = `0.15.7`（`v0.15.6` 已发布过，严禁同号重推） |
-| 最近闭环 | 在 v0.15.6（WAL 写回、假冲突根治、Never 恢复与界面门禁、弹窗重做）基础上补发 v0.15.7：WAL `fsync` 断电保护、Vaultwarden HTTP 400 out-of-date 防弃单 + 409 无损重推、解锁页无底框折纸 V 品牌徽记 |
-| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部 + [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md)（含批 3、冷拉起瘦身、KDBX 上传慢优化、信封盐预补齐等明日入口） |
+| 分支 | 日常开发在 `main`（已推送最新门禁修复与 `et_code` 修复，以 `origin/main` 为准）；发版须 `main` CI 绿后 `--no-ff` 合入 `rele` 且先 bump `VERSION` |
+| 版本 | `VERSION` = `0.15.7`（严禁同号重推正式版；`main` CI 只更新 `preview` 调试预览包） |
+| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部最新状态 + 本日批次核销分篇 [`.ai/SESSION-2026-12-28-coldstart-truth-and-batch-audit.md`](../../.ai/SESSION-2026-12-28-coldstart-truth-and-batch-audit.md) |
 
-## 待办（按优先级）
+## 一、✅ 已完成 / 已发布（无需再做，勿重复施工）
 
-| 项 | 说明 |
+- **统一门锁与钥匙坯（批次 1～6 全含）**：已推 `main` 并随 v0.15.6 / v0.15.7 发布，真机多轮验收；对应旧「快速解锁房子化」9 月批次已归档作废。
+- **KDBX WAL 本地优先、假冲突根治（合并批 1/2）、WAL `fsync`、Bitwarden 400 out-of-date 防弃单与 409 无损重推**：均已发布上线。
+- **写回基线收敛（`9dbd96db`）、预热覆盖 Never 恢复 + 前台让位（`58e9ff87`）、手动填充按活跃库判锁（`93978c01`）、解锁页去提示 + 76dp 折纸 V + 按钮下移**：均已推送 `main` 并装机验证（12-28 21:50 手测日志实证预开正常、`写回基线按远端版本对齐 ok=true`）。
+- **自动锁定 C1 独立二级页（`a81d4610`）与紫罗兰色板 + 7 处摘要卡推广 + 原地切库抽屉**：均已实施、真机截图验收并推送 `main`。
+
+## 二、⛔ 已证伪 / 已否决 / 不需要做（明确停止施工，附证据）
+
+| 原候选任务 | 不做原因与证据 |
 |---|---|
-| KDBX 批 3（**P0 · 3B 已拍板待开工**） | 按 UUID 三方合并 + 双卡对比 Sheet + `<History>` 后悔药（`historyMaxItems` 0/1 保底）；Base 快照已备。UI 对比 [`kdbx-sync-merge-conflict-ui-options-2026-12-27.html`](./kdbx-sync-merge-conflict-ui-options-2026-12-27.html)，施工单 [`kdbx-local-first-sync-merge-rework.md`](./kdbx-local-first-sync-merge-rework.md)，入口与明日顺序见 [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
-| 冷拉起瘦身与可靠性加固（**P1/P2 · 待开工**） | 荣耀强停后冷拉填充 ~645ms 初始化段瘦身（非必需后台任务延后 + 轻候选投影）；WAL `fsync`、Bitwarden 409 重推、`ManualFillViewModel` 边缘空列表、`et_code` 识别、性能 B 方案。逐项文件入口见 [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
-| 自动填充 Never/热路径与「从不」界面门禁（**已实施装机**） | `6924bf24` / `0e3cc8c7` / `0d3cf2b3`；主链已获 21:33~21:38 真机日志验证，界面门禁按用户拍板恢复（熄屏+冷启动、默认开、不影响填充）。详档 [`.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md`](../../.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md) 与 [深夜分篇](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
-| 统一门锁与钥匙坯（**已实施并推送 main**） | 5 个 commit 已推送 `origin/main`（`7ec9947f`~`b1714909`），GitHub `Android CI` 与 `AI docs consistency` **双绿**；真机已验收：切库不再弹指纹、不闪解锁页、切库仅几十至几百毫秒。详档见 [`.ai/SESSION-2026-12-27-unified-doorlock-keyring.md`](../../.ai/SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [`.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md`](../../.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md) |
-| 发版（已完成） | v0.15.4 已发布；下次发版先 bump `VERSION` 再合入 `rele`，`git tag -f` 会覆盖同号已发布版 |
-| 自动填充 P1（可选） | 字段识别补齐（Bitwarden PM-47903 `contentDescription` 信号 + 原生 WebView/GeckoView 身份裁决 + `FLAG_DELAY_SAVE`）；见 `Docs/progress/autofill-inline-p0-workorder.md` |
-| 身份地址字段（可选） | `FieldHint` 补 `ADDRESS_STREET`/`CITY`/`STATE`/`COUNTRY`，守住「孤立 EMAIL 不触发」门槛 |
-| 曝光漏斗第二步（已暂停） | 用户要求「先把本职项目内容完善好，再考虑推广」；IzzyOnDroid 材料 / 官网英文版 / 社区发帖暂缓 |
+| **冷拉起瘦身：延后 `Application.onCreate` 里的补传 / WAL 监听 / 预开钩子** | **实测证伪**。正式版 `fullRelease`（8MB、R8 + Baseline Profile）真机 5 次中位数：`fork→Application.init` **7ms**、ContentProvider **3ms**、`onCreate` **5ms**，从 `fork` 到 Application 就绪共 **14ms**；那三个钩子合计 **1ms**。此前观测到的 ~645ms 初始化是 44MB 未混淆 Debug 包 dex 装载开销，非业务代码问题，延后钩子零收益且有害。 |
+| **单独的「闲时全量补盐大任务」** | **不需要单做**。本机 WAL 落盘与云同步已自动刷新信封盐（实测新增条目上传后冷启动首切 `accelSkipped=true` 269~326ms）；外部换盐导致的首次 Argon2 属物理必需的一次性计算（跑完自动 `refreshedEnvelope=true` 写回，后续 480ms 内），预热覆盖 Never 后已顺带补盐，再单独开后台 KDF 扫描只会抢 `Semaphore(1)`。 |
+| **KDBX 合并 `3A`（自动静默合并）方案** | 用户已拍板 **只做 `3B`（双卡对比 + History 后悔药）**，3A 永不施工（相关段落仅存档）。 |
+| **KDBX 上传「复用已知 eTag 省掉 `write` 内重复 `stat`」** | 12-27 深夜已核查：非空 `expectedVersion` 下 `Kdbx.saveVia` 与 `CachedKdbxFileSource.write` **已经不重复 `stat`**；`sync` 开头的 `stat` 是三态分流闸，不能删。 |
+| **性能 B 方案（B1~B5 轻候选投影等）盲目立项** | 真机实测热进程填充组装仅 **10~61ms**，先不盲目重构投影层；若未来有明确冷态/大库瓶颈数据再单独立项。 |
+
+## 三、⬜ 真正剩余的待办（按优先级）
+
+1. **KDBX 批 3：`3B` 三方合并（唯一剩余合并大项）**：
+   - M1：纯 `KdbxMerger`（`data/kdbx` kotpass 对象树）+ ≥25 用例（含 `historyMaxItems` 0/1、线性 vs 分叉、附件保真），不碰 UI；
+   - M2：双卡对比 Sheet + `<History>` 后悔药（保底至少 1 份可回滚）；
+   - M3：CAS 回写闭环（`If-Match` 用合并所基于的 `remoteToken`，412 最多重试 2 次、绝不 `force`）+ `lockAll` 并发清零测试。
+   - 施工单：[`kdbx-local-first-sync-merge-batches.md`](./kdbx-local-first-sync-merge-batches.md) §3（UI 方案已拍板 3B）。
+2. **KDBX 后台合并落盘与上传提速（P2.5 中仍未做的两项）**：实测 WAL 后台合并编码落盘仍需 ~9~13s、上传 ~5~6s（`stat + PUT + GET` 串行往返）。
+   - 写后读回分级/异步核验：带 `If-Match` 条件写成功后先确认入队状态、读回比对改后台异步（非条件写仍立即验），失败告警；
+   - WAL 编码自检轻量化：保留必要自洽校验，去掉昂贵全量 RoundTrip 自检（注意 12-27 曾有 `RoundTripFailed` 记录，不能裸删校验）。
+3. **门面收尾两件网页小操作（仓库侧已全部就绪）**：
+   - GitHub Wiki：`Docs/wiki/` 9 篇分篇 + `scripts/sync-wiki.sh` 已就绪并推送；只需先在网页 `https://github.com/Chaniug/Vaultix/wiki/_new` 保存一次 `Home` 初始化 `.wiki.git`，再本地跑 `bash scripts/sync-wiki.sh` 即可全部上线；
+   - Social preview：新图已存入 `Docs/assets/social-preview.png`（1280×640、426KB），在仓库 Settings → General → Social preview 上传一次即可。
 
 ## 归档索引
 

@@ -46,8 +46,34 @@ class KdbxRoomPreWarmer @Inject constructor(
     private val vaultDao: VaultDao,
     private val kdbxFileSources: Lazy<KdbxFileSourceResolver>,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val defaultScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal var scopeOverride: CoroutineScope? = null
+    private val scope: CoroutineScope get() = scopeOverride ?: defaultScope
     private val running = AtomicBoolean(false)
+    private val observing = AtomicBoolean(false)
+
+    /** 房钥匙恢复后首次预开的温和延迟（避开进门首帧与前台点击高峰；单测可置 0）。 */
+    internal var initialDelayMs: Long = DEFAULT_INITIAL_DELAY_MS
+
+    /**
+     * 订阅房钥匙解锁流：手动解锁与 Never 后台恢复一视同仁触发闲时预开。
+     *
+     * 为什么必须订阅状态流而不是只挂在解锁页成功回调：Never 档后台自动恢复（尤其是关掉
+     * 「进 App 仍需验证」门禁时）全程不经过 `UnlockViewModel` 的成功回调，只挂那里会让预热
+     * 在 Never 冷启动路径下一次都不触发。
+     */
+    fun startObservingHouseKey() {
+        if (!observing.compareAndSet(false, true)) return
+        scope.launch {
+            houseKeyStore.isUnlockedFlow
+                .collect { unlocked ->
+                    if (unlocked) {
+                        kotlinx.coroutines.delay(initialDelayMs)
+                        schedule()
+                    }
+                }
+        }
+    }
 
     /** 非阻塞触发一轮闲时预开（已在跑自动合并忽略，不拖慢进门放行）。 */
     fun schedule() {
@@ -134,6 +160,7 @@ class KdbxRoomPreWarmer @Inject constructor(
                 compositeKey = decoded.compositeKey,
                 cachedTransformedKey = accelKey,
                 expectedKdfDigest = accelDigest,
+                isBackground = true,
             ).isSuccess
             if (!ok) return 0
             if (!houseKeyStore.isUnlocked) {
@@ -167,5 +194,6 @@ class KdbxRoomPreWarmer @Inject constructor(
 
     private companion object {
         const val TAG = "VaultixKdbxWarm"
+        const val DEFAULT_INITIAL_DELAY_MS = 1500L
     }
 }

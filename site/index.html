@@ -3,315 +3,252 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Vaultix — 一个 App，装下你全部的密码库</title>
-<meta name="description" content="开源 Android 密码管理器。Bitwarden / Vaultwarden 云端库与 KeePass KDBX 本地文件，共用一套界面与自动填充引擎。没有账号，没有服务器。" />
-<meta name="theme-color" content="#F7F6F3" />
+<title>Vaultix — Bitwarden 与 KeePass 双生态密码管理器</title>
+<meta name="description" content="开源 Android 密码管理器。Bitwarden / Vaultwarden 云端库与 KeePass KDBX 本地文件共用一套界面与自动填充引擎。支持通行密钥、TOTP、网盘同步。无账号、无追踪、GPL-3.0 开源。" />
+<meta name="theme-color" content="#f6f5fb" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://vaultix.valkjin.top/" />
-<meta property="og:title" content="Vaultix — 一个 App，装下你全部的密码库" />
-<meta property="og:description" content="云端库与本地文件，第一次被当作同一件事。开源、无账号、无服务器。" />
+<meta property="og:title" content="Vaultix — 把密码，放回自己手里" />
+<meta property="og:description" content="Bitwarden / Vaultwarden 与 KeePass KDBX 双生态合一。自动填充、通行密钥、TOTP、OneDrive/WebDAV，全开源、零服务器。" />
 <meta property="og:image" content="https://vaultix.valkjin.top/assets/og.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://vaultix.valkjin.top/assets/og.jpg" />
 <link rel="icon" type="image/svg+xml" href="assets/vaultix-icon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" /></noscript>
 <style>
   :root {
-    --paper: #f7f6f3;
-    --paper-2: #fffefb;
-    --ink: #12161f;
-    --ink-2: #3c4352;
-    --muted: #767d8b;
-    --brand: #3b5bc4;
-    --brand-deep: #2c459b;
-    --brand-soft: #e3e6f2;
-    --gold: #b99552;
-    --night: #101521;
-    --line: rgba(18, 22, 31, .11);
-    --line-soft: rgba(18, 22, 31, .06);
-    --line-night: rgba(255, 255, 255, .13);
-    --radius: 4px;
-    --max: 1160px;
+    --bg: #f6f5fb; --surface: #ffffff; --surface-2: #efedf8;
+    --ink: #171330; --ink-2: #433d63; --muted: #77718f;
+    --brand: #6d4aff; --brand-deep: #5530e6; --brand-soft: rgba(109, 74, 255, .10); --brand-border: rgba(109, 74, 255, .20);
+    --line: rgba(23, 19, 48, .09); --r-lg: 28px; --max: 1180px;
+    --shadow-card: 0 20px 50px -24px rgba(40, 25, 100, .16), 0 2px 8px rgba(40, 25, 100, .04);
+    --shadow-float: 0 36px 80px -24px rgba(32, 18, 85, .35);
   }
-
   *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0; background: var(--paper); color: var(--ink);
-    font-family: "Inter", "SF Pro SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-                 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased; line-height: 1.8;
-  }
+  html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Inter", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.75; overflow-x: hidden; }
   a { color: inherit; text-decoration: none; }
-  img { display: block; max-width: 100%; }
-  :focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; }
-  ::selection { background: var(--brand-soft); color: var(--brand-deep); }
-
-  .wrap { width: min(calc(100% - 56px), var(--max)); margin-inline: auto; }
+  img, video { display: block; max-width: 100%; }
+  button { font-family: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 8px; }
+  ::selection { background: rgba(109,74,255,.18); color: var(--brand-deep); }
+  .wrap { width: min(calc(100% - 48px), var(--max)); margin-inline: auto; }
   .num { font-variant-numeric: tabular-nums; }
-  h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -.045em; line-height: 1.14; }
-  h1 { font-size: clamp(42px, 6vw, 76px); }
-  h2 { font-size: clamp(32px, 4.2vw, 54px); }
-  h3 { font-size: clamp(19px, 2vw, 24px); letter-spacing: -.03em; }
+  h1, h2, h3 { margin: 0; letter-spacing: -.04em; line-height: 1.15; }
+  h1 { font-size: clamp(42px, 5.8vw, 76px); font-weight: 900; }
+  h2 { font-size: clamp(30px, 3.8vw, 50px); font-weight: 900; }
+  h3 { font-size: 20px; font-weight: 800; letter-spacing: -.025em; }
   p { margin: 0; }
-  .lede { font-size: clamp(16px, 1.55vw, 19px); color: var(--ink-2); line-height: 1.85; }
-  .muted { color: var(--muted); }
+  .lede { font-size: clamp(16px, 1.4vw, 18.5px); color: var(--ink-2); line-height: 1.85; }
 
-  /* ---------- progress + nav ---------- */
-  #progress { position: fixed; z-index: 60; top: 0; left: 0; height: 2px; width: 100%;
-              background: var(--brand); transform: scaleX(0); transform-origin: 0 50%; }
-  header { position: sticky; top: 0; z-index: 40; background: rgba(247, 246, 243, .82);
-           backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px);
-           border-bottom: 1px solid transparent; transition: border-color .3s ease; }
-  header.scrolled { border-color: var(--line); }
-  .nav { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
-  .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
-  .brand img { width: 30px; height: 30px; border-radius: 8px; }
-  .nav-links { display: flex; gap: 34px; font-size: 13.5px; color: var(--ink-2); }
-  .nav-links a { position: relative; padding: 6px 0; }
-  .nav-links a::after { content: ""; position: absolute; left: 0; bottom: 0; height: 1px; width: 0;
-                        background: var(--brand); transition: width .35s cubic-bezier(.2,0,0,1); }
-  .nav-links a:hover { color: var(--brand-deep); }
-  .nav-links a:hover::after { width: 100%; }
-  .nav-cta { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--ink);
-             padding: 10px 20px; border-radius: 999px; font-size: 13.5px; font-weight: 620;
-             transition: background .3s ease, color .3s ease, transform .3s ease; }
-  .nav-cta:hover { background: var(--ink); color: #fff; transform: translateY(-2px); }
-  .nav-cta svg { width: 15px; height: 15px; }
+  #progress { position: fixed; z-index: 80; top: 0; left: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #7c3aed, #6d4aff, #4f46e5); transform: scaleX(0); transform-origin: 0 50%; }
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; transition: background .35s ease, box-shadow .35s ease; }
+  header.scrolled { background: rgba(246, 245, 251, .78); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 1px 0 rgba(23,19,48,.07); }
+  .nav { height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 800; letter-spacing: -.03em; }
+  .brand img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 6px 16px rgba(109,74,255,.28); }
+  .nav-links { display: flex; gap: 30px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .nav-links a { padding: 6px 0; transition: color .2s ease; }
+  .nav-links a:hover { color: var(--brand); }
+  .nav-actions { display: flex; align-items: center; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 14px 24px; border-radius: 999px; font-size: 14.5px; font-weight: 700; border: 1px solid transparent; transition: transform .25s cubic-bezier(.2,.8,.2,1), background .25s, color .25s, box-shadow .25s, border-color .25s; }
+  .btn svg { width: 17px; height: 17px; flex: none; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-primary { background: linear-gradient(135deg, #7c3aed, #5b3df0); color: #fff; box-shadow: 0 12px 28px -10px rgba(109,74,255,.55); }
+  .btn-primary:hover { box-shadow: 0 18px 36px -10px rgba(109,74,255,.65); }
+  .btn-ghost { background: rgba(255,255,255,.75); border-color: var(--line); color: var(--ink); backdrop-filter: blur(10px); }
+  .btn-ghost:hover { border-color: rgba(109,74,255,.4); color: var(--brand-deep); }
+  .btn-sm { padding: 10px 18px; font-size: 13.5px; }
+  .btn-onnight { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.2); backdrop-filter: blur(10px); }
+  .btn-onnight:hover { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.35); }
 
-  /* ---------- chapter label ---------- */
-  .chapter { display: flex; align-items: center; gap: 18px; font-size: 11.5px; font-weight: 650;
-             letter-spacing: .2em; text-transform: uppercase; color: var(--brand-deep); }
-  .chapter .idx { font-variant-numeric: tabular-nums; }
-  .chapter .rule { flex: 1; height: 1px; background: var(--line); }
-  .chapter .en { color: var(--muted); font-weight: 500; letter-spacing: .16em; }
-  .chapter.on-night { color: #a9bcf6; }
-  .chapter.on-night .rule { background: var(--line-night); }
-  .chapter.on-night .en { color: #7f8aa3; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: var(--brand-soft); border: 1px solid var(--brand-border); color: var(--brand-deep); font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+  .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
+  .eyebrow.on-night { background: rgba(167,139,250,.14); border-color: rgba(167,139,250,.28); color: #c4b5fd; }
+  .sec-head { max-width: 660px; margin-bottom: 54px; }
+  .sec-head h2 { margin: 20px 0 18px; }
+  .sec-head.center { margin-left: auto; margin-right: auto; text-align: center; }
 
-  /* ---------- hero ---------- */
-  .hero { position: relative; overflow: hidden; padding: 108px 0 116px; }
-  .hero::before {
-    content: ""; position: absolute; inset: -35% -10% auto auto; width: 900px; height: 900px; pointer-events: none;
-    background: radial-gradient(closest-side, rgba(59, 91, 196, .11), transparent 70%);
-    animation: drift 24s ease-in-out infinite alternate;
-  }
-  @keyframes drift { from { transform: translate3d(0,0,0); } to { transform: translate3d(-60px, 40px, 0); } }
-  .hero-grid { position: relative; display: grid; grid-template-columns: 1.08fr .92fr; gap: 72px; align-items: center; }
-  .hero h1 { margin: 30px 0 26px; }
-  .hero h1 em { font-style: normal; color: var(--brand); }
-  .hero .lede { max-width: 500px; }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 42px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-         padding: 15px 26px; border-radius: 3px; font-size: 14.5px; font-weight: 640;
-         border: 1px solid transparent; transition: transform .3s ease, background .3s ease,
-         color .3s ease, border-color .3s ease, box-shadow .3s ease; }
-  .btn svg { width: 17px; height: 17px; }
-  .btn-primary { background: var(--ink); color: #fff; }
-  .btn-primary:hover { background: var(--brand-deep); transform: translateY(-2px); box-shadow: 0 14px 30px rgba(44,69,155,.2); }
-  .btn-quiet { border-color: var(--line); color: var(--ink); background: transparent; }
-  .btn-quiet:hover { border-color: var(--ink); transform: translateY(-2px); }
-  .hero-meta { margin-top: 52px; display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 12px;
-               letter-spacing: .04em; color: var(--muted); }
-  .hero-meta span { display: inline-flex; align-items: center; gap: 8px; }
-  .hero-meta i { width: 3px; height: 3px; border-radius: 50%; background: var(--brand); display: inline-block; }
+  .hero { position: relative; padding: 148px 0 96px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -300px -200px auto auto; width: 980px; height: 980px; pointer-events: none; background: radial-gradient(circle, rgba(124,58,237,.15) 0%, rgba(109,74,255,.07) 38%, transparent 68%); }
+  .hero::after { content: ""; position: absolute; inset: auto auto -380px -260px; width: 900px; height: 900px; pointer-events: none; background: radial-gradient(circle, rgba(79,70,229,.10) 0%, transparent 66%); }
+  .hero-grid { position: relative; z-index: 1; display: grid; grid-template-columns: 1.06fr .94fr; gap: 64px; align-items: center; }
+  .hero h1 { margin: 26px 0 24px; }
+  .grad-text { background: linear-gradient(110deg, #6d4aff 0%, #9333ea 55%, #4f46e5 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero .lede { max-width: 530px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+  .chips { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.8); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
 
-  /* ---------- phone ---------- */
-  .phone-stage { display: flex; justify-content: center; perspective: 1200px; }
-  .phone { width: 286px; height: 578px; padding: 10px; border-radius: 44px;
-           background: linear-gradient(160deg, #2b3242, #0e1420 60%, #1c2433);
-           box-shadow: 0 44px 84px rgba(16,24,40,.22), 0 4px 12px rgba(16,24,40,.1);
-           transform: rotateY(-7deg) rotateX(2deg);
-           transition: transform .8s cubic-bezier(.2,0,0,1); animation: float 9s ease-in-out infinite; }
-  @keyframes float { 0%,100% { translate: 0 0; } 50% { translate: 0 -7px; } }
-  .phone-stage:hover .phone { transform: rotateY(-2deg) rotateX(0); }
-  .screen { position: relative; height: 100%; border-radius: 35px; overflow: hidden;
-            background: #f7f8fb; display: flex; flex-direction: column; }
-  .screen::before { content: ""; position: absolute; z-index: 5; top: 9px; left: 50%;
-                    transform: translateX(-50%); width: 76px; height: 19px; border-radius: 99px; background: #101828; }
-  .status { height: 38px; flex: none; display: flex; align-items: flex-end; justify-content: space-between;
-            padding: 0 20px 6px; font-size: 10px; color: #667085; font-weight: 600; }
-  .app-head { padding: 12px 18px 10px; display: flex; align-items: center; justify-content: space-between; }
-  .app-head strong { font-size: 17px; letter-spacing: -.03em; }
-  .app-head .avatar { width: 26px; height: 26px; border-radius: 9px; background: var(--brand-soft); }
-  .search { margin: 0 16px 12px; height: 33px; border-radius: 12px; background: #eceef4;
-            display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 11px; color: #98a2b3; }
-  .search i { width: 10px; height: 10px; border: 1.5px solid #98a2b3; border-radius: 50%; display: inline-block; }
-  .rows { flex: 1; padding: 0 12px; overflow: hidden; }
-  .row { display: flex; align-items: center; gap: 11px; padding: 10px 8px; margin-bottom: 7px;
-         background: #fff; border: 1px solid rgba(16,24,40,.05); border-radius: 14px; }
-  .row .ic { width: 33px; height: 33px; border-radius: 50%; flex: none; display: grid; place-items: center; }
-  .row .ic svg { width: 18px; height: 18px; fill: #fff; display: block; }
-  .row .txt { flex: 1; min-width: 0; }
-  .row .txt b { display: block; font-size: 11.5px; font-weight: 650; white-space: nowrap; }
-  .row .txt small { display: block; font-size: 9.5px; color: #98a2b3; white-space: nowrap; }
-  .row .chev { width: 11px; height: 11px; border-right: 1.5px solid #d0d5dd; border-top: 1.5px solid #d0d5dd;
-               transform: rotate(45deg); flex: none; }
-  .dock { margin: auto 10px 10px; height: 56px; border-radius: 19px; flex: none;
-          background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.85);
-          backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
-          box-shadow: 0 6px 20px rgba(16,24,40,.08);
-          display: flex; align-items: center; justify-content: space-around; padding: 0 8px; }
-  .dock i { width: 19px; height: 19px; border-radius: 7px; background: #cfd6e6; display: block; }
-  .dock i.on { background: var(--brand); }
-  .dock .plus { width: 33px; height: 33px; border-radius: 12px; background: var(--brand); color: #fff;
-                display: grid; place-items: center; font-size: 20px; font-style: normal; line-height: 1; }
+  .hero-visual { position: relative; min-height: 620px; display: flex; justify-content: center; align-items: center; perspective: 1400px; }
+  .hero-glow { position: absolute; width: 440px; height: 440px; border-radius: 50%; background: radial-gradient(circle, rgba(124,58,237,.26), rgba(79,70,229,.08) 55%, transparent 72%); filter: blur(10px); }
+  .ph { position: relative; padding: 9px; border-radius: 46px; background: linear-gradient(155deg, #4a4268, #19142e 45%, #2d2550); box-shadow: var(--shadow-float), inset 0 1px 1px rgba(255,255,255,.28); }
+  .ph img { border-radius: 37px; width: 100%; }
+  .ph::after { content: ""; position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: 23%; height: 18px; border-radius: 99px; background: #05040a; z-index: 3; }
+  .hero-ph-back { width: 256px; position: absolute; right: -6px; top: 34px; transform: rotate(7deg); opacity: .94; transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .hero-ph-main { width: 298px; position: relative; z-index: 2; left: -26px; transform: rotate(-4deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .hero-visual:hover .hero-ph-main { transform: rotate(-1.5deg) translateY(-8px); }
+  .hero-visual:hover .hero-ph-back { transform: rotate(4deg) translateY(-4px); }
+  .float-badge { position: absolute; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 20px; background: rgba(255,255,255,.88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 44px -14px rgba(34,20,90,.26); font-size: 13.5px; font-weight: 700; }
+  .float-badge small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+  .float-badge .fb-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); flex: none; }
+  .fb-1 { left: -16px; bottom: 92px; animation: bob 6s ease-in-out infinite; }
+  .fb-2 { right: 2px; bottom: 12px; animation: bob 7s ease-in-out 1.4s infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 
-  /* ---------- origin ---------- */
-  .origin { padding: 108px 0 116px; border-top: 1px solid var(--line); }
-  .origin-grid { display: grid; grid-template-columns: .92fr 1.08fr; gap: 90px; align-items: start; margin-top: 46px; }
-  .origin h2 { margin-bottom: 26px; }
-  .quote { border-left: 2px solid var(--brand); padding: 4px 0 4px 26px; margin: 34px 0;
-           font-size: clamp(19px, 2vw, 24px); line-height: 1.65; letter-spacing: -.02em; color: var(--ink); }
-  .origin .lede { max-width: 430px; }
-  .duo { display: grid; gap: 0; border-top: 1px solid var(--line); }
-  .duo-row { display: grid; grid-template-columns: 40px 1fr; gap: 22px; padding: 26px 0;
-             border-bottom: 1px solid var(--line); }
-  .duo-row .k { font-size: 12px; font-weight: 700; color: var(--brand-deep); padding-top: 4px; }
-  .duo-row h3 { margin-bottom: 7px; }
-  .duo-row p { color: var(--ink-2); font-size: 14.5px; }
-  .origin-tail { margin-top: 30px; font-size: 14px; color: var(--muted); }
+  .stats { padding: 0 0 92px; }
+  .stats-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-card); display: grid; grid-template-columns: repeat(4, 1fr); padding: 34px 20px; }
+  .stat { text-align: center; padding: 4px 18px; border-right: 1px solid var(--line); }
+  .stat:last-child { border-right: 0; }
+  .stat b { display: block; font-size: clamp(30px, 3.4vw, 44px); font-weight: 900; letter-spacing: -.04em; line-height: 1.1; color: var(--ink); }
+  .stat b span { color: var(--brand); font-size: .6em; margin-left: 3px; }
+  .stat small { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); font-weight: 500; }
 
-  /* ---------- night / principles + teaser ---------- */
-  .night { background: var(--night); color: #f2f4f9; padding: 118px 0 126px; position: relative; overflow: hidden; }
-  .night::before { content: ""; position: absolute; inset: -50% -20% auto auto; width: 1000px; height: 1000px;
-                   background: radial-gradient(closest-side, rgba(59,91,196,.20), transparent 70%); pointer-events: none; }
-  .night .wrap { position: relative; }
-  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 58px 0 118px;
-                border-top: 1px solid var(--line-night); }
-  .principle { padding: 30px 34px 8px 0; border-right: 1px solid var(--line-night); }
-  .principle:last-child { border-right: 0; }
-  .principle:not(:first-child) { padding-left: 34px; }
-  .principle .pnum { font-size: 11px; letter-spacing: .18em; color: #8ea4ef; font-variant-numeric: tabular-nums; }
-  .principle h3 { color: #fff; margin: 20px 0 12px; }
-  .principle p { color: #a9b3c7; font-size: 14px; line-height: 1.8; }
+  .cinema { padding: 30px 0 100px; }
+  .cinema-shell { position: relative; background: radial-gradient(120% 120% at 50% 0%, #1e1644 0%, #0d0b1e 55%, #090816 100%); color: #f4f1ff; border-radius: 36px; padding: clamp(28px, 5vw, 64px); overflow: hidden; box-shadow: 0 40px 90px -30px rgba(22, 12, 60, .45); border: 1px solid rgba(196,181,253,.14); }
+  .cinema-shell::before { content: ""; position: absolute; top: -260px; left: 50%; transform: translateX(-50%); width: 820px; height: 520px; background: radial-gradient(circle, rgba(139,92,246,.24), transparent 68%); pointer-events: none; }
+  .cinema-head { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 34px; }
+  .cinema-head h2 { color: #fff; margin: 18px 0 12px; }
+  .cinema-head p { color: #b8b0d8; max-width: 520px; font-size: 15.5px; }
+  .player-wrap { position: relative; border-radius: 24px; overflow: hidden; background: #07060f; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 70px rgba(0,0,0,.5); aspect-ratio: 16 / 9; }
+  .player-wrap video { width: 100%; height: 100%; object-fit: contain; background: #07060f; }
+  .play-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: linear-gradient(180deg, rgba(8,6,20,.18), rgba(8,6,20,.52)); border: 0; width: 100%; color: #fff; transition: opacity .3s ease; }
+  .play-overlay.hidden { opacity: 0; pointer-events: none; }
+  .play-ring { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #8b5cf6, #6d4aff); box-shadow: 0 0 0 12px rgba(139,92,246,.2), 0 20px 44px rgba(0,0,0,.45); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .play-overlay:hover .play-ring { transform: scale(1.08); }
+  .play-ring svg { width: 36px; height: 36px; margin-left: 5px; fill: #fff; }
+  .play-label { font-size: 16px; font-weight: 700; letter-spacing: .04em; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  .video-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 22px; position: relative; }
+  .video-meta { font-size: 13px; color: #a49bc8; }
 
-  .teaser-head { max-width: 620px; }
-  .teaser-head h2 { color: #fff; margin: 22px 0 18px; }
-  .teaser-head p { color: #a9b3c7; font-size: 16px; }
-  .teasers { margin-top: 62px; display: grid; gap: 0; border-top: 1px solid var(--line-night); }
-  .teaser { display: grid; grid-template-columns: 56px 1fr auto; gap: 26px; align-items: center;
-            padding: 30px 0; border-bottom: 1px solid var(--line-night); }
-  .teaser .tnum { font-size: 12px; color: #6f7d9c; font-variant-numeric: tabular-nums; }
-  .teaser h3 { color: #fff; font-size: clamp(19px, 2.1vw, 25px); font-weight: 600; letter-spacing: -.035em; }
-  .teaser p { color: #8d99b1; font-size: 13px; margin-top: 7px; }
-  .teaser .more { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap;
-                  font-size: 13px; color: #a9bcf6; transition: gap .3s ease, color .3s ease; }
-  .teaser .more:hover { gap: 15px; color: #fff; }
-  .teaser .more svg { width: 15px; height: 15px; }
-  .teaser-tail { margin-top: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
-  .teaser-tail span { color: #7f8aa3; font-size: 14px; }
-  .btn-night { border: 1px solid rgba(255,255,255,.28); color: #fff; background: transparent; }
-  .btn-night:hover { border-color: #a9bcf6; color: #fff; transform: translateY(-2px); }
+  section.block { padding: 96px 0; }
+  .dual-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-card); overflow: hidden; }
+  .feature-card { padding: 36px 36px 0; display: flex; flex-direction: column; min-height: 560px; position: relative; }
+  .feature-card .tag { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--brand); }
+  .feature-card h3 { font-size: 26px; margin: 14px 0 12px; letter-spacing: -.035em; }
+  .feature-card p { color: var(--ink-2); font-size: 15px; max-width: 440px; }
+  .feature-shot { margin-top: auto; padding-top: 30px; display: flex; justify-content: center; align-items: flex-end; position: relative; }
+  .feature-shot img { width: 250px; border-radius: 32px; border: 6px solid #1d1933; box-shadow: 0 26px 50px -18px rgba(28,18,70,.32); transform: translateY(34px); transition: transform .55s cubic-bezier(.2,.8,.2,1); }
+  .feature-card:hover .feature-shot img { transform: translateY(20px); }
+  .feature-shot .side-note { position: absolute; right: 0; bottom: 70px; max-width: 175px; padding: 14px 16px; border-radius: 18px; background: var(--surface-2); font-size: 12.5px; line-height: 1.65; color: var(--ink-2); font-weight: 600; }
+  .pill-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .pill-list span { font-size: 12px; font-weight: 600; color: var(--brand-deep); background: var(--brand-soft); padding: 5px 12px; border-radius: 999px; }
 
-  /* ---------- figures ---------- */
-  .figures { padding: 82px 0; border-bottom: 1px solid var(--line); }
-  .fig-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .fig { padding: 6px 30px; border-right: 1px solid var(--line); }
-  .fig:first-child { padding-left: 0; }
-  .fig:last-child { border-right: 0; }
-  .fig b { display: block; font-size: clamp(38px, 5vw, 62px); font-weight: 700; letter-spacing: -.06em;
-           line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .fig b .unit { font-size: .42em; letter-spacing: -.02em; margin-left: 4px; color: var(--brand); }
-  .fig small { display: block; margin-top: 14px; font-size: 12.5px; color: var(--muted); letter-spacing: .04em; }
+  .dark-band { background: radial-gradient(110% 90% at 85% 10%, #22164c 0%, #0d0a1e 58%, #080712 100%); color: #f4f1ff; padding: 108px 0; position: relative; overflow: hidden; }
+  .dark-band::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px); background-size: 30px 30px; opacity: .5; pointer-events: none; }
+  .dark-band .wrap { position: relative; z-index: 1; }
+  .autofill-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 72px; align-items: center; }
+  .dark-band h2 { color: #fff; margin: 20px 0 18px; }
+  .dark-band .lede { color: #bcb4da; }
+  .af-cards { display: grid; gap: 14px; margin-top: 34px; }
+  .af-card { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.1); transition: background .25s, border-color .25s; }
+  .af-card:hover { background: rgba(139,92,246,.16); border-color: rgba(196,181,253,.32); }
+  .af-ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(139,92,246,.22); color: #d8b4fe; flex: none; }
+  .af-card h3 { color: #fff; font-size: 17px; margin-bottom: 3px; }
+  .af-card p { color: #a99fd0; font-size: 13.5px; }
+  .af-visual { position: relative; display: flex; justify-content: center; }
+  .af-visual .ph { width: 290px; transform: rotate(3deg); }
+  .af-pop { position: absolute; left: -26px; bottom: 86px; z-index: 5; width: 290px; border-radius: 24px; padding: 18px 20px; background: rgba(246, 242, 255, .97); color: #231945; box-shadow: 0 30px 70px rgba(0,0,0,.5), 0 0 0 2px rgba(196,181,253,.55); }
+  .af-pop .top { display: flex; align-items: center; gap: 12px; }
+  .af-pop .avatar { width: 42px; height: 42px; border-radius: 50%; background: #231942; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 20px; }
+  .af-pop b { font-size: 15px; display: block; }
+  .af-pop small { font-size: 12px; color: #6b53b8; font-weight: 600; }
 
-  /* ---------- screenshots ---------- */
-  .shots-sec { padding: 112px 0 118px; }
-  .shots-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
-                flex-wrap: wrap; margin: 40px 0 48px; }
-  .shots-head h2 { max-width: 560px; }
-  .shots-hint { font-size: 12.5px; color: var(--muted); max-width: 250px; text-align: right; }
-  .shots-fade { position: relative; }
-  .shots-fade::after { content: ""; position: absolute; right: 0; top: 0; bottom: 28px; width: 80px;
-                       pointer-events: none; background: linear-gradient(90deg, transparent, var(--paper)); }
-  .shots { display: flex; gap: 20px; overflow-x: auto; padding: 12px 2px 28px;
-           scroll-snap-type: x mandatory; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
-  .shots::-webkit-scrollbar { height: 6px; }
-  .shots::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
-  .shot { flex: 0 0 212px; margin: 0; scroll-snap-align: start; }
-  .shot .frame { padding: 5px; border-radius: 26px; background: linear-gradient(160deg,#2b3242,#0e1420 60%,#1c2433);
-                 box-shadow: 0 16px 36px rgba(16,24,40,.16);
-                 transition: transform .4s cubic-bezier(.2,0,0,1), box-shadow .4s ease; }
-  .shot:hover .frame { transform: translateY(-7px); box-shadow: 0 26px 50px rgba(16,24,40,.22); }
-  .shot img { width: 100%; border-radius: 21px; display: block; }
-  .shot .cap { margin-top: 15px; }
-  .shot .cap b { display: block; font-size: 13.5px; font-weight: 650; }
-  .shot .cap small { font-size: 11.5px; color: var(--muted); }
-  .shot .cap .sn { font-size: 10.5px; color: var(--brand); letter-spacing: .12em; margin-right: 7px; }
+  .tri-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .mini-feature { padding: 30px 28px 0; text-align: center; }
+  .mini-feature h3 { font-size: 21px; margin: 12px 0 10px; }
+  .mini-feature p { font-size: 14px; color: var(--ink-2); line-height: 1.75; padding: 0 4px; }
+  .mini-feature .shot-box { margin-top: 26px; display: flex; justify-content: center; overflow: hidden; max-height: 340px; border-radius: 24px 24px 0 0; }
+  .mini-feature .shot-box img { width: 225px; border-radius: 26px 26px 0 0; border: 5px solid #1d1933; border-bottom: 0; cursor: zoom-in; transition: transform .45s ease; }
+  .mini-feature:hover .shot-box img { transform: translateY(-10px); }
 
-  /* ---------- privacy ---------- */
-  .privacy { padding: 116px 0; border-top: 1px solid var(--line); background: var(--paper-2); }
-  .privacy-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 90px; align-items: start; margin-top: 44px; }
-  .privacy h2 { margin-bottom: 24px; }
-  .privacy .lede { max-width: 420px; }
-  .p-list { border-top: 1px solid var(--line); }
-  .p-item { display: grid; grid-template-columns: 34px 1fr; gap: 18px; padding: 22px 0;
-            border-bottom: 1px solid var(--line); }
-  .p-item .pn { font-size: 11px; color: var(--brand-deep); font-variant-numeric: tabular-nums; padding-top: 5px; }
-  .p-item h3 { font-size: 17px; margin-bottom: 6px; }
-  .p-item p { font-size: 14px; color: var(--ink-2); }
+  .gallery-sec { padding: 30px 0 96px; }
+  .gallery-bar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 18px; margin-bottom: 34px; }
+  .gal-nav { display: flex; gap: 10px; }
+  .gal-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; transition: background .2s, border-color .2s; }
+  .gal-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); }
+  .gallery { display: flex; gap: 22px; overflow-x: auto; padding: 12px 4px 24px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .gallery::-webkit-scrollbar { display: none; }
+  .g-item { flex: 0 0 224px; scroll-snap-align: start; text-align: center; cursor: zoom-in; background: none; border: 0; padding: 0; }
+  .g-item .g-ph { padding: 6px; border-radius: 36px; background: linear-gradient(155deg, #4a4268, #19142e 50%, #2d2550); box-shadow: 0 20px 40px -18px rgba(28,18,70,.35); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+  .g-item img { width: 100%; border-radius: 30px; }
+  .g-item:hover .g-ph { transform: translateY(-8px); }
+  .g-item b { display: block; margin-top: 16px; font-size: 14.5px; font-weight: 700; }
+  .g-item small { font-size: 12.5px; color: var(--muted); }
 
-  /* ---------- download ---------- */
-  .download { padding: 112px 0 118px; border-top: 1px solid var(--line); }
-  .download-head { margin: 40px 0 54px; }
-  .download-head h2 { margin-bottom: 18px; }
-  .dl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .dl { border: 1px solid var(--line); padding: 30px 28px; display: flex; flex-direction: column;
-        transition: border-color .3s ease, transform .3s ease, background .3s ease; }
-  .dl:hover { border-color: var(--brand); transform: translateY(-4px); background: var(--paper-2); }
-  .dl.featured { border-color: rgba(59,91,196,.4); background: var(--paper-2); }
-  .dl .tag { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--brand-deep); }
-  .dl h3 { font-size: 21px; margin: 16px 0 6px; }
-  .dl .ver { font-size: 12.5px; color: var(--brand-deep); min-height: 20px; }
-  .dl p { font-size: 13.5px; color: var(--muted); margin: 16px 0 30px; flex: 1; line-height: 1.8; }
-  .dl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-            padding: 12px 18px; font-size: 13.5px; font-weight: 640; background: var(--ink); color: #fff;
-            transition: background .3s ease, transform .3s ease; }
-  .dl-btn:hover { background: var(--brand-deep); transform: translateY(-2px); }
-  .dl.featured .dl-btn { background: var(--brand); }
-  .dl-btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-  .dl-btn.secondary:hover { color: var(--brand-deep); border-color: var(--brand); background: transparent; }
-  .install { margin-top: 28px; font-size: 12.5px; color: var(--muted); }
+  .privacy-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-card); padding: clamp(30px, 4.5vw, 58px); }
+  .privacy-grid { display: grid; grid-template-columns: .95fr 1.05fr; gap: 64px; align-items: center; margin-top: 22px; }
+  .p-list { display: grid; gap: 14px; }
+  .p-item { display: flex; gap: 16px; padding: 20px 22px; border-radius: 20px; background: var(--bg); border: 1px solid rgba(23,19,48,.05); }
+  .p-item .p-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; flex: none; }
+  .p-item h3 { font-size: 16.5px; margin-bottom: 4px; }
+  .p-item p { font-size: 13.5px; color: var(--ink-2); }
 
-  /* ---------- cta ---------- */
-  .cta { background: var(--night); padding: 88px 0; }
-  .cta-inner { display: grid; grid-template-columns: .82fr 1.18fr; gap: 60px; align-items: center; }
-  .cta h2 { color: #fff; font-size: clamp(28px, 3.2vw, 42px); margin-bottom: 18px; }
-  .cta p { color: #a9b3c7; font-size: 15px; max-width: 380px; }
-  .cta .btn { margin-top: 30px; }
-  .cta img { width: 100%; border-radius: 3px; border: 1px solid rgba(255,255,255,.1); }
+  .dl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 20px; }
+  .dl { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--r-lg); padding: 32px 28px; display: flex; flex-direction: column; transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease; }
+  .dl:hover { transform: translateY(-5px); border-color: rgba(109,74,255,.35); box-shadow: var(--shadow-card); }
+  .dl.featured { border-color: rgba(109,74,255,.45); background: linear-gradient(180deg, #faf8ff 0%, #ffffff 55%); box-shadow: var(--shadow-card); }
+  .dl .tag { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; color: var(--brand); text-transform: uppercase; }
+  .dl h3 { font-size: 23px; margin: 14px 0 8px; }
+  .dl .ver { font-size: 13px; font-weight: 600; color: var(--brand-deep); min-height: 22px; }
+  .dl p { font-size: 14px; color: var(--muted); margin: 14px 0 28px; flex: 1; line-height: 1.8; }
+  .dl .btn { width: 100%; }
 
-  footer { padding: 46px 0 58px; border-top: 1px solid var(--line); }
-  .foot { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; }
-  .foot-links { display: flex; flex-wrap: wrap; gap: 28px; font-size: 13.5px; color: var(--ink-2); }
+  footer { border-top: 1px solid var(--line); padding: 40px 0 52px; background: #fff; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 24px; font-size: 13.5px; color: var(--ink-2); font-weight: 600; }
   .foot-links a:hover { color: var(--brand); }
-  .foot small { font-size: 12px; color: var(--muted); }
+  .foot small { font-size: 12.5px; color: var(--muted); width: 100%; }
 
-  /* ---------- reveal ---------- */
-  .reveal { opacity: 0; transform: translateY(22px);
-            transition: opacity .8s cubic-bezier(.2,0,0,1), transform .8s cubic-bezier(.2,0,0,1); }
+  .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(10, 7, 24, .84); backdrop-filter: blur(14px); display: none; align-items: center; justify-content: center; padding: 28px; }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-height: 88vh; max-width: 92vw; width: auto; border-radius: 30px; box-shadow: 0 40px 100px rgba(0,0,0,.6); }
+  .lightbox-close { position: fixed; top: 24px; right: 24px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #fff; font-size: 24px; }
+
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); }
   .reveal.in { opacity: 1; transform: none; }
 
-  @media (max-width: 960px) {
-    .hero-grid, .origin-grid, .privacy-grid, .cta-inner { grid-template-columns: 1fr; gap: 48px; }
-    .hero { padding: 76px 0 84px; }
-    .phone-stage { order: 2; }
-    .principles { grid-template-columns: 1fr; margin-bottom: 80px; }
-    .principle { border-right: 0; border-bottom: 1px solid var(--line-night); padding: 26px 0; }
-    .principle:not(:first-child) { padding-left: 0; }
-    .fig-grid { grid-template-columns: repeat(2, 1fr); gap: 34px 0; }
-    .fig:nth-child(2) { border-right: 0; }
-    .dl-grid { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 1024px) {
+    .hero-grid, .autofill-grid, .privacy-grid { grid-template-columns: 1fr; gap: 56px; }
+    .hero-visual { order: 2; }
+    .tri-grid, .dl-grid { grid-template-columns: repeat(2, 1fr); }
+    .tri-grid .mini-feature:last-child { grid-column: span 2; }
+    .dual-grid { grid-template-columns: 1fr; }
+    .stats-card { grid-template-columns: repeat(2, 1fr); gap: 28px 0; }
+    .stat:nth-child(2) { border-right: 0; }
+    .af-visual .ph { transform: none; }
   }
-  @media (max-width: 640px) {
+  @media (max-width: 680px) {
     .wrap { width: min(calc(100% - 32px), var(--max)); }
+    .nav { height: 68px; }
     .nav-links { display: none; }
-    .hero, .origin, .night, .shots-sec, .privacy, .download { padding: 76px 0; }
-    .phone { transform: none; width: 262px; height: 532px; animation: none; }
-    .teaser { grid-template-columns: 34px 1fr; gap: 12px; }
-    .teaser .more { grid-column: 2; }
-    .shots-hint { text-align: left; }
-    .shot { flex-basis: 176px; }
-    .dl-grid { grid-template-columns: 1fr; }
-    .fig { padding: 0 18px; }
+    .nav-cta-ghost { display: none; }
+    .hero { padding: 112px 0 56px; }
+    .hero-grid { gap: 40px; }
+    .hero-visual { min-height: 520px; }
+    .hero-ph-main { width: 256px; left: -18px; }
+    .hero-ph-back { width: 214px; right: -4px; }
+    .float-badge { padding: 11px 14px; font-size: 12px; }
+    .float-badge small { font-size: 10.5px; }
+    .fb-1 { left: 0; bottom: 64px; }
+    .fb-2 { right: 0; bottom: 0; }
     .hero-actions .btn { flex: 1 1 100%; }
+    .stats, section.block, .dark-band { padding-top: 64px; padding-bottom: 64px; }
+    .cinema-shell { border-radius: 26px; padding: 24px 18px; }
+    .player-wrap { border-radius: 16px; }
+    .play-ring { width: 64px; height: 64px; }
+    .feature-card { padding: 26px 24px 0; min-height: auto; }
+    .feature-shot .side-note { display: none; }
+    .tri-grid, .dl-grid { grid-template-columns: 1fr; }
+    .tri-grid .mini-feature:last-child { grid-column: auto; }
+    .af-pop { left: 0; bottom: 50px; width: 262px; padding: 14px 16px; }
+    .af-visual .ph { width: 252px; }
+    .g-item { flex-basis: 180px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -325,16 +262,18 @@
 
 <header id="top">
   <nav class="wrap nav" aria-label="主导航">
-    <a class="brand" href="#top"><img src="assets/vaultix-icon.svg" alt="" />Vaultix</a>
+    <a class="brand" href="#top"><img src="assets/vaultix-icon.svg" alt="Vaultix 图标" />Vaultix</a>
     <div class="nav-links">
-      <a href="#origin">缘起</a>
-      <a href="#ideas">理念</a>
-      <a href="#screens">界面</a>
-      <a href="#download">下载</a>
+      <a href="#film">宣传片</a>
+      <a href="#dual">双生态</a>
+      <a href="#autofill">自动填充</a>
+      <a href="#screens">实机界面</a>
+      <a href="#privacy">安全</a>
     </div>
-    <a class="nav-cta" href="#download">获取 APK
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </a>
+    <div class="nav-actions">
+      <a class="btn btn-ghost btn-sm nav-cta-ghost" href="https://github.com/Chaniug/Vaultix/wiki" target="_blank" rel="noopener">使用 Wiki</a>
+      <a class="btn btn-primary btn-sm" href="#download">下载 APK</a>
+    </div>
   </nav>
 </header>
 
@@ -342,142 +281,261 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="reveal">
-        <div class="chapter"><span class="idx">00</span><span class="rule"></span><span class="en">A quieter vault</span></div>
-        <h1>一个 App，<br />装下<em>你全部</em>的<br />密码库。</h1>
-        <p class="lede">云端库与本地文件，第一次被当作同一件事。没有账号，没有服务器，只有你自己的数据 —— 以及一套会随手指折射、会回弹的玻璃界面。</p>
+        <div class="eyebrow"><span class="dot"></span>开源 · Android 8.0+ · Bitwarden × KeePass</div>
+        <h1>把密码，<br /><span class="grad-text">放回自己手里。</span></h1>
+        <p class="lede">Bitwarden / Vaultwarden 云端库与 KeePass KDBX 本地文件，第一次在同一套界面里平起平坐。自动填充、通行密钥、TOTP 与网盘同步——没有账号，没有服务器，只有你自己的数据。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#download">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
             下载 Android APK
           </a>
-          <a class="btn btn-quiet" href="https://github.com/Chaniug/Vaultix" target="_blank" rel="noopener">看看代码</a>
+          <a class="btn btn-ghost" href="#film">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+            看 36 秒宣传片
+          </a>
         </div>
-        <div class="hero-meta">
-          <span><i></i>Android 8.0+</span><span><i></i>GPL-3.0</span>
-          <span><i></i>无账号</span><span><i></i>无追踪</span>
+        <div class="chips">
+          <span class="chip"><i></i>无账号 · 无追踪</span>
+          <span class="chip"><i></i>本地优先 KDBX 秒存</span>
+          <span class="chip"><i></i>通行密钥 Passkey</span>
+          <span class="chip"><i></i>GPL-3.0 开源</span>
         </div>
       </div>
 
-      <div class="phone-stage reveal" aria-hidden="true">
-        <div class="phone"><div class="screen">
-          <div class="status"><span>9:41</span><span>Vaultix</span></div>
-          <div class="app-head"><strong>密码</strong><span class="avatar"></span></div>
-          <div class="search"><i></i>搜索条目、文件夹…</div>
-          <div class="rows">
-            <div class="row"><span class="ic" style="background:#181717"><svg viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span><span class="txt"><b>GitHub</b><small>github.com</small></span><span class="chev"></span></div>
-            <div class="row"><span class="ic" style="background:#1677FF"><svg viewBox="0 0 24 24"><path d="M19.695 15.07c3.426 1.158 4.203 1.22 4.203 1.22V3.846c0-2.124-1.705-3.845-3.81-3.845H3.914C1.808.001.102 1.722.102 3.846v16.31c0 2.123 1.706 3.845 3.813 3.845h16.173c2.105 0 3.81-1.722 3.81-3.845v-.157s-6.19-2.602-9.315-4.119c-2.096 2.602-4.8 4.181-7.607 4.181-4.75 0-6.361-4.19-4.112-6.949.49-.602 1.324-1.175 2.617-1.497 2.025-.502 5.247.313 8.266 1.317a16.796 16.796 0 0 0 1.341-3.302H5.781v-.952h4.799V6.975H4.77v-.953h5.81V3.591s0-.409.411-.409h2.347v2.84h5.744v.951h-5.744v1.704h4.69a19.453 19.453 0 0 1-1.986 5.06c1.424.52 2.702 1.011 3.654 1.333m-13.81-2.032c-.596.06-1.71.325-2.321.869-1.83 1.608-.735 4.55 2.968 4.55 2.151 0 4.301-1.388 5.99-3.61-2.403-1.182-4.438-2.028-6.637-1.809"/></svg></span><span class="txt"><b>支付宝</b><small>alipay.com</small></span><span class="chev"></span></div>
-            <div class="row"><span class="ic" style="background:#00A1D6"><svg viewBox="0 0 24 24"><path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z"/></svg></span><span class="txt"><b>哔哩哔哩</b><small>bilibili.com</small></span><span class="chev"></span></div>
-            <div class="row"><span class="ic" style="background:#175DDC"><svg viewBox="0 0 24 24"><path d="M21.722.296A.964.964 0 0 0 21.018 0H2.982a.959.959 0 0 0-.703.296.96.96 0 0 0-.297.702v12c0 .895.174 1.783.523 2.665.349.88.783 1.66 1.3 2.345.517.68 1.132 1.346 1.848 1.993a21.807 21.807 0 0 0 1.98 1.609c.605.427 1.235.83 1.893 1.212.657.381 1.125.638 1.4.772.276.134.5.241.664.311a.916.916 0 0 0 .814 0c.168-.073.389-.177.667-.311.275-.134.743-.394 1.401-.772a25.305 25.305 0 0 0 1.894-1.212A21.891 21.891 0 0 0 18.348 20c.716-.647 1.33-1.31 1.847-1.993s.949-1.463 1.3-2.345c.35-.879.524-1.767.524-2.665V1.001a.95.95 0 0 0-.297-.705zm-2.325 12.815c0 4.344-7.397 8.087-7.397 8.087V2.57h7.397v10.54z"/></svg></span><span class="txt"><b>Vaultwarden</b><small>自建服务器</small></span><span class="chev"></span></div>
-            <div class="row"><span class="ic" style="background:#F38020"><svg viewBox="0 0 24 24"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></svg></span><span class="txt"><b>Cloudflare</b><small>dash.cloudflare.com</small></span><span class="chev"></span></div>
-            <div class="row"><span class="ic" style="background:#3B66BC"><svg viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 2.4c5.302 0 9.6 4.298 9.6 9.6s-4.298 9.6-9.6 9.6-9.6-4.298-9.6-9.6S6.698 2.4 12 2.4zm0 2.4a1.2 1.2 0 0 0-1.2 1.2v5.4H6a1.2 1.2 0 0 0 0 2.4h4.8V19.2a1.2 1.2 0 0 0 2.4 0v-5.4H18a1.2 1.2 0 0 0 0-2.4h-4.8V6A1.2 1.2 0 0 0 12 4.8z"/></svg></span><span class="txt"><b>1Password</b><small>1password.com</small></span><span class="chev"></span></div>
+      <div class="hero-visual reveal" aria-label="Vaultix 紫罗兰主题实机截图">
+        <div class="hero-glow"></div>
+        <div class="ph hero-ph-back"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情与两步验证界面" /></div>
+        <div class="ph hero-ph-main"><img src="assets/screenshots/violet-01-list.webp" alt="Vaultix 密码库列表界面" /></div>
+        <div class="float-badge fb-1">
+          <div class="fb-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+          <div>5 档主题色随心换<small>紫罗兰 · 蓝 · 松石青 · 石墨 · 靛蓝</small></div>
+        </div>
+        <div class="float-badge fb-2">
+          <div class="fb-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a5 5 0 1 1 1.2-9.87A6 6 0 0 1 20 11.5 3.75 3.75 0 0 1 17.5 19Z"/></svg></div>
+          <div>原地切库 · 秒级响应<small>加密 WAL 本地优先写回</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="wrap">
+      <div class="stats-card reveal">
+        <div class="stat"><b class="num">2<span>套</span></b><small>Bitwarden 与 KeePass 双生态</small></div>
+        <div class="stat"><b class="num">229<span>枚</span></b><small>内置品牌矢量图标</small></div>
+        <div class="stat"><b class="num">0<span>台</span></b><small>我们运营的服务器</small></div>
+        <div class="stat"><b class="num">1000<span>+</span></b><small>单元测试守护每次提交</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cinema" id="film">
+    <div class="wrap">
+      <div class="cinema-shell reveal">
+        <div class="cinema-head">
+          <div>
+            <div class="eyebrow on-night"><span class="dot"></span>OFFICIAL FILM · 品牌宣传片</div>
+            <h2>36 秒，看懂 Vaultix。</h2>
+            <p>双生态多库、自动填充与通行密钥、TOTP 与卡包、密码安全中心与主题个性化——配上卡点配乐一次看完。</p>
           </div>
-          <div class="dock"><i class="on"></i><i></i><span class="plus">+</span><i></i><i></i></div>
-        </div></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="origin" id="origin">
-    <div class="wrap">
-      <div class="chapter reveal"><span class="idx">01</span><span class="rule"></span><span class="en">Why it exists</span></div>
-      <div class="origin-grid">
-        <div class="reveal">
-          <h2>两套生态，<br />不该两个 App。</h2>
-          <div class="quote">「云端派要账号和服务器，本地派要手动搬文件。可真实的密码库，往往两者都有。」</div>
-          <p class="lede">Vaultix 把 Bitwarden / Vaultwarden 与 KeePass KDBX 放进同一个条目模型、同一套界面、同一个自动填充引擎。</p>
-          <p class="origin-tail">剩下的，交给它自己说。</p>
+          <a class="btn btn-onnight" href="assets/promo-vertical.mp4" download="Vaultix-宣传片-竖屏1080p.mp4">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            下载 9:16 竖屏版（适合朋友圈）
+          </a>
         </div>
-        <div class="duo reveal">
-          <div class="duo-row"><span class="k num">A</span><div><h3>Bitwarden / Vaultwarden</h3><p>在线同步，走官方新版 API。支持自建服务器，地址由你决定。</p></div></div>
-          <div class="duo-row"><span class="k num">B</span><div><h3>KeePass KDBX</h3><p>本地文件，KDBX 4.x。不联网、无账号；也能放到 OneDrive / WebDAV，带冲突检测。</p></div></div>
-          <div class="duo-row"><span class="k num">+</span><div><h3>同一套体验</h3><p>自动填充、通行密钥、TOTP、站点图标、文件夹与回收站、密码安全中心——两边都不少。</p></div></div>
+        <div class="player-wrap">
+          <video id="promo-video" src="assets/promo-wide.mp4" poster="assets/promo-poster.jpg" preload="metadata" playsinline controls></video>
+          <button class="play-overlay" id="play-overlay" type="button" aria-label="播放 Vaultix 宣传片（带配乐）">
+            <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>
+            <span class="play-label">点击播放 · 开启声音体验卡点配乐</span>
+          </button>
+        </div>
+        <div class="video-bar">
+          <div class="video-meta">1080p 全高清 · 120 BPM 原创合成配乐 · 转场踩点剪辑</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-onnight btn-sm" id="sound-btn" type="button">🔊 声音开关</button>
+            <a class="btn btn-onnight btn-sm" href="assets/promo-wide.mp4" download="Vaultix-宣传片-横屏1080p.mp4">下载横屏 MP4</a>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="night" id="ideas">
+  <section class="block" id="dual" style="padding-top:20px;">
     <div class="wrap">
-      <div class="chapter on-night reveal"><span class="idx">02</span><span class="rule"></span><span class="en">What we refuse</span></div>
-      <div class="principles">
-        <div class="principle reveal"><span class="pnum num">01</span><h3>没有服务器</h3><p>不注册、不托管、不备份。云端库直连你指定的实例，本地库只是设备上的一个文件。</p></div>
-        <div class="principle reveal"><span class="pnum num">02</span><h3>两边都一等</h3><p>不是「兼容模式」，不是把 KDBX 塞进云端的缝隙里。两套写路径各自完整。</p></div>
-        <div class="principle reveal"><span class="pnum num">03</span><h3>细节由真机定</h3><p>不靠清单打勾。一次卡顿、一帧闪烁、一次按下少了回弹，都会回到代码里被追到底。</p></div>
+      <div class="sec-head reveal">
+        <div class="eyebrow"><span class="dot"></span>01 · DUAL ECOSYSTEM</div>
+        <h2>云端与本地，<br />不必二选一。</h2>
+        <p class="lede">不是「兼容模式」，也不是把 KDBX 塞进云端的缝隙里。两套存储各走完整写路径，却在同一张列表、同一个搜索框、同一个填充引擎里无缝协作。</p>
       </div>
-
-      <div class="teaser-head reveal">
-        <h2>有些决定，<br />不写在这里。</h2>
-        <p>它们散落在代码注释与工程手记里。这里只留几句话，剩下的留给你自己翻。</p>
+      <div class="dual-grid">
+        <article class="card feature-card reveal">
+          <span class="tag">Bitwarden · Vaultwarden</span>
+          <h3>你的服务器，你说了算</h3>
+          <p>走官方新版 API，兼容 Vaultwarden 自建服务。条目端到端加密，在线同步与本地缓存无感衔接。</p>
+          <div class="pill-list"><span>官方新版 API</span><span>自建服务器友好</span><span>附件与自定义字段</span></div>
+          <div class="feature-shot">
+            <img src="assets/screenshots/violet-02-detail.webp" alt="条目详情页支持 2FA 标签与自定义字段" loading="lazy" />
+            <div class="side-note">详情页内置标签、2FA、密码生成与站点图标自定义</div>
+          </div>
+        </article>
+        <article class="card feature-card reveal">
+          <span class="tag">KeePass · KDBX 4 & 网盘</span>
+          <h3>本地优先，写回不等网络</h3>
+          <p>修改先写加密 WAL 日志并刷入磁盘，列表毫秒级更新；后台合并编码、自检后带条件写保护上传到 OneDrive / WebDAV。</p>
+          <div class="pill-list"><span>KDBX 4.x</span><span>加密 WAL 秒回</span><span>OneDrive / WebDAV</span></div>
+          <div class="feature-shot">
+            <img src="assets/screenshots/violet-06-vault-mgmt.webp" alt="密码库管理与多来源添加入口" loading="lazy" />
+            <div class="side-note">Bitwarden、本地 KDBX、网盘库一键直达，多库互不干扰</div>
+          </div>
+        </article>
       </div>
-      <div class="teasers">
-        <div class="teaser reveal"><span class="tnum num">01</span><div><h3>图标是挑出来的，不是抓来的。</h3><p>229 个矢量、358 KB、本地优先。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/tree/main/tools/brand-icons" target="_blank" rel="noopener">看清单 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-        <div class="teaser reveal"><span class="tnum num">02</span><div><h3>转场是一层层减掉的，不是加出来的。</h3><p>整屏滑动被否掉之后，只留下刚好够用的那一点。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/blob/main/app/src/main/java/io/vaultix/vaultix/ui/shell/TabTransitions.kt" target="_blank" rel="noopener">读注释 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-        <div class="teaser reveal"><span class="tnum num">03</span><div><h3>保存必须跑完，不是写完就算。</h3><p>一次真机反馈，改掉一整条写回链路。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/tree/main/.ai" target="_blank" rel="noopener">翻手记 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-        <div class="teaser reveal"><span class="tnum num">04</span><div><h3>玻璃不是贴图，是折射与回弹。</h3><p>Haze 2.1.0 真折射、透明滑动药丸、果冻弹簧与剪影水印——按下有光，松手有弹性。</p></div><a class="more" href="https://github.com/Chaniug/Vaultix/blob/main/app/src/main/java/io/vaultix/vaultix/ui/glass/VaultixHaze.kt" target="_blank" rel="noopener">看实现 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-      </div>
-      <div class="teaser-tail reveal"><span>想知道为什么，去仓库里找答案。</span><a class="btn btn-night" href="https://github.com/Chaniug/Vaultix" target="_blank" rel="noopener">打开 GitHub</a></div>
     </div>
   </section>
 
-  <section class="figures">
-    <div class="wrap fig-grid">
-      <div class="fig reveal"><b class="num" data-count="229">0</b><small>内置品牌矢量图标</small></div>
-      <div class="fig reveal"><b class="num" data-count="967">0</b><small>单元测试，0 失败</small></div>
-      <div class="fig reveal"><b class="num" data-count="33">0</b><small>静态门禁项</small></div>
-      <div class="fig reveal"><b class="num" data-count="0">0</b><small>我们运营的服务器</small></div>
-    </div>
-  </section>
-
-  <section class="shots-sec" id="screens">
-    <div class="wrap">
-      <div class="chapter reveal"><span class="idx">03</span><span class="rule"></span><span class="en">The surface</span></div>
-      <div class="shots-head reveal">
-        <h2>看得见的，<br />只是最外面一层。</h2>
-        <p class="shots-hint">实机截图 · 左右滑动<br />个人数据已做模糊处理</p>
+  <section class="dark-band" id="autofill">
+    <div class="wrap autofill-grid">
+      <div class="reveal">
+        <div class="eyebrow on-night"><span class="dot"></span>02 · AUTOFILL, TOTP & PASSKEY</div>
+        <h2>点一下输入框，<br />剩下交给它。</h2>
+        <p class="lede">不管是在 QQ、小众 App 还是 Chrome / Edge 浏览器里，密码、动态验证码与通行密钥都伸手即来。「从不」档还支持只锁界面、不锁填充。</p>
+        <div class="af-cards">
+          <div class="af-card">
+            <div class="af-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-6 0 3 3"/></svg></div>
+            <div><h3>智能自动填充</h3><p>域名匹配与原地切库抽屉，填充浮层秒出候选</p></div>
+          </div>
+          <div class="af-card">
+            <div class="af-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></div>
+            <div><h3>TOTP 自动复制与临期新码</h3><p>填完顺手复制验证码，快过期自动给下一串</p></div>
+          </div>
+          <div class="af-card">
+            <div class="af-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19c3.5-3 4.5-6.5 4.5-9a3.5 3.5 0 0 1 7 0c0 3-1 7-2.5 10"/><path d="M4.5 16C6 13.5 6 11.5 6 10a6 6 0 0 1 12 0"/></svg></div>
+            <div><h3>通行密钥 Passkey</h3><p>指纹轻触即登录，支持创建与使用通行密钥</p></div>
+          </div>
+        </div>
       </div>
-      <div class="shots-fade reveal"><div class="shots">
-        <figure class="shot"><div class="frame"><img src="assets/screenshots/01-vaults.webp" alt="密码条目列表界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">01</span>密码条目</b><small>分组 / 收藏 / 回收站</small></figcaption></figure>
-        <figure class="shot"><div class="frame"><img src="assets/screenshots/02-totp.webp" alt="验证码界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">02</span>验证码</b><small>TOTP / HOTP / mOTP</small></figcaption></figure>
-        <figure class="shot"><div class="frame"><img src="assets/screenshots/03-wallet.webp" alt="卡包界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">03</span>卡包</b><small>支付卡 / 身份信息</small></figcaption></figure>
-        <figure class="shot"><div class="frame"><img src="assets/screenshots/04-add.webp" alt="新建面板" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">04</span>新建面板</b><small>薄色相液态玻璃 · 登录 / 私密笔记 / 密码生成器</small></figcaption></figure>
-        <figure class="shot"><div class="frame"><img src="assets/screenshots/05-settings.webp" alt="设置界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">05</span>设置</b><small>主题 / 自动填充 / 权限</small></figcaption></figure>
-        <figure class="shot"><div class="frame"><img src="assets/screenshots/06-vault-management.webp" alt="条目详情界面" loading="lazy" /></div><figcaption class="cap"><b><span class="sn num">06</span>条目详情</b><small>标签 / 2FA / 站点图标与自定义字段</small></figcaption></figure>
-      </div></div>
-    </div>
-  </section>
-
-  <section class="privacy" id="privacy">
-    <div class="wrap">
-      <div class="chapter reveal"><span class="idx">04</span><span class="rule"></span><span class="en">Yours, only</span></div>
-      <div class="privacy-grid">
-        <div class="reveal"><h2>你的数据，<br />不经过我们。</h2><p class="lede">没有账号体系，也没有后端。它只是一个客户端：连接你自己的服务器，或打开你自己的文件。</p></div>
-        <div class="p-list reveal">
-          <div class="p-item"><span class="pn num">01</span><div><h3>没有中间服务器</h3><p>云端库直连你指定的实例；本地库就是设备上的一个 .kdbx 文件。</p></div></div>
-          <div class="p-item"><span class="pn num">02</span><div><h3>加密发生在设备侧</h3><p>Bitwarden 库沿用官方端到端加密模型；KDBX 由主密码与 keyfile 保护。</p></div></div>
-          <div class="p-item"><span class="pn num">03</span><div><h3>可以逐行检查</h3><p>GPL-3.0，构建流程与 CI 结果全部公开。不放心，就自己从源码编一个。</p></div></div>
+      <div class="af-visual reveal">
+        <div class="ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置摘要卡与状态胶囊" loading="lazy" /></div>
+        <div class="af-pop">
+          <div class="top">
+            <div class="avatar">G</div>
+            <div><b>demo@valkjin.top</b><small>Vaultix · GitHub</small></div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="download" id="download">
+  <section class="block" id="features3">
     <div class="wrap">
-      <div class="chapter reveal"><span class="idx">05</span><span class="rule"></span><span class="en">Take it</span></div>
-      <div class="download-head reveal"><h2>选一个版本开始用。</h2><p class="lede">全部由 GitHub Actions 从源码构建，发布页附校验值。</p></div>
+      <div class="sec-head center reveal">
+        <div class="eyebrow"><span class="dot"></span>03 · SECURITY & STYLE</div>
+        <h2>安全有底气，颜值不妥协。</h2>
+        <p class="lede">本地密码体检不上传任何密码；自动锁定规则清清楚楚；五档主题色一点即换。</p>
+      </div>
+      <div class="tri-grid">
+        <article class="card mini-feature reveal">
+          <h3>密码安全中心</h3>
+          <p>弱密码、复用与泄露排查集中一处；点风险胶囊直接筛选，HIBP 哈希前缀检测保护隐私。</p>
+          <div class="shot-box"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心摘要卡" loading="lazy" /></div>
+        </article>
+        <article class="card mini-feature reveal">
+          <h3>灵活自动锁定</h3>
+          <p>胶囊化时长选择、自定义分钟与系统锁屏联动；「从不」档可单独开启进入 App 仍需验证。</p>
+          <div class="shot-box"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定胶囊设置页" loading="lazy" /></div>
+        </article>
+        <article class="card mini-feature reveal">
+          <h3>五档主题色</h3>
+          <p>紫罗兰、品牌蓝、松石青、石墨蓝灰、靛蓝——点一下色点直接换色，深浅模式自由切换。</p>
+          <div class="shot-box"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设置五档色点直选" loading="lazy" /></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="gallery-sec" id="screens">
+    <div class="wrap">
+      <div class="gallery-bar reveal">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>04 · REAL SCREENSHOTS</div>
+          <h2 style="margin-top:18px;">每一屏，都是真机直出。</h2>
+          <p class="lede" style="margin-top:10px;">以下截图全部来自演示库（数据均为虚构示例），点击任意图片可放大查看。</p>
+        </div>
+        <div class="gal-nav">
+          <button class="gal-btn" id="gal-prev" type="button" aria-label="向左滑动">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button class="gal-btn" id="gal-next" type="button" aria-label="向右滑动">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="gallery reveal" id="gallery">
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-01-list.webp"><div class="g-ph"><img src="assets/screenshots/violet-01-list.webp" alt="密码库列表" loading="lazy" /></div><b>密码库列表</b><small>彩色图标 · 液态玻璃 Dock</small></button>
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-02-detail.webp"><div class="g-ph"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情" loading="lazy" /></div><b>条目详情</b><small>2FA 标签 · 标签与字段</small></button>
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-03-totp.webp"><div class="g-ph"><img src="assets/screenshots/violet-03-totp.webp" alt="验证码列表" loading="lazy" /></div><b>验证码</b><small>TOTP 倒计时进度条</small></button>
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-04-wallet.webp"><div class="g-ph"><img src="assets/screenshots/violet-04-wallet.webp" alt="卡包" loading="lazy" /></div><b>卡包</b><small>银行卡 · 身份信息</small></button>
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-10-autofill.webp"><div class="g-ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置" loading="lazy" /></div><b>自动填充设置</b><small>能力状态一眼掌握</small></button>
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-07-security.webp"><div class="g-ph"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心" loading="lazy" /></div><b>密码安全中心</b><small>本地体检 · 泄露排查</small></button>
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-08-autolock.webp"><div class="g-ph"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定" loading="lazy" /></div><b>自动锁定</b><small>胶囊流与门禁开关</small></button>
+        <button class="g-item" type="button" data-full="assets/screenshots/violet-09-appearance.webp"><div class="g-ph"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设置" loading="lazy" /></div><b>外观设计</b><small>紫罗兰色点一键换色</small></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="privacy" style="padding-top:20px;">
+    <div class="wrap">
+      <div class="privacy-card reveal">
+        <div class="eyebrow"><span class="dot"></span>05 · YOURS, ONLY</div>
+        <div class="privacy-grid">
+          <div>
+            <h2>你的数据，<br />不经过我们。</h2>
+            <p class="lede" style="margin-top:20px;">没有账号体系，也没有后端服务器。Vaultix 只是一个客户端：连接你自己的 Bitwarden 服务器，或打开你自己的 KDBX 文件。</p>
+            <div style="margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;">
+              <a class="btn btn-ghost btn-sm" href="https://github.com/Chaniug/Vaultix/wiki" target="_blank" rel="noopener">阅读使用 Wiki →</a>
+              <a class="btn btn-ghost btn-sm" href="https://github.com/Chaniug/Vaultix/security" target="_blank" rel="noopener">安全披露政策</a>
+            </div>
+          </div>
+          <div class="p-list">
+            <div class="p-item"><div class="p-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/></svg></div><div><h3>端到端加密在设备侧完成</h3><p>Bitwarden 库沿用官方加密模型；KDBX 由主密码保护，密钥不离开你的设备。</p></div></div>
+            <div class="p-item"><div class="p-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><div><h3>生物识别与防截屏守护</h3><p>指纹解锁、界面独立门禁、截屏保护与剪贴板定时清除，细节层层设防。</p></div></div>
+            <div class="p-item"><div class="p-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-4 3 4 3m8-6 4 3-4 3M13 5l-2 14"/></svg></div><div><h3>GPL-3.0 开源，可逐行审查</h3><p>每一行代码、每一次 CI 构建与测试报告全部公开，欢迎审计或自行编译。</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="download" style="padding-top:20px;">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="eyebrow"><span class="dot"></span>06 · DOWNLOAD</div>
+        <h2>选一个版本开始用。</h2>
+        <p class="lede">全部由 GitHub Actions 从源码构建。需要 Android 8.0（API 26）或更高版本，升级不会清除已有密码库。</p>
+      </div>
       <div class="dl-grid">
-        <article class="dl featured reveal"><span class="tag">Recommended · 稳定版</span><h3>正式发布</h3><div class="ver" id="stable-ver">正在读取最新版本…</div><p>面向日常使用，经过完整 CI 门禁：编译、detekt、单元测试。</p><a class="dl-btn" id="stable-btn" href="https://github.com/Chaniug/Vaultix/releases/latest" target="_blank" rel="noopener">前往发布页下载</a></article>
-        <article class="dl reveal"><span class="tag">Preview · 预览版</span><h3>开发预览</h3><div class="ver">main 分支 · 持续构建</div><p>main 有改动就由 CI 出一个 debug APK，适合尝鲜，不建议作为唯一密码库。</p><a class="dl-btn secondary" href="https://github.com/Chaniug/Vaultix/releases/tag/preview" target="_blank" rel="noopener">获取预览 APK</a></article>
-        <article class="dl reveal"><span class="tag">Source · 源码</span><h3>自己构建</h3><div class="ver">Kotlin · Gradle · GPL-3.0</div><p>克隆仓库自己编译，或参与贡献。文档在 Docs/ 与 .ai/ 两个目录里。</p><a class="dl-btn secondary" href="https://github.com/Chaniug/Vaultix" target="_blank" rel="noopener">打开 GitHub 仓库</a></article>
+        <article class="dl featured reveal">
+          <span class="tag">Recommended · 稳定版</span>
+          <h3>正式发布</h3>
+          <div class="ver" id="stable-ver">正在读取最新版本…</div>
+          <p>面向日常使用，经过编译、detekt 静态检查、单元测试与多项源码安全门禁的完整验证。</p>
+          <a class="btn btn-primary" id="stable-btn" href="https://github.com/Chaniug/Vaultix/releases/latest" target="_blank" rel="noopener">前往发布页下载</a>
+        </article>
+        <article class="dl reveal">
+          <span class="tag">Preview · 预览版</span>
+          <h3>开发预览</h3>
+          <div class="ver">main 分支 · 持续集成</div>
+          <p>代码合入 main 后由 CI 自动构建的 Debug 包，最快体验最新功能与界面改进。</p>
+          <a class="btn btn-ghost" href="https://github.com/Chaniug/Vaultix/releases/tag/preview" target="_blank" rel="noopener">获取预览 APK</a>
+        </article>
+        <article class="dl reveal">
+          <span class="tag">Docs · 文档与源码</span>
+          <h3>Wiki 与源码</h3>
+          <div class="ver">分篇使用指南 · GPL-3.0</div>
+          <p>快速上手、库与网盘同步、自动填充排障、安全门锁说明，都整理在 Wiki 中。</p>
+          <a class="btn btn-ghost" href="https://github.com/Chaniug/Vaultix/wiki" target="_blank" rel="noopener">打开使用 Wiki</a>
+        </article>
       </div>
-      <p class="install">需要 Android 8.0（API 26）或更高版本。首次安装请在系统设置中允许「安装未知应用」；升级不会清除已有密码库。</p>
-    </div>
-  </section>
-
-  <section class="cta">
-    <div class="wrap cta-inner">
-      <div class="reveal"><h2>剩下的，<br />在仓库里。</h2><p>代码、设计取舍、每一次修复的来龙去脉，都在那儿。GPL-3.0，欢迎一起把它磨得更好。</p>
-        <a class="btn btn-night" href="https://github.com/Chaniug/Vaultix" target="_blank" rel="noopener">打开 GitHub</a></div>
-      <div class="reveal"><img src="assets/vaultix-banner.webp" alt="Vaultix 品牌横幅" loading="lazy" /></div>
     </div>
   </section>
 </main>
@@ -487,80 +545,102 @@
     <a class="brand" href="#top"><img src="assets/vaultix-icon.svg" alt="" />Vaultix</a>
     <div class="foot-links">
       <a href="https://github.com/Chaniug/Vaultix" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Chaniug/Vaultix/wiki" target="_blank" rel="noopener">Wiki</a>
       <a href="https://github.com/Chaniug/Vaultix/releases" target="_blank" rel="noopener">Releases</a>
-      <a href="https://github.com/Chaniug/Vaultix/tree/main/Docs" target="_blank" rel="noopener">文档</a>
-      <a href="https://github.com/Chaniug/Vaultix/blob/main/SECURITY.md" target="_blank" rel="noopener">安全披露</a>
-      <a href="https://github.com/Chaniug/Vaultix/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+      <a href="https://github.com/Chaniug/Vaultix/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
     </div>
-    <small>© 2026 Vaultix contributors · GPL-3.0-or-later</small>
+    <small>© 2026 Vaultix contributors · 本页截图来自虚构演示数据 · Made with care for open source.</small>
   </div>
 </footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="查看大图">
+  <button class="lightbox-close" id="lightbox-close" type="button" aria-label="关闭大图">×</button>
+  <img id="lightbox-img" src="" alt="放大的应用截图" />
+</div>
 
 <script>
   (function () {
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    // 滚动进度
     var bar = document.getElementById('progress');
     var header = document.querySelector('header');
     function onScroll() {
       var max = document.documentElement.scrollHeight - window.innerHeight;
       var p = max > 0 ? window.scrollY / max : 0;
       bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, p)) + ')';
-      header.classList.toggle('scrolled', window.scrollY > 12);
+      header.classList.toggle('scrolled', window.scrollY > 16);
     }
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    // 章节淡入
     var items = document.querySelectorAll('.reveal');
     if (!reduce && 'IntersectionObserver' in window) {
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
           if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
         });
-      }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+      }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
       items.forEach(function (el, i) { el.style.transitionDelay = (i % 3) * 70 + 'ms'; io.observe(el); });
     } else {
       items.forEach(function (el) { el.classList.add('in'); });
     }
 
-    // 数字：只跑一次，克制
-    var counters = document.querySelectorAll('[data-count]');
-    function countUp(el) {
-      var target = parseInt(el.getAttribute('data-count'), 10) || 0;
-      if (reduce || target === 0) { el.textContent = target; return; }
-      var start = performance.now(), dur = 900;
-      function step(now) {
-        var t = Math.min(1, (now - start) / dur);
-        var eased = 1 - Math.pow(1 - t, 3);
-        el.textContent = Math.round(target * eased);
-        if (t < 1) requestAnimationFrame(step);
-      }
-      requestAnimationFrame(step);
+    var video = document.getElementById('promo-video');
+    var overlay = document.getElementById('play-overlay');
+    var soundBtn = document.getElementById('sound-btn');
+    var hasPlayedOnce = false;
+    function syncOverlay() {
+      if (!video.paused) hasPlayedOnce = true;
+      overlay.classList.toggle('hidden', hasPlayedOnce);
+      soundBtn.textContent = video.muted ? '🔇 当前静音（点击开声音）' : '🔊 声音已开启';
     }
+    overlay.addEventListener('click', function () {
+      video.muted = false;
+      video.play().catch(function () {});
+      syncOverlay();
+    });
+    video.addEventListener('click', function () {
+      if (video.paused) { video.play().catch(function () {}); } else { video.pause(); }
+    });
+    video.addEventListener('play', syncOverlay);
+    video.addEventListener('pause', syncOverlay);
+    video.addEventListener('volumechange', syncOverlay);
+    soundBtn.addEventListener('click', function () {
+      video.muted = !video.muted;
+      if (video.paused) video.play().catch(function () {});
+      syncOverlay();
+    });
     if ('IntersectionObserver' in window) {
-      var co = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (e.isIntersecting) { countUp(e.target); co.unobserve(e.target); }
-        });
-      }, { threshold: 0.6 });
-      counters.forEach(function (el) { co.observe(el); });
-    } else {
-      counters.forEach(countUp);
+      var vo = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (!e.isIntersecting && !video.paused) video.pause(); });
+      }, { threshold: 0.25 });
+      vo.observe(video);
     }
 
-    // 最新版本：失败就保留静态回退链接
+    var gallery = document.getElementById('gallery');
+    document.getElementById('gal-prev').addEventListener('click', function () { gallery.scrollBy({ left: -500, behavior: 'smooth' }); });
+    document.getElementById('gal-next').addEventListener('click', function () { gallery.scrollBy({ left: 500, behavior: 'smooth' }); });
+
+    var lb = document.getElementById('lightbox');
+    var lbImg = document.getElementById('lightbox-img');
+    function openLb(src) { lbImg.src = src; lb.classList.add('open'); document.body.style.overflow = 'hidden'; }
+    function closeLb() { lb.classList.remove('open'); document.body.style.overflow = ''; }
+    document.querySelectorAll('[data-full], .shot-box img').forEach(function (el) {
+      el.addEventListener('click', function () { openLb(el.getAttribute('data-full') || el.src); });
+    });
+    document.getElementById('lightbox-close').addEventListener('click', closeLb);
+    lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLb(); });
+
     fetch('https://api.github.com/repos/Chaniug/Vaultix/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d || !d.tag_name) return;
-        document.getElementById('stable-ver').textContent = d.tag_name + ' · 最新版';
+        document.getElementById('stable-ver').textContent = d.tag_name + ' · 最新正式版';
         var apk = (d.assets || []).find(function (a) { return /\.apk$/i.test(a.name); });
         if (apk && apk.browser_download_url) {
           var btn = document.getElementById('stable-btn');
           btn.href = apk.browser_download_url;
-          btn.textContent = '下载 ' + apk.name;
+          btn.textContent = '直接下载 ' + apk.name;
         }
       })
       .catch(function () {});

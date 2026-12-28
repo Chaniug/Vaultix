@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>通用摘要卡 × 紫色现代化风格方案对比（2026-12-28）</title>
+<style>
+  :root {
+    /* 运行时由 JS 注入当前选中的紫色档与深浅模式 */
+    --pv-primary: #d2bcff;
+    --pv-on-primary: #381e72;
+    --pv-container: #4f378b;
+    --pv-on-container: #ecddff;
+    --pv-secondary: #ccc2dc;
+    --pv-soft: #2c243e;
+  }
+  :root[data-theme="dark"] {
+    --page-bg: #121016; --page-card: #1b1824; --page-border: #2e2940;
+    --text-main: #efeaf4; --text-sub: #b0a8bf; --accent: var(--pv-primary);
+  }
+  :root[data-theme="light"] {
+    --page-bg: #f6f4f9; --page-card: #ffffff; --page-border: #e6e0ef;
+    --text-main: #1b1724; --text-sub: #5f5870; --accent: #5b3fa8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 22px 24px 44px; background: var(--page-bg); color: var(--text-main);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 8px; letter-spacing: .2px; }
+  h2.band-title { font-size: 19px; margin: 30px 0 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .lead { color: var(--text-sub); font-size: 13.5px; line-height: 1.7; margin: 0 0 14px; max-width: 1260px; }
+  .lead b { color: var(--text-main); }
+
+  .toolbar {
+    position: sticky; top: 8px; z-index: 60;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--page-card); border: 1px solid var(--page-border);
+    border-radius: 16px; padding: 10px 14px; margin-bottom: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.12);
+  }
+  .tb-label { font-size: 12.5px; color: var(--text-sub); margin-right: 2px; }
+  .swatch-btn {
+    display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--page-border);
+    background: transparent; color: var(--text-main); border-radius: 999px; padding: 5px 12px 5px 6px;
+    font-size: 12.5px; cursor: pointer;
+  }
+  .swatch-btn.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
+  .dot { width: 20px; height: 20px; border-radius: 50%; }
+  .pill-btn {
+    border: 1px solid var(--page-border); background: transparent; color: var(--text-main);
+    border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+  }
+  .pill-btn.active { background: var(--pv-container); color: var(--pv-on-container); border-color: transparent; font-weight: 600; }
+
+  .principles {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 8px;
+  }
+  .prin {
+    background: var(--page-card); border: 1px solid var(--page-border); border-radius: 14px;
+    padding: 11px 13px; font-size: 12px; color: var(--text-sub); line-height: 1.6;
+  }
+  .prin b { display: block; color: var(--text-main); font-size: 12.5px; margin-bottom: 3px; }
+  @media (max-width: 1200px) { .principles { grid-template-columns: repeat(2, 1fr); } }
+
+  .band-desc { color: var(--text-sub); font-size: 13px; margin: 0 0 14px; max-width: 1260px; line-height: 1.65; }
+  .tag { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--pv-container); color: var(--pv-on-container); }
+
+  .row4 { display: grid; grid-template-columns: repeat(4, minmax(290px, 1fr)); gap: 16px; align-items: start; }
+  @media (max-width: 1400px) { .row4 { grid-template-columns: repeat(2, minmax(290px, 1fr)); } }
+  .scene-title { font-size: 12.5px; font-weight: 600; color: var(--text-sub); text-align: center; margin-bottom: 8px; }
+
+  /* 手机画布（用 CSS 变量承载每套风格的独立皮肤） */
+  .phone {
+    background: var(--s-bg); color: var(--s-on);
+    border-radius: 32px; border: 2px solid rgba(140,130,165,.22);
+    overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,.28);
+    position: relative;
+  }
+  .statusbar { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 11px; font-weight: 600; opacity: .9; }
+  .topbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px 12px; font-size: 20px; font-weight: 700; }
+  .back { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
+  svg.ic { width: 20px; height: 20px; fill: currentColor; display: block; flex-shrink: 0; }
+  .body { padding: 0 14px 18px; display: flex; flex-direction: column; gap: var(--s-gap, 12px); }
+
+  /* 摘要卡通用槽位 */
+  .hero {
+    background: var(--h-bg); color: var(--h-on); border-radius: var(--h-radius, 28px);
+    padding: var(--h-pad, 18px); position: relative; overflow: hidden;
+    box-shadow: var(--h-shadow, none); border: var(--h-border, none);
+  }
+  .hero-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .hero-ic {
+    width: var(--badge-size, 38px); height: var(--badge-size, 38px); border-radius: var(--badge-radius, 13px);
+    background: var(--badge-bg); color: var(--badge-on); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .hero-ic svg { width: 20px; height: 20px; }
+  .hero-kicker { font-size: 11.5px; color: var(--h-sub); font-weight: 500; }
+  .hero-title { font-size: var(--hero-title-size, 18px); font-weight: var(--hero-title-weight, 700); color: var(--h-title, var(--h-on)); letter-spacing: .1px; }
+  .hero-sub { font-size: 11.5px; color: var(--h-sub); line-height: 1.5; margin-top: 4px; }
+
+  /* 锚点主数字 */
+  .anchor-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .big-num { font-size: var(--bignum-size, 38px); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.5px; color: var(--h-num, var(--h-on)); }
+  .num-unit { font-size: 12px; color: var(--h-sub); font-weight: 500; margin-left: 4px; }
+
+  /* 分段比例条（绝不平均方块） */
+  .seg-bar { display: flex; height: var(--bar-h, 8px); border-radius: 999px; overflow: hidden; gap: 3px; margin: 13px 0 10px; }
+  .seg-bar > div { height: 100%; border-radius: 999px; }
+
+  .mini-stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .ms { display: flex; flex-direction: column; gap: 3px; }
+  .ms .v { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ms .k { font-size: 11px; color: var(--h-sub); display: flex; align-items: center; gap: 5px; }
+  .sdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+  /* 内嵌动作行 / 次级分组 */
+  .inner-row {
+    background: var(--inner-bg); border-radius: var(--inner-radius, 18px);
+    padding: 11px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12.5px; font-weight: 500; cursor: pointer;
+  }
+  .inner-left { display: flex; align-items: center; gap: 8px; }
+  .pill-sm {
+    border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 600;
+    background: var(--pv-container); color: var(--pv-on-container);
+  }
+  .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .pill-warn { background: rgba(230, 168, 60, .18); color: var(--warn-fg); }
+  .pill-danger { background: rgba(220, 90, 90, .16); color: var(--danger-fg); }
+
+  .group {
+    background: var(--g-bg); border-radius: var(--g-radius, 24px); overflow: hidden;
+    border: var(--g-border, none); box-shadow: var(--g-shadow, none);
+  }
+  .row { display: flex; align-items: center; gap: 11px; padding: 11px 13px; font-size: 13px; position: relative; }
+  .row:not(:last-child)::after { content: ""; position: absolute; bottom: 0; left: var(--sep-left, 46px); right: 0; height: 1px; background: var(--s-line); }
+  .row-ic { width: 30px; height: 30px; border-radius: var(--ric-radius, 10px); background: var(--row-ic-bg); color: var(--row-ic-fg); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .row-ic svg { width: 17px; height: 17px; }
+  .row-t { flex: 1; min-width: 0; font-weight: 500; }
+  .row-s { font-size: 11px; color: var(--s-sub); margin-top: 2px; font-weight: 400; }
+  .chev { color: var(--s-muted); font-size: 15px; }
+
+  /* 自动锁定页的芯片组 */
+  .chip-flow { display: flex; flex-wrap: wrap; gap: 7px; }
+  .fchip {
+    height: 35px; border-radius: var(--chip-radius, 999px); padding: 0 13px; display: inline-flex;
+    align-items: center; font-size: 12.5px; font-weight: 500; background: var(--chip-bg); color: var(--s-on);
+    cursor: pointer; user-select: none; border: var(--chip-border, none);
+  }
+  .fchip.sel { background: var(--pv-primary); color: var(--pv-on-primary); font-weight: 600; }
+
+  /* 外观页色板预览条 */
+  .palette-strip { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+  .pal-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--s-sub); }
+  .pal-ball { width: 34px; height: 34px; border-radius: 50%; position: relative; }
+  .pal-ball.sel::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--pv-primary); border-radius: 50%; }
+
+  .note-card { margin-top: 20px; background: var(--page-card); border: 1px solid var(--page-border); border-left: 4px solid var(--pv-primary); border-radius: 14px; padding: 14px 18px; font-size: 13px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<h1>通用摘要卡（Hero Summary Card）× 紫色现代化风格方案</h1>
+<p class="lead">
+  你要的三件事放在一起解：① <b>把「顶部摘要卡」做成一套全设置域可复用的组件规范</b>，统一应用到「密码库管理上方」「库统计」「密码安全中心上方」和「自动锁定」；
+  ② <b>紫色款 + 现代化</b>：参考 Apple HIG（干净明度分层、内缩分组、克制留白、等宽大数字）与 Google 最新 Material 3 Expressive（28dp 大圆角、Tonal 色阶容器、全圆角胶囊按钮组、同心圆角嵌套）。
+  <b>下面 3 套风格都可以在顶部工具栏切换紫色调、深浅模式，并演示「正常 / 库锁着 / 泄露未检测」三种真实状态。</b>
+</p>
+
+<div class="principles">
+  <div class="prin"><b>① 不做齐刷刷的数字方盒</b>记住你上次否掉 2×2 呆板的教训：每张摘要卡只设「一个主锚点」（结论 / 大数字 / 进度占比），次级指标小字陪衬 + 分段比例条。</div>
+  <div class="prin"><b>② 所有数字都是真字段</b>库统计来自 VaultStats；安全卡来自 VaultPasswordHealth.Report 与泄露检测状态；库概览来自 VaultRepository，不用假数据充门面。</div>
+  <div class="prin"><b>③ 安全三态绝不造假</b>库锁着 → 摘要卡显示「解锁后查看统计」+ 解锁按钮；泄露未联网检测 → 显示「未检测」，绝不画成「0 泄露」。</div>
+  <div class="prin"><b>④ 紫色落在现有色板机制上</b>只需给 VaultixAccentPalette 新增「紫罗兰 VIOLET」档（你现有四档蓝/青/石墨/靛不动）。下面先选紫色浓淡，再选风格。</div>
+</div>
+
+<div class="toolbar">
+  <span class="tb-label">紫色调：</span>
+  <button class="swatch-btn active" id="pv-0" onclick="setPurple(0)"><span class="dot" style="background:#8b6de8"></span>薰衣草紫 · 柔和</button>
+  <button class="swatch-btn" id="pv-1" onclick="setPurple(1)"><span class="dot" style="background:#6a3df0"></span>葡萄深紫 · 浓郁</button>
+  <button class="swatch-btn" id="pv-2" onclick="setPurple(2)"><span class="dot" style="background:#7c5cff"></span>电光紫 · 活力</button>
+  <span style="width:10px;"></span>
+  <span class="tb-label">模式：</span>
+  <button class="pill-btn active" id="th-dark" onclick="setMode('dark')">深色</button>
+  <button class="pill-btn" id="th-light" onclick="setMode('light')">浅色</button>
+  <span style="width:10px;"></span>
+  <span class="tb-label">安全卡状态：</span>
+  <button class="pill-btn active" id="st-normal" onclick="setSecState('normal')">有风险数据</button>
+  <button class="pill-btn" id="st-clean" onclick="setSecState('clean')">本地干净</button>
+  <button class="pill-btn" id="st-locked" onclick="setSecState('locked')">库锁着（禁画0）</button>
+</div>
+
+<!-- ======================== F1 ======================== -->
+<h2 class="band-title">F1 · Material 3 Expressive 纯正派 <span class="tag">Google 最新设计主导</span></h2>
+<p class="band-desc">
+  <b>特征</b>：28dp 大圆角 Tonal 摘要卡（容器色直接用紫罗兰 tonal 色阶）、内部元素 20dp 同心圆角、全圆角 Pill 按钮与选择胶囊、底部连体按钮组（Button Group）。背景是同一紫色 seed 派生的微紫中性面（surface 色阶高低自然分层，无重边框）。
+  <b>适合</b>：想要「一看就是最新一代 Android 原生质感」、操作按钮大且好按。
+</p>
+<div class="row4" id="band-f1"></div>
+
+<!-- ======================== F2 ======================== -->
+<h2 class="band-title">F2 · Apple Inset Grouped「克制紫雾」 <span class="tag">Apple HIG 主导</span></h2>
+<p class="band-desc">
+  <b>特征</b>：背景用极干净的冷灰 / 深黑，卡片纯白 / 深炭（苹果式明度分层），紫罗兰只作为「点睛色」（左上紫雾图标徽章、进度细条、选中态药丸）而不整片铺满；20dp 连续圆角、零外框线、组内发丝级分隔线对齐文字、数字等宽。
+  <b>适合</b>：喜欢 iOS 设置那种干净、克制、透气、不发艳的高级感。
+</p>
+<div class="row4" id="band-f2"></div>
+
+<!-- ======================== F3 ======================== -->
+<h2 class="band-title">F3 · 紫晶折中款（苹果层级骨架 × M3 容器与手感） <span class="tag">推荐 · 兼顾两者</span></h2>
+<p class="band-desc">
+  <b>特征</b>：摘要卡采用「淡紫 tonal 底 + 24dp 连续大圆角」，保留苹果式的干净字阶（左对齐结论标题 + 等宽大数字 + 细分隔线）与 iOS 式干净列表；同时吸收 M3 Expressive 的胶囊选择组、底部一体圆角动作行、清晰的状态胶囊。
+  <b>适合</b>：嫌 F1 太「紫块」、又嫌 F2 紫色不够明显的人——紫色存在感恰到好处，既有质感又不幼稚。
+</p>
+<div class="row4" id="band-f3"></div>
+
+<div class="note-card">
+  <b>落地边界（拍板后施工时严格遵守）：</b><br />
+  1. <b>色板机制</b>：现有 <code>VaultixAccentPalette</code> 四档（蓝/松石青/石墨蓝灰/靛蓝）不动，新增一档紫罗兰 <code>VIOLET</code> 并在「外观 → 主题色」展示；同时可拍板是否把 <code>VIOLET</code> 设为默认档（默认档改掉现有 BLUE 需你明确点头）。你手机当前截图是杏粉色，说明开了「Material You 动态取色」——用紫色款需在主题里让紫罗兰档覆盖动态取色（或自动关闭动态取色开关，交互二选一，拍板时一并定）。<br />
+  2. <b>圆角</b>：现有 <code>VaultixCorner</code> 三档 Small(12)/Panel(16)/Pill 保持不动（列表卡不乱动），摘要卡专用一档 <code>VaultixCorner.Hero</code>（F1 28dp / F2 20dp / F3 24dp）与内部 20dp/16dp 同心圆角，避免全局面板改动波及几百处旧页面。<br />
+  3. <b>复用组件</b>：新增统一 <code>SummaryHeroCard</code> 组件（槽位：图标徽章、眉标、主结论、副说明、右侧/下方主锚点、分段条、动作行），供密码库管理、库统计、安全中心、自动锁定四处共用，不同状态由调用方传纯数据，绝不在组件内自己查库。<br />
+  4. <b>转场纪律</b>：二级页路由转场继续只走 <code>translationX</code>；卡片只做按压态 / 展开淡入，不加花哨弹性位移。
+</div>
+
+<script>
+const P = {
+  back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  vault: 'M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 6c1.4 0 2.5 1.1 2.5 2.5 0 .85-.4 1.6-1.05 2.07L14.5 15h-5l1.05-2.43c-.65-.47-1.05-1.22-1.05-2.07C9.5 9.1 10.6 8 12 8z',
+  key: 'M12.65 10C11.83 7.59 9.6 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.6 0 4.83-1.59 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+  clock: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
+  shield: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z',
+  infinity: 'M18.6 5.5c-1.5 0-2.9.6-3.9 1.6L12 10.4 9.3 7.1c-1-1-2.4-1.6-3.9-1.6C2.4 5.5 0 8.4 0 12s2.4 6.5 5.4 6.5c1.5 0 2.9-.6 3.9-1.6L12 13.6l2.7 3.3c1 1 2.4 1.6 3.9 1.6 3 0 5.4-2.9 5.4-6.5s-2.4-6.5-5.4-6.5z',
+  lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
+  warn: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  chevR: 'M9.29 6.71L13.17 10.6c.39.39.39 1.02 0 1.41l-3.88 3.89c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l4.59-4.59c.39-.39.39-1.02 0-1.41L10.7 5.3c-.39-.39-1.02-.39-1.41 0-.39.39-.39 1.02 0 1.41z',
+  bolt: 'M7 2v11h3v9l7-12h-4l4-8z',
+  check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
+  palette: 'M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-1 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
+};
+const svg = (p) => `<svg class="ic" viewBox="0 0 24 24"><path d="${p}"/></svg>`;
+
+// 三个紫色档：浅/深两套完整 M3 tonal 色值（白字/深字对比度均过 4.5）
+const PURPLES = [
+  { name: '薰衣草紫', dark: { primary: '#D2BCFF', onPrimary: '#381E72', container: '#4F378B', onContainer: '#ECDDFF' }, light: { primary: '#6550A5', onPrimary: '#FFFFFF', container: '#EBDDFF', onContainer: '#22005D' } },
+  { name: '葡萄深紫', dark: { primary: '#C9A8FF', onPrimary: '#3C0076', container: '#5516B5', onContainer: '#F0E6FF' }, light: { primary: '#5A2EB8', onPrimary: '#FFFFFF', container: '#E9DDFF', onContainer: '#23004F' } },
+  { name: '电光紫', dark: { primary: '#CDBDFF', onPrimary: '#2F0C7A', container: '#48309A', onContainer: '#E8E0FF' }, light: { primary: '#5E3EE8', onPrimary: '#FFFFFF', container: '#E7E0FF', onContainer: '#1D0080' } },
+];
+
+// 风格皮肤参数（背景、卡面、字号、圆角等）由 CSS 变量按风格下发
+function skin(style, mode, purpleIdx) {
+  const pc = PURPLES[purpleIdx][mode];
+  const dark = mode === 'dark';
+  if (style === 'f1') {
+    return {
+      '--s-bg': dark ? '#13101B' : '#F7F3FC',
+      '--s-on': dark ? '#ECE6F3' : '#1C1726',
+      '--s-sub': dark ? '#B8B0C9' : '#5E566E',
+      '--s-muted': dark ? '#8E86A0' : '#8A8199',
+      '--s-line': dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+      '--h-bg': pc.container, '--h-on': pc.onContainer, '--h-sub': pc.onContainer + 'D9', '--h-title': pc.onContainer, '--h-num': pc.onContainer,
+      '--badge-bg': dark ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.55)', '--badge-on': pc.onContainer,
+      '--inner-bg': dark ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.55)',
+      '--g-bg': dark ? '#1D1928' : '#F0EAF8',
+      '--row-ic-bg': dark ? '#2B243C' : '#E5DAF6', '--row-ic-fg': dark ? pc.primary : pc.primary,
+      '--chip-bg': dark ? '#262032' : '#EAE2F5',
+      '--chip-radius': '999px', '--h-radius': '28px', '--inner-radius': '18px', '--g-radius': '24px', '--badge-radius': '14px', '--ric-radius': '999px', '--sep-left': '54px',
+      '--hero-title-size': '17px', '--bignum-size': '38px', '--bar-h': '8px',
+      '--ok-bg': dark ? 'rgba(110,220,160,.18)' : 'rgba(36,150,80,.14)', '--ok-fg': dark ? '#8AE8B8' : '#1E7A42',
+      '--warn-fg': dark ? '#FFD479' : '#8A5800', '--danger-fg': dark ? '#FFB4AB' : '#B3261E',
+    };
+  }
+  if (style === 'f2') {
+    return {
+      '--s-bg': dark ? '#000000' : '#F2F2F7',
+      '--s-on': dark ? '#F2F2F7' : '#1C1C1E',
+      '--s-sub': dark ? '#98989F' : '#6E6E73',
+      '--s-muted': dark ? '#6C6C70' : '#AEAEB2',
+      '--s-line': dark ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.08)',
+      '--h-bg': dark ? '#1C1C1E' : '#FFFFFF', '--h-on': dark ? '#F2F2F7' : '#1C1C1E', '--h-sub': dark ? '#98989F' : '#6E6E73', '--h-title': dark ? '#F2F2F7' : '#1C1C1E', '--h-num': dark ? '#E5DBFF' : pc.primary,
+      '--h-border': dark ? 'none' : '1px solid rgba(0,0,0,.03)', '--h-shadow': dark ? 'none' : '0 2px 10px rgba(60,40,110,.04)',
+      '--badge-bg': pc.container, '--badge-on': pc.onContainer,
+      '--inner-bg': dark ? '#2C2C2E' : '#F2F2F7',
+      '--g-bg': dark ? '#1C1C1E' : '#FFFFFF', '--g-shadow': dark ? 'none' : '0 1px 6px rgba(0,0,0,.03)',
+      '--row-ic-bg': pc.container, '--row-ic-fg': pc.onContainer,
+      '--chip-bg': dark ? '#2C2C2E' : '#EFEFF4',
+      '--chip-radius': '12px', '--h-radius': '22px', '--inner-radius': '13px', '--g-radius': '16px', '--badge-radius': '11px', '--ric-radius': '8px', '--sep-left': '54px',
+      '--hero-title-size': '17px', '--hero-title-weight': '600', '--bignum-size': '34px', '--bar-h': '5px',
+      '--ok-bg': dark ? 'rgba(48,209,88,.18)' : 'rgba(52,199,89,.15)', '--ok-fg': dark ? '#30D158' : '#248A3D',
+      '--warn-fg': dark ? '#FFD60A' : '#B25000', '--danger-fg': dark ? '#FF453A' : '#D70015',
+    };
+  }
+  // F3 折中
+  return {
+    '--s-bg': dark ? '#16131E' : '#F7F5FB',
+    '--s-on': dark ? '#EDE8F5' : '#1C1726',
+    '--s-sub': dark ? '#B4ACc6' : '#5F576E',
+    '--s-muted': dark ? '#8A829B' : '#8B8399',
+    '--s-line': dark ? 'rgba(255,255,255,.055)' : 'rgba(0,0,0,.055)',
+    '--h-bg': dark ? '#241D35' : '#EFE8FB', '--h-on': dark ? '#F0EAFF' : '#261845', '--h-sub': dark ? '#C4B8DE' : '#5A487D', '--h-title': dark ? '#F2ECFF' : '#24153F', '--h-num': dark ? pc.primary : pc.primary,
+    '--badge-bg': pc.container, '--badge-on': pc.onContainer,
+    '--inner-bg': dark ? 'rgba(255,255,255,.055)' : 'rgba(255,255,255,.7)',
+    '--g-bg': dark ? '#1D1928' : '#FFFFFF',
+    '--row-ic-bg': dark ? '#2A2340' : '#EFE8FC', '--row-ic-fg': pc.primary,
+    '--chip-bg': dark ? '#262034' : '#F0EAF9',
+    '--chip-radius': '999px', '--h-radius': '24px', '--inner-radius': '16px', '--g-radius': '22px', '--badge-radius': '13px', '--ric-radius': '11px', '--sep-left': '54px',
+    '--hero-title-size': '18px', '--bignum-size': '36px', '--bar-h': '7px',
+    '--ok-bg': dark ? 'rgba(110,220,160,.17)' : 'rgba(36,150,80,.12)', '--ok-fg': dark ? '#8AE8B8' : '#1E7A42',
+    '--warn-fg': dark ? '#FFD479' : '#8A5800', '--danger-fg': dark ? '#FFB4AB' : '#B3261E',
+  };
+}
+
+function setPurple(idx) {
+  currentPurple = idx;
+  ['0','1','2'].forEach(i => document.getElementById('pv-' + i).classList.toggle('active', Number(i) === idx));
+  applyAll();
+}
+function setMode(m) {
+  currentMode = m;
+  document.documentElement.dataset.theme = m;
+  document.getElementById('th-dark').classList.toggle('active', m === 'dark');
+  document.getElementById('th-light').classList.toggle('active', m === 'light');
+  applyAll();
+}
+function setSecState(s) {
+  secState = s;
+  ['normal','clean','locked'].forEach(k => document.getElementById('st-' + k).classList.toggle('active', k === s));
+  renderAll();
+}
+
+let currentPurple = 0, currentMode = 'dark', secState = 'normal';
+
+function applyAll() {
+  const pc = PURPLES[currentPurple][currentMode];
+  const root = document.documentElement.style;
+  root.setProperty('--pv-primary', pc.primary);
+  root.setProperty('--pv-on-primary', pc.onPrimary);
+  root.setProperty('--pv-container', pc.container);
+  root.setProperty('--pv-on-container', pc.onContainer);
+  renderAll();
+}
+
+function statusbar() { return `<div class="statusbar"><span>19:38</span><span>5G ▰ 62</span></div>`; }
+function topbar(title) { return `<div class="topbar"><span class="back">${svg(P.back)}</span><span>${title}</span></div>`; }
+
+function applyStyleVars(el, style) {
+  const s = skin(style, currentMode, currentPurple);
+  Object.entries(s).forEach(([k, v]) => el.style.setProperty(k, v));
+}
+
+/* ---------- 场景 1：密码库管理上方摘要卡 ---------- */
+function vaultOverviewCard(style, clickableOpen = false) {
+  // 真实数据：库总数 3、已解锁 2、默认库 valk.kdbx、同步正常
+  const seg = `
+    <div class="seg-bar">
+      <div style="flex:3;background:var(--pv-primary);"></div>
+      <div style="flex:1;background:${currentMode === 'dark' ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.12)'};"></div>
+    </div>`;
+  const innerRow = style === 'f2'
+    ? `<div style="border-top:1px solid var(--s-line);margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;font-size:12px;color:var(--h-sub);"><span>默认库：valk.kdbx</span><span>3/4 已同步</span></div>`
+    : `<div class="inner-row"><div class="inner-left">${svg(P.sync)}<span>默认库 valk · 同步正常</span></div><span class="pill-sm pill-ok">已解锁 2/3</span></div>`;
+
+  return `
+    <div class="hero">
+      <div class="hero-top">
+        <div class="hero-ic">${svg(P.vault)}</div>
+        <div style="flex:1;">
+          <div class="hero-kicker">密码库总览</div>
+          <div class="hero-title">3 个密码库 · 2 个使用中</div>
+        </div>
+        <span class="chev">›</span>
+      </div>
+      <div class="anchor-row">
+        <div><span class="big-num">2</span><span class="num-unit">/ 3 个已解锁</span></div>
+        <div style="text-align:right;"><div style="font-size:13px;font-weight:600;">默认库：valk.kdbx</div><div class="hero-sub">KDBX · OneDrive 同步</div></div>
+      </div>
+      ${seg}
+      ${innerRow}
+    </div>`;
+}
+
+/* ---------- 场景 2：库统计摘要卡（VaultStats 真实字段） ---------- */
+function vaultStatsCard(style) {
+  // 真实口径：total=219, logins=186, withTotp=42, passkeys=11, folders=18
+  const subStats = `
+    <div class="mini-stats">
+      <div class="ms"><div class="v">186</div><div class="k">登录</div></div>
+      <div class="ms"><div class="v">42</div><div class="k">带验证码</div></div>
+      <div class="ms"><div class="v">11</div><div class="k">通行密钥</div></div>
+      <div class="ms"><div class="v">18</div><div class="k">文件夹</div></div>
+    </div>`;
+  const bar = `
+    <div class="seg-bar">
+      <div style="flex:186;background:${currentMode === 'dark' ? '#CDB4FF' : '#6550A5'};"></div>
+      <div style="flex:19;background:${currentMode === 'dark' ? '#7E67B8' : '#B69EE8'};"></div>
+      <div style="flex:8;background:${currentMode === 'dark' ? '#5A4886' : '#D2C4F2'};"></div>
+      <div style="flex:6;background:${currentMode === 'dark' ? '#3E3359' : '#E8E0FA'};"></div>
+    </div>`;
+  const foot = style === 'f2'
+    ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--s-line);font-size:12.5px;"><span style="color:var(--h-sub);">密码健康度：有 7 项待优化</span><span style="color:var(--pv-primary);font-weight:600;">查看安全中心 ›</span></div>`
+    : `<div class="inner-row" style="margin-top:12px;"><div class="inner-left">${svg(P.shield)}<span>安全体检：7 项建议处理</span></div><span style="color:var(--pv-primary);font-weight:600;">去查看 ›</span></div>`;
+  return `
+    <div class="hero">
+      <div class="hero-top">
+        <div class="hero-ic">${svg(P.key)}</div>
+        <div style="flex:1;">
+          <div class="hero-kicker">库统计 · valk.kdbx</div>
+          <div class="hero-title">条目构成一览</div>
+        </div>
+        <span class="chev">›</span>
+      </div>
+      <div class="anchor-row">
+        <div><span class="big-num">219</span><span class="num-unit">条条目</span></div>
+      </div>
+      ${subStats}
+      ${bar}
+      ${foot}
+    </div>`;
+}
+
+/* ---------- 场景 3：密码安全中心摘要卡（三态诚实） ---------- */
+function securityHeroCard(style) {
+  if (secState === 'locked') {
+    return `
+      <div class="hero">
+        <div class="hero-top">
+          <div class="hero-ic">${svg(P.lock)}</div>
+          <div><div class="hero-kicker">密码安全中心 · valk.kdbx</div><div class="hero-title">密码库未解锁</div></div>
+        </div>
+        <div class="hero-sub" style="margin-bottom:14px;">风险统计只基于已解锁内存计算，锁着时绝不把「未统计」当成「0 风险」。</div>
+        <div class="inner-row" style="justify-content:center;color:var(--pv-primary);font-weight:600;">解锁密码库以查看体检</div>
+      </div>`;
+  }
+  const clean = secState === 'clean';
+  const riskNum = clean ? 0 : 7;
+  const cleanPct = clean ? 100 : Math.round((186 - 7) / 186 * 100);
+  const riskSeg = clean
+    ? `<div style="flex:100;background:var(--pv-primary);"></div>`
+    : `<div style="flex:186;background:var(--pv-primary);"></div><div style="flex:14;background:${currentMode === 'dark' ? '#FFB4AB' : '#C4564F'};"></div>`;
+
+  const pills = `
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+      <span class="pill-sm ${clean ? 'pill-ok' : 'pill-warn'}">弱密码 ${clean ? 0 : 3}</span>
+      <span class="pill-sm ${clean ? 'pill-ok' : 'pill-warn'}">复用 ${clean ? 0 : 2} 组</span>
+      <span class="pill-sm ${clean ? 'pill-ok' : 'pill-warn'}">空密码 ${clean ? 0 : 1}</span>
+    </div>`;
+  // 泄露单独行：未检测绝不显示 0 泄露
+  const breachLine = `
+    <div class="inner-row" style="margin-top:10px;">
+      <div class="inner-left">${svg(P.shield)}<span style="font-size:12px;">联网泄露检测（HIBP 匿名）</span></div>
+      <span class="pill-sm">未检测 · 点击开始</span>
+    </div>`;
+  return `
+    <div class="hero">
+      <div class="hero-top">
+        <div class="hero-ic">${svg(clean ? P.shield : P.warn)}</div>
+        <div style="flex:1;">
+          <div class="hero-kicker">密码安全中心 · valk.kdbx</div>
+          <div class="hero-title">${clean ? '本地体检很干净' : '发现 7 项密码风险'}</div>
+          <div class="hero-sub">${clean ? '没有弱密码、复用或空密码' : '弱密码 3 · 复用涉及 2 组 · 未填密码 1 · 另有 1 项交叉'}</div>
+        </div>
+      </div>
+      <div class="anchor-row">
+        <div><span class="big-num">${cleanPct}%</span><span class="num-unit">登录项无本地风险</span></div>
+        <div style="font-size:12px;color:var(--h-sub);">${clean ? '186 / 186' : '179 / 186'} 项</div>
+      </div>
+      <div class="seg-bar">${riskSeg}</div>
+      ${pills}
+      ${breachLine}
+    </div>`;
+}
+
+/* ---------- 场景 4：自动锁定（统一摘要卡规范呼应） ---------- */
+function autoLockHero(style, withPageBody = true) {
+  const chipSel = (label, sel) => `<div class="fchip ${sel ? 'sel' : ''}">${sel ? svg(P.check) : ''}<span>${label}</span></div>`;
+  const lockHero = `
+    <div class="hero">
+      <div class="hero-top">
+        <div class="hero-ic">${svg(P.shield)}</div>
+        <div>
+          <div class="hero-kicker">当前锁定规则</div>
+          <div class="hero-title">从不自动锁定</div>
+          <div class="hero-sub">填充免验证 · 熄屏/冷启动进 App 验证一次</div>
+        </div>
+      </div>
+    </div>`;
+  if (!withPageBody) return lockHero;
+  return `
+    ${lockHero}
+    <div class="group" style="padding:13px;">
+      <div style="font-size:11.5px;color:var(--pv-primary);font-weight:600;margin-bottom:10px;">空闲多久后锁定</div>
+      <div class="chip-flow">
+        ${chipSel('立即', false)}${chipSel('1 分钟', false)}${chipSel('5 分钟', false)}${chipSel('15 分钟', false)}${chipSel('30 分钟', false)}${chipSel('1 小时', false)}${chipSel('从不', true)}
+      </div>
+      ${style === 'f2' ? `<div style="margin-top:12px;background:var(--inner-bg);border-radius:12px;padding:10px 11px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;"><span>进入 App 时仍需验证</span><span class="pill-sm pill-ok">已开启</span></div>` : `<div class="inner-row" style="margin-top:12px;"><span>进入 App 时仍需验证</span><span class="pill-sm pill-ok">已开启</span></div>`}
+    </div>`;
+}
+
+function makePhone(scene) {
+  const style = scene.style;
+  let inner = '';
+  if (scene.kind === 'vaults') {
+    inner = topbar('密码库管理') + `<div class="body">` + vaultOverviewCard(style) + `
+      <div class="group">
+        <div class="row"><div class="row-ic">${svg(P.key)}</div><div class="row-t">valk.kdbx<div class="row-s">默认库 · OneDrive · 已同步</div></div><span class="pill-sm pill-ok">使用中</span></div>
+        <div class="row"><div class="row-ic">${svg(P.vault)}</div><div class="row-t">Bitwarden 工作库<div class="row-s">Vaultwarden · 已解锁</div></div><span class="chev">›</span></div>
+        <div class="row"><div class="row-ic">${svg(P.vault)}</div><div class="row-t">个人备份库<div class="row-s">本地文件 · 未解锁</div></div><span class="chev">›</span></div>
+      </div>
+      <div class="group"><div class="row"><div class="row-t" style="text-align:center;color:var(--pv-primary);font-weight:600;">+ 添加密码库</div></div></div>
+    </div>`;
+  } else if (scene.kind === 'stats') {
+    inner = topbar('密码库管理') + `<div class="body">` + vaultStatsCard(style) + `
+      <div style="font-size:11.5px;color:var(--s-sub);padding:0 4px;">提示：上方「密码库管理摘要」与「库统计摘要」也可以合并成一张大卡（见下方说明）。</div>
+      <div class="group">
+        <div class="row"><div class="row-t">查看条目类型分布</div><span class="chev">›</span></div>
+        <div class="row"><div class="row-t">默认自动锁定</div><span style="color:var(--s-sub);font-size:12px;">从不 ›</span></div>
+      </div>
+    </div>`;
+  } else if (scene.kind === 'sec') {
+    inner = topbar('密码安全中心') + `<div class="body">` + securityHeroCard(style) + `
+      <div class="group">
+        <div class="row"><div class="row-t">弱密码${secState === 'normal' ? '（3）' : ''}</div><span class="chev">›</span></div>
+        <div class="row"><div class="row-t">重复使用的密码${secState === 'normal' ? '（2 组）' : ''}</div><span class="chev">›</span></div>
+        <div class="row"><div class="row-t">未填写密码${secState === 'normal' ? '（1）' : ''}</div><span class="chev">›</span></div>
+      </div>
+    </div>`;
+  } else {
+    inner = topbar('自动锁定') + `<div class="body">${autoLockHero(style)}</div>`;
+  }
+  return `<div class="phone" data-style="${style}">${statusbar()}${inner}</div>`;
+}
+
+function renderAll() {
+  const scenes = [
+    { kind: 'vaults', title: '① 密码库管理上方（库总览摘要卡）' },
+    { kind: 'stats', title: '② 库统计（统计摘要卡）' },
+    { kind: 'sec', title: '③ 密码安全中心上方（安全摘要卡）' },
+    { kind: 'auto', title: '④ 自动锁定（同一语言呼应）' },
+  ];
+  ['f1', 'f2', 'f3'].forEach(style => {
+    const band = document.getElementById('band-' + style);
+    band.innerHTML = scenes.map(sc => `<div><div class="scene-title">${sc.title}</div>${makePhone({ style, kind: sc.kind })}</div>`).join('');
+    band.querySelectorAll('.phone').forEach(p => applyStyleVars(p, style));
+  });
+}
+
+applyAll();
+</script>
+</body>
+</html>

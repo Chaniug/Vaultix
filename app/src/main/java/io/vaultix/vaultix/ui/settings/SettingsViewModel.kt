@@ -500,6 +500,14 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
+     * 只改默认启动库、不切当前活跃库（2026-12-28 用户拍板「设默认避免切来切去」）。
+     * 与 [setDefaultVault] 区分：摘要在内嵌选默认 / 切库抽屉里用纯默认写口。
+     */
+    fun setDefaultOnly(vaultId: String) {
+        activeVaultStore.setDefault(vaultId)
+    }
+
+    /**
      * 写**全局默认**档位（设置页「自动锁定」行）—— 所有库随之生效。
      *
      * ⚠️ 不触碰任何库的覆盖键：用户在某库 ⋮ 里显式指定过的档位**不受影响**

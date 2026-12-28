@@ -204,11 +204,19 @@ object KdbxKeyMaterial {
     }
 
     private const val LONG_NS_PER_MS = 1_000_000L
+    private const val YIELD_STEP_MS = 120L
+    private const val MAX_YIELD_MS = 8_000L
     private val openLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+    /** 正在进行的前台开库数量（后台预开据此让路，避免与用户手动切库抢 CPU / Argon2 并发位）。 */
+    private val foregroundWaiters = java.util.concurrent.atomic.AtomicInteger(0)
 
     /**
      * 用 `compositeKey` 开库：加速器摘要匹配跳过 Argon2；外部换盐时自动补算一次并在快照中返回。
      * 按库 `openLocks` 单飞：并发重复点击 / 后台预开与前台切库同时到达时，后者进锁直接复用已开会话。
+     *
+     * [isBackground] = true（后台预热）时，若前台有正在开库的请求则先短暂让路（最长 [MAX_YIELD_MS]）；
+     * 前台请求结束立即继续，不空等满超时。同库场景仍由 `openLocks` 单飞直接复用前台结果。
      */
     suspend fun unlock(
         vaultId: String,
@@ -216,6 +224,30 @@ object KdbxKeyMaterial {
         compositeKey: ByteArray,
         cachedTransformedKey: ByteArray? = null,
         expectedKdfDigest: ByteArray? = null,
+        isBackground: Boolean = false,
+    ): Result<KdbxKeyMaterialUnlock> {
+        if (!isBackground) {
+            foregroundWaiters.incrementAndGet()
+            try {
+                return unlockWithLock(vaultId, source, compositeKey, cachedTransformedKey, expectedKdfDigest)
+            } finally {
+                foregroundWaiters.decrementAndGet()
+            }
+        }
+        var waitedMs = 0L
+        while (foregroundWaiters.get() > 0 && waitedMs < MAX_YIELD_MS) {
+            kotlinx.coroutines.delay(YIELD_STEP_MS)
+            waitedMs += YIELD_STEP_MS
+        }
+        return unlockWithLock(vaultId, source, compositeKey, cachedTransformedKey, expectedKdfDigest)
+    }
+
+    private suspend fun unlockWithLock(
+        vaultId: String,
+        source: KdbxFileSource,
+        compositeKey: ByteArray,
+        cachedTransformedKey: ByteArray?,
+        expectedKdfDigest: ByteArray?,
     ): Result<KdbxKeyMaterialUnlock> = openLocks.getOrPut(vaultId) { Mutex() }.withLock {
         val existing = KdbxSessionStore.get(vaultId)?.takeIf { it.bridge != null }
         if (existing != null) {

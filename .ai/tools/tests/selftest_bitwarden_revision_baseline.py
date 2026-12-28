@@ -90,13 +90,13 @@ def _baseline():
     expect_green("baseline")
 
 
-@case("② 删掉 flushPending 里的 advanceLocalRevision 调用")
+@case("② 删掉主推送体里的 advanceLocalRevision 调用")
 def _no_advance_call():
     text = read(SERVICE_REL)
-    start = text.find("                    if (effective.op == OP_UPDATE) {")
+    start = text.find("        if (effective.op == OP_UPDATE) {")
     if start < 0:
         raise AssertionError("[no-call] 找不到 OP_UPDATE 分支锚点")
-    end = text.find("                    pendingOpDao.remove(op.localId)", start)
+    end = text.find("        pendingOpDao.remove(originalOp.localId)", start)
     if end < 0:
         raise AssertionError("[no-call] 找不到 remove 锚点")
     write(SERVICE_REL, text[:start] + text[end:])
@@ -106,41 +106,12 @@ def _no_advance_call():
 @case("③ 把回写挪出 OP_UPDATE 分支（改成无条件调）")
 def _outside_update_branch():
     text = read(SERVICE_REL)
-    guard = "                    if (effective.op == OP_UPDATE) {"
+    guard = "        if (effective.op == OP_UPDATE) {"
     if guard not in text:
         raise AssertionError("[outside-branch] 找不到 OP_UPDATE 守卫")
-    write(SERVICE_REL, text.replace(guard, "                    if (true) {", 1))
+    write(SERVICE_REL, text.replace(guard, "        if (true) {", 1))
     expect_red("回写不再限定 UPDATE")
 
-
-
-def _column_only():
-    text = read(SERVICE_REL)
-    start = text.find("    private suspend fun advanceLocalRevision(")
-    if start < 0:
-        raise AssertionError("[column-only] 找不到 advanceLocalRevision")
-    end = text.find("\n    private suspend fun executeOperation", start)
-    if end < 0:
-        raise AssertionError("[column-only] 找不到函数结束锚点")
-    body = text[start:end]
-    # 把"重建载荷"整段抹掉，只留写列。
-    stripped = body.replace(
-        """        val payload = runCatching {
-            json.decodeFromString<CipherDto>(row.encryptedPayload)
-        }.getOrNull()
-        val updatedPayload = payload?.let { dto ->
-            runCatching {
-                json.encodeToString(CipherDto.serializer(), dto.copy(revisionDate = fresh))
-            }.getOrNull()
-        } ?: row.encryptedPayload
-        cipherDao.upsertAll(listOf(row.copy(revisionDate = fresh, encryptedPayload = updatedPayload)))""",
-        "        cipherDao.upsertAll(listOf(row.copy(revisionDate = fresh)))",
-        1,
-    )
-    if stripped == body:
-        raise AssertionError("[column-only] 未能抹掉载荷重建段，锚点漂了")
-    write(SERVICE_REL, text[:start] + stripped + text[end:])
-    expect_red("只写列不写载荷")
 
 
 @case("④ 回写只改列、不重建 encryptedPayload")
@@ -236,6 +207,28 @@ def _kdoc_not_flagged():
     expect_green("KDoc 注释不算违规")
 
 
+@case("⑪ 删掉 flushPending 对主推送子函数的调度")
+def _no_dispatch_call():
+    mutate(
+        SERVICE_REL,
+        "val outcome = pushSingleOperation(api, op, effective, server, createdIdRemap)",
+        "val outcome = OpPushOutcome(false, null)",
+        "no-dispatch",
+    )
+    expect_red("删掉子函数调度后链断裂")
+
+
+@case("⑫ 重推路径去掉 OP_UPDATE 守卫")
+def _rebase_without_update_guard():
+    mutate(
+        SERVICE_REL,
+        "val canTryRebase = effective.op == OP_UPDATE && effective.retryCount < MAX_CONFLICT_REBASE_ATTEMPTS",
+        "val canTryRebase = effective.retryCount < MAX_CONFLICT_REBASE_ATTEMPTS",
+        "rebase-no-guard",
+    )
+    expect_red("重推路径无 UPDATE 守卫")
+
+
 def main() -> int:
     sample = Sample()
     failures = []
@@ -254,7 +247,7 @@ def main() -> int:
         expect_green("after-restore")
         print("  ✅ ⑪ 全部还原后真实仓库复绿")
     except AssertionError as exc:
-        print(f"  ❌ ⑪ 还原后未复绿：{exc}")
+        print(f"  ❌ 还原后未复绿：{exc}")
         failures.append("after-restore")
 
     total = len(CASES) + 1

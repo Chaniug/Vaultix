@@ -1,7 +1,7 @@
 # 统一门锁与钥匙坯房间 · 批次 6 施工卡
 
 > 总览与红线：[`unified-doorlock-keyring-rework.md`](./unified-doorlock-keyring-rework.md)
-> **状态**：✅ 已实施（批次 6 已落码，门禁绿，待真机手验）
+> **状态**：✅ 已实施（批次 6 已落码，门禁绿；✅ 已推送 main、已随 v0.15.6/v0.15.7 发布且真机已验收，无需续做）
 > 上一篇（批次 4～5）：[`unified-doorlock-keyring-batches-b.md`](./unified-doorlock-keyring-batches-b.md)
 > 前半程（批次 1～3）：[`unified-doorlock-keyring-batches-a.md`](./unified-doorlock-keyring-batches-a.md)
 > 定稿真源：`.ai/decisions/统一门锁与钥匙坯房间-定稿-part2.md`（§6～§8）

@@ -1,0 +1,32 @@
+{
+  "fps": 30,
+  "bpm": 120,
+  "durationInFrames": 1200,
+  "scenes": [
+    { "id": "hook", "start": 0, "dur": 120 },
+    { "id": "brand", "start": 120, "dur": 120 },
+    { "id": "ecosystem", "start": 240, "dur": 120 },
+    { "id": "verbs", "start": 360, "dur": 120 },
+    { "id": "autofill", "start": 480, "dur": 180 },
+    { "id": "passkey", "start": 660, "dur": 120 },
+    { "id": "otpWallet", "start": 780, "dur": 120 },
+    { "id": "security", "start": 900, "dur": 120 },
+    { "id": "palette", "start": 1020, "dur": 90 },
+    { "id": "outro", "start": 1110, "dur": 90 }
+  ],
+  "sfx": {
+    "impacts": [120, 240, 360, 480, 660, 780, 900, 1020, 1110],
+    "heroImpacts": [120],
+    "ticks": [0, 30, 60, 106, 114, 360, 375, 390, 405, 420, 435, 450, 465, 924, 942, 960, 978, 1035, 1050, 1065, 1080],
+    "pops": [126, 132, 136, 140, 144, 148, 270, 285, 294, 306, 318, 330, 510, 540, 552, 582, 800, 812, 1140],
+    "whooshes": [232, 352, 472, 652, 772, 892, 1012, 1102, 266, 504, 792],
+    "chimes": [120, 735, 1132],
+    "typeRange": [
+      { "from": 516, "to": 536, "step": 2 },
+      { "from": 542, "to": 554, "step": 2 }
+    ],
+    "riser": { "from": 0, "to": 104 },
+    "silenceGap": [104, 120],
+    "finalChordFrame": 1110
+  }
+}

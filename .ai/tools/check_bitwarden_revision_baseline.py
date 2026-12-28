@@ -31,8 +31,10 @@ UI 显示「已保存」 —— 改动只留在本机，服务端一无所知
 
 ## 检查项
 
-1. `flushPending` 的 UPDATE 成功分支必须调用 `advanceLocalRevision(...)`
-   —— 删掉它整条链立刻复活；
+1. 从 `flushPending` 可达的主推送执行体（`flushPending` 本身或它调用的 `pushSingleOperation`）
+   的直接 `OP_UPDATE` 成功分支里必须调用 `advanceLocalRevision(...)` —— 删掉它整条链立刻复活；
+   且全文件所有 `advanceLocalRevision` 调用点都必须处于（直接或间接的）`OP_UPDATE` 守卫之下，
+   支持 `flushPending` 因圈复杂度拆出子函数的写法（2026-12-28 起）；
 2. `advanceLocalRevision` 函数体必须**同时**写两处：
    - `revisionDate`（列值）
    - `encryptedPayload`（下一次编辑真正读的那份 `CipherDto`）
@@ -88,6 +90,132 @@ def _function_body(code: str, name: str) -> str:
     return code[head.start():end]
 
 
+def _mask_string_literals(code: str) -> str:
+    """把字符串字面量内部换成等长空格（保持索引与换行不变），避免模板 ${} 干扰花括号配对。"""
+    import re as _re
+    out = list(code)
+    for m in _re.finditer(r'\"\"\"[\s\S]*?\"\"\"|\"(?:\\.|[^\"\\\n])*\"', code):
+        for i in range(m.start(), m.end()):
+            if out[i] != "\n":
+                out[i] = " "
+    return "".join(out)
+
+
+def _all_function_bodies(code: str) -> dict:
+    """提取本类中全部 4 空格缩进函数体（键为函数名）。"""
+    bodies = {}
+    matches = list(_re_fn.finditer(code))
+    for idx, m in enumerate(matches):
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(code)
+        bodies[m.group(1)] = code[m.start():end]
+    return bodies
+
+
+import re as _re_mod
+_re_fn = _re_mod.compile(r"\n    (?:private |internal |public |override )*(?:suspend )?fun ([A-Za-z_][A-Za-z0-9_]*)\(")
+
+
+def _blocks_in(body: str):
+    """返回 [(header_text, open_pos, close_pos), ...]（已配对的花括号块，header 为 `{` 前同行/前条件文本）。"""
+    masked = _mask_string_literals(body)
+    stack = []
+    out = []
+    for i, ch in enumerate(masked):
+        if ch == "{":
+            stack.append(i)
+        elif ch == "}" and stack:
+            start = stack.pop()
+            header_start = body.rfind("\n", 0, start)
+            header = body[header_start + 1:start]
+            out.append((header.strip(), start, i))
+    return out
+
+
+def _if_block_condition(header: str):
+    """若 header 是 `if (...)`，返回圆括号内条件文本（兼容多行条件）；否则 None。"""
+    h = header.strip()
+    if not h.startswith("if"):
+        return None
+    p = h.find("(")
+    q = h.rfind(")")
+    if p < 0 or q <= p:
+        return None
+    return h[p + 1:q]
+
+
+def _call_positions(body: str, fn_name: str):
+    """函数体内对 `fn_name(...)` 的调用偏移（排除 `fun fn_name` 声明本身）。"""
+    import re as _re
+    out = []
+    for m in _re.finditer(r"\b" + _re.escape(fn_name) + r"\s*\(", body):
+        before = body[max(0, m.start() - 6):m.start()]
+        if before.endswith("fun "):
+            continue
+        out.append(m.start())
+    return out
+
+
+def _is_directly_guarded_in_body(body: str, pos: int) -> bool:
+    """只在本函数体内部找直接守卫：`if (... OP_UPDATE ...)` 或 `val cond = ... OP_UPDATE` + `if (cond)`。
+
+    注意：向上越过无守卫的调用者继续找「更高层某个 if (OP_UPDATE)」是**不可靠**的——
+    那会把别的业务分支的守卫误当成本路径的守卫（门禁自测 ⑫ 专门抓这种假绿）。
+    因此守卫只允许在本函数体内判定，或下沉一层检查「直接调用者是否在本层就守住了调用点」。
+    """
+    for header, open_pos, close_pos in _blocks_in(body):
+        if not (open_pos < pos < close_pos):
+            continue
+        cond = _if_block_condition(header)
+        if cond is None:
+            continue
+        if "OP_UPDATE" in cond:
+            return True
+        for var in _re_mod.findall(r"[A-Za-z_][A-Za-z0-9_]*", cond):
+            if _re_mod.search(r"\bval\s+" + _re_mod.escape(var) + r"\s*=.*OP_UPDATE", body[:open_pos]):
+                return True
+    return False
+
+
+def _is_position_update_guarded(bodies: dict, fn_name: str, pos: int, allow_caller_hop: bool = True) -> bool:
+    """调用点必须直接受 OP_UPDATE 守卫，或其全部直接调用点在本层就受 OP_UPDATE 守卫（最多 1 跳）。
+
+    如果 `fn_name` 自己没守、直接调用者也都没守 ⇒ 存在无守卫到达路径，一律判 False。
+    """
+    body = bodies.get(fn_name, "")
+    if _is_directly_guarded_in_body(body, pos):
+        return True
+    if not allow_caller_hop:
+        return False
+    callers = []
+    for other_name, other_body in bodies.items():
+        if other_name == fn_name:
+            continue
+        for cp in _call_positions(other_body, fn_name):
+            callers.append((other_name, cp))
+    if not callers:
+        return False
+    return all(
+        _is_position_update_guarded(bodies, cn, cp, allow_caller_hop=False)
+        for cn, cp in callers
+    )
+
+
+def _can_reach_fn(bodies: dict, start_fn: str, target_fn: str) -> bool:
+    """从 `start_fn` 出发沿同文件函数调用图 BFS，能否到达 `target_fn`。"""
+    seen = {start_fn}
+    queue = [start_fn]
+    while queue:
+        cur = queue.pop(0)
+        if cur == target_fn:
+            return True
+        body = bodies.get(cur, "")
+        for name in bodies:
+            if name not in seen and _call_positions(body, name):
+                seen.add(name)
+                queue.append(name)
+    return False
+
+
 def scan(root: str):
     """返回可直接打印的问题列表；空列表 = 通过。"""
     problems = []
@@ -98,22 +226,44 @@ def scan(root: str):
 
     code = sanitize(raw_service)
 
-    # ── 1) 成功分支必须回写基线 ──────────────────────────────────────
-    flush_body = _function_body(code, "flushPending")
+    # ── 1) 成功分支必须回写基线，且全部调用点都受 OP_UPDATE 守卫 ────────
+    bodies = _all_function_bodies(code)
+    flush_body = bodies.get("flushPending")
     if not flush_body:
         problems.append(f"{SERVICE}: 找不到 `flushPending` 函数体（改名/重构后本关失效）")
     else:
-        if not re.search(r"\b" + ADVANCE_FN + r"\s*\(", flush_body):
+        # 1a. 主成功处理体：flushPending 自己直接含 advanceLocalRevision 则用 flushPending，
+        #     否则若它调度 pushSingleOperation 则用 pushSingleOperation（支持拆分子函数）。
+        primary_name = "flushPending"
+        if ADVANCE_FN not in flush_body and "pushSingleOperation" in bodies:
+            primary_name = "pushSingleOperation"
+        primary_body = bodies.get(primary_name, "")
+        direct_update_ok = any(
+            open_p < op < close_p
+            for h, open_p, close_p in _blocks_in(primary_body)
+            if _if_block_condition(h) is not None and "OP_UPDATE" in _if_block_condition(h)
+            for op in _call_positions(primary_body, ADVANCE_FN)
+        )
+        if not direct_update_ok:
             problems.append(
-                f"{SERVICE}: flushPending 里没有调用 `{ADVANCE_FN}(...)` —— "
+                f"{SERVICE}: `{primary_name}` 的直接 `OP_UPDATE` 成功分支里没有调用 `{ADVANCE_FN}(...)` —— "
                 "UPDATE 推送成功后必须把服务端回的新 revisionDate 写回本地（#294）"
             )
-        # 只在 UPDATE 分支调：CREATE 走的是 remap（服务端换 id），语义不同。
-        if not re.search(r"OP_UPDATE\s*\)\s*\{[^}]*" + ADVANCE_FN, flush_body):
+        if not _can_reach_fn(bodies, "flushPending", primary_name):
             problems.append(
-                f"{SERVICE}: `{ADVANCE_FN}` 没有被 `OP_UPDATE` 分支包住 —— "
-                "CREATE / DELETE 成功时不该走这条回写（#294）"
+                f"{SERVICE}: `flushPending` 没有调用主推送执行体 `{primary_name}` —— "
+                "队列调度链断裂时 UPDATE 回写根本跑不到（#294）"
             )
+        # 1c. 全文件所有 advanceLocalRevision 调用点都必须受 OP_UPDATE 守卫（直接或间接）。
+        for fn_name, body in bodies.items():
+            if fn_name == ADVANCE_FN:
+                continue
+            for op in _call_positions(body, ADVANCE_FN):
+                if not _is_position_update_guarded(bodies, fn_name, op):
+                    problems.append(
+                        f"{SERVICE}: `{fn_name}` 中第 {body[:op].count(chr(10)) + 1} 行附近的 `{ADVANCE_FN}` "
+                        f"调用未处于 `OP_UPDATE` 守卫下 —— CREATE / DELETE 成功时不该走这条回写（#294）"
+                    )
 
     # ── 2) 回写函数本身必须两处都写 ──────────────────────────────────
     advance_body = _function_body(code, ADVANCE_FN)

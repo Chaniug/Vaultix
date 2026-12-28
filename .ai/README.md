@@ -2,7 +2,41 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-28 · **v0.15.7 发版推送**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
+## 🔄 最新状态（2026-12-28 深夜二更 · **批次核销与性能取证定案**：紫罗兰 UI 与切库抽屉已推送 main；冷拉起延后钩子被 Release 实测证伪、标记不做；`et_code` 分类器已修；CI 源码门禁已修复）
+
+- **批次核销（防接力误做）**：统一门锁批次 1～6、9 月旧「房子化」批次 3/4/5、KDBX 合并批 1/2 均已发布且标记「无需再做」；合并 `3A` 已否决不做（只做 `3B`）。已同步标记进各施工单、`next-steps.md` 与本批核销分篇 [`.ai/SESSION-2026-12-28-coldstart-truth-and-batch-audit.md`](./SESSION-2026-12-28-coldstart-truth-and-batch-audit.md)。
+- **冷拉起瘦身结论反转（实测铁证）**：`fullRelease`（8MB R8 + Baseline Profile）同机实测 `fork→Application` 就绪中位 **14ms**（`init` 前仅 7ms、`onCreate` 5ms）；此前 ~645ms 系 44MB Debug 包未混淆 dex 装载开销，**`Application` 钩子仅 1ms，延后补传/WAL/预热钩子的计划已作废**。
+- **`et_code` 旧结论推翻**：电影猎手（`kailinkdbt.chenplanemxd.fengshift5zr`）登录页第 3 框实测 `probe id=et_code signal=et_code` **有暴露 id**；根因是分类器缺独立 `code` 词元规则。已修 `HintClassifier`（切词判 `code` + 邮编/卡码/邀请码负面词排除）+ 正反单测全绿。
+- **CI 假红修复**：12-27 把 `flushPending` 拆出 `pushSingleOperation` 导致 `check_bitwarden_revision_baseline.py` 锚点扫空；已升级为调用链可达 + 局部/一层调用方 `OP_UPDATE` 守卫分析，自测 **13/13** 通过，CI 全部 11 个 Python 源码门禁及自测本地全绿。
+- **手测验证（用户真人）**：QQ（切默认库后 50ms、匹配 5 条）、电影猎手（42ms）、Edge 账号密码（58~61ms）、OTP（10ms）、Passkey（`rpId=github.com` 命中）均正常。
+- **门面**：新 Banner 已替换并推送（官网已部署），Wiki 9 篇源码与 `scripts/sync-wiki.sh` 已推 `main`；**剩用户侧两个网页动作**（网页建一次 Wiki 首页 `Home` 后本地跑 `bash scripts/sync-wiki.sh`；Settings → Social preview 上传 `Docs/assets/social-preview.png`）。
+
+### 前序状态（2026-12-28 深夜一更 · 紫罗兰摘要卡全站推广与切库抽屉，已推送 `main`）
+
+- **本批落地（用户拍板「按推荐全做」）**：新增第 5 档色板 `VaultixAccentPalette.VIOLET`（272° 紫罗兰，原四档不动）；共享 L2 紫雾组件 `ui/common/SummaryHeroCard.kt`（`SummaryHeroCard` / `SummaryPill`）；7 个页面/流程全部落地并真机装机验收：外观（色点 1 步换色自动关动态取色、去两弹窗）、权限（卡内补授权）、网盘账号（健康摘要）、自动填充（6 组→摘要卡+匹配组）、安全中心（风险筛选胶囊+内嵌泄露检测）、锁与安全（三解锁胶囊+剪贴板内嵌时长）、密码库管理（G2 内嵌只改默认不乱切 + M1 三列来源坞外置）、主界面菜单「切换密码库」改原地底部抽屉（`VaultSwitchSheet`，不再清栈跳列表页，抽屉内可设默认/添加）。
+- **门禁**：全项目 `detekt` 绿、`app` 全量单测（1025+）全绿、孤儿串基线更新至 112（`.ai/tools/orphan_strings_baseline.txt` 随代码提交）。`MatchingDeclarationName` 已加 `excludes: ['**/ui/**']`（仅豁免 Compose UI，逻辑层严格不变）。
+- **详档与接力**：`.ai/SESSION-2026-12-28-purple-summary-cards.md`（含源码规则测试避让清单、真机截图自查二次精修记录、性能下一刀与门面导出工具链）。
+- 上述紫罗兰 UI 与切库抽屉均已推送 `main`；Banner 已选款 D 并替换推送；「延后 Application 钩子」已被上方最新状态证伪作废。
+
+### 前序状态（历史快照 · 2026-12-28 晚 · 其中「未 push / 待拍板 / et_code 未暴露 id」均已被后续轮推翻并完成，勿据此施工）
+
+- **线上正式版仍是 v0.15.7**（下方前序状态块）；本地 `main` 基于 `af3b0358` 有 5 个本地 commit（**未 push、未碰 rele**）：
+  `56dd30f3`（解锁页去门禁提示文案 / 折纸 V 60→76dp / 按钮下移，真机截图验收）→
+  `9dbd96db`（写回基线收敛：KV2 开库基线缺失与 WAL 事后 `aligned` 恒 false 双根因修复）→
+  `58e9ff87`（预热订房钥匙解锁流覆盖 Never 后台恢复 + 前台切库优先让位）→
+  `93978c01`（手动填充 `locked` 看活跃库）→ `f64c631a`（自动锁定 UI 四方案 HTML）。
+- **门禁全绿**：全项目 `detekt` 绿；`data:kdbx`、`data:repository`、`app`（1017 条）全模块单测全绿。
+- **取证修正两条旧认知**：① 本机 WAL 写回后信封盐刷新健康（实测冷启动首切 269/326ms `accelSkipped=true`），5.9s 撞 Argon2 来自外部换盐或信封未补盐；
+  ② `et_code` 目标 App 的 6 个 `EditText` 根本没暴露 resource-id（`id=- viewHint=- inputType=0`），不能按 `et_code` 字符串补规则，需抓 AssistStructure。
+- **自动锁定 C1 已实施装机（2026-12-28 20:00，本地 commit 未 push）**：改为独立二级页 `AutoLockScreen.kt`（路由 `AutoLockRoute`，走 `settingsComposable` 契约）+ 纯逻辑 `AutoLockScreenLogic.kt`；全胶囊流（「从不」在时长胶囊末位）、门禁开关卡仅选中「从不」时内嵌于该组底部、自定义就地展开输入与快捷分钟（无二级弹窗）、摘要卡即选即生效实时刷新，删掉旧 `AutoLockDialog`（`SettingsComponents.kt` -363 行）。门禁：全项目 `detekt` 绿、`AutoLockScreenLogicTest` + `SettingsTransitionRulesTest` + `ThemeDefaultRulesTest` 全绿、孤儿串未超基线；真机两张截图验收并恢复用户「从不」。⚠️ 注意用户偏好「从不」位置与 11-05 旧反馈略有不同（C1 末位是用户看着 HTML 拍板的），若他要求提回首位只改 `TIMED_PILL_TIMEOUTS` 顺序与对应单测。
+- **当前等用户拍板（摘要卡推广 + 紫色风格）**：用户拍板 C1 后追加要求「摘要卡通用组件推广到密码库管理上方/库统计/密码安全中心上方」+「更现代化、紫色款、参考 Apple HIG 与 Google Material 3 Expressive」。对比方案已出 HTML（未落代码）：`Docs/progress/summary-card-purple-options-2026-12-28.html`（F1 M3 Expressive / F2 Apple Inset Grouped / F3 紫晶折中，紫色 3 档色相 + 深浅色 + 安全三态演示）。拍板点：① 风格 F1/F2/F3；② 紫色调档与「新增 `VaultixAccentPalette.VIOLET` 色板 vs 设默认档 vs 覆盖动态取色」（现有四档与「只换强调色、surface 中性底不动」约束见 `VaultixAccentPalette.kt` 文件头，动默认 BLUE 需用户明确点头）；③ 摘要卡圆角用独立 `Hero` 规格不全局改 `VaultixCorner.Panel(16dp)`；④ 复用组件严禁齐刷刷数字方盒（用户曾否 2×2 方盒「呆板」），安全统计严禁把「未解锁 / 泄露未检测」画成 0 风险。
+- 详档：[SESSION-2026-12-28-baseline-prewarm-manualfill.md](./SESSION-2026-12-28-baseline-prewarm-manualfill.md)。
+
+## 📦 前序状态（2026-12-28 · **v0.15.7 已正式发布（Latest）**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
+
+- **✅ 发布与 CI 全绿**：`main` `270d6bb3` CI 双绿（`52136323818` / `52136323783`）→ `rele` `d6e139d5`（`--no-ff`）→ `Android Stable Release` `52136844899` success。
+- **✅ 产物与签名**：`Vaultix-v0.15.7.apk` **7,963,570 B**，SHA-256 `18fc2b22b15174dcb96262cb6ed1ce50f792274ed15f2a8ff9c67255c854108f`（与远端 checksums 一致）；
+  签名 `CN=Vaultix, O=Vaultix` 指纹 `7e6c8c07…1fd8` 与 v0.15.5 / v0.15.6 一致，可直接覆盖安装。存档：[SESSION-2026-12-28-release-v0.15.7.md](./SESSION-2026-12-28-release-v0.15.7.md)。
 
 - **相对 v0.15.6 新增**：
   - `4dff2e61`：KDBX WAL 补 `flush + fd.sync`（物理断电也不丢最后一条已确认 Queued 的写入），补跨实例恢复与 fsync 单测（`repo` 402 全绿）；

@@ -453,7 +453,6 @@ class KdbxItemRepository @Inject constructor(
     private suspend fun persistWalBatch(
         vaultId: String,
         bytes: ByteArray,
-        baselineAligned: Boolean,
         baselineKnown: Boolean,
     ) {
         val origin = vaultDao.get(vaultId)?.origin ?: error("这个库里没有对应记录，无法保存")
@@ -462,7 +461,8 @@ class KdbxItemRepository @Inject constructor(
             val previous = runCatching { fileCache.load(origin) }.getOrNull()
             fileCache.save(origin, CachedKdbxFile(bytes, previous?.versionToken, pendingLocalEdits = true))
             cloudSync.markLocalEdited(vaultId)
-            if (baselineAligned) KdbxSessionFlusher.recordBaselineOfCurrent(vaultId)
+            // 写回基线只在「确认缓存==远端」或「上传成功清脏后」由 KdbxCloudSyncCoordinator 收敛；
+            // 本地刚落脏缓存时本地领先远端，绝不能在此把基线推成本地未推内容。
             VaultixLog.d(TAG) { "WAL 批落脏缓存 ${bytes.size}B (baselineKnown=$baselineKnown)" }
             autoUploader.enqueue(vaultId)
         } else {
@@ -585,7 +585,6 @@ class KdbxItemRepository @Inject constructor(
         val coveredSeq = entries.last().seq
         val baseline = Kdbx.baselineStateOf(vaultId)
         val baselineKnown = baseline?.known == true
-        val baselineAligned = baseline?.let { it.known && it.aligned } == true
         val batch = KdbxSessionFlusher.encodeAndVerifyLatest(vaultId).getOrElse { error ->
             if (error !is CancellationException) {
                 VaultixLog.w(TAG) { "后台合并编码未通过，保留 WAL 待重试：${error.javaClass.simpleName}" }
@@ -601,7 +600,6 @@ class KdbxItemRepository @Inject constructor(
                 persistWalBatch(
                     vaultId = vaultId,
                     bytes = batch.bytes,
-                    baselineAligned = baselineAligned,
                     baselineKnown = baselineKnown,
                 )
                 walStore.clearUpTo(vaultId, coveredSeq)

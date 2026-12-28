@@ -350,7 +350,6 @@
     <string name="unlock_method_scope_note">三种方式打开的是同一个应用锁。你可以只开其中一种，也可以全开；添加、更换或删除密码库都不需要重新设置它们。</string>
     <string name="settings_add_vault_desc">连接 Bitwarden 云端，或打开本机 .kdbx 文件</string>
     <!-- 已有一个库时的措辞：避免「连接 Bitwarden」暗示要改当前库（见 .ai/decisions/设置页信息架构-定稿.md §5.2） -->
-    <string name="settings_add_vault_desc_another">添加另一个密码库：Bitwarden 云端或本机 .kdbx 文件</string>
     <string name="settings_active_vault_none">未解锁任何库</string>
     <!-- 2026-09-15 精简：原为「勾选表示本次使用该库；「设为默认」决定下次打开应用先进入
          哪个库。未解锁的库需先输入主密码才能使用。」—— 60 余字且含"勾选"这类**指路语**
@@ -365,6 +364,14 @@
     <!-- 设备无生物识别硬件时指纹段的措辞（区别于「未启用」：不是用户不想开，是开不了）。 -->
     <string name="settings_unlock_state_unavailable">不可用</string>
     <string name="vault_management_group_sources">库的来源</string>
+    <string name="vault_summary_overview_fmt">%1$d 个库 · %2$d 已解锁</string>
+    <string name="vault_summary_change">更改</string>
+    <string name="vault_summary_header">密码库总览</string>
+    <string name="vault_src_bw_short">Bitwarden</string>
+    <string name="vault_src_local_short">本地 KDBX</string>
+    <string name="vault_src_cloud_short">网盘添加</string>
+    <string name="vault_summary_collapse">收起</string>
+    <string name="vault_summary_default_only_hint">只改下次启动先开的默认库，不改变当前正在浏览的库</string>
     <!-- ★ 2026-09-30 模型修订（用户拍板「全局默认 + 每库可覆盖」）：
          设置页「自动锁定」行的副标题 —— 说明它是**所有库的默认**，
          以及每库可在自己 ⋮ 里单独指定（第一项「跟随全局」= 删掉覆盖）。 -->
@@ -388,6 +395,8 @@
          这三行是安全 = 隐私）。故「密码库与安全」组现在只剩四个入口行：
          密码库管理 / 锁与安全 / 自动填充设置 / 权限管理。 -->
     <string name="group_privacy">隐私</string>
+    <string name="unlock_summary_enabled_fmt">已开 %1$d/3</string>
+    <string name="unlock_summary_hint">点按切换解锁方式（开启需验证）</string>
     <!-- ★ 2026-11-10「外观与填充」→「外观与自定义」：自动填充已移入「密码库与安全」组
          （它是"库怎么用出去"，不是"界面长什么样"），组内只剩主题/取色/纯黑/底栏/条目显示
          这类纯观感项。旧名里的"填充"是为了安置自动填充才加的兼职，现在不必再兼职。
@@ -481,7 +490,8 @@
     <string name="theme_mode_light">浅色</string>
     <string name="theme_mode_dark">深色</string>
     <string name="setting_accent_palette">主题色</string>
-    <string name="setting_accent_palette_desc">选择界面的强调色，共 4 款预设</string>
+    <string name="accent_violet">紫罗兰</string>
+    <string name="accent_palette_tap_hint">点色点直接换色（会自动关闭动态取色），无需进弹窗</string>
     <string name="accent_blue">低饱和蓝（默认）</string>
     <string name="accent_teal">松石青</string>
     <string name="accent_slate">石墨蓝灰</string>
@@ -512,39 +522,30 @@
     <!-- 自动填充（M2-a：系统 AutofillService） -->
     <string name="group_autofill">自动填充</string>
     <string name="setting_autofill">系统自动填充</string>
-    <string name="setting_autofill_desc">在任意 App / 网页的登录框提供密码；需在系统设置中先启用 Vaultix</string>
-    <string name="setting_credential_provider">凭据提供商（通行密钥）</string>
-    <string name="setting_credential_provider_enabled_desc">已启用 · Chrome/Edge 等可弹通行密钥（密码填充走自动填充服务）</string>
-    <string name="setting_credential_provider_disabled_desc">未启用 · 点此到系统设置开启（Android 14+ Chrome/Edge 通行密钥填充必需）</string>
     <!-- compatibility-package 用的版本上限（对齐 Bastion）：大到不限制即可 -->
     <string name="version_code_max" translatable="false">999999999999</string>
     <string name="setting_auto_copy_totp">填充后复制验证码</string>
-    <string name="setting_auto_copy_totp_desc">页面没有验证码框时，填充后自动复制验证码</string>
     <!-- 2026-09-21 新增：验证码页「临期复制下一个码」的开关。⚠️ 与上一项区分清楚：
          上一项是「填充后自动复制」，本项是「你点复制时，若只剩几秒就改给下一个码」。 -->
     <string name="setting_copy_next_totp">临期复制下一个验证码</string>
-    <string name="setting_copy_next_totp_desc">当前码快失效时，改为复制下一个码</string>
     <!-- 2026-09-26：标题原为「保存提示」—— 只说"提示"，没说提示什么。
          组标题已是「保存行为」，副标题说明了完整流程，但**标题本身要能独立读懂**
          （列表快速扫读时用户先看标题；无障碍朗读也只读标题）。
          改为动作句，与同类开关的标题形态一致（如「填充后复制验证码」）。 -->
     <string name="setting_autofill_save_prompt">登录后询问保存</string>
-    <string name="setting_autofill_save_prompt_desc">登录成功后询问是否保存 / 更新密码</string>
 
     <!-- 设置首页「自动填充」入口 → 二级页（对齐 Bastion 设置 → 自动填充的嵌套结构） -->
     <string name="autofill_settings_entry">自动填充设置</string>
     <string name="autofill_settings_entry_desc">系统服务、通行密钥与填充行为</string>
 
     <!-- 验证器（对齐 Bastion「验证器」分组 autofill_otp_settings_title） -->
-    <string name="group_otp">验证器</string>
 
     <!-- 二级页分组 -->
-    <string name="group_autofill_system">系统设置</string>
     <!-- group_others 已移除：权限管理并入「关于」后该组只剩空标题（定稿 §5.3） -->
     <string name="autofill_status_refresh">刷新状态</string>
     <string name="group_autofill_behavior">填充行为</string>
     <string name="group_passkey">通行密钥</string>
-    <string name="group_autofill_save">保存行为</string>
+    <string name="autofill_summary_pref_title">常用填充偏好（点按直接切换）</string>
 
     <!-- 顶部状态卡（三态，移植自 Bastion autofill_status_* / AutofillSettingsV2Screen） -->
     <string name="autofill_status_enabled">自动填充已启用</string>
@@ -584,7 +585,6 @@
     <string name="autofill_save_expired_title">这次保存已失效</string>
     <string name="autofill_save_expired_body">为了不把密码留在系统里，待保存的凭据只在内存保留 60 秒。现在已经过期，请回到刚才的登录页重新提交一次。</string>
     <string name="setting_manual_fill_tile">快速填充磁贴</string>
-    <string name="setting_manual_fill_tile_desc">在下拉通知栏添加「快速填充」磁贴，选条目即复制密码</string>
     <string name="setting_manual_fill_tile_hint">请下拉通知栏 → 点「编辑」（铅笔图标）→ 把「快速填充」拖到可见区域。快捷设置的排列由系统管理，应用无法直接开关磁贴</string>
     <string name="autofill_unlock_title">解锁 Vaultix</string>
     <string name="autofill_unlock_subtitle">解锁后回到输入框即可填充</string>
@@ -1025,14 +1025,29 @@
     <string name="bio_enroll_report_none">没有任何库启用成功</string>
     <!-- 自动锁定档位 -->
     <string name="auto_lock_never">从不</string>
-    <string name="auto_lock_never_warning">密码库密钥保持解锁，自动填充始终可用；担心别人打开 App 翻看条目时可开启上方验证。</string>
+    <!-- 自动锁定独立二级页（C1 方案拍板，2026-12-28） -->
+    <string name="auto_lock_summary_kicker">当前锁定规则</string>
+    <string name="auto_lock_summary_never_title">从不自动锁定</string>
+    <string name="auto_lock_summary_never_gate_on">自动填充始终免验证；熄屏或重启 App 进 App 需验证一次</string>
+    <string name="auto_lock_summary_never_gate_off">自动填充与进 App 均免验证，密码库密钥保持解锁</string>
+    <string name="auto_lock_summary_never_unknown">密码库密钥保持解锁，自动填充始终可用</string>
+    <string name="auto_lock_summary_immediate_title">切后台立即锁定</string>
+    <string name="auto_lock_summary_syslock_title">系统锁屏时锁定</string>
+    <string name="auto_lock_summary_restart_title">重启 App 时锁定</string>
+    <string name="auto_lock_summary_timed_fmt">%1$s后自动锁定</string>
+    <string name="auto_lock_summary_timed_sub">空闲超过设定时间后锁定所有密码库</string>
+    <string name="auto_lock_summary_condition_sub">所有密码库默认共用此锁定时机</string>
+    <string name="auto_lock_custom_minutes_label">自定义分钟</string>
+    <string name="auto_lock_custom_apply">应用</string>
+    <string name="auto_lock_minutes_unit">分钟</string>
+    <string name="auto_lock_custom_quick_fmt">%1$d 分钟</string>
+    <string name="auto_lock_page_footer">所有密码库默认共用此设置，选择后立即生效；手动点「锁定」仍会立即锁定全部密钥。</string>
     <string name="auto_view_gate_title">进入 App 时仍需验证</string>
     <string name="auto_view_gate_desc_short">熄屏或重启 App 后验证身份；自动填充不受影响</string>
-    <string name="unlock_view_locked_hint">验证身份即可返回，无需重输主密码</string>
     <string name="auto_lock_group_timed">空闲多久后锁定</string>
-    <string name="auto_lock_group_condition">其它锁定时机</string>
-    <string name="auto_lock_immediately_compact">立即</string>
+    <string name="auto_lock_group_condition">其它锁定方式</string>
     <string name="auto_lock_immediately">立即（切后台即锁）</string>
+    <string name="auto_lock_pill_immediate">立即</string>
     <string name="auto_lock_on_restart">重启 App 时</string>
     <!-- 2026-10-30：对齐 Bitwarden 2025.11.0 新增的 On system lock 档位 -->
     <string name="auto_lock_on_system_lock">系统锁屏时</string>
@@ -1042,8 +1057,6 @@
     <string name="auto_lock_minutes_fmt">%1$d 分钟</string>
     <string name="auto_lock_hour_fmt">%1$d 小时</string>
     <string name="auto_lock_day_fmt">%1$d 天</string>
-    <string name="auto_lock_custom">自定义…</string>
-    <string name="auto_lock_custom_title">自定义空闲分钟数</string>
     <string name="auto_lock_custom_invalid">请输入 1–100000 的整数</string>
     <!-- 剪贴板清除档位 -->
     <string name="clipboard_clear_off">关闭</string>
@@ -1116,6 +1129,8 @@
     <string name="items_more_actions">更多操作</string>
     <!-- 切换密码库（issue #96）：多库并存时唯一语义正确的换库入口。 -->
     <string name="items_switch_vault">切换密码库</string>
+    <string name="vault_switch_set_default_short">设默认</string>
+    <string name="vault_switch_sheet_hint">点整行立即切换密码库；点右侧按钮只改默认启动库，不影响当前浏览</string>
     <string name="vault_switch_dialog_title">切换密码库</string>
     <string name="vault_switch_dialog_locked_suffix">未解锁 · 点击输入主密码</string>
     <!-- 快捷筛选（点顶栏库名展开的那一排 chip；单选，与「分组方式」正交） -->
@@ -1866,6 +1881,13 @@
 
     <!-- 「网盘账号」二级页（方案 §11.7：把 OneDrive/WebDAV 从「添加密码库」里独立出来） -->
     <string name="cloud_accounts_title">网盘账号</string>
+    <string name="cloud_summary_empty_title">还没有网盘账号</string>
+    <string name="cloud_summary_empty_desc">登录 OneDrive 或添加 WebDAV 后即可挂载网盘库</string>
+    <string name="cloud_summary_issue_title_fmt">%1$d 个账号需要处理</string>
+    <string name="cloud_summary_ok_title">网盘连接全部正常</string>
+    <string name="cloud_summary_ok_desc_fmt">共 %1$d 个账号 · 关联 %2$d 个库在使用</string>
+    <string name="cloud_summary_reconfigure">重填凭据</string>
+    <string name="cloud_summary_relogin">重新登录</string>
     <string name="cloud_accounts_entry_desc">管理 OneDrive 与 NAS（WebDAV）的登录状态与凭据</string>
     <string name="cloud_accounts_subtitle">这里管理 NAS（WebDAV）与 OneDrive 的登录状态。库文件在哪个网盘上，就用哪个账号去读它。</string>
     <string name="cloud_accounts_kind_webdav">WebDAV</string>
@@ -1957,11 +1979,11 @@
     <string name="security_hero_metric_weak">弱密码</string>
     <string name="security_hero_metric_reused">复用</string>
     <string name="security_hero_metric_breach">泄露</string>
-    <string name="security_hero_breach_untested">未测</string>
-    <string name="security_breach_title">泄露密码检测</string>
     <string name="security_breach_desc_idle">与 HaveIBeenPwned 匿名比对：只发送密码哈希前 5 位，不上传密码原文，也不在本机保存检测结果</string>
-    <string name="security_breach_btn_start">开始匿名泄露检测</string>
-    <string name="security_breach_btn_retry">重新检测</string>
+    <string name="security_breach_btn_start_short">检测泄露</string>
+    <string name="security_breach_btn_retry_short">重新检测</string>
+    <string name="security_breach_not_checked">泄露尚未检测（未联网 ≠ 0 泄露）</string>
+    <string name="security_filter_empty_hint">该分类下暂无问题条目（可点上方胶囊返回全部）</string>
     <string name="security_breach_running_fmt">正在匿名比对…（%1$d / %2$d）</string>
     <string name="security_breach_done_clean_fmt">已比对 %1$d 个密码，均未在已知泄露数据中出现</string>
     <string name="security_breach_done_hit_fmt">发现 %1$d 个条目的密码出现在数据泄露中，建议尽快修改</string>

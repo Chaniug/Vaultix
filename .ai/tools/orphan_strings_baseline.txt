@@ -96,7 +96,6 @@ setting_passkey_saved
 setting_passkey_saved_fmt
 setting_passkey_saved_locked
 setting_passkey_saved_none
-settings_quick_unlock
 settings_quick_unlock_desc
 settings_vault_locked_suffix
 ssh_generate_algorithm
@@ -110,7 +109,6 @@ totp_saved
 totp_steam_label
 unlock_password_label_fallback
 unlock_title
-vault_badge_unlocked
 vault_cloud_label
 vault_item_count
 vault_kdbx_coming_soon

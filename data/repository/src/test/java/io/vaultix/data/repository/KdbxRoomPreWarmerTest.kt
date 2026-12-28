@@ -18,6 +18,7 @@ import io.vaultix.data.repository.kdbx.KdbxFileSourceResolver
 import io.vaultix.database.dao.VaultDao
 import io.vaultix.database.entity.VaultEntity
 import io.vaultix.model.VaultKind
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -126,6 +127,54 @@ class KdbxRoomPreWarmerTest {
 
         assertEquals(0, count)
         assertFalse("预热途中真锁后绝不能残留预开的 KDBX 会话", Kdbx.isUnlocked(kId))
+    }
+
+    @Test
+    fun `房钥匙恢复流变true自动触发预开_Never后台恢复不经解锁页也覆盖`() = runBlocking {
+        val source = MemSource()
+        Kdbx.createVault(kId, source, "预热库", password).getOrThrow()
+        Kdbx.lockAll()
+        val material = KdbxKeyMaterial.verify(source, password)!!
+        val envelope = KdbxRoomPayload.encode(material.compositeKey)
+
+        val unlockedFlow = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val house = mockk<HouseKeyStore>()
+        every { house.isUnlockedFlow } returns unlockedFlow
+        every { house.isUnlocked } answers { unlockedFlow.value }
+        coEvery { house.roomVaultIds() } returns listOf(kId)
+        coEvery { house.openRoom(kId) } returns RoomOpen.Opened(envelope.copyOf())
+        coEvery { house.sealRoom(eq(kId), any()) } returns Unit
+        val dao = mockk<VaultDao>()
+        coEvery { dao.get(kId) } returns row(kId, VaultKind.KDBX)
+
+        val testScope = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+        )
+        try {
+            val warmer = KdbxRoomPreWarmer(
+                houseKeyStore = house,
+                kdbxSessions = mockk(relaxed = true),
+                vaultDao = dao,
+                kdbxFileSources = Lazy { KdbxFileSourceResolver { source } },
+            )
+            warmer.scopeOverride = testScope
+            warmer.initialDelayMs = 0L
+            warmer.startObservingHouseKey()
+            // 幂等重复启动也不应叠加订阅
+            warmer.startObservingHouseKey()
+
+            kotlinx.coroutines.delay(200)
+            coVerify(exactly = 0) { house.openRoom(any()) }
+
+            // 模拟 Never 后台恢复完成：不经 UnlockViewModel 回调也应触发一轮预开
+            unlockedFlow.value = true
+            kotlinx.coroutines.withTimeout(60_000L) {
+                while (!Kdbx.isUnlocked(kId)) kotlinx.coroutines.delay(50)
+            }
+            assertTrue("Never 后台恢复后应自动预开 KDBX 房间", Kdbx.isUnlocked(kId))
+        } finally {
+            testScope.cancel()
+        }
     }
 
     private fun row(id: String, kind: VaultKind) = VaultEntity(

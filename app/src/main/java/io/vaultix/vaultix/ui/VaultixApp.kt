@@ -45,6 +45,7 @@ import io.vaultix.vaultix.ui.permissions.PermissionsScreen
 import io.vaultix.vaultix.ui.rootnav.RootNavState
 import io.vaultix.vaultix.ui.rootnav.RootNavViewModel
 import io.vaultix.vaultix.ui.settings.AboutAppScreen
+import io.vaultix.vaultix.ui.settings.AutoLockScreen
 import io.vaultix.vaultix.ui.settings.AppearanceScreen
 import io.vaultix.vaultix.ui.settings.AutofillSettingsScreen
 import io.vaultix.vaultix.ui.settings.ConversionScreen
@@ -437,6 +438,7 @@ private fun NavGraphBuilder.vaultEntryGraph(
         // 菜单项整项隐藏 —— 与「遍历所有库渲染能力开关」的坑（#93）同款纪律：
         // 能力不存在时隐藏，而不是给一个点了没意义的入口。
         val vaultCount by shellBridge.vaultCount.collectAsStateWithLifecycle()
+        var showVaultSwitchSheet by remember { mutableStateOf(false) }
         MainShellScreen(
             liquidGlassDock = liquidGlassDock,
             topBarBlur = topBarBlur,
@@ -488,11 +490,31 @@ private fun NavGraphBuilder.vaultEntryGraph(
             // 切换密码库 → 「我的密码库」页（列出全部库，未解锁项可点进去输密码）。
             // 用清栈入口，避免重复进出在主壳之上叠出多层库列表。
             onSwitchVault = if (vaultCount > 1) {
-                { navController.navigateToRoot(VaultListRoute) }
+                { showVaultSwitchSheet = true }
             } else {
                 null
             },
         )
+        if (showVaultSwitchSheet) {
+            io.vaultix.vaultix.ui.common.VaultSwitchSheet(
+                onDismiss = { showVaultSwitchSheet = false },
+                onPickVault = { target ->
+                    shellBridge.switchVaultSmart(
+                        vaultId = target.id,
+                        alreadyUnlocked = target.unlocked,
+                        onEnterMainShell = { showVaultSwitchSheet = false },
+                        onNeedDoorLock = { id ->
+                            showVaultSwitchSheet = false
+                            navController.navigate(UnlockRoute(id))
+                        },
+                    )
+                },
+                onAddVault = {
+                    showVaultSwitchSheet = false
+                    navController.navigate(VaultManagementRoute)
+                },
+            )
+        }
     }
     composable<UnlockRoute>(
             enterTransition = { EnterTransition.None },
@@ -560,7 +582,13 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
         AppearanceScreen(onBack = { navController.popBackStack() })
     }
     settingsComposable<UnlockMethodRoute> {
-        UnlockMethodScreen(onBack = { navController.popBackStack() })
+        UnlockMethodScreen(
+            onBack = { navController.popBackStack() },
+            onOpenAutoLock = { navController.navigate(AutoLockRoute) },
+        )
+    }
+    settingsComposable<AutoLockRoute> {
+        AutoLockScreen(onBack = { navController.popBackStack() })
     }
     settingsComposable<VaultManagementRoute> {
         VaultManagementScreen(

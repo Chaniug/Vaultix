@@ -121,6 +121,12 @@ internal class CachedKdbxFileSource(
     private val recheckStarted = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
+     * 「后台校验确认缓存与远端 eTag 一致，且缓存无未推本地改动」回调（参数 = 干净缓存字节）。
+     * 用于补齐冷启动开库后缺失的写回基线；默认 null 不影响纯读取调用方。
+     */
+    internal var onCleanCacheVerified: (suspend (ByteArray) -> Unit)? = null
+
+    /**
      * ★★ **必须原样转发给 [delegate]**（2026-11-10 深夜修复）。
      *
      * ## 漏掉这一行的后果（真机：OneDrive 库「不能同步」+ 绿灯消失）
@@ -394,6 +400,9 @@ internal class CachedKdbxFileSource(
                     else -> {
                         freshHolder.set(Freshness.VERIFIED)
                         VaultixLog.d(TAG) { "后台校验：缓存与远端一致" }
+                        if (!current.pendingLocalEdits) {
+                            runCatching { onCleanCacheVerified?.invoke(current.bytes) }
+                        }
                     }
                 }
             } finally {

@@ -1,6 +1,8 @@
 package io.vaultix.vaultix
 
 import android.app.Application
+import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil.ImageLoader
@@ -95,6 +97,9 @@ class VaultixApplication : Application(), ImageLoaderFactory {
     lateinit var kdbxItemRepository: KdbxItemRepository
 
     @Inject
+    lateinit var kdbxRoomPreWarmer: io.vaultix.data.repository.KdbxRoomPreWarmer
+
+    @Inject
     lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
 
     @Inject
@@ -120,8 +125,40 @@ class VaultixApplication : Application(), ImageLoaderFactory {
         createdForAutofill = true
     }
 
+    init {
+        appInitElapsedMs = SystemClock.elapsedRealtime()
+    }
+
+    override fun attachBaseContext(base: Context?) {
+        val tAttachStart = SystemClock.elapsedRealtime()
+        super.attachBaseContext(base)
+        val tAttachEnd = SystemClock.elapsedRealtime()
+        attachEndElapsedMs = tAttachEnd
+        attachCostMs = tAttachEnd - tAttachStart
+    }
+
+    companion object {
+        @Volatile
+        private var appInitElapsedMs: Long = 0L
+
+        @Volatile
+        private var attachEndElapsedMs: Long = 0L
+
+        @Volatile
+        private var attachCostMs: Long = 0L
+
+        const val STARTUP_LOG_TAG = "VaultixStartup"
+
+        /** `Application.onCreate` 结束的 `elapsedRealtime`，供填充服务计算首请求前链路耗时。 */
+        @Volatile
+        var appOnCreateEndMs: Long = 0L
+            private set
+    }
+
     override fun onCreate() {
+        val t0 = SystemClock.elapsedRealtime()
         super.onCreate()
+        val tAfterSuper = SystemClock.elapsedRealtime()
         // ★ 第一个就该做的事情：`super.onCreate()` 之后、任何 Activity 创建之前注册
         //   防截屏。晚于此处的任何时机都会留下一个"能被截到敏感内容"的窗口。
         screenSecurityGuard.install(this)
@@ -139,6 +176,7 @@ class VaultixApplication : Application(), ImageLoaderFactory {
         kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
         ).launch { houseLockLegacyCleanup.runIfNeeded() }
+        val tEarly = SystemClock.elapsedRealtime()
         // 自动锁定：进程前台/后台事件（Docs/10 §4）
         ProcessLifecycleOwner.get().lifecycle.addObserver(autoLockController)
         // 锁定事件 → 导航回根代次。**必须显式启动**（2026-10-18：原来是 init 里自启，
@@ -153,6 +191,10 @@ class VaultixApplication : Application(), ImageLoaderFactory {
             isFirstCreation = true,
             createdForAutofill = createdForAutofill,
         )
+        val tLock = SystemClock.elapsedRealtime()
+        neverAutoUnlock.start()
+        appViewGate.start()
+        val tRestore = SystemClock.elapsedRealtime()
         // ★ #286：把断网 / 上传途中被杀进程时没能推上去的 kdbx 改动补传一次。
         //   ⚠️ 放在最后：此时 [kdbxCloudSyncInitializer] 已完成字段注入，
         //      OneDrive 来源工厂才注册得上，补传才解析得出云端来源。
@@ -161,12 +203,24 @@ class VaultixApplication : Application(), ImageLoaderFactory {
         //      订阅前已解锁的由存量扫描覆盖，之后解锁的由订阅覆盖，无窗口。
         //   ⚠️ 只 launch、不等待；干净库 / 未解锁库分别由 drain 的 hasWork 与
         //      resumePendingUploadsNow 的会话判据直接收工，绝不空转写 FAILED。
-        neverAutoUnlock.start()
-        appViewGate.start()
         kdbxAutoUploader.startUnlockObserver()
         kdbxAutoUploader.resumePendingUploads()
         // KDBX 预写变更日志（WAL）恢复监听：任何路径解锁库后自动重放未落盘的加密 WAL，防杀后台丢输入。
         kdbxItemRepository.startWalRecoveryObserver()
+        // 房钥匙就绪（手动解锁 / Never 后台恢复）后闲时预开 KDBX 房间并补齐信封加速器盐。
+        kdbxRoomPreWarmer.startObservingHouseKey()
+        val tEnd = SystemClock.elapsedRealtime()
+        appOnCreateEndMs = tEnd
+        val forkElapsed = android.os.Process.getStartElapsedRealtime()
+        val attachStart = attachEndElapsedMs - attachCostMs
+        Log.i(
+            STARTUP_LOG_TAG,
+            "appPhases fork=$forkElapsed init=$appInitElapsedMs " +
+                "attachStart=$attachStart attachEnd=$attachEndElapsedMs onCreateStart=$t0 " +
+                "hiltInject=${tAfterSuper - t0}ms early=${tEarly - tAfterSuper}ms " +
+                "lock=${tLock - tEarly}ms restore=${tRestore - tLock}ms " +
+                "kdbxHooks=${tEnd - tRestore}ms onCreateTotal=${tEnd - t0}ms",
+        )
     }
 
     /**

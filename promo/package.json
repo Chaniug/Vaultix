@@ -1,0 +1,26 @@
+{
+  "name": "vaultix-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vaultix 宣传视频（Remotion 代码生成，支持 9:16 朋友圈竖屏与 16:9 官网横屏双版本）",
+  "scripts": {
+    "music": "node scripts/generate-music.mjs",
+    "stills": "node scripts/render-stills.mjs",
+    "render:vertical": "remotion render src/index.tsx PromoVertical out/promo-vertical.mp4 --codec=h264 --crf=20 --pixel-format=yuv420p --concurrency=8",
+    "render:wide": "remotion render src/index.tsx PromoWide out/promo-wide.mp4 --codec=h264 --crf=21 --pixel-format=yuv420p --concurrency=8"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.2.5",
+    "@fontsource/noto-sans-sc": "5.2.5",
+    "@remotion/cli": "4.0.552",
+    "@remotion/renderer": "4.0.552",
+    "@remotion/transitions": "4.0.552",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "typescript": "5.7.2"
+  }
+}

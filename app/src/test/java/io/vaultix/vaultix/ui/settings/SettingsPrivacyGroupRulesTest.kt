@@ -67,15 +67,18 @@ class SettingsPrivacyGroupRulesTest {
             lock.contains("NoteMaskRow(viewModel = viewModel)") &&
                 lock.contains("onCheckedChange = viewModel::setMaskNotes"),
         )
+        // 2026-12-28 用户拍板「按推荐全做」：剪贴板时长改为本组卡内就地展开胶囊，去 AlertDialog；
+        // 测试守护的不变量不变（仍在锁与安全页隐私组、仍写 setClipboardClearMs），仅把载体从弹窗更新为内嵌胶囊。
         assertTrue(
-            "剪贴板自动清除行必须在锁与安全页，且点击打开对话框",
+            "剪贴板自动清除行必须在锁与安全页，且点击就地展开档位",
             lock.contains("R.string.setting_clipboard_clear") &&
-                lock.contains("onClick = { showClipboardDialog = true }"),
+                lock.contains("onClick = { clipExpanded = !clipExpanded }"),
         )
         assertTrue(
-            "剪贴板对话框及其写口必须随行一起搬到本页",
-            lock.contains("ClipboardClearDialog(") &&
-                lock.contains("viewModel.setClipboardClearMs(it)"),
+            "剪贴板时长胶囊组及其写口必须在锁与安全页",
+            lock.contains("SettingsViewModel.CLIPBOARD_PRESETS_MS") &&
+                lock.contains("viewModel.setClipboardClearMs(ms)") &&
+                !lock.contains("ClipboardClearDialog("),
         )
     }
 }

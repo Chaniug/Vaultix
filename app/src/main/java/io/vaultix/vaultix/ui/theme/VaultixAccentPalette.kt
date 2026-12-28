@@ -30,6 +30,8 @@ enum class VaultixAccentPalette(val raw: String) {
     TEAL("teal"),
     SLATE("slate"),
     INDIGO("indigo"),
+    /** 第 5 档：紫罗兰（2026-12-28 用户拍板新增，色相 272°，保留原四档不动）。 */
+    VIOLET("violet"),
     ;
 
     companion object {
@@ -139,12 +141,38 @@ private val IndigoAccent = AccentSet(
     onFixedVariant = Color(0xFF272C68),
 )
 
+/** VIOLET：色相 272°（紫罗兰，与 INDIGO 236° 拉开 36° 色距）。沿用 Indigo 的 S/L 梯度，白字 6.30:1。 */
+private val VioletAccent = AccentSet(
+    primary = Color(0xFF774D9D),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE8E1EF),
+    onPrimaryContainer = Color(0xFF2F1943),
+    inversePrimary = Color(0xFFC2A9DA),
+    secondary = Color(0xFF774C9E),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFEBE6EF),
+    onSecondaryContainer = Color(0xFF492768),
+    darkPrimary = Color(0xFFC2A9DA),
+    darkOnPrimary = Color(0xFF231234),
+    darkPrimaryContainer = Color(0xFF342343),
+    darkOnPrimaryContainer = Color(0xFFE1D5EA),
+    darkSecondary = Color(0xFFB9A1CE),
+    darkOnSecondary = Color(0xFF231232),
+    darkSecondaryContainer = Color(0xFF31233E),
+    darkOnSecondaryContainer = Color(0xFFDED3E7),
+    fixed = Color(0xFFDDD1E6),
+    fixedDim = Color(0xFFB49CC9),
+    onFixed = Color(0xFF200F2E),
+    onFixedVariant = Color(0xFF492768),
+)
+
 /** 按档取强调色集；BLUE 档走 null（= 完全沿用 [VaultixBrandColor]，零重复定义）。 */
 private fun accentOf(palette: VaultixAccentPalette): AccentSet? = when (palette) {
     VaultixAccentPalette.BLUE -> null
     VaultixAccentPalette.TEAL -> TealAccent
     VaultixAccentPalette.SLATE -> SlateAccent
     VaultixAccentPalette.INDIGO -> IndigoAccent
+    VaultixAccentPalette.VIOLET -> VioletAccent
 }
 
 /**
