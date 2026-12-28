@@ -15,6 +15,7 @@ import android.app.assist.AssistStructure
 import android.content.Intent
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.SystemClock
 import android.service.autofill.AutofillService
 import android.service.autofill.FillCallback
 import android.service.autofill.FillRequest
@@ -23,9 +24,11 @@ import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import android.widget.inline.InlinePresentationSpec
 import dagger.hilt.android.AndroidEntryPoint
+import io.vaultix.common.logging.VaultixLog
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.VaultRepository
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.VaultixApplication
 import io.vaultix.vaultix.autofill.engine.AutofillCandidateSource
 import io.vaultix.vaultix.autofill.engine.AutofillCredentialMapper
 import io.vaultix.vaultix.autofill.engine.AutofillDatasetFactory
@@ -105,7 +108,9 @@ class VaultixAutofillService : AutofillService() {
     private val responseMerger = AutofillRequestMerger<FillResponse?>(resultTtlMs = REQUEST_RESULT_TTL_MS)
 
     override fun onCreate() {
+        val tCreateStart = SystemClock.elapsedRealtime()
         super.onCreate()
+        val tAfterSuper = SystemClock.elapsedRealtime()
         // 预热一律放 Default 后台协程：主线程绝不 runBlocking，否则进程被系统强停后冷拉起时，
         // Service 的 runBlocking 会直接堵住系统在主线程派发的 onFillRequest（实测可达 200ms+）。
         AutofillConfigCache.observe(scope, prefs)
@@ -121,6 +126,14 @@ class VaultixAutofillService : AutofillService() {
                 if (unlocked.isNotEmpty()) candidates.collectCandidates(unlocked)
             }.let { }
         }
+        val tCreateEnd = SystemClock.elapsedRealtime()
+        val appEnd = VaultixApplication.appOnCreateEndMs
+        VaultixLog.d(VaultixApplication.STARTUP_LOG_TAG) {
+            val afterApp = if (appEnd > 0) tCreateStart - appEnd else -1L
+            "fillServiceOnCreate afterAppEndMs=$afterApp " +
+                "serviceHiltMs=${tAfterSuper - tCreateStart} bodyMs=${tCreateEnd - tAfterSuper} " +
+                "totalMs=${tCreateEnd - tCreateStart}"
+        }
     }
 
     override fun onFillRequest(
@@ -128,6 +141,12 @@ class VaultixAutofillService : AutofillService() {
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
+        val enterElapsedMs = SystemClock.elapsedRealtime()
+        val appEnd = VaultixApplication.appOnCreateEndMs
+        VaultixLog.d(VaultixApplication.STARTUP_LOG_TAG) {
+            val sinceApp = if (appEnd > 0) enterElapsedMs - appEnd else -1L
+            "fillRequestEnter sinceAppOnCreateMs=$sinceApp"
+        }
         val receivedAtNanos = System.nanoTime()
         val structure = request.fillContexts.lastOrNull()?.structure
         if (structure == null) {
@@ -143,7 +162,7 @@ class VaultixAutofillService : AutofillService() {
         val deliveryJob: Job = scope.launch {
             val parsed = parseRequestStructure(structure)
             if (parsed == null || AutofillRequestContextPolicy.isBlockedPackage(parsed.packageName, packageName)) {
-                completeWithResponse(cancellationSignal, callback, null)
+                completeWithResponse(cancellationSignal, callback, null, receivedAtNanos)
                 return@launch
             }
             if (AutofillConfigCache.fillAssistEnabled) fillAssistRepository.refreshIfStaleAsync(scope)
@@ -161,7 +180,7 @@ class VaultixAutofillService : AutofillService() {
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - receivedAtNanos)
                 if (remaining > 0) delay(remaining)
             }
-            completeWithResponse(cancellationSignal, callback, response)
+            completeWithResponse(cancellationSignal, callback, response, receivedAtNanos)
         }
         cancellationSignal.setOnCancelListener { deliveryJob.cancel() }
     }
@@ -185,7 +204,10 @@ class VaultixAutofillService : AutofillService() {
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
         response: FillResponse?,
+        receivedAtNanos: Long,
     ) {
+        val costMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - receivedAtNanos)
+        VaultixLog.d(VaultixApplication.STARTUP_LOG_TAG) { "fillResponseReady sinceFillEnterMs=$costMs" }
         withContext(Dispatchers.Main) {
             if (!cancellationSignal.isCanceled) callback.onSuccess(response)
         }

@@ -205,4 +205,23 @@ class HintClassifierTest {
         assertThat(hintOf(null, 0, "user-name")).isEqualTo(FieldHint.USERNAME)
         assertThat(hintOf(null, 0, "e-mail")).isEqualTo(FieldHint.EMAIL_ADDRESS)
     }
+
+    @Test
+    fun `standalone code id tokens map to OTP`() {
+        // 真机实测（2026-12-28 电影猎手 com.kailinkdbt...）：id=et_code，inputType=0x2，无 autofillHints
+        assertThat(hintOf(null, InputType.TYPE_CLASS_NUMBER, "et_code")).isEqualTo(FieldHint.OTP)
+        assertThat(hintOf(null, InputType.TYPE_CLASS_NUMBER, "sms_code")).isEqualTo(FieldHint.OTP)
+        assertThat(hintOf(null, 0, "authCode")).isEqualTo(FieldHint.OTP)
+    }
+
+    @Test
+    fun `code ids for postal card pin or invite are never OTP`() {
+        assertThat(hintOf(null, InputType.TYPE_CLASS_NUMBER, "zip_code")).isEqualTo(FieldHint.UNKNOWN)
+        assertThat(hintOf(null, InputType.TYPE_CLASS_NUMBER, "postalCode")).isEqualTo(FieldHint.UNKNOWN)
+        assertThat(hintOf(null, InputType.TYPE_CLASS_NUMBER, "security_code")).isEqualTo(FieldHint.UNKNOWN)
+        assertThat(hintOf(null, InputType.TYPE_CLASS_NUMBER, "cvvCode")).isEqualTo(FieldHint.UNKNOWN)
+        assertThat(hintOf(null, InputType.TYPE_CLASS_NUMBER, "area_code")).isEqualTo(FieldHint.UNKNOWN)
+        assertThat(hintOf(null, InputType.TYPE_CLASS_TEXT, "invite_code")).isEqualTo(FieldHint.UNKNOWN)
+        assertThat(hintOf(null, InputType.TYPE_CLASS_TEXT, "promo_code")).isEqualTo(FieldHint.UNKNOWN)
+    }
 }
