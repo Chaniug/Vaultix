@@ -365,6 +365,10 @@
     <!-- 设备无生物识别硬件时指纹段的措辞（区别于「未启用」：不是用户不想开，是开不了）。 -->
     <string name="settings_unlock_state_unavailable">不可用</string>
     <string name="vault_management_group_sources">库的来源</string>
+    <string name="vault_summary_overview_fmt">%1$d 个库 · %2$d 已解锁</string>
+    <string name="vault_summary_change">更改</string>
+    <string name="vault_summary_collapse">收起</string>
+    <string name="vault_summary_default_only_hint">只改下次启动先开的默认库，不改变当前正在浏览的库</string>
     <!-- ★ 2026-09-30 模型修订（用户拍板「全局默认 + 每库可覆盖」）：
          设置页「自动锁定」行的副标题 —— 说明它是**所有库的默认**，
          以及每库可在自己 ⋮ 里单独指定（第一项「跟随全局」= 删掉覆盖）。 -->

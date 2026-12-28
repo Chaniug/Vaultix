@@ -90,7 +90,6 @@ import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.vaultlist.SyncNotice
 import io.vaultix.vaultix.ui.security.VaultSecurityViewModel
-import io.vaultix.vaultix.ui.common.AddVaultTypeDialog
 import io.vaultix.vaultix.ui.common.KdbxConflictChoice
 import io.vaultix.vaultix.ui.vaultlist.kdbxSyncLineText
 import io.vaultix.vaultix.ui.common.KdbxConflictDialog
@@ -166,7 +165,8 @@ fun VaultManagementScreen(
     val vaultStats by statsViewModel.stats.collectAsStateWithLifecycle()
     val securityState by securityViewModel.state.collectAsStateWithLifecycle()
 
-    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    val dockViewModel: VaultSourceDockViewModel = hiltViewModel()
+    val dockAccounts by dockViewModel.accounts.collectAsStateWithLifecycle()
 
     SubpageShell(
         title = stringResource(R.string.group_vaults),
@@ -182,6 +182,18 @@ fun VaultManagementScreen(
             //   AutofillStatusCard / PermissionStatusCard 自带的 vertical = md 撑出边距，
             //   本页没有那张卡，只能自己补。
             Spacer(Modifier.height(Spacing.sm))
+            VaultManagementSummaryCard(
+                vaults = switchable,
+                defaultVaultId = default?.id,
+                onSetDefaultOnly = viewModel::setDefaultOnly,
+            )
+            VaultSourceDockCard(
+                accounts = dockAccounts,
+                onAddBitwarden = onAddBitwardenVault,
+                onAddLocalKdbx = onAddKdbxVault,
+                onAddCloudKdbx = onAddCloudVault,
+                onOpenCloudAccounts = onOpenCloudAccounts,
+            )
             // ---- 全部密码库（§8：行内单选浏览 + 默认标记 + 状态 + 同步 + ⋮）----
             // ⚠️ 库一个都没有时不画这一组（"空组 + 空态文案"是两种空，这里直接不出现更诚实：
             //    没有库时下面的「添加密码库」才是用户该看的东西）。
@@ -207,10 +219,7 @@ fun VaultManagementScreen(
                                 },
                                 // 设为默认只管冷启动先开谁，**不要求当下解锁**（既有决策）；
                                 // 已解锁时顺带切过去，避免「活跃 A / 默认 B」的不一致观感。
-                                onSetDefault = {
-                                    if (vault.unlocked) viewModel.selectVault(vault.id)
-                                    viewModel.setDefaultVault(vault.id)
-                                },
+                                onSetDefault = { viewModel.setDefaultOnly(vault.id) },
                                 onLock = { vaultActions.lock(vault) },
                                 onSync = { vaultActions.sync(vault) },
                                 onMoveToCloud = onOpenKdbxCloudGuide,
@@ -233,33 +242,6 @@ fun VaultManagementScreen(
                 )
             }
 
-            // ---- 库的来源（★ 2026-09-30 批次 C：原「当前库」组去掉「当前密码库」行后
-            //      组名不再贴切 —— 选库已上提到上面每行的行内，这里只剩来源类入口）----
-            SettingsGroupTitle(stringResource(R.string.vault_management_group_sources))
-            SettingsGroupCard {
-                SettingsRow(
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    title = stringResource(R.string.vault_add_fab),
-                    subtitle = stringResource(
-                        if (switchable.isEmpty()) {
-                            R.string.settings_add_vault_desc
-                        } else {
-                            R.string.settings_add_vault_desc_another
-                        },
-                    ),
-                    onClick = { showAddDialog = true },
-                )
-                // ★ 入口放在**这一组里**而不是设置首页新开一组：
-                //   首页新开一个单行组会违反定稿 §2③「消灭单行组」。
-                //   语义上也对 —— 它就是"库的来源怎么连"。
-                SettingsDivider()
-                SettingsRow(
-                    icon = { Icon(Icons.Filled.Cloud, contentDescription = null) },
-                    title = stringResource(R.string.cloud_accounts_title),
-                    subtitle = stringResource(R.string.cloud_accounts_entry_desc),
-                    onClick = onOpenCloudAccounts,
-                )
-            }
     }
 
     // ---- 对话框 ----
@@ -268,24 +250,6 @@ fun VaultManagementScreen(
     //    逐库覆盖的数据层仍然保留（见 `VaultTimeoutPreferences.vaultTimeoutOverride` 的 KDoc：
     //    既有数据要能被正确解读、清理迁移要用、且单测钉住回退顺序），只是**不再有 UI 入口**
     //    ⇒ 用户不会再遇到"某个库被一条看不见的覆盖钉住、改了全局却不动"。
-
-    if (showAddDialog) {
-        AddVaultTypeDialog(
-            onConnectBitwarden = {
-                showAddDialog = false
-                onAddBitwardenVault()
-            },
-            onOpenKdbx = {
-                showAddDialog = false
-                onAddKdbxVault()
-            },
-            onAddCloudKdbx = {
-                showAddDialog = false
-                onAddCloudVault()
-            },
-            onDismiss = { showAddDialog = false },
-        )
-    }
 
     // ---- 对话框 ----
     // ⚠️ 本页只有"添加库"一个对话框了：「库选择」早已上提到行内（§8）、
