@@ -2,7 +2,20 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-28 · **v0.15.7 已正式发布（Latest）**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
+## 🔄 最新状态（2026-12-28 晚 · **v0.15.7 已发布 Latest**；本地未 push 5 commit：写回基线收敛、预热覆盖 Never 恢复并让位前台、手动填充锁态修复、解锁页三处微调、自动锁定 UI 四方案待拍板）
+
+- **线上正式版仍是 v0.15.7**（下方前序状态块）；本地 `main` 基于 `af3b0358` 有 5 个本地 commit（**未 push、未碰 rele**）：
+  `56dd30f3`（解锁页去门禁提示文案 / 折纸 V 60→76dp / 按钮下移，真机截图验收）→
+  `9dbd96db`（写回基线收敛：KV2 开库基线缺失与 WAL 事后 `aligned` 恒 false 双根因修复）→
+  `58e9ff87`（预热订房钥匙解锁流覆盖 Never 后台恢复 + 前台切库优先让位）→
+  `93978c01`（手动填充 `locked` 看活跃库）→ `f64c631a`（自动锁定 UI 四方案 HTML）。
+- **门禁全绿**：全项目 `detekt` 绿；`data:kdbx`、`data:repository`、`app`（1017 条）全模块单测全绿。
+- **取证修正两条旧认知**：① 本机 WAL 写回后信封盐刷新健康（实测冷启动首切 269/326ms `accelSkipped=true`），5.9s 撞 Argon2 来自外部换盐或信封未补盐；
+  ② `et_code` 目标 App 的 6 个 `EditText` 根本没暴露 resource-id（`id=- viewHint=- inputType=0`），不能按 `et_code` 字符串补规则，需抓 AssistStructure。
+- **当前等用户拍板**：自动锁定设置 UI 选型（A 弹窗网格归一 / B BottomSheet / C 独立二级页，或混搭），真源 HTML：`Docs/progress/auto-lock-ui-options-2026-12-28.html`。
+- 详档：[SESSION-2026-12-28-baseline-prewarm-manualfill.md](./SESSION-2026-12-28-baseline-prewarm-manualfill.md)。
+
+## 📦 前序状态（2026-12-28 · **v0.15.7 已正式发布（Latest）**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
 
 - **✅ 发布与 CI 全绿**：`main` `270d6bb3` CI 双绿（`52136323818` / `52136323783`）→ `rele` `d6e139d5`（`--no-ff`）→ `Android Stable Release` `52136844899` success。
 - **✅ 产物与签名**：`Vaultix-v0.15.7.apk` **7,963,570 B**，SHA-256 `18fc2b22b15174dcb96262cb6ed1ce50f792274ed15f2a8ff9c67255c854108f`（与远端 checksums 一致）；

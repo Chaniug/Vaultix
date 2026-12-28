@@ -7,7 +7,7 @@
 
 ---
 
-## 当前状态（2026-12-28 · 最新正式版 **v0.15.7** 发版中 · 详见 `.ai/README.md` 顶部最新状态）
+## 当前状态（2026-12-28 晚 · 正式版 **v0.15.7** 已发布 Latest · 本地未 push 5 个修复/方案 commit · 详见 `.ai/README.md` 顶部最新状态）
 
 | 项 | 值 |
 |---|---|
@@ -21,7 +21,9 @@
 | 项 | 说明 |
 |---|---|
 | KDBX 批 3（**P0 · 3B 已拍板待开工**） | 按 UUID 三方合并 + 双卡对比 Sheet + `<History>` 后悔药（`historyMaxItems` 0/1 保底）；Base 快照已备。UI 对比 [`kdbx-sync-merge-conflict-ui-options-2026-12-27.html`](./kdbx-sync-merge-conflict-ui-options-2026-12-27.html)，施工单 [`kdbx-local-first-sync-merge-rework.md`](./kdbx-local-first-sync-merge-rework.md)，入口与明日顺序见 [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
-| 冷拉起瘦身与可靠性加固（**P1/P2 · 待开工**） | 荣耀强停后冷拉填充 ~645ms 初始化段瘦身（非必需后台任务延后 + 轻候选投影）；WAL `fsync`、Bitwarden 409 重推、`ManualFillViewModel` 边缘空列表、`et_code` 识别、性能 B 方案。逐项文件入口见 [深夜接力清单](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
+| 自动锁定 UI 美化（**待用户在 HTML 拍板**） | 交互方案页 [`auto-lock-ui-options-2026-12-28.html`](./auto-lock-ui-options-2026-12-28.html)：A 弹窗网格归一 / B BottomSheet 摘要胶囊 / C 独立二级设置页（可混搭）。拍板后落代码（方案阶段不动 UI 代码） |
+| 已本地完成待验收（**未 push**） | `56dd30f3` 解锁页三处微调（已截图验收）；`9dbd96db` 写回基线收敛（修 WAL 落盘 `baselineKnown` 恒 false）；`58e9ff87` 预热订房钥匙流覆盖 Never 恢复 + 前台让位；`93978c01` `ManualFillViewModel` 按活跃库判锁。详档 [SESSION 分篇](../../.ai/SESSION-2026-12-28-baseline-prewarm-manualfill.md) |
+| 冷拉起瘦身与剩余小项（**P1/P2 · 待开工**） | 荣耀强停后冷拉填充 ~645ms 初始化段瘦身（非必需后台任务延后 + 轻候选投影）；`et_code` 验证码框（**新证据：目标 App 6 个 EditText 未暴露 resource-id/inputType**，须先抓 AssistStructure 再定规则，不能加 `et_code` 字符串）；WAL 自检轻量化与写后读回分级、性能 B 方案。详见 [SESSION 分篇](../../.ai/SESSION-2026-12-28-baseline-prewarm-manualfill.md) |
 | 自动填充 Never/热路径与「从不」界面门禁（**已实施装机**） | `6924bf24` / `0e3cc8c7` / `0d3cf2b3`；主链已获 21:33~21:38 真机日志验证，界面门禁按用户拍板恢复（熄屏+冷启动、默认开、不影响填充）。详档 [`.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md`](../../.ai/SESSION-2026-12-27-autofill-never-and-hotpath.md) 与 [深夜分篇](../../.ai/SESSION-2026-12-27-view-gate-handoff.md) |
 | 统一门锁与钥匙坯（**已实施并推送 main**） | 5 个 commit 已推送 `origin/main`（`7ec9947f`~`b1714909`），GitHub `Android CI` 与 `AI docs consistency` **双绿**；真机已验收：切库不再弹指纹、不闪解锁页、切库仅几十至几百毫秒。详档见 [`.ai/SESSION-2026-12-27-unified-doorlock-keyring.md`](../../.ai/SESSION-2026-12-27-unified-doorlock-keyring.md) 与 [`.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md`](../../.ai/SESSION-2026-12-27-race-audit-and-unlock-polish.md) |
 | 发版（已完成） | v0.15.4 已发布；下次发版先 bump `VERSION` 再合入 `rele`，`git tag -f` 会覆盖同号已发布版 |
