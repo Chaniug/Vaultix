@@ -29,7 +29,6 @@ internal data class UnlockSummaryActions(
     val onToggleBiometric: () -> Unit,
     val onTogglePin: () -> Unit,
     val onTogglePassword: () -> Unit,
-    val onChangePin: () -> Unit,
 )
 
 internal fun countEnabledUnlockMethods(biometricOn: Boolean, pinOn: Boolean, passwordOn: Boolean): Int =
@@ -92,13 +91,6 @@ internal fun UnlockSummaryHeroCard(
                 selected = state.passwordLoaded && state.passwordOn,
                 enabled = state.passwordLoaded,
                 onClick = actions.onTogglePassword,
-            )
-        }
-        if (state.loaded && state.pinOn) {
-            SummaryPill(
-                text = stringResource(R.string.pin_change),
-                onClick = actions.onChangePin,
-                tonal = true,
             )
         }
     }

@@ -121,7 +121,6 @@ fun VaultSecurityScreen(
                     state = state,
                     report = report,
                     filter = filter,
-                    onStartBreach = viewModel::checkBreaches,
                     onOpenItem = onOpenItem,
                 )
             }
@@ -134,7 +133,6 @@ private fun SecurityRiskSections(
     state: VaultSecurityViewModel.UiState,
     report: io.vaultix.vaultix.security.VaultPasswordHealth.Report,
     filter: SecurityFilter,
-    onStartBreach: () -> Unit,
     onOpenItem: (vaultId: String, itemId: String) -> Unit,
 ) {
     if (filter != SecurityFilter.ALL && !hasAnyItemInFilter(filter, state, report)) {
@@ -143,7 +141,6 @@ private fun SecurityRiskSections(
     CompromisedSection(
         state = state,
         visible = isSecuritySectionVisible(filter, SecurityFilter.COMPROMISED),
-        onStartBreach = onStartBreach,
         onOpenItem = onOpenItem,
     )
     WeakSection(
@@ -170,16 +167,9 @@ private fun SecurityRiskSections(
 private fun CompromisedSection(
     state: VaultSecurityViewModel.UiState,
     visible: Boolean,
-    onStartBreach: () -> Unit,
     onOpenItem: (vaultId: String, itemId: String) -> Unit,
 ) {
-    if (!visible) return
-    BreachCard(
-        breach = state.breach,
-        compromisedCount = state.compromisedEntries.size,
-        onStart = onStartBreach,
-    )
-    if (state.compromisedEntries.isEmpty()) return
+    if (!visible || state.compromisedEntries.isEmpty()) return
     SettingsGroupTitle(stringResource(R.string.security_group_compromised))
     SettingsGroupCard {
         val shown = state.compromisedEntries.take(MAX_ROWS_PER_GROUP)
@@ -331,7 +321,14 @@ private fun SecurityHeroCard(
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
             )
+            if (!state.riskIgnored) {
+                SummaryPill(
+                    text = stringResource(R.string.security_ignore_action),
+                    onClick = onIgnore,
+                )
+            }
         }
         Text(
             text = stringResource(R.string.security_center_scope_fmt, state.vaultName),
@@ -362,15 +359,12 @@ private fun SecurityHeroCard(
             onFilterChange = onFilterChange,
         )
         BreachQuickRow(breach = state.breach, compromisedCount = state.compromisedEntries.size, onStart = onStartBreach)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            SummaryPill(
-                text = stringResource(R.string.security_ignore_action),
-                onClick = onIgnore,
-            )
-        }
+        Text(
+            text = stringResource(R.string.security_breach_desc_idle),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
     }
 }
 
@@ -483,79 +477,6 @@ private fun HeroMetric(label: String, value: String, modifier: Modifier = Modifi
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun BreachCard(
-    breach: VaultSecurityViewModel.BreachState,
-    compromisedCount: Int,
-    onStart: () -> Unit,
-) {
-    SettingsGroupTitle(stringResource(R.string.security_breach_title))
-    SettingsGroupCard {
-        Column(modifier = Modifier.padding(Spacing.lg)) {
-            Text(
-                text = stringResource(R.string.security_breach_desc_idle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SpacerGap()
-            when (breach.status) {
-                VaultSecurityViewModel.BreachStatus.DONE -> {
-                    BreachResultText(
-                        clean = compromisedCount == 0,
-                        text = if (compromisedCount == 0) {
-                            stringResource(R.string.security_breach_done_clean_fmt, breach.total)
-                        } else {
-                            stringResource(R.string.security_breach_done_hit_fmt, compromisedCount)
-                        },
-                    )
-                    SpacerGap()
-                }
-                VaultSecurityViewModel.BreachStatus.FAILED -> {
-                    BreachResultText(clean = false, text = breachErrorText(breach.errorHttpCode))
-                    SpacerGap()
-                }
-                else -> Unit
-            }
-            PrimaryActionButton(
-                text = when (breach.status) {
-                    VaultSecurityViewModel.BreachStatus.DONE,
-                    VaultSecurityViewModel.BreachStatus.FAILED,
-                    -> stringResource(R.string.security_breach_btn_retry)
-                    else -> stringResource(R.string.security_breach_btn_start)
-                },
-                onClick = onStart,
-                busy = breach.status == VaultSecurityViewModel.BreachStatus.RUNNING,
-                busyText = stringResource(
-                    R.string.security_breach_running_fmt,
-                    breach.done,
-                    breach.total,
-                ),
-                icon = Icons.Filled.Security,
-            )
-        }
-    }
-}
-
-@Composable
-private fun BreachResultText(clean: Boolean, text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Icon(
-            imageVector = if (clean) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-            contentDescription = null,
-            tint = if (clean) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(UiSize.InlineIcon),
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
         )
     }
 }

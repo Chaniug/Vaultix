@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -61,7 +63,7 @@ internal fun VaultManagementSummaryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = stringResource(R.string.group_vaults),
+                text = stringResource(R.string.vault_summary_header),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -198,27 +200,29 @@ internal fun VaultSourceDockCard(
 ) {
     SettingsGroupTitle(stringResource(R.string.vault_management_group_sources))
     SettingsGroupCard {
-        FlowRow(
+        Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(Spacing.md),
         ) {
-            SummaryPill(
-                text = stringResource(R.string.vault_connect_bitwarden),
+            SourceShortcutButton(
+                label = stringResource(R.string.vault_src_bw_short),
+                imageVector = Icons.Filled.Cloud,
                 onClick = onAddBitwarden,
-                tonal = true,
+                modifier = Modifier.weight(1f),
             )
-            SummaryPill(
-                text = stringResource(R.string.vault_open_kdbx),
+            SourceShortcutButton(
+                label = stringResource(R.string.vault_src_local_short),
+                imageVector = Icons.Filled.Folder,
                 onClick = onAddLocalKdbx,
-                tonal = true,
+                modifier = Modifier.weight(1f),
             )
-            SummaryPill(
-                text = stringResource(R.string.vault_add_cloud),
+            SourceShortcutButton(
+                label = stringResource(R.string.vault_src_cloud_short),
+                imageVector = Icons.Filled.CloudDownload,
                 onClick = onAddCloudKdbx,
-                tonal = true,
+                modifier = Modifier.weight(1f),
             )
         }
         SettingsDivider()
@@ -228,6 +232,37 @@ internal fun VaultSourceDockCard(
             subtitle = cloudDockSubtitle(accounts),
             onClick = onOpenCloudAccounts,
         )
+    }
+}
+
+@Composable
+private fun SourceShortcutButton(
+    label: String,
+    imageVector: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = VaultixCorner.Small,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.clip(VaultixCorner.Small).clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = Spacing.sm, horizontal = Spacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            Icon(imageVector, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 

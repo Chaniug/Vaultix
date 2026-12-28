@@ -29,6 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
@@ -140,9 +142,11 @@ private fun PaletteSwatch(
 ) {
     val swatch = colorSchemeOf(palette, dark = false).primary
     val ringColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val label = stringResource(AppearanceStyleLogic.paletteNameRes(palette))
     Box(
         modifier = Modifier
             .size(SwatchSize + RingOuterPadding * 2)
+            .semantics { contentDescription = label }
             .clip(CircleShape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(RingOuterPadding)

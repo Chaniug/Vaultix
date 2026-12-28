@@ -133,7 +133,6 @@ fun UnlockMethodScreen(
                     onToggleBiometric = viewModel.quickUnlock::toggleBiometric,
                     onTogglePin = viewModel.quickUnlock::togglePin,
                     onTogglePassword = passLockVm::onSwitchToggle,
-                    onChangePin = viewModel.quickUnlock::startChangePin,
                 ),
             )
             // ⚠️ 不画组标题：本页只有这一组，组名与页面标题会语义重复

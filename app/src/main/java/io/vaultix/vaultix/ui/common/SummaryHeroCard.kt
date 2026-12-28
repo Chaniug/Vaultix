@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -118,6 +119,7 @@ fun SummaryPill(
         ) {
             if (leading != null) {
                 leading()
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Spacing.xs))
             }
             Text(
                 text = text,

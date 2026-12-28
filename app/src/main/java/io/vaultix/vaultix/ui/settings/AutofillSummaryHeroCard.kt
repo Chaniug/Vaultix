@@ -140,6 +140,11 @@ internal fun AutofillSummaryHeroCard(
                     selected = toggle.value == true,
                     enabled = toggle.value != null,
                     onClick = { toggle.onChange(toggle.value != true) },
+                    leading = if (toggle.value == true) {
+                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SmallIconSize)) }
+                    } else {
+                        null
+                    },
                 )
             }
         }
