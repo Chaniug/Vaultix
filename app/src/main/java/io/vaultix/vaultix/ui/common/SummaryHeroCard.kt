@@ -48,6 +48,7 @@ private val DotSize = 34.dp
 @Composable
 fun SummaryHeroCard(
     modifier: Modifier = Modifier,
+    horizontalPadding: androidx.compose.ui.unit.Dp = Spacing.lg,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -55,7 +56,7 @@ fun SummaryHeroCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            .padding(horizontal = horizontalPadding, vertical = Spacing.sm),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(HeroCorner),
         colors = CardDefaults.cardColors(containerColor = bg, contentColor = scheme.onSurface),
         border = BorderStroke(1.dp, scheme.primary.copy(alpha = BORDER_ALPHA)),

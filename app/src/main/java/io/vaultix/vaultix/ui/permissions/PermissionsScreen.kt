@@ -22,6 +22,8 @@
  */
 package io.vaultix.vaultix.ui.permissions
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 
 import io.vaultix.vaultix.ui.common.SubpageShell
@@ -50,8 +52,6 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -78,6 +78,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.common.SummaryHeroCard
+import io.vaultix.vaultix.ui.common.SummaryPill
 import io.vaultix.vaultix.ui.settings.SettingsDivider
 import io.vaultix.vaultix.ui.settings.SettingsGroupCard
 import io.vaultix.vaultix.ui.settings.SettingsGroupTitle
@@ -92,6 +94,8 @@ import io.vaultix.vaultix.util.SystemSettingsIntents
  * 只用来兜住"标题被行尾挤成竖排"这一个底：正常宽度下行尾取宽不过 40dp 上下，
  * 这个下限永远碰不到；一旦真碰到（窄屏 + 2.0x 字号），宁可让行尾换到下一行。
  */
+private val SegmentBarHeight = 8.dp
+private val SegmentPendingColor = androidx.compose.ui.graphics.Color(0xFFD97706)
 private val PERMISSION_TITLE_MIN_WIDTH = 88.dp
 
 /** 用途说明的最大行数：与 `SettingsRow` 的副标题同口径（两行 + 省略号）。 */
@@ -156,8 +160,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
     //   ⚠️ 不能把 ② 混进 ①（单测 `待办计数只数 Denied 不数 Unavailable` 的口径）：
     //   那会让没有指纹的设备永远显示「有 1 项待允许」、永远到不了「一切就绪」。
     //   但只数 Denied 又会让「一切就绪」和一行「设备不支持」同屏 ⇒ 拆成两个计数。
-    val pendingCount = entries.count { it.state == PermissionState.Denied }
-    val unsupportedCount = entries.count { it.state == PermissionState.Unavailable }
+    val summary = summarizePermissions(entries.map { it.state })
 
     SubpageShell(
         title = stringResource(R.string.permission_management_title),
@@ -166,9 +169,10 @@ fun PermissionsScreen(onBack: () -> Unit) {
             .padding(bottom = Spacing.xxl),
     ) {
             // 上下各 `Spacing.md`：与 `AutofillStatusCard` 同一份边距，卡上方不再贴顶栏。
-            PermissionStatusCard(
-                pendingCount = pendingCount,
-                unsupportedCount = unsupportedCount,
+            PermissionSummaryHeroCard(
+                entries = entries,
+                summary = summary,
+                onRequest = { permission -> launcher.launch(permission) },
             )
 
             SettingsGroupTitle(stringResource(R.string.permission_group_needed))
@@ -194,86 +198,146 @@ fun PermissionsScreen(onBack: () -> Unit) {
 }
 
 /**
- * 顶部三态状态卡（与 `AutofillStatusCard` 同一规格：16dp 圆角 / 三态配色）。
+ * 权限摘要卡（2026-12-28 F3 推广）：L2 紫雾底 + 就绪量化 + 待允许项直接内嵌「授予 / 去设置」。
  *
- * 「全部就绪」必须是**一个明确的好消息**（primaryContainer + 对勾），
- * 而不是什么都不显示 —— 用户点进"权限管理"就是想确认一句"没问题吧"，
- * 页面得正面回答他（8.4：永远给用户一个肯定的结果，别让他靠"没有红字"去推理）。
- *
- * 下方间距取 `Spacing.md`（12dp，与 `AutofillStatusCard` 一致），再交给
- * [SettingsGroupTitle] 自带的 `top = 16dp` —— 卡片到分组标题共 28dp。
- * 曾经两处都写 `Spacing.md`（12 + 16 = 28dp），改上下同值后仍是 28dp；
- * 这次只是把"卡上方 12dp"对齐自动填充页（原本是 0，卡贴着顶栏）。
+ * 计数口径走 [summarizePermissions]：Unavailable 不进待办也不进分母；
+ * 待办按钮与下方 [PermissionTrailing] 共用 [runDeniedPermissionAction]，两条路径行为永不漂移。
  */
 @Composable
-private fun PermissionStatusCard(pendingCount: Int, unsupportedCount: Int) {
-    val allGood = pendingCount == 0 && unsupportedCount == 0
-    val hasPending = pendingCount > 0
-    val container = if (allGood) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.tertiaryContainer
+private fun PermissionSummaryHeroCard(
+    entries: List<PermissionEntry>,
+    summary: PermissionSummary,
+    onRequest: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val hasPending = summary.pending > 0
+    val allGood = summary.pending == 0 && summary.unsupported == 0
+    val titleRes = when {
+        allGood -> R.string.permission_status_all_good
+        hasPending -> R.string.permission_status_pending
+        else -> R.string.permission_status_unsupported
     }
-    val content = if (allGood) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onTertiaryContainer
+    val descRes = when {
+        allGood -> R.string.permission_status_all_good_desc
+        hasPending -> R.string.permission_status_pending_desc
+        else -> R.string.permission_status_unsupported_desc
     }
-    // ⚠️ 2026-10-24：圆角 28dp → [VaultixCorner.Panel]（16dp），与紧挨着它的
-    // [SettingsGroupCard] 同档。28dp 是"对话框级"的值，用在一个和分组卡并排的
-    // 普通卡片上 ⇒ 两张卡左右边缘齐了、**圆角曲率不齐**，观感上仍是"两套规格"
-    // （`VaultixCorner` KDoc：28dp 只留给 M3 对话框，不进"面"的三档）。
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-        shape = VaultixCorner.Panel,
-        colors = CardDefaults.cardColors(containerColor = container),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    SummaryHeroCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(UiSize.RowVerticalPadding),
-            ) {
-                Icon(
-                    imageVector = if (allGood) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
-                    contentDescription = null,
-                    tint = content,
-                )
-                // ⚠️ 早先标题用带 %1$d 的字符串却没传实参，权限没开时原样显示
-                //    「有 %1$d 项待允许」（用户看到的"乱码"），而实参反倒错传给了
-                //    不需要参数的副标题。现在两者各归各位。
-                val titleRes = when {
-                    allGood -> R.string.permission_status_all_good
-                    hasPending -> R.string.permission_status_pending
-                    else -> R.string.permission_status_unsupported
-                }
+            Icon(
+                imageVector = if (summary.pending == 0) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = if (allGood) {
+                    stringResource(titleRes)
+                } else if (hasPending) {
+                    stringResource(titleRes, summary.pending)
+                } else {
+                    stringResource(titleRes, summary.unsupported)
+                },
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (summary.actionableTotal > 0) {
                 Text(
-                    text = if (allGood) {
-                        stringResource(titleRes)
-                    } else {
-                        stringResource(
-                            titleRes,
-                            if (hasPending) pendingCount else unsupportedCount,
-                        )
-                    },
+                    text = "${summary.ready}/${summary.actionableTotal}",
                     style = MaterialTheme.typography.titleMedium,
-                    color = content,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            Text(
-                text = stringResource(
-                    when {
-                        allGood -> R.string.permission_status_all_good_desc
-                        hasPending -> R.string.permission_status_pending_desc
-                        else -> R.string.permission_status_unsupported_desc
+        }
+        PermissionSegmentBar(summary = summary)
+        Text(
+            text = stringResource(descRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        entries.filter { it.state == PermissionState.Denied }.forEach { item ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(VaultixCorner.Small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            ) {
+                Icon(
+                    imageVector = iconFor(item.id),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(PERMISSION_ICON_BOX),
+                )
+                Text(
+                    text = stringResource(item.titleRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = Spacing.xs),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SummaryPill(
+                    text = stringResource(permissionActionLabelRes(item)),
+                    tonal = true,
+                    onClick = {
+                        runDeniedPermissionAction(
+                            item,
+                            onRequest = onRequest,
+                            onOpenSettings = { openSystemPageFor(context, item.id) },
+                        )
                     },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = content.copy(alpha = 0.9f),
+                )
+            }
+        }
+    }
+}
+
+private fun permissionActionLabelRes(item: PermissionEntry): Int =
+    if (item.canRequestInApp) R.string.permission_action_grant else R.string.permission_action_settings
+
+@Composable
+private fun PermissionSegmentBar(summary: PermissionSummary) {
+    val total = (summary.ready + summary.pending + summary.unsupported).coerceAtLeast(1)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SegmentBarHeight)
+            .clip(VaultixCorner.Pill),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        if (summary.ready > 0) {
+            Box(
+                modifier = Modifier
+                    .weight(summary.ready.toFloat() / total)
+                    .fillMaxWidth()
+                    .height(SegmentBarHeight)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+        if (summary.pending > 0) {
+            Box(
+                modifier = Modifier
+                    .weight(summary.pending.toFloat() / total)
+                    .fillMaxWidth()
+                    .height(SegmentBarHeight)
+                    .background(SegmentPendingColor),
+            )
+        }
+        if (summary.unsupported > 0) {
+            Box(
+                modifier = Modifier
+                    .weight(summary.unsupported.toFloat() / total)
+                    .fillMaxWidth()
+                    .height(SegmentBarHeight)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
             )
         }
     }
@@ -414,10 +478,7 @@ private fun PermissionTrailing(
                         R.string.permission_action_settings
                     },
                 ),
-                onClick = {
-                    val permission = entry.runtimePermission
-                    if (permission != null) onRequest(permission) else onOpenSettings()
-                },
+                onClick = { runDeniedPermissionAction(entry, onRequest, onOpenSettings) },
             )
 
             PermissionState.Unavailable -> TrailingLabel(
