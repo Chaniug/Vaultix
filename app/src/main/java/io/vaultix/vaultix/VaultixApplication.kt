@@ -95,6 +95,9 @@ class VaultixApplication : Application(), ImageLoaderFactory {
     lateinit var kdbxItemRepository: KdbxItemRepository
 
     @Inject
+    lateinit var kdbxRoomPreWarmer: io.vaultix.data.repository.KdbxRoomPreWarmer
+
+    @Inject
     lateinit var neverAutoUnlock: io.vaultix.data.repository.NeverAutoUnlockCoordinator
 
     @Inject
@@ -167,6 +170,8 @@ class VaultixApplication : Application(), ImageLoaderFactory {
         kdbxAutoUploader.resumePendingUploads()
         // KDBX 预写变更日志（WAL）恢复监听：任何路径解锁库后自动重放未落盘的加密 WAL，防杀后台丢输入。
         kdbxItemRepository.startWalRecoveryObserver()
+        // 房钥匙就绪（手动解锁 / Never 后台恢复）后闲时预开 KDBX 房间并补齐信封加速器盐。
+        kdbxRoomPreWarmer.startObservingHouseKey()
     }
 
     /**
