@@ -350,7 +350,6 @@
     <string name="unlock_method_scope_note">三种方式打开的是同一个应用锁。你可以只开其中一种，也可以全开；添加、更换或删除密码库都不需要重新设置它们。</string>
     <string name="settings_add_vault_desc">连接 Bitwarden 云端，或打开本机 .kdbx 文件</string>
     <!-- 已有一个库时的措辞：避免「连接 Bitwarden」暗示要改当前库（见 .ai/decisions/设置页信息架构-定稿.md §5.2） -->
-    <string name="settings_add_vault_desc_another">添加另一个密码库：Bitwarden 云端或本机 .kdbx 文件</string>
     <string name="settings_active_vault_none">未解锁任何库</string>
     <!-- 2026-09-15 精简：原为「勾选表示本次使用该库；「设为默认」决定下次打开应用先进入
          哪个库。未解锁的库需先输入主密码才能使用。」—— 60 余字且含"勾选"这类**指路语**
@@ -1126,6 +1125,8 @@
     <string name="items_more_actions">更多操作</string>
     <!-- 切换密码库（issue #96）：多库并存时唯一语义正确的换库入口。 -->
     <string name="items_switch_vault">切换密码库</string>
+    <string name="vault_switch_set_default_short">设默认</string>
+    <string name="vault_switch_sheet_hint">点整行立即切换密码库；点右侧按钮只改默认启动库，不影响当前浏览</string>
     <string name="vault_switch_dialog_title">切换密码库</string>
     <string name="vault_switch_dialog_locked_suffix">未解锁 · 点击输入主密码</string>
     <!-- 快捷筛选（点顶栏库名展开的那一排 chip；单选，与「分组方式」正交） -->
