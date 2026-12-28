@@ -96,7 +96,7 @@ def _wrong_code():
 
 @case("④ 失败日志不再打响应体（退回只能靠猜的状态）")
 def _no_body_log():
-    mutate(gate.SYNC, "logFlushFailure(\n                        op,", "logNothing(\n                        op,", "no-body-log")
+    mutate(gate.SYNC, "logFlushFailure(originalOp, error,", "logNothing(originalOp, error,", "no-body-log")
     expect_red("失败日志丢掉响应体")
 
 
