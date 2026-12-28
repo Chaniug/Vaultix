@@ -481,7 +481,8 @@
     <string name="theme_mode_light">浅色</string>
     <string name="theme_mode_dark">深色</string>
     <string name="setting_accent_palette">主题色</string>
-    <string name="setting_accent_palette_desc">选择界面的强调色，共 4 款预设</string>
+    <string name="accent_violet">紫罗兰</string>
+    <string name="accent_palette_tap_hint">点色点直接换色（会自动关闭动态取色），无需进弹窗</string>
     <string name="accent_blue">低饱和蓝（默认）</string>
     <string name="accent_teal">松石青</string>
     <string name="accent_slate">石墨蓝灰</string>
