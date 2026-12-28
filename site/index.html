@@ -587,8 +587,10 @@
     var video = document.getElementById('promo-video');
     var overlay = document.getElementById('play-overlay');
     var soundBtn = document.getElementById('sound-btn');
+    var hasPlayedOnce = false;
     function syncOverlay() {
-      overlay.classList.toggle('hidden', !video.paused && !video.ended);
+      if (!video.paused) hasPlayedOnce = true;
+      overlay.classList.toggle('hidden', hasPlayedOnce);
       soundBtn.textContent = video.muted ? '🔇 当前静音（点击开声音）' : '🔊 声音已开启';
     }
     overlay.addEventListener('click', function () {
