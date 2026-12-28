@@ -36,6 +36,7 @@
  */
 package io.vaultix.data.repository.kdbx
 
+import io.vaultix.common.logging.VaultixLog
 import io.vaultix.data.kdbx.Kdbx
 import io.vaultix.data.kdbx.KdbxFileStat
 import io.vaultix.data.kdbx.KdbxFileSource
@@ -399,7 +400,20 @@ class KdbxCloudSyncCoordinator(
             //   ⚠️ 少了这一句：`vaults.remoteVersionToken` 已经是新 eTag，而缓存里还是旧的
             //   ⇒ 每次解锁都判"远端已变"、白下一次整库，并挂一个**假的**「远端有更新」角标。
             onUploaded = { bytes, newVersion -> orchestrator.recordUploaded(origin, bytes, newVersion) },
-        )
+        ).apply {
+            onCleanCacheVerified = { cleanBytes -> cleanBaselineAdopter(origin, cleanBytes) }
+        }
+
+    /**
+     * 把写回基线对齐到「已确认就是远端当前版」的干净字节。
+     * `Kdbx.adoptBaselineIfMatches` 只在会话内容与该字节完全一致时才登记：开库后未改过则补齐基线，
+     * 上传成功后则会话未再变则推进基线、上传途中又改过会话则自然不动（不把未推改动洗成基线）。
+     */
+    internal var cleanBaselineAdopter: suspend (String, ByteArray) -> Unit =
+        { vaultId, bytes ->
+            val ok = runCatching { Kdbx.adoptBaselineIfMatches(vaultId, bytes) }.getOrDefault(false)
+            VaultixLog.d(BASELINE_LOG_TAG) { "写回基线按远端版本对齐 ok=$ok" }
+        }
 
     /**
      * 跑一次同步。
@@ -421,10 +435,13 @@ class KdbxCloudSyncCoordinator(
             .sync(vaultId, row.origin, localChangedSinceLastSync || hasCachedLocalEdits(vaultId))
             .toResult()
         if (result is KdbxSyncResult.Uploaded) {
-            // 上传成功且缓存已清脏 ⇒ 当前缓存字节就是与远端完全对齐的那版密文，记为三方合并 Base 快照。
-            runCatching { fileCache.load(row.origin) }.getOrNull()
+            // 上传成功且缓存已清脏 ⇒ 当前缓存字节就是与远端完全对齐的那版密文：记为 Base 快照并推进写回基线。
+            val clean = runCatching { fileCache.load(row.origin) }.getOrNull()
                 ?.takeIf { !it.pendingLocalEdits && it.bytes.isNotEmpty() }
-                ?.let { clean -> baseSnapshots.save(vaultId, clean.bytes) }
+            if (clean != null) {
+                baseSnapshots.save(vaultId, clean.bytes)
+                cleanBaselineAdopter(vaultId, clean.bytes)
+            }
             // 编码换过盐 ⇒ 顺手把最新加速器回填进房间信封（纯 AES 密封毫秒级，免下次开房重跑 Argon2）。
             localUnlockEnrollment?.let { enrollment ->
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
@@ -705,6 +722,7 @@ class KdbxCloudSyncCoordinator(
  * （[fileSourceFor] 的表 + [hasCloudSource] 都用它）。
  */
 private const val SAF_ORIGIN_PREFIX = "content://"
+private const val BASELINE_LOG_TAG = "VaultixKdbxBaseline"
 
 /** 协调器层面的结果（形状与领域层 `KdbxSyncReport` 一致，少一次映射）。 */
 sealed interface KdbxSyncResult {

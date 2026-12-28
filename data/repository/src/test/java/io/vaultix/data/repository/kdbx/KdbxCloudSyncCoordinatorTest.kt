@@ -448,6 +448,100 @@ class KdbxCloudSyncCoordinatorTest {
         )
     }
 
+    // ---------------------------------------------------------------- 写回基线收敛
+
+    @Test
+    fun `干净缓存后台校验一致_协调器按来源触发基线对齐`() = runTest {
+        val dao = mockk<VaultDao>(relaxed = true)
+        val cleanBytes = "clean-bytes".toByteArray()
+        val cache = RecordingCache()
+        cache.save(EXTRA_ORIGIN, CachedKdbxFile(cleanBytes, OLD_TOKEN, pendingLocalEdits = false))
+        val remote = mockk<KdbxFileSource>(relaxed = true)
+        every { remote.isRemote } returns true
+        coEvery { remote.stat() } returns KdbxFileStat(versionToken = OLD_TOKEN)
+        val coordinator = KdbxCloudSyncCoordinator(
+            vaultDao = dao,
+            orchestrator = KdbxSyncOrchestrator(vaultDao = dao, fileSourceFactory = { remote }),
+            safFactory = { null },
+            sessionReplacer = mockk(relaxed = true),
+            okHttp = { null },
+            webDavCredentials = mockk(relaxed = true),
+            fileCache = cache,
+            appScope = backgroundScope,
+        )
+        coordinator.registerFactory { origin -> remote.takeIf { origin == EXTRA_ORIGIN } }
+        val aligned = mutableListOf<Pair<String, String>>()
+        coordinator.cleanBaselineAdopter = { vaultId, bytes ->
+            aligned += vaultId to String(bytes)
+        }
+
+        coordinator.fileSourceFor(EXTRA_ORIGIN)!!.read()
+        runCurrent()
+
+        assertEquals(listOf(EXTRA_ORIGIN to "clean-bytes"), aligned)
+    }
+
+    @Test
+    fun `上传成功且缓存已清脏_推进写回基线`() = runTest {
+        val cleanBytes = "uploaded-clean".toByteArray()
+        val calls = mutableListOf<Pair<String, String>>()
+        val coordinator = coordinatorForUploaded(cleanBytes, pendingLocalEdits = false, scope = this)
+        coordinator.cleanBaselineAdopter = { vaultId, bytes ->
+            calls += vaultId to String(bytes)
+        }
+
+        val result = coordinator.sync(VAULT_ID, localChangedSinceLastSync = true)
+
+        assertEquals(KdbxSyncResult.Uploaded(NEW_TOKEN), result)
+        assertEquals(1, calls.size)
+        assertEquals("uploaded-clean", calls.single().second)
+    }
+
+    @Test
+    fun `上传返回成功但缓存仍带未推脏标记_不推进写回基线`() = runTest {
+        val calls = mutableListOf<String>()
+        val coordinator = coordinatorForUploaded(
+            "still-dirty".toByteArray(),
+            pendingLocalEdits = true,
+            scope = this,
+        )
+        coordinator.cleanBaselineAdopter = { vaultId, _ -> calls += vaultId }
+
+        coordinator.sync(VAULT_ID, localChangedSinceLastSync = true)
+
+        assertEquals("缓存未清脏时远端尚未确认持有这份内容，不得推进基线", emptyList<String>(), calls)
+    }
+
+    private suspend fun coordinatorForUploaded(
+        cachedBytes: ByteArray,
+        pendingLocalEdits: Boolean,
+        scope: CoroutineScope,
+    ): KdbxCloudSyncCoordinator {
+        val dao = mockk<VaultDao>(relaxed = true)
+        coEvery { dao.get(VAULT_ID) } returns VaultEntity(
+            id = VAULT_ID,
+            kind = "KDBX",
+            displayName = "库",
+            origin = SAF_ORIGIN,
+            createdAt = 0L,
+            syncStatus = KdbxCloudSyncStatus.PENDING_UPLOAD.name,
+        )
+        val orchestrator = mockk<KdbxSyncOrchestrator>()
+        coEvery { orchestrator.sync(any(), any(), any()) } returns SyncOutcome.Uploaded(NEW_TOKEN)
+        val cache = RecordingCache()
+        cache.save(SAF_ORIGIN, CachedKdbxFile(cachedBytes, OLD_TOKEN, pendingLocalEdits = pendingLocalEdits))
+        return KdbxCloudSyncCoordinator(
+            vaultDao = dao,
+            orchestrator = orchestrator,
+            safFactory = { null },
+            sessionReplacer = mockk(relaxed = true),
+            okHttp = { null },
+            webDavCredentials = mockk(relaxed = true),
+            fileCache = cache,
+            appScope = scope,
+        )
+    }
+
     // ---------------------------------------------------------------- 装置
 
     private fun coordinator(
