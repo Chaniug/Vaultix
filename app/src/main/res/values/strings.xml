@@ -1025,13 +1025,29 @@
     <string name="bio_enroll_report_none">没有任何库启用成功</string>
     <!-- 自动锁定档位 -->
     <string name="auto_lock_never">从不</string>
-    <string name="auto_lock_never_warning">密码库密钥保持解锁，自动填充始终可用；担心别人打开 App 翻看条目时可开启上方验证。</string>
+    <!-- 自动锁定独立二级页（C1 方案拍板，2026-12-28） -->
+    <string name="auto_lock_summary_kicker">当前锁定规则</string>
+    <string name="auto_lock_summary_never_title">从不自动锁定</string>
+    <string name="auto_lock_summary_never_gate_on">自动填充始终免验证；熄屏或重启 App 进 App 需验证一次</string>
+    <string name="auto_lock_summary_never_gate_off">自动填充与进 App 均免验证，密码库密钥保持解锁</string>
+    <string name="auto_lock_summary_never_unknown">密码库密钥保持解锁，自动填充始终可用</string>
+    <string name="auto_lock_summary_immediate_title">切后台立即锁定</string>
+    <string name="auto_lock_summary_syslock_title">系统锁屏时锁定</string>
+    <string name="auto_lock_summary_restart_title">重启 App 时锁定</string>
+    <string name="auto_lock_summary_timed_fmt">%1$s后自动锁定</string>
+    <string name="auto_lock_summary_timed_sub">空闲超过设定时间后锁定所有密码库</string>
+    <string name="auto_lock_summary_condition_sub">所有密码库默认共用此锁定时机</string>
+    <string name="auto_lock_custom_minutes_label">自定义分钟</string>
+    <string name="auto_lock_custom_apply">应用</string>
+    <string name="auto_lock_minutes_unit">分钟</string>
+    <string name="auto_lock_custom_quick_fmt">%1$d 分钟</string>
+    <string name="auto_lock_page_footer">所有密码库默认共用此设置，选择后立即生效；手动点「锁定」仍会立即锁定全部密钥。</string>
     <string name="auto_view_gate_title">进入 App 时仍需验证</string>
     <string name="auto_view_gate_desc_short">熄屏或重启 App 后验证身份；自动填充不受影响</string>
     <string name="auto_lock_group_timed">空闲多久后锁定</string>
-    <string name="auto_lock_group_condition">其它锁定时机</string>
-    <string name="auto_lock_immediately_compact">立即</string>
+    <string name="auto_lock_group_condition">其它锁定方式</string>
     <string name="auto_lock_immediately">立即（切后台即锁）</string>
+    <string name="auto_lock_pill_immediate">立即</string>
     <string name="auto_lock_on_restart">重启 App 时</string>
     <!-- 2026-10-30：对齐 Bitwarden 2025.11.0 新增的 On system lock 档位 -->
     <string name="auto_lock_on_system_lock">系统锁屏时</string>
@@ -1041,8 +1057,6 @@
     <string name="auto_lock_minutes_fmt">%1$d 分钟</string>
     <string name="auto_lock_hour_fmt">%1$d 小时</string>
     <string name="auto_lock_day_fmt">%1$d 天</string>
-    <string name="auto_lock_custom">自定义…</string>
-    <string name="auto_lock_custom_title">自定义空闲分钟数</string>
     <string name="auto_lock_custom_invalid">请输入 1–100000 的整数</string>
     <!-- 剪贴板清除档位 -->
     <string name="clipboard_clear_off">关闭</string>

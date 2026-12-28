@@ -201,6 +201,10 @@ data object KdbxCloudGuideRoute
 @Serializable
 data object UnlockMethodRoute
 
+/** 「自动锁定」独立二级页（2026-12-28 C1 方案拍板）：替代原自动锁定弹窗。 */
+@Serializable
+data object AutoLockRoute
+
 /**
  * 网盘账号二级页（从「密码库管理」进入）。
  *

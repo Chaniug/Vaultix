@@ -45,6 +45,7 @@ import io.vaultix.vaultix.ui.permissions.PermissionsScreen
 import io.vaultix.vaultix.ui.rootnav.RootNavState
 import io.vaultix.vaultix.ui.rootnav.RootNavViewModel
 import io.vaultix.vaultix.ui.settings.AboutAppScreen
+import io.vaultix.vaultix.ui.settings.AutoLockScreen
 import io.vaultix.vaultix.ui.settings.AppearanceScreen
 import io.vaultix.vaultix.ui.settings.AutofillSettingsScreen
 import io.vaultix.vaultix.ui.settings.ConversionScreen
@@ -560,7 +561,13 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
         AppearanceScreen(onBack = { navController.popBackStack() })
     }
     settingsComposable<UnlockMethodRoute> {
-        UnlockMethodScreen(onBack = { navController.popBackStack() })
+        UnlockMethodScreen(
+            onBack = { navController.popBackStack() },
+            onOpenAutoLock = { navController.navigate(AutoLockRoute) },
+        )
+    }
+    settingsComposable<AutoLockRoute> {
+        AutoLockScreen(onBack = { navController.popBackStack() })
     }
     settingsComposable<VaultManagementRoute> {
         VaultManagementScreen(

@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.vaultix.datastore.VaultTimeout
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.biometricUnavailableReason
@@ -89,6 +88,7 @@ import io.vaultix.vaultix.ui.theme.Spacing
 @Composable
 fun UnlockMethodScreen(
     onBack: () -> Unit,
+    onOpenAutoLock: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -98,7 +98,6 @@ fun UnlockMethodScreen(
     // 全局默认档位（所有库共用）。⚠️ 可空、初值 null = 还没读出来 ⇒ 那一行先不给副标题
     //（不拿默认档冒充用户的选择，与 SettingsViewModel 顶部那段契约同一条）。
     val globalTimeout by viewModel.globalVaultTimeout.collectAsStateWithLifecycle()
-    var showAutoLockDialog by rememberSaveable { mutableStateOf(false) }
     // ★ 2026-12-23：剪贴板自动清除对话框随该行从设置首页搬入本页。
     var showClipboardDialog by rememberSaveable { mutableStateOf(false) }
     val passLockVm: PassLockSettingsViewModel = hiltViewModel()
@@ -147,7 +146,7 @@ fun UnlockMethodScreen(
                     subtitle = globalTimeout?.let {
                         stringResource(R.string.auto_lock_global_summary_fmt, vaultTimeoutLabel(it))
                     },
-                    onClick = { showAutoLockDialog = true },
+                    onClick = onOpenAutoLock,
                 )
             }
             // ★ 2026-12-23（用户拍板第七轮）：隐私三行从设置首页下沉到本页「隐私」组 ——
@@ -207,23 +206,6 @@ fun UnlockMethodScreen(
                     top = Spacing.sm,
                 ),
             )
-    }
-
-    if (showAutoLockDialog) {
-        // 未读出来时用默认档顶初值：对话框只能由**点击**打开，那时订阅早已建立
-        //（与副标题的"不确定就不显示"不同 —— 这里是用户主动要看的那张表）。
-        val autoViewGate by viewModel.autoViewGateOnNever.collectAsStateWithLifecycle()
-        AutoLockDialog(
-            current = globalTimeout ?: VaultTimeout.DEFAULT,
-            onSelect = {
-                viewModel.setGlobalVaultTimeout(it)
-                // 选中「从不」时保留弹窗，让用户顺手在下方拨「进入 App 时仍需验证」开关；其它档位即选即关。
-                if (it != VaultTimeout.Never) showAutoLockDialog = false
-            },
-            onDismiss = { showAutoLockDialog = false },
-            viewGateEnabled = autoViewGate,
-            onViewGateChange = viewModel::setAutoViewGateOnNever,
-        )
     }
 
     if (showClipboardDialog) {
