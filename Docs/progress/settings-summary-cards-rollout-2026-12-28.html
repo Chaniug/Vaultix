@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设置域摘要卡推广全景方案 · 6 个页面量化与减负对比（2026-12-28）</title>
+<style>
+  :root {
+    --p: #D0BCFF; --on-p: #381E72; --pc: #4F378B; --on-pc: #EADDFF;
+    --bg: #161615; --card: #1F1F1E; --card2: #2A2A28; --text: #ECEAE6; --sub: #A8A5A0;
+    --line: rgba(255,255,255,.09); --dialog: #2B2A29; --page-bg: #0E0E10; --panel: #17171A;
+    --green: #4ADE80; --amber: #FBBF24; --red: #F87171;
+  }
+  html[data-mode="light"] {
+    --p: #6750A4; --on-p: #FFFFFF; --pc: #EADDFF; --on-pc: #21005D;
+    --bg: #F8F7F5; --card: #FFFFFF; --card2: #F1F0EE; --text: #1C1B1A; --sub: #6E6B66;
+    --line: rgba(0,0,0,.08); --dialog: #FFFFFF; --page-bg: #EFEEF2; --panel: #FFFFFF;
+    --green: #15803D; --amber: #B45309; --red: #DC2626;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page-bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { padding: 26px 28px 14px; max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  .lead { color: var(--sub); font-size: 13.5px; line-height: 1.75; margin: 0; }
+  .toolbar { position: sticky; top: 0; z-index: 60; background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 10px 20px; }
+  .tb-in { max-width: 940px; margin: 0 auto; }
+  .tb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 5px 0; }
+  .tb-label { font-size: 12px; color: var(--sub); width: 82px; flex-shrink: 0; font-weight: 600; }
+  .tbtn { border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit; text-decoration: none; }
+  .tbtn.active { background: var(--p); color: var(--on-p); border-color: var(--p); font-weight: 700; }
+  html[data-mode="light"] .tbtn.active { color: #fff; }
+
+  .page-sec { max-width: 920px; margin: 0 auto 28px; padding: 0 16px; }
+  .sec-head { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 20px 22px; margin-bottom: 16px; }
+  .sec-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .sec-head h2 { margin: 0; font-size: 18px; }
+  .gain-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .gb { font-size: 12px; padding: 5px 11px; border-radius: 10px; background: color-mix(in srgb, var(--p) 12%, var(--card)); color: var(--text); border: 1px solid color-mix(in srgb, var(--p) 22%, transparent); }
+  .gb b { color: var(--p); }
+  .sec-note { font-size: 12.5px; color: var(--sub); line-height: 1.65; margin: 10px 0 0; }
+  .compare { display: grid; grid-template-columns: repeat(2, 425px); gap: 20px; justify-content: center; }
+  @media (max-width: 920px) { .compare { grid-template-columns: 425px; } }
+  .side-tag { font-size: 13px; font-weight: 700; margin-bottom: 8px; padding: 0 6px; display: flex; justify-content: space-between; align-items: center; }
+  .phone {
+    position: relative; background: var(--bg); color: var(--text);
+    border: 1.5px solid var(--line); border-radius: 28px; overflow: hidden;
+    padding-bottom: 18px; min-height: 520px;
+  }
+  .side-after .phone { border-color: color-mix(in srgb, var(--p) 45%, transparent); }
+
+  .statusbar { height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 10.5px; font-weight: 600; opacity: .8; }
+  .appbar { display: flex; align-items: center; gap: 10px; padding: 4px 16px 10px; font-size: 18px; font-weight: 800; }
+  .appbar .bk { width: 26px; height: 26px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-weight: 400; }
+
+  .old-card { margin: 8px 16px 0; background: var(--pc); color: var(--on-pc); border-radius: 16px; padding: 14px; }
+  .old-card.red { background: rgba(248,113,113,.16); color: var(--red); border: 1px solid rgba(248,113,113,.3); }
+  .old-card.amber { background: rgba(251,191,36,.14); color: var(--amber); border: 1px solid rgba(251,191,36,.25); }
+  .old-card.plain { background: var(--card); color: var(--text); border-radius: 16px; }
+
+  .sec-label { display: flex; justify-content: space-between; padding: 13px 20px 6px; font-size: 12px; font-weight: 600; color: var(--sub); }
+  .sec-label .tag { color: var(--red); font-size: 10.5px; font-weight: 600; }
+  .g-card { margin: 0 16px; background: var(--card); border-radius: 18px; overflow: hidden; }
+  .row-line { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  .row-line:last-child { border-bottom: none; }
+  .r-title { font-size: 13px; font-weight: 600; }
+  .r-sub { font-size: 11px; color: var(--sub); margin-top: 2px; line-height: 1.45; }
+  .switch-ui { width: 36px; height: 21px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); position: relative; flex-shrink: 0; }
+  .switch-ui::after { content: ''; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--sub); transition: all .15s; }
+  .switch-ui.on { background: var(--p); border-color: var(--p); }
+  .switch-ui.on::after { left: 18px; background: var(--on-p); }
+  html[data-mode="light"] .switch-ui.on::after { background: #fff; }
+
+  /* 摘要卡新样式（支持 L2 紫雾 / L3 中性） */
+  .hero-l2 {
+    background: color-mix(in srgb, var(--p) 9%, var(--card)); color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--p) 15%, transparent); border-radius: 26px; padding: 16px; margin: 8px 16px 0;
+  }
+  .hero-l3 {
+    background: var(--card); color: var(--text); border-radius: 26px; padding: 16px; margin: 8px 16px 0; border: 1px solid var(--line);
+  }
+  .inset { background: color-mix(in srgb, var(--text) 5%, transparent); border-radius: 16px; padding: 10px 11px; margin-top: 10px; }
+  .inset-line { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 999px; font-size: 11.5px; font-weight: 600; padding: 7px 12px; border: none; cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .pill:active { transform: scale(.97); }
+  .pill-p { background: var(--p); color: var(--on-p); }
+  html[data-mode="light"] .pill-p { color: #fff; }
+  .pill-t { background: color-mix(in srgb, var(--p) 15%, transparent); color: var(--p); }
+  .pill-g { background: var(--card2); color: var(--text); }
+  .pill-red { background: rgba(248,113,113,.15); color: var(--red); }
+  .pill-amber { background: rgba(251,191,36,.15); color: var(--amber); }
+  .pill-sm { padding: 5px 10px; font-size: 10.5px; }
+  .pill-capsule-on { background: color-mix(in srgb, var(--p) 18%, var(--card)); color: var(--p); border: 1px solid color-mix(in srgb, var(--p) 28%, transparent); }
+  .pill-capsule-off { background: var(--card); color: var(--sub); border: 1px solid var(--line); }
+
+  .badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px; }
+  .b-p { background: color-mix(in srgb, var(--p) 16%, transparent); color: var(--p); }
+  .b-g { background: rgba(74,222,128,.14); color: var(--green); }
+  .b-a { background: rgba(251,191,36,.15); color: var(--amber); }
+  .b-r { background: rgba(248,113,113,.15); color: var(--red); }
+  .b-n { background: var(--card2); color: var(--sub); }
+
+  .num-big { font-size: 32px; font-weight: 800; line-height: 1.05; letter-spacing: -.8px; }
+  .seg { height: 7px; border-radius: 99px; overflow: hidden; display: flex; gap: 2px; margin-top: 10px; }
+  .icon-sq { width: 36px; height: 36px; border-radius: 12px; background: color-mix(in srgb, var(--p) 14%, transparent); color: var(--p); display: grid; place-items: center; flex-shrink: 0; }
+  .mini-note { font-size: 10.5px; color: var(--sub); line-height: 1.5; margin-top: 6px; }
+  .warn-note { font-size: 10.5px; color: var(--amber); line-height: 1.5; margin-top: 7px; padding: 6px 9px; border-radius: 10px; background: rgba(251,191,36,.09); }
+  .skip-box { margin: 12px 16px 0; padding: 12px; border: 1px dashed var(--line); border-radius: 16px; text-align: center; font-size: 11px; color: var(--sub); }
+  .mark { font-size: 10px; color: var(--red); font-weight: 700; }
+  .swipe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--sub); }
+  .svg { width: 18px; height: 18px; display: block; }
+
+  /* 外观预览小样机 */
+  .mock-preview { border-radius: 18px; padding: 12px; margin-top: 11px; border: 1px solid rgba(128,128,128,.18); transition: all .2s; }
+  .color-dots { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .cdot { width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer; display: grid; place-items: center; font-size: 13px; font-weight: 800; transition: transform .12s; }
+  .cdot.sel { transform: scale(1.14); box-shadow: 0 0 0 3px var(--card), 0 0 0 5px currentColor; }
+
+  .not-to-add { max-width: 890px; margin: 0 auto 50px; padding: 0 20px; }
+  .nta-card { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 20px 24px; }
+  .nta-card h3 { margin: 0 0 10px; font-size: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.6; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--sub); font-size: 11.5px; }
+  tr:last-child td { border-bottom: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>设置域摘要卡推广全景方案 · 6 个页面「量化 + 减少操作」设计</h1>
+  <p class="lead">
+    延续你在密码库管理上拍板的方向：摘要卡不做只读装饰牌，而是<b>「真实数据量化 + 高频动作直接放卡上」</b>。<br>
+    下面每个页面都是<b>左：现状（标出痛点） / 右：卡片新方案（可直接点击操作）</b>。所有数字与按钮都对应代码里现成的字段与回调，不画假开关、不承诺 App 做不到的系统权限直改。
+  </p>
+</header>
+
+<div class="toolbar"><div class="tb-in">
+  <div class="tb-row">
+    <span class="tb-label">摘要卡底色</span>
+    <button class="tbtn active" id="hl2" onclick="setHeroStyle('l2')">L2 · 9% 紫雾轻染（推荐）</button>
+    <button class="tbtn" id="hl3" onclick="setHeroStyle('l3')">L3 · 纯中性卡 + 紫点睛</button>
+    <span style="font-size:11px;color:var(--sub);margin-left:8px">可切换看看哪种在其它页更舒服</span>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">紫色与外观</span>
+    <button class="tbtn active" data-p="0" onclick="setPurple(0)">薰衣草紫</button>
+    <button class="tbtn" data-p="1" onclick="setPurple(1)">葡萄深紫</button>
+    <button class="tbtn" data-p="2" onclick="setPurple(2)">电光紫</button>
+    <button class="tbtn" style="margin-left:auto" id="btn-mode" onclick="toggleMode()">切换浅色</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">直达页面</span>
+    <a class="tbtn" href="#sec-perm">权限管理</a>
+    <a class="tbtn" href="#sec-af">自动填充</a>
+    <a class="tbtn" href="#sec-sec">密码安全中心</a>
+    <a class="tbtn" href="#sec-unlock">锁与安全 + 隐私</a>
+    <a class="tbtn" href="#sec-theme">外观设置</a>
+    <a class="tbtn" href="#sec-cloud">网盘账号</a>
+  </div>
+</div></div>
+
+<div id="root"></div>
+
+<div class="not-to-add">
+  <div class="nta-card">
+    <h3>同样重要：这些页面我「不建议」硬塞摘要卡（克制也是设计）</h3>
+    <table>
+      <tr><th style="width:200px">页面</th><th>为什么不适合</th></tr>
+      <tr><td>自动锁定（C1 独立页）</td><td>已经落地了你拍板的 C1（顶部摘要卡 + 胶囊流），保持现状即可。</td></tr>
+      <tr><td>密码库管理</td><td>正在按上一轮 G1/G2/G3 + M1 融合 + S1/S2/S3 切库方案单独打磨，不跟这页混在一起。</td></tr>
+      <tr><td>导入导出 / 格式转换 / 放到网盘引导</td><td>它们是<b>「任务执行流」</b>（选文件 → 确认 → 进度 → 结果），不是「状态监控面板」。这类页最该做的是步骤清晰、主按钮大且唯一，硬塞一张状态摘要大卡反而抢占首屏、干扰任务。</td></tr>
+      <tr><td>关于页（About）</td><td>版本号、开源许可、隐私政策是纯查阅信息，密度低且无需动作，列表最干净。</td></tr>
+      <tr><td>「获取权限」铁律说明</td><td>权限页和自动填充页里，凡是<b>必须跳系统设置修改</b>的项（如系统默认填充服务），只做「检测 + 一键直达系统页」，绝不画「App 内假开关」误导用户。隐私与安全开关（防截屏、生物识别、PIN）即使搬进胶囊，<b>点击后仍走原来的验证 / 权限申请回调</b>，不绕过任何验证。</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.8-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.7-7.5-9.5V6Z"/><path d="M9 12l2 2 4-4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  key: '<circle cx="15" cy="9" r="4.5"/><path d="M11.8 12.2L4 20v-2.5"/>',
+  cloud: '<path d="M17.5 19H7a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 12 3.5 3.5 0 0 1 17.5 19Z"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+  cam: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/>',
+  finger: '<path d="M12 11v4"/><path d="M7 12a5 5 0 0 1 10 0v3"/><path d="M4 12a8 8 0 0 1 16 0"/>',
+  pin: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h.01M15 12h.01M12 9v6"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  grid: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'
+};
+function icon(n, sz) {
+  return '<svg class="svg" width="' + (sz || 18) + '" height="' + (sz || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[n] || ICONS.shield) + '</svg>';
+}
+
+let heroStyle = 'l2';
+let uiPurple = 0;
+let uiDark = true;
+
+const PURPLES = [
+  { dark: { p: '#D0BCFF', onp: '#381E72' }, light: { p: '#6750A4', onp: '#FFFFFF' } },
+  { dark: { p: '#C4B5FD', onp: '#3B0764' }, light: { p: '#6D28D9', onp: '#FFFFFF' } },
+  { dark: { p: '#B3AAFF', onp: '#1F1580' }, light: { p: '#5B4CE6', onp: '#FFFFFF' } }
+];
+
+function heroOpen(extra) { return '<div class="hero-' + heroStyle + '" style="' + (extra || '') + '">'; }
+function pageShell(title, inner) {
+  return '<div class="statusbar"><span>20:24</span><span>●●● 5G</span></div><div class="appbar"><span class="bk">‹</span>' + title + '</div>' + inner;
+}
+function segBar(parts) {
+  // parts: [{pct, color}]
+  const total = parts.reduce((a, b) => a + b.pct, 0) || 1;
+  return '<div class="seg">' + parts.map(x => '<div style="width:' + (x.pct * 100 / total) + '%;background:' + x.color + '"></div>').join('') + '</div>';
+}
+function feedbackHtml(msg) {
+  return msg ? '<div class="mini-note" style="color:var(--p);font-weight:700;padding:0 20px;margin-top:10px">' + msg + '</div>' : '';
+}
+
+// ==================== 1. 权限管理 ====================
+// 真实项：相机 / 通知 / 指纹·设备密码 / 网络访问（4 项）
+// 规则：Denied 计入待允许；Unavailable（如无相机硬件）不计入待允许；网络访问恒 Granted
+const permState = {
+  sc: 'partial',
+  items: [], // {id, name, st: 'G'|'D'|'U', ic, canDialog}
+  fb: ''
+};
+function initPerms(sc) {
+  permState.sc = sc;
+  if (sc === 'all') permState.items = [
+    { id: 'cam', name: '相机', st: 'G', ic: 'cam' },
+    { id: 'notif', name: '通知', st: 'G', ic: 'bell' },
+    { id: 'bio', name: '指纹 / 设备密码', st: 'G', ic: 'finger' },
+    { id: 'net', name: '网络访问', st: 'G', ic: 'globe' }
+  ];
+  else if (sc === 'partial') permState.items = [
+    { id: 'cam', name: '相机', st: 'D', ic: 'cam' },
+    { id: 'notif', name: '通知', st: 'D', ic: 'bell' },
+    { id: 'bio', name: '指纹 / 设备密码', st: 'G', ic: 'finger' },
+    { id: 'net', name: '网络访问', st: 'G', ic: 'globe' }
+  ];
+  else if (sc === 'nofinger') permState.items = [
+    { id: 'cam', name: '相机', st: 'G', ic: 'cam' },
+    { id: 'notif', name: '通知', st: 'G', ic: 'bell' },
+    { id: 'bio', name: '指纹 / 设备密码', st: 'D', ic: 'finger' },
+    { id: 'net', name: '网络访问', st: 'G', ic: 'globe' }
+  ];
+  else if (sc === 'unavail') permState.items = [
+    { id: 'cam', name: '相机', st: 'U', ic: 'cam' },
+    { id: 'notif', name: '通知', st: 'G', ic: 'bell' },
+    { id: 'bio', name: '指纹 / 设备密码', st: 'U', ic: 'finger' },
+    { id: 'net', name: '网络访问', st: 'G', ic: 'globe' }
+  ];
+  permState.fb = '';
+}
+initPerms('partial');
+
+function permCounts() {
+  const d = permState.items.filter(x => x.st === 'D').length;
+  const u = permState.items.filter(x => x.st === 'U').length;
+  const g = permState.items.filter(x => x.st === 'G').length;
+  return { d, u, g, total: permState.items.length };
+}
+
+function permScBtns() {
+  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:0 2px">' +
+    [['partial', '相机+通知未开'], ['all', '全部就绪'], ['nofinger', '未录指纹'], ['unavail', '硬件不支持项']].map(([k, l]) =>
+      '<button class="pill pill-sm ' + (permState.sc === k ? 'pill-p' : 'pill-g') + '" onclick="permScene(\'' + k + '\')">' + l + '</button>'
+    ).join('') + '</div>';
+}
+
+function permOldHtml() {
+  const c = permCounts();
+  const cls = c.d === 0 ? 'old-card' : 'old-card amber';
+  const txt = c.d > 0 ? ('还有 ' + c.d + ' 项权限待允许' + (c.u ? ' · 另有 ' + c.u + ' 项设备不支持' : '')) : (c.u > 0 ? '可用权限已就绪（' + c.u + ' 项设备不支持）' : '所有权限一切就绪');
+  let list = permState.items.map(v => {
+    const stTxt = v.st === 'G' ? '已允许' : (v.st === 'D' ? '待允许' : '设备不支持');
+    const stColor = v.st === 'D' ? 'color:var(--amber)' : 'color:var(--sub)';
+    return '<div class="row-line"><div class="icon-sq" style="background:var(--card2);color:var(--sub);width:28px;height:28px;border-radius:8px">' + icon(v.ic, 16) + '</div>' +
+      '<div class="grow"><div class="r-title">' + v.name + '</div><div class="r-sub">用途说明与「不做什么」承诺…</div></div>' +
+      '<span style="font-size:11px;' + stColor + '">' + stTxt + '</span></div>';
+  }).join('');
+  return permScBtns() +
+    '<div class="' + cls + '"><div style="font-size:14px;font-weight:700">' + txt + '</div><div style="font-size:11px;opacity:.8;margin-top:4px">纯文字提示 · 无进度量化 · 没有直接动作按钮</div></div>' +
+    '<div class="sec-label"><span>所需权限</span><span class="tag">缺哪项要自己在列表里找</span></div>' +
+    '<div class="g-card">' + list + '</div>' +
+    '<div class="skip-box" style="color:var(--red);border-color:rgba(248,113,113,.3)">现状：状态卡只报数 → 目光下移扫列表 → 找「待允许」那一行 → 点右侧按钮（未开启项混在已开启项中）</div>';
+}
+
+function permNewHtml() {
+  const c = permCounts();
+  const denied = permState.items.filter(x => x.st === 'D');
+  const unavail = permState.items.filter(x => x.st === 'U');
+  const ratio = Math.round(c.g * 100 / c.total);
+  let todoHtml = '';
+  if (denied.length) {
+    todoHtml = '<div class="inset" style="margin-top:12px;padding:8px 10px">' +
+      '<div class="muted" style="font-size:10.5px;margin-bottom:6px">点一下直接补（运行时权限就地弹系统框，无需翻列表）</div>' +
+      denied.map(v => {
+        const lbl = v.id === 'bio' ? '去录入指纹' : '去允许';
+        return '<div class="row between" style="justify-content:space-between;padding:5px 0">' +
+          '<div class="row"><span style="color:var(--amber)">' + icon(v.ic, 17) + '</span><span style="font-size:12.5px;font-weight:700">' + v.name + '</span></div>' +
+          '<button class="pill pill-p pill-sm" onclick="permGrant(\'' + v.id + '\')">' + lbl + '</button>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+  } else {
+    todoHtml = '<div class="inset row" style="gap:8px;margin-top:12px;padding:9px 11px"><span style="color:var(--green)">' + icon('check', 18) + '</span><span style="font-size:12px;font-weight:700">没有需要你手动补开的权限</span></div>';
+  }
+  let inner = heroOpen() +
+    '<div class="row" style="justify-content:space-between;align-items:center">' +
+      '<div><div class="muted" style="font-size:11.5px">权限就绪度</div><div style="margin-top:3px"><span class="num-big" style="color:var(--p)">' + c.g + '</span><span class="muted" style="font-size:14px"> / ' + c.total + ' 项可用已开</span></div></div>' +
+      (c.d > 0 ? '<span class="badge b-a" style="font-size:11.5px;padding:5px 10px">待允许 ' + c.d + '</span>' : '<span class="badge b-g" style="font-size:11.5px;padding:5px 10px">✓ 全部可用权限就绪</span>') +
+    '</div>' +
+    segBar([
+      { pct: c.g, color: 'var(--p)' },
+      { pct: c.d, color: 'var(--amber)' },
+      { pct: c.u, color: 'color-mix(in srgb, var(--sub) 30%, transparent)' }
+    ]) +
+    '<div class="mini-note">紫 = 已允许 ' + c.g + ' · 黄 = 待允许 ' + c.d + ' · 灰 = 设备不支持 ' + c.u + '</div>' +
+    todoHtml +
+    (unavail.length ? '<div class="mini-note">' + unavail.map(v => v.name).join('、') + '：本机硬件/系统不具备，不计入待办（不给死按钮）</div>' : '') +
+  '</div>';
+  let rows = permState.items.map(v => {
+    const t = v.st === 'G' ? '<span class="badge b-g">已允许</span>' : (v.st === 'D' ? '<span class="badge b-a">待允许</span>' : '<span class="badge b-n">设备不支持</span>');
+    return '<div class="row-line"><div class="grow"><div class="r-title">' + v.name + '</div><div class="r-sub">保留完整用途说明（含「不做什么」）</div></div>' + t + '</div>';
+  }).join('');
+  inner += '<div class="sec-label"><span>权限用途说明</span><span style="font-size:10.5px">只读查阅 · 动作已上提</span></div><div class="g-card">' + rows + '</div>';
+  inner += feedbackHtml(permState.fb);
+  return permScBtns() + inner;
+}
+function permScene(k) { initPerms(k); renderAll(); }
+function permGrant(id) {
+  const v = permState.items.find(x => x.id === id);
+  if (!v) return;
+  v.st = 'G';
+  permState.fb = id === 'bio'
+    ? '→ 原逻辑：跳系统指纹录入页；ON_RESUME 返回后自动重算状态（这里演示录入完成）'
+    : '→ 原逻辑：launcher.launch() 就地弹系统授权框，通过后状态立即刷新（不跳页、不翻列表）';
+  renderAll();
+}
+
+// ==================== 2. 自动填充 ====================
+const afState = {
+  sc: 'partial', // all | partial | off
+  systemEnabled: true,
+  credEnabled: false,
+  autoCopyTotp: true,
+  copyNext: false,
+  savePrompt: true,
+  fb: ''
+};
+function initAf(sc) {
+  afState.sc = sc;
+  afState.systemEnabled = sc !== 'off';
+  afState.credEnabled = sc === 'all';
+  afState.fb = '';
+}
+initAf('partial');
+
+function afScBtns() {
+  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:0 2px">' +
+    [['partial', '密码可填/密钥未开'], ['all', '两项都就绪'], ['off', '自动填充未开启']].map(([k, l]) =>
+      '<button class="pill pill-sm ' + (afState.sc === k ? 'pill-p' : 'pill-g') + '" onclick="afScene(\'' + k + '\')">' + l + '</button>'
+    ).join('') + '</div>';
+}
+
+function afOldHtml() {
+  const cardCls = !afState.systemEnabled ? 'old-card red' : (afState.needsAttention || (!afState.credEnabled && afState.systemEnabled)) ? 'old-card amber' : 'old-card';
+  const title = !afState.systemEnabled ? '系统尚未将 Vaultix 设为默认自动填充' : (!afState.credEnabled ? '密码可填充，但通行密钥未启用' : '自动填充与通行密钥均已启用');
+  return afScBtns() +
+    '<div class="' + cardCls + '"><div style="font-size:14px;font-weight:800">' + title + '</div>' +
+      (afState.systemEnabled ? '<div style="margin-top:8px"><button class="pill pill-sm pill-g">前往系统设置</button></div>' : '') +
+    '</div>' +
+    '<div class="sec-label"><span>系统设置</span><span class="tag">与上方按钮重复（注释已承认）</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">自动填充</div><div class="r-sub">将 Vaultix 设为系统默认填充服务</div></div><span class="muted">›</span></div></div>' +
+    '<div class="sec-label"><span>通行密钥</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">通行密钥提供器</div><div class="r-sub">' + (afState.credEnabled ? '已启用' : '未启用') + '</div></div><span class="muted">›</span></div></div>' +
+    '<div class="sec-label"><span>填充行为</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">精确域名匹配</div></div><div class="switch-ui on"></div></div><div class="row-line"><div class="grow"><div class="r-title">手动填充桌面磁贴</div></div><span class="muted">›</span></div></div>' +
+    '<div class="sec-label"><span>验证器</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">填充后复制验证码</div></div><div class="switch-ui ' + (afState.autoCopyTotp ? 'on' : '') + '"></div></div><div class="row-line"><div class="grow"><div class="r-title">临期复制下一个码</div></div><div class="switch-ui ' + (afState.copyNext ? 'on' : '') + '"></div></div></div>' +
+    '<div class="sec-label"><span>保存行为</span><span class="tag">单行组</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">保存新密码提示</div></div><div class="switch-ui ' + (afState.savePrompt ? 'on' : '') + '"></div></div></div>';
+}
+
+function afNewHtml() {
+  const okCount = (afState.systemEnabled ? 1 : 0) + (afState.credEnabled ? 1 : 0);
+  const capSys = afState.systemEnabled
+    ? '<span class="pill pill-capsule-on">' + icon('check', 13) + '密码自动填充</span>'
+    : '<button class="pill pill-red" onclick="afEnableSystem()">密码填充未开 · 去开启 ›</button>';
+  const capCred = afState.credEnabled
+    ? '<span class="pill pill-capsule-on">' + icon('check', 13) + '通行密钥</span>'
+    : '<button class="pill pill-t" onclick="afEnableCred()">通行密钥未开 · 去开启 ›</button>';
+
+  let inner = heroOpen() +
+    '<div class="row" style="justify-content:space-between">' +
+      '<div><div class="muted" style="font-size:11.5px">系统填充能力</div><div style="margin-top:3px"><span class="num-big" style="color:var(--p)">' + okCount + '</span><span class="muted" style="font-size:14px"> / 2 项已就绪</span></div></div>' +
+      '<button class="pill pill-g pill-sm" onclick="afToast(\'→ 调用原 requestAddTile() 请求添加手动填充桌面磁贴\')">' + icon('grid', 14) + '加桌面磁贴</button>' +
+    '</div>' +
+    '<div class="swipe">' + capSys + capCred + '</div>' +
+    '<div class="mini-note">系统默认填充服务只能由你在系统设置里开启，App 只做检测 + 1 步直达（不做假开关）。</div>' +
+    '<div class="inset-line">' +
+      '<div class="row" style="justify-content:space-between;margin-bottom:8px"><span style="font-size:11.5px;font-weight:700">高频填充偏好（点胶囊即切换）</span><span class="muted" style="font-size:10.5px">合并原 2 组</span></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+        afTogglePill('autoCopyTotp', '填后复制验证码') +
+        afTogglePill('copyNext', '临期给新码') +
+        afTogglePill('savePrompt', '保存提示') +
+      '</div>' +
+    '</div>' +
+  '</div>';
+
+  inner += '<div class="sec-label"><span>匹配规则</span><span style="font-size:10.5px">原「填充行为」组精简保留</span></div>' +
+    '<div class="g-card">' +
+      '<div class="row-line"><div class="grow"><div class="r-title">精确域名匹配</div><div class="r-sub">仅填充完全一致的域名（更安全）</div></div><div class="switch-ui on"></div></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">填充辅助联想</div><div class="r-sub">识别更多网页输入框</div></div><div class="switch-ui"></div></div>' +
+    '</div>' +
+    feedbackHtml(afState.fb);
+  return afScBtns() + inner;
+}
+function afTogglePill(key, label) {
+  const on = afState[key];
+  return '<button class="pill ' + (on ? 'pill-p' : 'pill-g') + '" onclick="afFlip(\'' + key + '\')">' + (on ? '✓ ' : '') + label + '</button>';
+}
+function afScene(k) { initAf(k); renderAll(); }
+function afFlip(key) {
+  afState[key] = !afState[key];
+  afState.fb = '✓ 已就地切换「' + ({ autoCopyTotp: '填后复制验证码', copyNext: '临期给新码', savePrompt: '保存提示' }[key]) + '」（原 set 回调不变，不用在三个分组间上下滚）';
+  renderAll();
+}
+function afEnableSystem() {
+  afState.systemEnabled = true; afState.sc = 'partial';
+  afState.fb = '→ 1 步直达系统填充服务设置页（openSystemAutofillSettings），ON_RESUME 回来自动刷新（此处演示已开启）';
+  renderAll();
+}
+function afEnableCred() {
+  afState.credEnabled = true; afState.sc = afState.systemEnabled ? 'all' : 'off';
+  afState.fb = '→ 1 步直达凭据提供器设置页（openCredentialProviderSettings），返回自动重算（此处演示已开启）';
+  renderAll();
+}
+function afToast(m) { afState.fb = m; renderAll(); }
+
+// ==================== 3. 密码安全中心 ====================
+const secState = { sc: 'risk', filter: 'all', fb: '' };
+// 场景字段全部对应 VaultSecurityViewModel.UiState / VaultPasswordHealth.Report
+function secData(sc) {
+  if (sc === 'risk') return { name: 'valk.kdbx', locked: false, ignored: false, weak: 3, reusedGroups: 4, noPwd: 1, risk: 6, breachSt: 'IDLE', done: 0, total: 0, hit: 0 };
+  if (sc === 'clean') return { name: 'valk.kdbx', locked: false, ignored: false, weak: 0, reusedGroups: 0, noPwd: 0, risk: 0, breachSt: 'DONE', done: 219, total: 219, hit: 0 };
+  if (sc === 'running') return { name: 'valk.kdbx', locked: false, ignored: false, weak: 2, reusedGroups: 1, noPwd: 0, risk: 2, breachSt: 'RUNNING', done: 96, total: 219, hit: 0 };
+  if (sc === 'hit') return { name: 'valk.kdbx', locked: false, ignored: false, weak: 2, reusedGroups: 3, noPwd: 1, risk: 5, breachSt: 'DONE', done: 219, total: 219, hit: 4 };
+  if (sc === 'ignored') return { name: 'valk.kdbx', locked: false, ignored: true, weak: 3, reusedGroups: 2, noPwd: 0, risk: 0, breachSt: 'IDLE', done: 0, total: 0, hit: 0 };
+  return { name: '公司密码库', locked: true, ignored: false, weak: 0, reusedGroups: 0, noPwd: 0, risk: 0, breachSt: 'IDLE', done: 0, total: 0, hit: 0 };
+}
+let secCur = secData('risk');
+
+function secScBtns() {
+  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:0 2px">' +
+    [['risk', '有风险未测泄露'], ['clean', '干净且已测'], ['running', '泄露检测中'], ['hit', '命中泄露'], ['ignored', '已忽略提醒'], ['locked', '库锁着']].map(([k, l]) =>
+      '<button class="pill pill-sm ' + (secState.sc === k ? 'pill-p' : 'pill-g') + '" onclick="secScene(\'' + k + '\')">' + l + '</button>'
+    ).join('') + '</div>';
+}
+
+function secOldHtml() {
+  const d = secCur;
+  if (d.locked) return secScBtns() + '<div class="old-card plain" style="text-align:center;padding:34px 16px">库未解锁<br><div class="r-sub" style="margin-top:6px">解锁后展示体检报告（下方整页空白引导）</div></div>';
+  return secScBtns() +
+    '<div class="old-card plain"><div style="font-size:12px;color:var(--sub)">体检总览 · ' + d.name + (d.ignored ? '（已忽略风险）' : '') + '</div>' +
+      '<div class="row" style="margin-top:12px;gap:10px;text-align:center">' +
+        [['弱密码', d.weak], ['复用密码', d.reusedGroups], ['泄露命中', d.breachSt === 'IDLE' ? '—' : d.hit]].map(x =>
+          '<div class="grow" style="background:var(--card2);border-radius:12px;padding:10px 4px"><div style="font-size:20px;font-weight:800">' + x[1] + '</div><div class="muted" style="font-size:10.5px">' + x[0] + '</div></div>'
+        ).join('') +
+      '</div><div class="mini-note" style="color:var(--red)">注意：泄露这里画了「—」或数字，但仍要往下翻找「开始检测」按钮</div></div>' +
+    '<div class="sec-label"><span>泄露检测（HIBP）</span><span class="tag">按钮在下面，要滚屏</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">' + (d.breachSt === 'DONE' ? (d.hit ? '发现 ' + d.hit + ' 个条目泄露' : '未发现泄露记录') : '检查密码是否出现在公开泄露库') + '</div><div class="r-sub">k-anonymity 前缀查询，不上传明文</div></div><button class="pill pill-t pill-sm">' + (d.breachSt === 'DONE' ? '重新检测' : '开始检测') + '</button></div></div>' +
+    '<div class="sec-label"><span>弱密码（' + d.weak + '） / 复用（' + d.reusedGroups + '）列表…</span><span class="tag">要往下滚着找</span></div>' +
+    '<div class="skip-box">下方为弱密码组、复用组、未设密码组等长列表（此处省略）</div>';
+}
+
+function secNewHtml() {
+  const d = secCur;
+  let inner = '';
+  if (d.locked) {
+    inner = heroOpen() +
+      '<div class="row" style="gap:12px"><div class="icon-sq">' + icon('lock', 20) + '</div><div class="grow"><div style="font-size:15px;font-weight:800">密码库尚未解锁</div><div class="muted" style="font-size:11.5px;margin-top:2px">解锁后自动进行本地体检 · 未解锁绝不显示「0 风险」</div></div></div>' +
+      '<div class="swipe"><button class="pill pill-p" onclick="secFeedback(\'→ 跳转该库解锁页\')">去解锁</button><button class="pill pill-g" onclick="secFeedback(\'→ 打开自动锁定/解锁方式说明\')">了解解锁方式</button></div>' +
+    '</div>';
+  } else {
+    const mainTitle = d.ignored ? '风险提醒已暂停' : (d.risk > 0 ? d.risk + ' 项本地风险待处理' : '✓ 本地体检很健康');
+    const subT = d.ignored ? '你已对此库忽略风险检查（不等于没有风险）' : ('弱密码 ' + d.weak + ' · 复用 ' + d.reusedGroups + ' 组 · 未设密码 ' + d.noPwd);
+    // 泄露区（内嵌摘要卡底）
+    let breachHtml = '';
+    if (d.breachSt === 'IDLE') {
+      breachHtml = '<div class="row" style="justify-content:space-between"><div class="grow"><div style="font-size:12px;font-weight:700">泄露检测</div><div class="muted" style="font-size:10.5px">未做联网检测 ≠ 0 泄露（k-anonymity 匿名查询）</div></div><button class="pill pill-p pill-sm" onclick="secStartBreach()">开始检测</button></div>';
+    } else if (d.breachSt === 'RUNNING') {
+      breachHtml = '<div class="row" style="justify-content:space-between"><span style="font-size:12px;font-weight:700">正在检测泄露…</span><span style="font-size:11.5px;color:var(--p);font-weight:700">' + d.done + '/' + d.total + '</span></div>' +
+        '<div class="seg" style="height:5px"><div style="width:' + (d.done * 100 / d.total) + '%;background:var(--p)"></div><div style="flex:1;background:var(--card2)"></div></div>';
+    } else {
+      breachHtml = '<div class="row" style="justify-content:space-between"><div><div style="font-size:12px;font-weight:700">' + (d.hit ? '发现 ' + d.hit + ' 个条目出现在泄露库' : '未发现泄露记录') + '</div><div class="muted" style="font-size:10.5px">已查询 ' + d.done + '/' + d.total + ' 条</div></div>' +
+        (d.hit ? '<button class="pill pill-red pill-sm" onclick="secFilter(\'hit\')">查看 ' + d.hit + ' 条 ›</button>' : '<button class="pill pill-g pill-sm" onclick="secStartBreach()">重测</button>') + '</div>';
+    }
+
+    inner = heroOpen() +
+      '<div class="row" style="justify-content:space-between"><span class="muted" style="font-size:11.5px">范围：' + d.name + '</span>' +
+        (d.ignored ? '<span class="badge b-a">已忽略</span>' : (d.risk > 0 ? '<span class="badge b-r">需关注</span>' : '<span class="badge b-g">状态良好</span>')) + '</div>' +
+      '<div style="font-size:20px;font-weight:800;margin-top:7px">' + mainTitle + '</div>' +
+      '<div class="muted" style="font-size:11px;margin-top:3px">' + subT + '</div>' +
+      (d.locked || d.ignored ? '' :
+        '<div class="row" style="gap:6px;margin-top:11px;flex-wrap:wrap">' +
+          secChip('weak', '弱密码 ' + d.weak, secState.filter === 'weak') +
+          secChip('reuse', '复用 ' + d.reusedGroups + ' 组', secState.filter === 'reuse') +
+          secChip('nopwd', '未设密码 ' + d.noPwd, secState.filter === 'nopwd') +
+          (secState.filter !== 'all' ? '<button class="pill pill-g pill-sm" onclick="secFilter(\'all\')">显示全部</button>' : '') +
+        '</div>') +
+      '<div class="inset-line">' + breachHtml + '</div>' +
+    '</div>';
+
+    let listTitle = '全部风险条目（点击上方胶囊直接筛选）';
+    let listBody = '';
+    if (secState.filter === 'weak') { listTitle = '已筛选：弱密码（' + d.weak + '）'; listBody = '<div class="row-line"><div class="grow"><div class="r-title">旧论坛账号</div><div class="r-sub">密码长度不足 / 常见字典词 · 点击去修改</div></div><span class="muted">›</span></div>'; }
+    else if (secState.filter === 'reuse') { listTitle = '已筛选：复用密码（' + d.reusedGroups + ' 组）'; listBody = '<div class="row-line"><div class="grow"><div class="r-title">同一密码用于 5 个网站</div><div class="r-sub">展开查看这 5 个条目 ›</div></div></div>'; }
+    else if (secState.filter === 'nopwd') { listTitle = '已筛选：未设密码（' + d.noPwd + '）'; listBody = '<div class="row-line"><div class="grow"><div class="r-title">仅保存用户名/备注的条目</div><div class="r-sub">点击补充密码 ›</div></div></div>'; }
+    else if (secState.filter === 'hit') { listTitle = '泄露命中条目（' + d.hit + '）'; listBody = '<div class="row-line"><div class="grow"><div class="r-title">邮箱主账号</div><div class="r-sub">该密码曾在公开泄露中出现 · 建议立即更换</div></div></div>'; }
+    inner += '<div class="sec-label"><span>' + listTitle + '</span></div><div class="g-card">' + (listBody || '<div class="row-line"><div class="muted" style="font-size:12px">下方风险分组列表（默认全部展开显示）</div></div>') + '</div>';
+  }
+  inner += feedbackHtml(secState.fb);
+  return secScBtns() + inner;
+}
+function secChip(key, label, active) {
+  return '<button class="pill pill-sm ' + (active ? 'pill-p' : 'pill-t') + '" onclick="secFilter(\'' + key + '\')">' + label + '</button>';
+}
+function secScene(k) { secState.sc = k; secCur = secData(k); secState.filter = 'all'; secState.fb = ''; renderAll(); }
+function secFilter(k) { secState.filter = k; secState.fb = k === 'all' ? '' : '✓ 下方列表已按胶囊一键筛选，不用滚屏找分组'; renderAll(); }
+function secStartBreach() {
+  if (secState.sc === 'risk') { secScene('hit'); secState.fb = '→ 触发原 checkBreaches()（按钮点击才联网，明文不出端），此处演示完成态命中 4 条'; }
+  else { secState.fb = '→ 重新触发 checkBreaches()'; }
+  renderAll();
+}
+function secFeedback(m) { secState.fb = m; renderAll(); }
+
+// ==================== 4. 锁与安全 + 隐私 ====================
+const unState = { bio: true, pin: false, pwd: true, screenSec: true, noteMask: false, clipMs: 60000, clipOpen: false, fb: '' };
+
+function unOldHtml() {
+  return '<div class="sec-label" style="padding-top:4px"><span>快速解锁（无组标题）</span></div>' +
+    '<div class="g-card">' +
+      '<div class="row-line"><div class="grow"><div class="r-title">生物识别解锁</div><div class="r-sub">' + (unState.bio ? '已开启' : '锁定后用指纹重开') + '</div></div><div class="switch-ui ' + (unState.bio ? 'on' : '') + '"></div></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">PIN 码解锁</div><div class="r-sub">' + (unState.pin ? '已开启' : '设置 6 位 PIN 快速解锁') + '</div></div><div class="switch-ui ' + (unState.pin ? 'on' : '') + '"></div></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">密码解锁</div><div class="r-sub">' + (unState.pwd ? '已开启' : '未开启') + '</div></div><div class="switch-ui ' + (unState.pwd ? 'on' : '') + '"></div></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">自动锁定</div><div class="r-sub">从不 · 进入 App 需验证</div></div><span class="muted">›</span></div>' +
+    '</div>' +
+    '<div class="sec-label"><span>隐私</span></div>' +
+    '<div class="g-card">' +
+      '<div class="row-line"><div class="grow"><div class="r-title">防截屏</div></div><div class="switch-ui ' + (unState.screenSec ? 'on' : '') + '"></div></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">备注默认遮罩</div></div><div class="switch-ui ' + (unState.noteMask ? 'on' : '') + '"></div></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">剪贴板自动清除</div><div class="r-sub">' + (unState.clipMs === 0 ? '关闭' : (unState.clipMs / 1000) + ' 秒') + '（点击弹对话框选择）</div></div><span class="muted">›</span></div>' +
+    '</div>' +
+    '<div class="skip-box" style="color:var(--red);border-color:rgba(248,113,113,.3)">现状：改了剪贴板清除时间要弹 AlertDialog；指纹/PIN/密码开关分散在一堆副标题里，开没开要逐行读文字</div>';
+}
+
+function unNewHtml() {
+  const n = (unState.bio ? 1 : 0) + (unState.pin ? 1 : 0) + (unState.pwd ? 1 : 0);
+  const bioBtn = '<button class="pill ' + (unState.bio ? 'pill-capsule-on' : 'pill-g') + '" onclick="unToggle(\'bio\')">' + (unState.bio ? '✓ ' : '+ ') + '指纹</button>';
+  const pinBtn = '<button class="pill ' + (unState.pin ? 'pill-capsule-on' : 'pill-g') + '" onclick="unToggle(\'pin\')">' + (unState.pin ? '✓ ' : '+ ') + 'PIN 码</button>';
+  const pwdBtn = '<button class="pill ' + (unState.pwd ? 'pill-capsule-on' : 'pill-g') + '" onclick="unToggle(\'pwd\')">' + (unState.pwd ? '✓ ' : '') + '密码解锁</button>';
+
+  let inner = heroOpen() +
+    '<div class="row" style="justify-content:space-between"><div><div class="muted" style="font-size:11.5px">快速解锁方式</div><div style="font-size:17px;font-weight:800;margin-top:3px">已开启 <span style="color:var(--p)">' + n + '</span> 种</div></div><span class="badge b-p">主密码始终可用</span></div>' +
+    '<div class="swipe">' + bioBtn + pinBtn + pwdBtn + '</div>' +
+    (unState.pin ? '<div class="row" style="margin-top:8px;gap:10px"><button class="pill pill-g pill-sm" onclick="unFeedback(\'→ 触发原 startChangePin（验旧 PIN → 设新 PIN）\')">修改 PIN</button><span class="muted" style="font-size:11px;cursor:pointer" onclick="unFeedback(\'→ 触发原忘记 PIN 流程（主密码开门后重设）\')">忘记 PIN？</span></div>' : '') +
+    '<div class="inset-line row" style="justify-content:space-between">' +
+      '<div><div style="font-size:12.5px;font-weight:700">自动锁定：从不</div><div class="muted" style="font-size:11px;margin-top:2px">进入 App 时仍需验证 · 填充不受影响</div></div>' +
+      '<button class="pill pill-t pill-sm" onclick="unFeedback(\'→ 进入刚落地的 C1 自动锁定页\')">更改 ›</button>' +
+    '</div>' +
+  '</div>';
+
+  const clipLabel = unState.clipMs === 0 ? '关闭' : (unState.clipMs / 1000) + ' 秒';
+  inner += '<div class="sec-label"><span>隐私保护（高频开关直接点）</span></div>' +
+    '<div class="g-card" style="padding:12px 14px">' +
+      '<div class="row" style="flex-wrap:wrap;gap:8px">' +
+        '<button class="pill ' + (unState.screenSec ? 'pill-p' : 'pill-g') + '" onclick="unFlip(\'screenSec\')">' + icon('shield', 14) + (unState.screenSec ? '防截屏 · 开' : '防截屏 · 关') + '</button>' +
+        '<button class="pill ' + (unState.noteMask ? 'pill-p' : 'pill-g') + '" onclick="unFlip(\'noteMask\')">' + (unState.noteMask ? '✓ ' : '') + '备注默认遮罩</button>' +
+      '</div>' +
+      '<div class="row" style="justify-content:space-between;margin-top:12px;cursor:pointer" onclick="unToggleClip()">' +
+        '<span style="font-size:12.5px;font-weight:700">剪贴板自动清除</span>' +
+        '<span class="pill ' + (unState.clipOpen ? 'pill-t' : 'pill-g') + ' pill-sm">' + clipLabel + ' ' + (unState.clipOpen ? '▴' : '▾') + '</span>' +
+      '</div>';
+  if (unState.clipOpen) {
+    inner += '<div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">' +
+      [[0, '关闭'], [30000, '30 秒'], [60000, '60 秒'], [120000, '120 秒'], [300000, '5 分钟']].map(([ms, l]) =>
+        '<button class="pill pill-sm ' + (unState.clipMs === ms ? 'pill-p' : 'pill-g') + '" onclick="event.stopPropagation();unPickClip(' + ms + ')">' + l + '</button>'
+      ).join('') + '</div>';
+  }
+  if (!unState.screenSec) {
+    inner += '<div class="warn-note">防截屏已关闭：最近任务缩略图和他人瞄屏时可能露出条目内容（保留原有关闭后果提示）</div>';
+  }
+  inner += '</div>' + feedbackHtml(unState.fb);
+  return inner;
+}
+
+function unToggle(k) {
+  const map = { bio: ['指纹', 'quickUnlock.toggleBiometric'], pin: ['PIN 码', 'quickUnlock.togglePin'], pwd: ['密码解锁', 'PassLockSettingsRow 原流程'] };
+  unState[k] = !unState[k];
+  unState.fb = '→ 触发原 ' + map[k][1] + '：开启仍需系统生物识别/原密码验证（胶囊只是新外壳，绝不绕过验证）。演示已切换为「' + (unState[k] ? '开启' : '关闭') + '」';
+  renderAll();
+}
+function unFlip(k) { unState[k] = !unState[k]; unState.fb = '✓ 已就地切换（原 ViewModel set 方法不变）'; renderAll(); }
+function unToggleClip() { unState.clipOpen = !unState.clipOpen; renderAll(); }
+function unPickClip(ms) { unState.clipMs = ms; unState.clipOpen = false; unState.fb = '✓ 剪贴板清除已设为「' + (ms === 0 ? '关闭' : (ms / 1000) + ' 秒') + '」，就地展开选择，不再弹对话框'; renderAll(); }
+function unFeedback(m) { unState.fb = m; renderAll(); }
+
+// ==================== 5. 外观设置 ====================
+const themePresets = [
+  { id: 'blue', name: '蓝', c: '#5B8DEF', cd: '#9DC0FF' },
+  { id: 'teal', name: '松石青', c: '#2BA891', cd: '#7ADBC8' },
+  { id: 'slate', name: '石墨', c: '#64748B', cd: '#B4C2D6' },
+  { id: 'indigo', name: '靛蓝', c: '#5E5CE6', cd: '#A5A4FF' },
+  { id: 'violet', name: '紫罗兰（新增）', c: '#6750A4', cd: '#D0BCFF' }
+];
+const thState = { mode: 'dark', dynamic: true, palette: 'blue', fb: '' };
+
+function thOldHtml() {
+  const pName = thState.dynamic ? '壁纸动态色' : themePresets.find(x => x.id === thState.palette).name;
+  const mName = { dark: '深色', light: '浅色', system: '跟随系统' }[thState.mode];
+  return '<div class="sec-label" style="padding-top:4px"><span>主题</span><span class="tag">换色要弹两次窗</span></div>' +
+    '<div class="g-card">' +
+      '<div class="row-line"><div class="grow"><div class="r-title">主题模式</div><div class="r-sub">' + mName + '</div></div><span class="muted">› 弹窗</span></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">主题色</div><div class="r-sub">' + pName + '</div></div><span class="muted">› 弹窗</span></div>' +
+      '<div class="row-line"><div class="grow"><div class="r-title">动态取色</div><div class="r-sub">跟随系统主题色（Android 12+）</div>' + (thState.dynamic ? '<div class="mini-note" style="color:var(--amber)">动态取色开启时由壁纸决定颜色，主题色设置暂时不生效</div>' : '') + '</div><div class="switch-ui ' + (thState.dynamic ? 'on' : '') + '"></div></div>' +
+    '</div>' +
+    '<div class="sec-label"><span>材质与列表</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">OLED 纯黑</div></div><div class="switch-ui"></div></div><div class="row-line"><div class="grow"><div class="r-title">列表显示与排序</div></div><span class="muted">›</span></div></div>' +
+    '<div class="skip-box" style="color:var(--red);border-color:rgba(248,113,113,.3)">现状弯路：开着动态取色时去选主题色 → 发现选了没变化 → 退回关「动态取色」→ 再点「主题色」→ 弹窗选色（4~5 步）</div>';
+}
+
+function thNewHtml() {
+  // 预览小样机自身颜色（不受全页工具栏干扰，只看 thState 选择的模式与色板）
+  const pObj = themePresets.find(x => x.id === thState.palette);
+  const accent = thState.dynamic ? (uiDark ? '#D0BCFF' : '#6750A4') : ((thState.mode === 'light' || (thState.mode === 'system' && !uiDark)) ? pObj.c : pObj.cd);
+  const pvDark = thState.mode === 'light' ? false : (thState.mode === 'dark' ? true : uiDark);
+  const pvBg = pvDark ? '#161615' : '#F6F5F3';
+  const pvCard = pvDark ? '#232322' : '#FFFFFF';
+  const pvText = pvDark ? '#ECEAE6' : '#1C1B1A';
+  const pvSub = pvDark ? '#A8A5A0' : '#6E6B66';
+  const modeBtn = (k, l) => '<button class="pill pill-sm ' + (thState.mode === k ? 'pill-p' : 'pill-g') + '" onclick="thSetMode(\'' + k + '\')">' + l + '</button>';
+
+  let inner = heroOpen() +
+    '<div class="row" style="justify-content:space-between"><span style="font-size:13.5px;font-weight:800">界面风格</span>' +
+      '<button class="pill pill-sm ' + (thState.dynamic ? 'pill-capsule-on' : 'pill-g') + '" onclick="thToggleDyn()">' + (thState.dynamic ? '✓ 动态取色开' : '动态取色关') + '</button>' +
+    '</div>' +
+    '<div class="row" style="gap:7px;margin-top:11px">' + modeBtn('dark', '深色') + modeBtn('light', '浅色') + modeBtn('system', '跟随系统') + '</div>' +
+    '<div class="mock-preview" style="background:' + pvBg + '">' +
+      '<div class="row" style="justify-content:space-between"><span style="font-size:11px;font-weight:700;color:' + pvSub + '">实时预览</span><span style="background:' + accent + ';color:' + (pvDark ? '#1E1440' : '#fff') + ';font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:99px">主色按钮</span></div>' +
+      '<div style="background:' + pvCard + ';border-radius:13px;padding:10px;margin-top:8px;display:flex;align-items:center;gap:9px">' +
+        '<div style="width:28px;height:28px;border-radius:9px;background:' + accent + ';opacity:.88"></div>' +
+        '<div><div style="font-size:12px;font-weight:800;color:' + pvText + '">GitHub</div><div style="font-size:10px;color:' + pvSub + '">强调色 · 图标底色预览</div></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="inset-line">' +
+      '<div class="row" style="justify-content:space-between"><span style="font-size:11.5px;font-weight:700">主题色（点色点直接换）</span><span class="muted" style="font-size:10.5px">' + (thState.dynamic ? '当前跟随壁纸色' : '固定色板') + '</span></div>' +
+      '<div class="color-dots">' +
+        themePresets.map(p => {
+          const c = uiDark ? p.cd : p.c;
+          const sel = !thState.dynamic && thState.palette === p.id;
+          return '<button class="cdot' + (sel ? ' sel' : '') + '" style="background:' + c + ';color:' + (p.id === 'slate' ? '#fff' : (p.id === 'blue' || p.id === 'teal' ? '#102A43' : c)) + '" title="' + p.name + '" onclick="thPickPalette(\'' + p.id + '\')">' + (sel ? '<span style="color:' + (p.id === 'slate' ? '#fff' : (p.id === 'blue' || p.id === 'teal' ? '#102A43' : '#fff')) + '">✓</span>' : '') + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="mini-note">点任意色点：若动态取色开着，<b>自动关掉动态取色并换上该色板</b>，1 步生效、无需弹窗。原四档色板全部保留，新增第 5 档「紫罗兰」。</div>' +
+    '</div>' +
+  '</div>';
+
+  inner += '<div class="sec-label"><span>材质与列表</span><span style="font-size:10.5px">保持原样不动</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">OLED 纯黑</div><div class="r-sub">深色下整套背景与卡片压到纯黑灰阶</div></div><div class="switch-ui"></div></div><div class="row-line"><div class="grow"><div class="r-title">列表显示与排序</div></div><span class="muted">›</span></div></div>' +
+    feedbackHtml(thState.fb);
+  return inner;
+}
+
+function thSetMode(m) { thState.mode = m; thState.fb = '✓ 主题模式已直接切换为「' + ({ dark: '深色', light: '浅色', system: '跟随系统' }[m]) + '」（不再弹 ThemeModeDialog）'; renderAll(); }
+function thPickPalette(id) {
+  const wasDyn = thState.dynamic;
+  thState.dynamic = false;
+  thState.palette = id;
+  const p = themePresets.find(x => x.id === id);
+  thState.fb = '✓ 1 步完成：' + (wasDyn ? '自动关闭动态取色 +' : '') + '应用「' + p.name + '」色板（中性底色不动）';
+  renderAll();
+}
+function thToggleDyn() { thState.dynamic = !thState.dynamic; thState.fb = thState.dynamic ? '已开启动态取色（颜色跟随壁纸）' : '已关闭动态取色，可点下方色点'; renderAll(); }
+
+// ==================== 6. 网盘账号 ====================
+const clState = { sc: 'broken', fb: '' };
+function clScBtns() {
+  return '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:0 2px">' +
+    [['broken', 'OneDrive 会话失效'], ['ok', '全部健康'], ['empty', '未配置网盘']].map(([k, l]) =>
+      '<button class="pill pill-sm ' + (clState.sc === k ? 'pill-p' : 'pill-g') + '" onclick="clScene(\'' + k + '\')">' + l + '</button>'
+    ).join('') + '</div>';
+}
+function clOldHtml() {
+  return clScBtns() +
+    '<div class="g-card" style="margin-top:10px">' +
+      (clState.sc === 'empty' ? '<div class="row-line"><div class="muted" style="font-size:12.5px">还没有配置网盘账号</div></div>' :
+        '<div class="row-line" style="display:block;padding:14px"><div class="row" style="justify-content:space-between"><div class="r-title">OneDrive</div>' + (clState.sc === 'broken' ? '<span class="badge b-a">会话已过期</span>' : '<span class="badge b-g">已连接</span>') + '</div><div class="r-sub" style="margin-top:6px">被 valk.kdbx 等 2 个库使用</div>' +
+        '<div style="margin-top:10px"><button class="pill pill-t pill-sm">重新登录</button> <button class="pill pill-g pill-sm">探测状态</button></div></div>' +
+        '<div class="row-line" style="display:block;padding:14px"><div class="r-title">NAS（WebDAV）</div><div class="r-sub" style="margin-top:4px">192.168.1.10 · 已保存凭据 · 被 1 个库使用</div></div>') +
+    '</div>' +
+    '<div class="skip-box" style="color:var(--red);border-color:rgba(248,113,113,.3)">现状：OneDrive 失效时要点进卡片或往下滑看卡片头才发现；上方无全局概览（这正好是代码注释说的「唯一会悄悄坏掉的状态」）</div>';
+}
+function clNewHtml() {
+  let inner = '';
+  if (clState.sc === 'broken') {
+    inner = heroOpen() +
+      '<div class="row" style="justify-content:space-between"><div><div class="muted" style="font-size:11.5px">网盘连接健康</div><div style="font-size:18px;font-weight:800;margin-top:3px">1 个账号需要重登</div></div><span class="badge b-a" style="font-size:11px;padding:4px 10px">同步已受阻</span></div>' +
+      '<div class="inset row" style="justify-content:space-between;margin-top:12px"><div class="grow"><div style="font-size:13px;font-weight:800;color:var(--amber)">OneDrive 登录已过期</div><div class="muted" style="font-size:11px;margin-top:2px">影响 2 个网盘库的云端同步</div></div><button class="pill pill-p" onclick="clFix()">重新登录</button></div>' +
+    '</div>';
+  } else if (clState.sc === 'empty') {
+    inner = heroOpen() +
+      '<div class="row" style="gap:12px"><div class="icon-sq">' + icon('cloud', 20) + '</div><div class="grow"><div style="font-size:15px;font-weight:800">还没有网盘账号</div><div class="muted" style="font-size:11.5px;margin-top:2px">登录 OneDrive 或配置 WebDAV 后可添加网盘库</div></div></div>' +
+      '<div class="swipe"><button class="pill pill-p" onclick="clFeedback(\'→ 进入 OneDrive 登录流（MSAL）\')">登录 OneDrive</button><button class="pill pill-t" onclick="clFeedback(\'→ 配置 WebDAV（NAS）\')">添加 WebDAV</button></div>' +
+    '</div>';
+  } else {
+    inner = heroOpen() +
+      '<div class="row" style="justify-content:space-between"><div><div class="muted" style="font-size:11.5px">网盘连接</div><div style="margin-top:3px"><span class="num-big" style="color:var(--p)">2</span><span class="muted" style="font-size:13px"> 个账号全部正常</span></div></div><span class="badge b-g">✓ 同步链路健康</span></div>' +
+      '<div class="swipe"><span class="pill pill-capsule-on">OneDrive ✓</span><span class="pill pill-capsule-on">WebDAV · NAS ✓</span></div>' +
+      '<div class="mini-note">正被 3 个密码库使用 · 数据来自 CloudAccountInventory（本地只读，不额外联网）</div>' +
+    '</div>';
+  }
+  inner += '<div class="sec-label"><span>账号明细</span><span style="font-size:10.5px">注销影响范围提示保留在明细里</span></div>' +
+    '<div class="g-card"><div class="row-line"><div class="grow"><div class="r-title">OneDrive</div><div class="r-sub">被 2 个库使用</div></div><span class="muted">›</span></div><div class="row-line"><div class="grow"><div class="r-title">NAS（WebDAV）</div><div class="r-sub">被 1 个库使用</div></div><span class="muted">›</span></div></div>' +
+    feedbackHtml(clState.fb);
+  return clScBtns() + inner;
+}
+function clScene(k) { clState.sc = k; clState.fb = ''; renderAll(); }
+function clFix() { clState.sc = 'ok'; clState.fb = '→ 触发原 signInOneDrive() 系统授权登录；此处演示登录成功后卡片自动恢复全绿'; renderAll(); }
+function clFeedback(m) { clState.fb = m; renderAll(); }
+
+// ==================== 页面组装与全局控制 ====================
+
+const SECTIONS = [
+  {
+    id: 'sec-perm', title: '1. 权限管理（你点名的页）',
+    badges: ['步骤：<b>翻列表找待办</b> → <b>卡内直接点「去允许」</b>', '量化：<b>已就绪 X/4</b> + 三段状态条（不支持不计入待办）', '安全：保留下方完整用途说明'],
+    note: '严格遵守现有单测口径：只有 Denied 算「待允许」；无相机硬件（Unavailable）只进灰段、不给死按钮。相机/通知走原 launcher 就地弹系统框，不跳系统设置页。',
+    oldT: '权限管理', oldFn: permOldHtml, newFn: permNewHtml
+  },
+  {
+    id: 'sec-af', title: '2. 自动填充设置',
+    badges: ['组合：<b>6 组 → 摘要卡 + 匹配规则组</b>', '消灭：<b>重复的系统设置入口 + 2 个单行/零散组</b>', '减负：3 个高频开关做成胶囊，点 1 下即切'],
+    note: '诚实边界：系统默认自动填充服务 App 没有写权限，不能画「App 内一键打开开关」，所以做成最显眼的「去开启 ›」1 步直达按钮；App 自己的三个偏好开关（autoCopyTotp / copyNextOnExpiring / savePrompt）则直接做成卡内可切胶囊。',
+    oldT: '自动填充', oldFn: afOldHtml, newFn: afNewHtml
+  },
+  {
+    id: 'sec-sec', title: '3. 密码安全中心',
+    badges: ['操作：泄露检测从「滚屏找按钮」→ <b>卡内 1 步检测/查看</b>', '量化：<b>风险筛选胶囊</b>（弱密码 / 复用 / 未设密码，点了直接过滤下方列表）', '红线：锁态与未测泄露绝不画成「0 风险」'],
+    note: '所有字段直接取自 VaultSecurityViewModel.UiState 与 VaultPasswordHealth.Report（riskItemCount、breach.status/done/total、compromisedEntries、riskIgnored）。切到「库锁着」或「已忽略提醒」看看它如何诚实表达，不装成绿色满分。',
+    oldT: '密码安全中心', oldFn: secOldHtml, newFn: secNewHtml
+  },
+  {
+    id: 'sec-unlock', title: '4. 解锁方式 / 锁与安全（含隐私组）',
+    badges: ['量化：指纹 / PIN / 密码 <b>三颗状态胶囊一眼看清开了几种</b>', '减弹窗：剪贴板清除时间改<b>就地展开选秒数</b>', '保留：关防截屏的后果提示 + 开启验证流'],
+    note: '指纹/PIN/密码胶囊触发的是原来的 toggleBiometric / togglePin / PassLock 方法——开启时照样要过系统指纹或原密码验证，只是入口从「读副标题找开关」变成「点胶囊」。PIN 开启后卡内直接露出「修改 PIN」与「忘记 PIN」。',
+    oldT: '解锁方式', oldFn: unOldHtml, newFn: unNewHtml
+  },
+  {
+    id: 'sec-theme', title: '5. 外观设置（弹窗消灭最彻底）',
+    badges: ['换深浅色：<b>点行弹窗 → 1 步点胶囊</b>', '换紫色主题色：<b>4~5 步（含先关动态取色）→ 点色点 1 步</b>', '所见即所得：卡内实时预览小样机'],
+    note: '色板直接复用现有 VaultixAccentPalette 的四档预设（蓝 / 松石青 / 石墨 / 靛蓝）并新增第 5 档「紫罗兰」，中性 surface 底不动（守你 11-18 定的规则）。点色点自动关动态取色，彻底根治「选了颜色没反应」的弯路。下方 OLED 纯黑与列表设置原样保留。',
+    oldT: '外观', oldFn: thOldHtml, newFn: thNewHtml
+  },
+  {
+    id: 'sec-cloud', title: '6. 网盘账号',
+    badges: ['量化：<b>N 个账号健康度 + 关联库数</b>', '治隐患：OneDrive 会话「悄悄坏掉」→ <b>首屏卡片直接给「重新登录」</b>', '减负：未配置时卡内 1 步登录/添加'],
+    note: '数据源对应 CloudAccountInventory.list()（本地凭据索引 + MSAL 缓存，不联网）与 CloudAccount.disconnectReason / vaultIds。异常时摘要卡给出受影响库数与重新登录主按钮，正常时保持安静的紫雾卡。',
+    oldT: '网盘账号', oldFn: clOldHtml, newFn: clNewHtml
+  }
+];
+
+function renderAll() {
+  let html = '';
+  SECTIONS.forEach(s => {
+    html += '<section class="page-sec" id="' + s.id + '">' +
+      '<div class="sec-head">' +
+        '<div class="sec-title-row"><h2>' + s.title + '</h2><span class="badge b-p" style="font-size:11px;padding:4px 10px">右侧手机可直接点击操作</span></div>' +
+        '<div class="gain-badges">' + s.badges.map(b => '<span class="gb">' + b + '</span>').join('') + '</div>' +
+        '<p class="sec-note">' + s.note + '</p>' +
+      '</div>' +
+      '<div class="compare">' +
+        '<div><div class="side-tag"><span>现状对照</span><span class="mark">标红处 = 多走的弯路</span></div><div class="phone">' + pageShell(s.oldT, s.oldFn()) + '</div></div>' +
+        '<div class="side-after"><div class="side-tag"><span style="color:var(--p)">摘要卡 + 动作组合方案（' + (heroStyle === 'l2' ? 'L2 紫雾' : 'L3 中性') + '）</span><span class="badge b-p">可点击</span></div><div class="phone">' + pageShell(s.oldT, s.newFn()) + '</div></div>' +
+      '</div>' +
+    '</section>';
+  });
+  document.getElementById('root').innerHTML = html;
+}
+
+function setHeroStyle(s) {
+  heroStyle = s;
+  document.getElementById('hl2').classList.toggle('active', s === 'l2');
+  document.getElementById('hl3').classList.toggle('active', s === 'l3');
+  renderAll();
+}
+function setPurple(i) {
+  uiPurple = i;
+  const pal = PURPLES[i][uiDark ? 'dark' : 'light'];
+  document.documentElement.style.setProperty('--p', pal.p);
+  document.documentElement.style.setProperty('--on-p', pal.onp);
+  document.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('active', Number(b.dataset.p) === i));
+  renderAll();
+}
+function toggleMode() {
+  uiDark = !uiDark;
+  document.documentElement.setAttribute('data-mode', uiDark ? 'dark' : 'light');
+  document.getElementById('btn-mode').textContent = uiDark ? '切换浅色' : '切换深色';
+  setPurple(uiPurple);
+}
+
+setPurple(0);
+renderAll();
+</script>
+</body>
+</html>

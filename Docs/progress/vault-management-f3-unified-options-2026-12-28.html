@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>密码库管理 · F3 摘要卡动作融合精修方案（2026-12-28）</title>
+<style>
+  :root {
+    --p: #D0BCFF;
+    --on-p: #381E72;
+    --pc: #4F378B;
+    --on-pc: #EADDFF;
+    --p-light: #6750A4;
+    --bg: #161615;
+    --card: #1F1F1E;
+    --card2: #2A2A28;
+    --text: #ECEAE6;
+    --sub: #A8A5A0;
+    --line: rgba(255,255,255,.09);
+    --dialog: #2B2A29;
+    --page-bg: #0E0E10;
+    --panel: #17171A;
+    --green: #4ADE80;
+  }
+  html[data-mode="light"] {
+    --bg: #F8F7F5;
+    --card: #FFFFFF;
+    --card2: #F1F0EE;
+    --text: #1C1B1A;
+    --sub: #6E6B66;
+    --line: rgba(0,0,0,.08);
+    --dialog: #FFFFFF;
+    --page-bg: #EFEEF2;
+    --panel: #FFFFFF;
+    --green: #15803D;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page-bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    transition: background .25s, color .25s;
+  }
+  header { padding: 26px 28px 12px; max-width: 1760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 8px; letter-spacing: .3px; }
+  .lead { color: var(--sub); font-size: 13.5px; line-height: 1.7; margin: 0; max-width: 1200px; }
+  .toolbar {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 28px; margin-bottom: 20px;
+  }
+  .tb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 5px 0; max-width: 1760px; }
+  .tb-label { font-size: 12px; color: var(--sub); width: 108px; flex-shrink: 0; font-weight: 600; }
+  .tbtn {
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+    padding: 6px 13px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+    transition: all .15s; font-family: inherit;
+  }
+  .tbtn:hover { border-color: var(--p); }
+  .tbtn.active { background: var(--p); color: var(--on-p); border-color: var(--p); font-weight: 600; }
+  .tbtn.combo { border-style: dashed; }
+  .tbtn.combo.active { border-style: solid; }
+  .boards { display: flex; flex-wrap: wrap; gap: 22px; padding: 0 28px 30px; max-width: 1760px; margin: 0 auto; align-items: flex-start; }
+  .board {
+    width: 392px; flex-shrink: 0; background: var(--panel);
+    border: 1.5px solid var(--line); border-radius: 32px; padding: 16px 14px 20px;
+    transition: box-shadow .25s, border-color .25s;
+  }
+  .board.spotlight { border-color: var(--p); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p) 22%, transparent); }
+  .board-tag { font-size: 14px; font-weight: 700; padding: 0 6px 4px; display: flex; justify-content: space-between; align-items: center; }
+  .board-sub { font-size: 12px; color: var(--sub); padding: 0 6px 12px; line-height: 1.5; }
+  .phone {
+    position: relative; background: var(--bg); color: var(--text);
+    border-radius: 26px; overflow: hidden; border: 1px solid var(--line);
+    min-height: 760px; padding-bottom: 20px;
+  }
+  .statusbar {
+    height: 30px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 11px; font-weight: 600; color: var(--text); opacity: .85;
+  }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 6px 16px 10px; }
+  .topbar .back { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--card); }
+  .topbar .ttl { font-size: 19px; font-weight: 700; }
+  .sec-title {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 12px 20px 7px; font-size: 12.5px; font-weight: 600; color: var(--sub);
+  }
+  .sec-title .hint { font-size: 10.5px; font-weight: 400; opacity: .8; }
+  .group-card { margin: 0 16px; background: var(--card); border-radius: 26px; overflow: visible; position: relative; }
+  .hero-card { margin: 6px 16px 0; background: var(--pc); color: var(--on-pc); border-radius: 28px; padding: 16px; position: relative; }
+  .hero-inset {
+    background: color-mix(in srgb, var(--on-pc) 8%, transparent);
+    border-radius: 20px; padding: 12px; margin-top: 12px;
+  }
+  .hero-div { height: 1px; background: color-mix(in srgb, var(--on-pc) 14%, transparent); margin: 13px -16px 0; }
+  .hero-pad { padding: 13px 0 0; }
+  .row { display: flex; align-items: center; gap: 11px; }
+  .between { justify-content: space-between; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--sub); }
+  .onpc-muted { color: color-mix(in srgb, var(--on-pc) 74%, transparent); }
+  .icon-box {
+    width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; flex-shrink: 0;
+    background: color-mix(in srgb, var(--on-pc) 13%, transparent); color: var(--on-pc);
+  }
+  .icon-box.neutral { background: var(--card2); color: var(--p); }
+  .svg { width: 20px; height: 20px; display: block; }
+  .pill {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    padding: 8px 13px; border: none; font-family: inherit; transition: transform .1s, filter .15s;
+    white-space: nowrap;
+  }
+  .pill:active { transform: scale(.96); }
+  .pill-primary { background: var(--p); color: var(--on-p); }
+  .pill-tonal-pc { background: color-mix(in srgb, var(--on-pc) 13%, transparent); color: var(--on-pc); }
+  .pill-tonal-card { background: color-mix(in srgb, var(--p) 15%, transparent); color: var(--p); }
+  .pill-ghost-card { background: var(--card2); color: var(--text); }
+  .pill-done { background: color-mix(in srgb, var(--on-pc) 16%, transparent); color: var(--on-pc); cursor: default; }
+  .pill-sm { padding: 5px 10px; font-size: 11px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600;
+    padding: 3px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--on-pc) 14%, transparent); color: var(--on-pc);
+  }
+  .badge.p-solid { background: var(--p); color: var(--on-p); }
+  .badge.neutral { background: var(--card2); color: var(--sub); }
+  .big-num { font-size: 36px; font-weight: 800; line-height: 1.05; letter-spacing: -1px; }
+  .mid-num { font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -.8px; }
+  .mini-stat { display: flex; align-items: center; gap: 5px; font-size: 11px; color: color-mix(in srgb, var(--on-pc) 85%, transparent); }
+  .mini-stat b { color: var(--on-pc); font-weight: 700; }
+  .mini-stat-card { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--sub); }
+  .mini-stat-card b { color: var(--text); font-weight: 700; margin-left: auto; }
+  .seg-bar { height: 8px; border-radius: 99px; overflow: hidden; display: flex; gap: 2px; margin-top: 12px; }
+  .seg-bar div { height: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 10.5px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .v-row {
+    display: flex; align-items: center; gap: 11px; padding: 11px 14px; cursor: pointer;
+    position: relative; transition: background .12s;
+  }
+  .v-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .v-row.focused { background: color-mix(in srgb, var(--p) 9%, transparent); }
+  .v-div { height: 1px; background: var(--line); margin-left: 63px; }
+  .v-name { font-size: 13.5px; font-weight: 600; }
+  .v-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent;
+    color: var(--sub); display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+  }
+  .icon-btn:hover { background: var(--card2); color: var(--text); }
+  .icon-btn.on-hero { color: var(--on-pc); }
+  .icon-btn.on-hero:hover { background: color-mix(in srgb, var(--on-pc) 12%, transparent); }
+  .src-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .src-btn {
+    background: color-mix(in srgb, var(--on-pc) 10%, transparent); color: var(--on-pc);
+    border: none; border-radius: 18px; padding: 10px 4px 9px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; font-family: inherit;
+    transition: transform .1s, background .15s;
+  }
+  .src-btn:hover { background: color-mix(in srgb, var(--on-pc) 16%, transparent); }
+  .src-btn:active { transform: scale(.96); }
+  .src-btn .t { font-size: 11.5px; font-weight: 700; }
+  .src-btn .s { font-size: 9.5px; opacity: .75; }
+  .account-line {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 16px;
+    cursor: pointer; background: color-mix(in srgb, var(--on-pc) 7%, transparent); border: none;
+    color: var(--on-pc); width: 100%; text-align: left; font-family: inherit; margin-top: 8px;
+  }
+  .account-line:hover { background: color-mix(in srgb, var(--on-pc) 12%, transparent); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .radio-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; cursor: pointer;
+  }
+  .radio-row:hover { background: color-mix(in srgb, var(--on-pc) 9%, transparent); }
+  .radio {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--on-pc) 50%, transparent);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .radio.checked { border-color: var(--on-pc); }
+  .radio.checked::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--on-pc); }
+  .sheet-backdrop, .dialog-backdrop {
+    position: absolute; inset: 0; background: rgba(0,0,0,.48); z-index: 20;
+    display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .dialog-backdrop { justify-content: center; align-items: center; padding: 18px; }
+  .sheet-panel {
+    background: var(--dialog); border-radius: 28px 28px 0 0; padding: 10px 16px 20px;
+    box-shadow: 0 -8px 30px rgba(0,0,0,.35);
+  }
+  .grabber { width: 36px; height: 4px; border-radius: 99px; background: var(--sub); opacity: .5; margin: 2px auto 12px; }
+  .dialog-panel {
+    background: var(--dialog); border-radius: 28px; padding: 20px 18px 14px; width: 100%;
+    box-shadow: 0 12px 40px rgba(0,0,0,.4);
+  }
+  .dlg-opt {
+    display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 16px; cursor: pointer;
+  }
+  .dlg-opt:hover { background: var(--card2); }
+  .demo-bar {
+    margin: 12px 16px 0; padding: 10px 12px; border-radius: 14px; font-size: 11px; line-height: 1.5;
+    background: color-mix(in srgb, var(--p) 14%, transparent); color: var(--text);
+    border: 1px dashed color-mix(in srgb, var(--p) 45%, transparent);
+  }
+  .anno {
+    margin: 8px 16px 0; padding: 7px 10px; border-radius: 10px; font-size: 10.5px; line-height: 1.5;
+    background: color-mix(in srgb, var(--p) 8%, transparent); color: var(--sub);
+    border-left: 3px solid var(--p);
+  }
+  .pain-box {
+    margin: 10px 16px 0; padding: 10px 12px; border-radius: 16px; font-size: 11.5px; line-height: 1.6;
+    border: 1.5px dashed #F87171; color: #FCA5A5; background: rgba(248,113,113,.08);
+  }
+  .pain-tag { border: 1.5px dashed rgba(248,113,113,.65); border-radius: 22px; padding: 3px; margin: 4px 12px; position: relative; }
+  .pain-label {
+    position: absolute; top: -9px; left: 12px; background: #DC2626; color: #fff; font-size: 9.5px;
+    padding: 1px 7px; border-radius: 99px; font-weight: 700;
+  }
+  .bottom-links {
+    margin: 12px 16px 0; display: flex; gap: 8px;
+  }
+  .link-chip {
+    flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: var(--card); color: var(--text); border-radius: 18px; padding: 11px 13px;
+    font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--line);
+  }
+  .doc-section { padding: 10px 28px 50px; max-width: 1760px; margin: 0 auto; }
+  .doc-card { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 22px 24px; margin-bottom: 18px; }
+  .doc-card h2 { margin: 0 0 12px; font-size: 17px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.6; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-weight: 600; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  .rec { color: var(--p); font-weight: 700; }
+  .menu-pop {
+    position: absolute; right: 12px; top: 44px; z-index: 15; width: 178px;
+    background: var(--dialog); border-radius: 16px; padding: 6px;
+    box-shadow: 0 8px 26px rgba(0,0,0,.35); border: 1px solid var(--line);
+  }
+  .menu-item { padding: 8px 10px; border-radius: 10px; font-size: 12px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+  .menu-item:hover { background: var(--card2); }
+  .menu-item.danger { color: #F87171; }
+</style>
+</head>
+<body>
+<header>
+  <h1>密码库管理 · F3 摘要卡 + 动作融合精修方案</h1>
+  <p class="lead">
+    基于你选定的 <b>F3（紫晶折中）</b>，把「添加库 / 三种来源 / 设为默认 / 网盘账号」收进上方控制台。
+    顶部可以分别切换 <b>添加与网盘的融合方式（M1 / M2 / M3）</b>、紫色色相、深浅色和 4 种真实场景；每台手机内部都能直接点击（点列表行、点设为默认、点添加库、点 ⋮ 菜单）。<br>
+    <b>守住的边界</b>：① 退出 / 移除 / 锁定单库仍留在每行 ⋮ 里，不进摘要卡（防范围误触）；② 未解锁绝不画成「0 条目」；③ 中性 surface 底色不动，摘要卡用主题 <code>primaryContainer</code>。
+  </p>
+</header>
+
+<div class="toolbar">
+  <div class="tb-row">
+    <span class="tb-label">一键推荐组合</span>
+    <button class="tbtn combo" id="cb-g2m1" onclick="spotCombo('g2','m1')">★ 组合 1：G2 内嵌选默认 + M1 来源坞（与自动锁定 C1 最统一）</button>
+    <button class="tbtn combo" id="cb-g1m1" onclick="spotCombo('g1','m1')">组合 2：G1 主从联动卡 + M1 来源坞（一屏看完）</button>
+    <button class="tbtn" style="margin-left:auto" onclick="toggleAnno()" id="btn-anno">交互批注：开</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">融合方式（M）</span>
+    <button class="tbtn active" data-m="m1" onclick="setModeM('m1')">M1 · 卡内来源坞直达</button>
+    <button class="tbtn" data-m="m2" onclick="setModeM('m2')">M2 · 主按钮 + 弹窗内融合</button>
+    <button class="tbtn" data-m="m3" onclick="setModeM('m3')">M3 · 主按钮 + 列表组尾行</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">演示场景</span>
+    <button class="tbtn active" data-sc="daily" onclick="applyScene('daily')">日常 · 选中默认库</button>
+    <button class="tbtn" data-sc="other" onclick="applyScene('other')">点选另一个已解锁库</button>
+    <button class="tbtn" data-sc="locked" onclick="applyScene('locked')">当前库未解锁</button>
+    <button class="tbtn" data-sc="empty" onclick="applyScene('empty')">空库新手引导</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">紫色 / 外观</span>
+    <button class="tbtn active" data-p="0" onclick="setPurple(0)">薰衣草紫（M3 标准）</button>
+    <button class="tbtn" data-p="1" onclick="setPurple(1)">葡萄深紫</button>
+    <button class="tbtn" data-p="2" onclick="setPurple(2)">电光紫</button>
+    <button class="tbtn" id="btn-mode" onclick="toggleMode()">切换浅色模式</button>
+  </div>
+</div>
+
+<div class="boards" id="boards"></div>
+
+<div class="doc-section">
+  <div class="doc-card">
+    <h2>一、维度一：三套骨架（G1 / G2 / G3）差别在哪</h2>
+    <table>
+      <tr><th style="width:150px">骨架</th><th>设默认怎么操作</th><th>统计与安全中心</th><th>会不会打扰当前浏览</th><th>一句话评价</th></tr>
+      <tr>
+        <td><b>G1 · 主从联动卡</b><br><span class="muted">下方点谁，上面显示谁</span></td>
+        <td>摘要卡直接显示当前点选库，<b>「设为默认」一键生效、零弹窗</b>；已是默认显示已达成徽章。未解锁库也可点行在上方预览并设默认。</td>
+        <td><b>合并进摘要卡</b>（主数字 + 次级指标 + 单色分段条），下方不再重复一张统计卡；<b>「密码安全中心 ›」常驻</b>，库锁着也不丢入口。</td>
+        <td>点已解锁行 = 沿用原逻辑切当前库；点未解锁行只在上方预览，<b>不会</b>把活跃库切空。</td>
+        <td class="rec">一屏看完、联动最爽；需接受「点列表会改变上方卡片内容」的联动感。</td>
+      </tr>
+      <tr>
+        <td><b>G2 · 全局概况卡</b><br><span class="muted">内嵌展开选默认（推荐）</span></td>
+        <td>摘要卡固定显示「默认库是谁」，点「更改」<b>在卡内就地展开单选列表</b>（与自动锁定 C1 的内嵌自定义完全同一套交互），选完即收。</td>
+        <td>保留下方独立 F3 库统计卡（含原安全中心入口），组件几乎原样复用。</td>
+        <td><b>完全不打扰</b>：改默认只改「冷启动先开谁」，不会把你正在看的库切走。</td>
+        <td class="rec">最统一、最稳、不易误触；顺手修正了原「设默认顺带切活跃库」的副作用。</td>
+      </tr>
+      <tr>
+        <td><b>G3 · 极简横幅卡</b><br><span class="muted">双大按钮坞</span></td>
+        <td>摘要卡底部两颗 48dp 高大胶囊，点「设为默认」<b>滑出底部单选面板</b>（仿 iOS「默认浏览器」设置手感）。</td>
+        <td>保留下方独立 F3 库统计卡。</td>
+        <td>底部面板里选默认不影响当前浏览；但比 G2 多一层浮层。</td>
+        <td>按钮最大最好点、信息最克制；浮层感比 G2 略重。</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="doc-card">
+    <h2>二、维度二：「添加库 + 网盘账号」三种融合方式（M1 / M2 / M3）</h2>
+    <table>
+      <tr><th style="width:150px">融合方式</th><th>添加一个库要几步</th><th>网盘账号去哪了</th><th>底部「库的来源」组</th><th>代码落地方式</th></tr>
+      <tr>
+        <td><b>M1 · 来源坞直达</b><br><span class="muted">（推荐，零弹窗）</span></td>
+        <td><b>1 步</b>：直接点卡内 <code>Bitwarden</code> / <code>本地 KDBX</code> / <code>网盘</code> 三颗胶囊。</td>
+        <td>变成来源坞下方的<b>状态胶囊行</b>：真实显示「OneDrive 已登录 · 被 N 个库使用」或「未配置网盘账号」，点整行进账号页。</td>
+        <td><b>整组移除</b>（零重复入口）。</td>
+        <td>三颗胶囊直接复用 <code>AddVaultTypeDialog</code> 已有的三个回调（<code>onAddBitwardenVault</code> / <code>onAddKdbxVault</code> / <code>onAddCloudVault</code>），跳转代码一行不改；状态用现成的 <code>CloudAccountInventory.list()</code>（只读本地，不联网）。</td>
+      </tr>
+      <tr>
+        <td><b>M2 · 主按钮 + 弹窗内融合</b></td>
+        <td><b>2 步</b>：点「+ 添加密码库」→ 弹原三选一对话框（保留原弹窗心智）。</td>
+        <td>两个位置都顺手：① 摘要卡上有一颗带状态点的 <code>☁ 网盘账号</code> 胶囊直达管理；② 弹窗里「从网盘添加」副标题直接显示「OneDrive 已连接」，弹窗底部有「管理网盘账号 ›」。</td>
+        <td><b>整组移除</b>（零重复入口）。</td>
+        <td>保留 <code>AddVaultTypeDialog</code>（给它加一个可选的网盘状态参数与底部入口）；摘要卡多一颗 tonal 胶囊。</td>
+      </tr>
+      <tr>
+        <td><b>M3 · 保守组尾行</b></td>
+        <td><b>2 步</b>：点「+ 添加密码库」→ 弹原版对话框。</td>
+        <td>挪到「全部密码库」列表组的<b>最后一行</b>（带分割线），不单独成组；空库时以次级入口卡呈现。</td>
+        <td>不再单独存在（收进列表组尾）。</td>
+        <td>改动最小，完全不动 <code>AddVaultTypeDialog</code>，也不引网盘状态查询。</td>
+      </tr>
+    </table>
+    <p class="lead" style="margin-top:12px">
+      注：「网盘账号被 N 个库使用」对应 <code>CloudAccount.vaultIds</code>（项目既定理念：一个网盘账号的现实意义就是它被哪些库在用）；注销账号会影响哪些库，在账号页本来就有提示，这里只读展示、不新增真相源。
+    </p>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  cloud: '<path d="M17.5 19H7a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 12 3.5 3.5 0 0 1 17.5 19Z"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/>',
+  drive: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 13h17"/><path d="M16.5 16h.01"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  star: '<path d="M12 3.6l2.5 5.1 5.6.8-4 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-4 5.6-.8Z"/>',
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.8-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.7-7.5-9.5V6Z"/><path d="M9 12l2 2 4-4"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+  key: '<circle cx="15" cy="9" r="4.5"/><path d="M11.8 12.2L4 20v-2.5"/>',
+  folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  download: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>',
+  link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>'
+};
+
+function icon(name, size) {
+  const s = size || 20;
+  if (name === 'starFill') {
+    return '<svg class="svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.4l-5.2 2.8 1-5.8-4.2-4.1 5.8-.8Z"/></svg>';
+  }
+  if (name === 'more') {
+    return '<svg class="svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>';
+  }
+  return '<svg class="svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || ICONS.cloud) + '</svg>';
+}
+
+const PURPLES = [
+  { name: '薰衣草紫', dark: { p: '#D0BCFF', onp: '#381E72', pc: '#4F378B', onpc: '#EADDFF' }, light: { p: '#6750A4', onp: '#FFFFFF', pc: '#EADDFF', onpc: '#21005D' } },
+  { name: '葡萄深紫', dark: { p: '#C4B5FD', onp: '#3B0764', pc: '#4C1D95', onpc: '#EDE9FE' }, light: { p: '#6D28D9', onp: '#FFFFFF', pc: '#EDE9FE', onpc: '#3B0764' } },
+  { name: '电光紫',   dark: { p: '#B3AAFF', onp: '#1F1580', pc: '#3F3399', onpc: '#E4E0FF' }, light: { p: '#5B4CE6', onp: '#FFFFFF', pc: '#E4E0FF', onpc: '#1B1065' } }
+];
+
+const SEG_COLORS_DARK = ['#EADDFF', 'rgba(234,221,255,.62)', 'rgba(234,221,255,.38)', 'rgba(234,221,255,.20)'];
+const SEG_COLORS_LIGHT = ['#6750A4', 'rgba(103,80,164,.62)', 'rgba(103,80,164,.38)', 'rgba(103,80,164,.20)'];
+
+const BASE_VAULTS = [
+  { id: 'v1', name: 'valk.kdbx', kind: 'kdbx-cloud', kindLabel: 'KDBX · OneDrive', unlocked: true, items: 219, totp: 12, passkey: 3, folders: 8, segs: [{ l: '登录', n: 186 }, { l: '笔记', n: 18 }, { l: '卡片', n: 9 }, { l: '身份', n: 6 }], syncable: true },
+  { id: 'v2', name: '个人 Bitwarden', kind: 'bitwarden', kindLabel: 'Bitwarden 云端', unlocked: true, items: 342, totp: 24, passkey: 5, folders: 11, segs: [{ l: '登录', n: 290 }, { l: '笔记', n: 31 }, { l: '卡片', n: 14 }, { l: '身份', n: 7 }], syncable: true },
+  { id: 'v3', name: '公司密码库.kdbx', kind: 'kdbx-local', kindLabel: '本地 KDBX', unlocked: false, syncable: false }
+];
+
+let uiModeM = 'm1';
+let uiPurple = 0;
+let uiDark = true;
+let showAnno = true;
+let menuOpenFor = null; // "phoneIdx:vaultId"
+
+function freshPhoneState(idx) {
+  return { idx: idx, activeId: 'v1', focusId: 'v1', defaultId: 'v1', empty: false, cloudCount: 2, g2Open: false, modal: null, menuId: null, feedback: '', justChangedDefault: false };
+}
+let phones = [0, 1, 2, 3].map(freshPhoneState);
+
+function vaultsOf(p) { return p.empty ? [] : BASE_VAULTS; }
+function findVault(p, id) { return vaultsOf(p).find(v => v.id === id) || null; }
+function isDark() { return uiDark; }
+function segColors() { return isDark() ? SEG_COLORS_DARK : SEG_COLORS_LIGHT; }
+
+function segBarHtml(v, darkText) {
+  const cols = segColors();
+  const tot = v.segs.reduce((a, b) => a + b.n, 0);
+  const bar = v.segs.map((s, i) => '<div style="width:' + (s.n * 100 / tot).toFixed(1) + '%;background:' + cols[i] + '"></div>').join('');
+  const leg = v.segs.map((s, i) => '<span><i class="dot" style="background:' + cols[i] + '"></i>' + s.l + ' ' + s.n + '</span>').join('');
+  return '<div class="seg-bar">' + bar + '</div><div class="legend ' + (darkText ? 'onpc-muted' : 'muted') + '">' + leg + '</div>';
+}
+
+function kindIcon(v) {
+  return v.kind === 'bitwarden' ? 'cloud' : (v.kind === 'kdbx-cloud' ? 'cloud' : 'drive');
+}
+
+function toastFeedback(text) {
+  return '<div class="demo-bar">' + text + '</div>';
+}
+
+function anno(text) {
+  return showAnno ? '<div class="anno">' + text + '</div>' : '';
+}
+
+function statusBarHtml() {
+  return '<div class="statusbar"><span>20:04</span><span>●●● 5G ▰</span></div><div class="topbar"><div class="back">' + icon('back', 18) + '</div><div class="ttl">密码库管理</div></div>';
+}
+
+// ---------------- 各模块 ----------------
+
+function vaultListHtml(p, isCurrent, extraGroupTail) {
+  const vs = vaultsOf(p);
+  if (!vs.length) return '';
+  let rows = '';
+  vs.forEach((v, i) => {
+    const isActive = v.id === p.activeId && v.unlocked;
+    const isDefault = v.id === p.defaultId;
+    const focused = isCurrent === 'g1' && v.id === p.focusId;
+    const sub = [];
+    if (isDefault) sub.push('默认库');
+    sub.push(v.kindLabel);
+    sub.push(v.unlocked ? '已解锁' : '未解锁');
+    const menuHtml = (p.menuId === v.id) ? renderRowMenu(p, v) : '';
+    rows += (i > 0 ? '<div class="v-div"></div>' : '') +
+      '<div style="position:relative">' +
+        '<div class="v-row' + (focused ? ' focused' : '') + '" onclick="onRowClick(' + p.idx + ',\'' + v.id + '\')">' +
+          '<div class="icon-box neutral" style="width:36px;height:36px;border-radius:12px">' +
+            (isActive ? icon('check', 19) : icon(kindIcon(v), 19)) +
+          '</div>' +
+          '<div class="grow"><div class="v-name">' + v.name + '</div><div class="v-sub">' + sub.join(' · ') + '</div></div>' +
+          (v.syncable ? '<button class="icon-btn" onclick="event.stopPropagation();rowSync(' + p.idx + ',\'' + v.id + '\')" title="同步">' + icon('sync', 18) + '</button>' : '') +
+          '<button class="icon-btn" onclick="event.stopPropagation();toggleMenu(' + p.idx + ',\'' + v.id + '\')" title="更多">' + icon('more', 18) + '</button>' +
+        '</div>' + menuHtml +
+      '</div>';
+  });
+  if (extraGroupTail) {
+    rows += '<div class="v-div"></div>' +
+      '<div class="v-row" onclick="cloudAccountTap(' + p.idx + ')">' +
+        '<div class="icon-box neutral" style="width:36px;height:36px;border-radius:12px">' + icon('cloud', 19) + '</div>' +
+        '<div class="grow"><div class="v-name">网盘账号</div><div class="v-sub">管理 OneDrive 与 NAS（WebDAV）的登录状态与凭据</div></div>' +
+        '<span class="muted">' + icon('chev', 16) + '</span>' +
+      '</div>';
+  }
+  return '<div class="sec-title"><span>全部密码库</span>' + (isCurrent === 'g1' ? '<span class="hint">点选切换上方详情</span>' : '') + '</div>' +
+    '<div class="group-card">' + rows + '</div>';
+}
+
+function renderRowMenu(p, v) {
+  const canDefault = v.id !== p.defaultId;
+  const items = [];
+  if (canDefault) items.push('<div class="menu-item" onclick="event.stopPropagation();menuSetDefault(' + p.idx + ',\'' + v.id + '\')">' + icon('star', 14) + '设为默认库</div>');
+  if (v.unlocked) items.push('<div class="menu-item" onclick="event.stopPropagation();menuAction(' + p.idx + ',\'已锁定 ' + v.name + '（演示）\')">' + icon('lock', 14) + '锁定</div>');
+  items.push('<div class="menu-item danger" onclick="event.stopPropagation();menuAction(' + p.idx + ',\'退出 / 移除留在 ⋮，受确认弹窗保护（演示）\')">' + icon('shield', 14) + (v.kind === 'bitwarden' ? '退出登录' : '移除密码库') + '</div>');
+  return '<div class="menu-pop">' + items.join('') + '</div>';
+}
+
+function statsInnerHtml(v, onHero) {
+  if (onHero) {
+    return '<div class="row between" style="align-items:flex-end">' +
+      '<div><div class="onpc-muted" style="font-size:11px;margin-bottom:4px">条目总数</div><span class="big-num">' + v.items + '</span><span class="onpc-muted" style="font-size:12px;margin-left:6px">项</span></div>' +
+      '<div style="display:flex;flex-direction:column;gap:5px;min-width:118px">' +
+        '<div class="mini-stat">' + icon('key', 13) + '<span class="grow">验证码</span><b>' + v.totp + '</b></div>' +
+        '<div class="mini-stat">' + icon('shield', 13) + '<span class="grow">通行密钥</span><b>' + v.passkey + '</b></div>' +
+        '<div class="mini-stat">' + icon('folder', 13) + '<span class="grow">文件夹</span><b>' + v.folders + '</b></div>' +
+      '</div>' +
+    '</div>' + segBarHtml(v, true);
+  }
+  return '<div class="row between" style="margin-top:4px">' +
+      '<div><div class="muted" style="font-size:11px;margin-bottom:4px">条目总数</div><span class="big-num">' + v.items + '</span><span class="muted" style="font-size:12px;margin-left:6px">项</span></div>' +
+      '<div style="display:flex;flex-direction:column;gap:6px;min-width:126px">' +
+        '<div class="mini-stat-card" style="width:126px">' + icon('key', 14) + '<span class="grow">验证码</span><b>' + v.totp + '</b></div>' +
+        '<div class="mini-stat-card" style="width:126px">' + icon('shield', 14) + '<span class="grow">通行密钥</span><b>' + v.passkey + '</b></div>' +
+        '<div class="mini-stat-card" style="width:126px">' + icon('folder', 14) + '<span class="grow">文件夹</span><b>' + v.folders + '</b></div>' +
+      '</div>' +
+    '</div>' + segBarHtml(v, false);
+}
+
+function securityRowHtml(p, onHero) {
+  const v = findVault(p, p.activeId);
+  const cleanText = v ? '本地体检：未发现弱密码' : '进入查看密码健康度';
+  if (onHero) {
+    return '<div class="row between" style="cursor:pointer" onclick="secTap(' + p.idx + ')">' +
+      '<div class="row" style="gap:8px">' + icon('shield', 18) + '<div><div style="font-size:12.5px;font-weight:700">密码安全中心</div><div class="onpc-muted" style="font-size:10.5px">' + cleanText + '</div></div></div>' +
+      icon('chev', 16) +
+    '</div>';
+  }
+  return '<div class="row between" style="cursor:pointer;margin-top:10px;padding-top:11px;border-top:1px solid var(--line)" onclick="secTap(' + p.idx + ')">' +
+    '<div class="row" style="gap:9px"><span style="color:var(--p)">' + icon('shield', 19) + '</span><div><div style="font-size:13px;font-weight:600">密码安全中心</div><div class="muted" style="font-size:10.5px">' + cleanText + '</div></div></div>' +
+    '<span class="muted">' + icon('chev', 16) + '</span>' +
+  '</div>';
+}
+
+function statsCardHtml(p, titleText) {
+  const v = findVault(p, p.activeId);
+  if (!v || !v.unlocked) return ''; // 锁态不画统计（原规则）
+  return '<div class="sec-title"><span>' + (titleText || '库统计') + '</span></div>' +
+    '<div class="group-card" style="padding:15px 16px;cursor:pointer" onclick="secTap(' + p.idx + ')">' +
+      '<div class="row between"><span class="muted" style="font-size:11px">统计范围：' + v.name + '</span><span class="badge neutral" style="color:var(--green)">● 安全</span></div>' +
+      '<div style="margin-top:8px">' + statsInnerHtml(v, false) + '</div>' +
+      securityRowHtml(p, false) +
+    '</div>';
+}
+
+// 融合区：M1 来源坞 / M2 按钮+状态胶囊 / M3 仅主按钮（组尾在列表里）
+function fusionHtml(p, place) {
+  // place = 'hero'（摘要卡内） 或 'standalone'（空库时独立卡内）
+  const heroCls = place === 'hero';
+  if (uiModeM === 'm1') {
+    const acctTitle = p.cloudCount > 0 ? 'OneDrive 已登录 · ' + p.cloudCount + ' 个网盘账号' : '未配置网盘账号';
+    const acctSub = p.cloudCount > 0 ? 'OneDrive 与 WebDAV · 点这里管理凭据' : '登录 OneDrive 或配置 WebDAV 后可添加网盘库';
+    const body =
+      '<div style="font-size:11.5px;font-weight:600" class="' + (heroCls ? 'onpc-muted' : 'muted') + '">添加密码库 · 直接选来源</div>' +
+      '<div class="src-grid">' +
+        '<button class="src-btn" onclick="sourceTap(' + p.idx + ',\'bitwarden\')"><span style="color:var(--p)">' + icon('cloud', 21) + '</span><span class="t">Bitwarden</span><span class="s">账号同步</span></button>' +
+        '<button class="src-btn" onclick="sourceTap(' + p.idx + ',\'local\')"><span style="color:var(--p)">' + icon('file', 21) + '</span><span class="t">本地 KDBX</span><span class="s">支持新建 · 离线</span></button>' +
+        '<button class="src-btn" onclick="sourceTap(' + p.idx + ',\'cloud\')"><span style="color:var(--p)">' + icon('download', 21) + '</span><span class="t">从网盘添加</span><span class="s">WebDAV · OneDrive</span></button>' +
+      '</div>' +
+      '<button class="account-line" onclick="cloudAccountTap(' + p.idx + ')">' +
+        '<span style="position:relative;display:inline-flex">' + icon('cloud', 20) + '<i class="status-dot" style="position:absolute;right:-2px;bottom:-1px;background:' + (p.cloudCount > 0 ? 'var(--green)' : 'var(--sub)') + '"></i></span>' +
+        '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:' + (heroCls ? 'var(--on-pc)' : 'var(--text)') + '">网盘账号</div><div style="font-size:10.5px" class="' + (heroCls ? 'onpc-muted' : 'muted') + '">' + acctSub + '</div></div>' +
+        '<span style="font-size:10.5px;opacity:.85;max-width:118px;text-align:right" class="' + (heroCls ? 'onpc-muted' : 'muted') + '">' + acctTitle.split(' · ')[0] + '</span>' +
+        icon('chev', 15) +
+      '</button>';
+    if (heroCls) {
+      return '<div class="hero-div"></div><div class="hero-pad">' + body + '</div>';
+    }
+    return '<div class="group-card" style="padding:14px;margin-top:12px;background:var(--card)">' +
+      '<div style="color:var(--text)">' + body.replace(/var\(--on-pc\)/g, 'var(--text)').replace(/onpc-muted/g, 'muted') + '</div></div>';
+  }
+  // M2 / M3：主按钮
+  const btnFull = place !== 'hero' ? ' style="width:100%;padding:13px;font-size:14px"' : '';
+  let inner = '<button class="pill pill-primary"' + btnFull + ' onclick="openModal(' + p.idx + ',\'add\')">' + icon('plus', 17) + '添加密码库</button>';
+  if (uiModeM === 'm2') {
+    inner += '<button class="pill ' + (heroCls ? 'pill-tonal-pc' : 'pill-tonal-card') + '" onclick="cloudAccountTap(' + p.idx + ')">' +
+      icon('cloud', 15) + '网盘账号<span class="status-dot" style="background:' + (p.cloudCount > 0 ? 'var(--green)' : 'var(--sub)') + '"></span></button>';
+  }
+  if (heroCls) {
+    return '<div class="hero-div"></div><div class="hero-pad row" style="gap:8px;flex-wrap:wrap">' + inner + '</div>';
+  }
+  return '<div class="group-card" style="padding:14px;margin-top:12px">' + inner + '</div>';
+}
+
+function g1BodyHtml(p) {
+  const vs = vaultsOf(p);
+  if (!vs.length) {
+    return '<div class="hero-card" style="text-align:center;padding:24px 20px 20px">' +
+      '<div style="width:58px;height:58px;border-radius:20px;margin:0 auto 12px;display:grid;place-items:center;background:color-mix(in srgb,var(--on-pc) 13%,transparent)">' + icon('shield', 30) + '</div>' +
+      '<div style="font-size:17px;font-weight:800">还没有密码库</div>' +
+      '<div class="onpc-muted" style="font-size:12px;margin-top:6px;line-height:1.6">添加 Bitwarden 账号或本地 KDBX 文件，<br>把密码集中安全地管起来</div>' +
+      fusionHtml(p, 'standalone').replace('class="group-card" style="padding:14px;margin-top:12px;background:var(--card)"', 'style="margin-top:16px;text-align:left"') +
+    '</div>';
+  }
+  const fv = findVault(p, p.focusId) || findVault(p, p.activeId) || vs[0];
+  const isDef = fv.id === p.defaultId;
+  const isAct = fv.id === p.activeId && fv.unlocked;
+
+  let headBadges = '';
+  if (isDef) headBadges += '<span class="badge p-solid">' + icon('starFill', 11) + '默认库</span>';
+  if (!fv.unlocked) headBadges += '<span class="badge">未解锁</span>';
+
+  let mid = '';
+  if (fv.unlocked) {
+    mid = '<div style="margin-top:14px">' + statsInnerHtml(fv, true) + '</div>';
+  } else {
+    mid = '<div class="hero-inset row" style="margin-top:14px;gap:10px">' +
+      icon('lock', 22) +
+      '<div class="grow"><div style="font-size:13px;font-weight:700">这个库还没解锁</div><div class="onpc-muted" style="font-size:11px;margin-top:2px">解锁后显示条目统计 · 设为默认不要求解锁</div></div>' +
+      '<button class="pill pill-primary pill-sm" onclick="unlockTap(' + p.idx + ',\'' + fv.id + '\')">去解锁</button>' +
+    '</div>';
+  }
+
+  // 当前库动作胶囊：设为默认 + 同步（有云端才显示）
+  let defaultBtn = '';
+  if (isDef) {
+    defaultBtn = '<span class="pill pill-done">' + icon('starFill', 14) + '当前默认库</span>';
+  } else {
+    defaultBtn = '<button class="pill pill-primary" onclick="g1SetDefault(' + p.idx + ')">' + icon('star', 15) + '设为默认库</button>';
+  }
+  let syncBtn = '';
+  if (fv.syncable && fv.unlocked) {
+    syncBtn = '<button class="pill pill-tonal-pc" onclick="rowSync(' + p.idx + ',\'' + fv.id + '\')">' + icon('sync', 15) + '同步</button>';
+  }
+
+  return '<div class="hero-card">' +
+    '<div class="row between" style="align-items:flex-start">' +
+      '<div class="row" style="gap:11px">' +
+        '<div class="icon-box">' + icon(kindIcon(fv), 22) + '</div>' +
+        '<div><div style="font-size:17px;font-weight:800">' + fv.name + '</div><div class="onpc-muted" style="font-size:11.5px;margin-top:2px">' + fv.kindLabel + (isAct ? ' · 当前使用' : '') + '</div></div>' +
+      '</div>' +
+      '<div class="row" style="gap:5px;flex-wrap:wrap;justify-content:flex-end">' + headBadges + '</div>' +
+    '</div>' +
+    mid +
+    '<div class="hero-div"></div>' +
+    '<div class="hero-pad row between" style="gap:8px;flex-wrap:wrap">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' + defaultBtn + syncBtn + '</div>' +
+      (fv.unlocked ? '<span class="onpc-muted" style="font-size:10.5px;cursor:pointer" onclick="secTap(' + p.idx + ')">安全中心 ›</span>' : '') +
+    '</div>' +
+    '<div class="hero-inset" style="padding:10px 12px;margin-top:10px;cursor:pointer" onclick="secTap(' + p.idx + ')">' +
+      securityRowHtml(p, true).replace('style="cursor:pointer"', '') +
+    '</div>' +
+    fusionHtml(p, 'hero') +
+  '</div>' + anno('上方卡片 = 当前焦点库详情（含库统计）；点下方库行切换焦点。G1 下「密码安全中心」常驻卡底，库全锁时也不会丢入口。');
+}
+
+function g2BodyHtml(p) {
+  const vs = vaultsOf(p);
+  const dv = findVault(p, p.defaultId);
+  const unlockedCount = vs.filter(v => v.unlocked).length;
+  let defBlock = '';
+  if (vs.length) {
+    defBlock = '<div class="hero-inset row between" style="margin-top:12px;padding:10px 12px;cursor:pointer" onclick="toggleG2(' + p.idx + ')">' +
+      '<div class="row" style="gap:8px;min-width:0"><span style="flex-shrink:0">' + icon('starFill', 16) + '</span>' +
+      '<div style="min-width:0"><div class="onpc-muted" style="font-size:10.5px">默认密码库（冷启动先开）</div><div style="font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (dv ? dv.name : '未设置') + '</div></div></div>' +
+      '<span class="pill pill-tonal-pc pill-sm">' + (p.g2Open ? '收起' : '更改') + '</span>' +
+    '</div>';
+    if (p.g2Open) {
+      let list = '<div class="hero-inset" style="padding:6px;margin-top:8px">';
+      vs.forEach(v => {
+        const chk = v.id === p.defaultId ? ' checked' : '';
+        list += '<div class="radio-row" onclick="g2PickDefault(' + p.idx + ',\'' + v.id + '\')">' +
+          '<span class="radio' + chk + '"></span>' +
+          '<span style="flex:1;font-size:13px;font-weight:600;color:var(--on-pc)">' + v.name + '</span>' +
+          '<span class="onpc-muted" style="font-size:10.5px">' + (v.unlocked ? '已解锁' : '未解锁也可设') + '</span>' +
+        '</div>';
+      });
+      list += '<div class="onpc-muted" style="font-size:10.5px;padding:4px 10px 6px">点选即生效并收起 · 不会改变你正在浏览的库</div></div>';
+      defBlock += list;
+    }
+  }
+
+  let mainHtml = '';
+  if (!vs.length) {
+    mainHtml = '<div style="text-align:center;padding:10px 0 4px">' +
+      '<div style="font-size:17px;font-weight:800;margin-top:6px">还没有密码库</div>' +
+      '<div class="onpc-muted" style="font-size:12px;margin-top:6px;line-height:1.6">先添加一个密码库，之后可以随时在这里设置默认库</div></div>';
+  } else {
+    mainHtml = '<div class="row between" style="margin-top:10px;align-items:flex-end">' +
+      '<div><span class="big-num">' + vs.length + '</span><span class="onpc-muted" style="font-size:13px;margin-left:6px">个密码库</span></div>' +
+      '<div class="onpc-muted" style="font-size:12px">已解锁 <b style="color:var(--on-pc)">' + unlockedCount + '</b> / ' + vs.length + '</div>' +
+    '</div>' +
+    '<div class="seg-bar" style="margin-top:10px;height:6px"><div style="width:' + (unlockedCount * 100 / vs.length) + '%;background:var(--on-pc)"></div><div style="flex:1;background:color-mix(in srgb,var(--on-pc) 22%,transparent)"></div></div>';
+  }
+
+  return '<div class="hero-card">' +
+    mainHtml + defBlock +
+    (p.justChangedDefault ? '<div style="font-size:11px;margin-top:8px;font-weight:600">✓ 默认库已更新，当前浏览库保持不变</div>' : '') +
+    fusionHtml(p, 'hero') +
+  '</div>' + anno('G2 摘要卡固定看全局，点「更改」卡内就地选默认（同自动锁定 C1 内嵌语言）。M1 下来源坞直接 1 步加库，不再弹三选一窗口。');
+}
+
+function g3BodyHtml(p) {
+  const vs = vaultsOf(p);
+  const dv = findVault(p, p.defaultId);
+  const unlockedCount = vs.filter(v => v.unlocked).length;
+  let mainHtml = '';
+  if (!vs.length) {
+    mainHtml = '<div style="font-size:17px;font-weight:800">还没有密码库</div>' +
+      '<div class="onpc-muted" style="font-size:12px;margin-top:4px">点击下方按钮添加你的第一个密码库</div>';
+  } else {
+    mainHtml = '<div class="row between" style="align-items:center">' +
+      '<div><span class="big-num">' + vs.length + '</span><span class="onpc-muted" style="font-size:13px;margin-left:6px">个密码库</span></div>' +
+      (dv ? '<span class="badge">' + icon('starFill', 11) + '默认：' + dv.name + '</span>' : '') +
+    '</div>' +
+    '<div class="onpc-muted" style="font-size:11.5px;margin-top:6px">当前已解锁 ' + unlockedCount + ' 个 · 点下方按钮管理</div>' +
+    '<div class="seg-bar" style="height:6px;margin-top:10px"><div style="width:' + (unlockedCount * 100 / vs.length) + '%;background:var(--on-pc)"></div><div style="flex:1;background:color-mix(in srgb,var(--on-pc) 20%,transparent)"></div></div>';
+  }
+
+  let dock = '';
+  if (vs.length) {
+    const defBtn = '<button class="pill ' + (uiModeM === 'm1' ? 'pill-primary' : 'pill-tonal-pc') + '" style="padding:12px;font-size:13px" onclick="openModal(' + p.idx + ',\'defaultSheet\')">' + icon('star', 16) + '设为默认库…</button>';
+    if (uiModeM === 'm1') {
+      dock = '<div class="hero-pad">' + defBtn.replace('class="pill ', 'style="width:100%;padding:12px;font-size:13px" class="pill ') + '</div>';
+      dock = '<div class="hero-pad"><button class="pill pill-tonal-pc" style="width:100%;padding:12px;font-size:13px" onclick="openModal(' + p.idx + ',\'defaultSheet\')">' + icon('star', 16) + '设为默认库…</button></div>';
+    } else {
+      dock = '<div class="hero-pad" style="display:grid;grid-template-columns:1fr 1fr;gap:9px">' +
+        '<button class="pill pill-primary" style="padding:12px;font-size:13px" onclick="openModal(' + p.idx + ',\'add\')">' + icon('plus', 16) + '添加密码库</button>' +
+        defBtn +
+      '</div>';
+    }
+  } else if (uiModeM !== 'm1') {
+    dock = '<div class="hero-pad"><button class="pill pill-primary" style="width:100%;padding:12px;font-size:13px" onclick="openModal(' + p.idx + ',\'add\')">' + icon('plus', 16) + '添加第一个密码库</button></div>';
+  }
+
+  return '<div class="hero-card">' + mainHtml + dock + (uiModeM === 'm1' ? fusionHtml(p, 'hero') : '') + '</div>' +
+    anno('G3 信息最克制：默认库通过底部滑出面板设置（类 iOS 默认浏览器手感），库统计保留下方独立卡。');
+}
+
+function modalsHtml(p) {
+  let html = '';
+  if (p.modal === 'add') {
+    const m2Enhanced = uiModeM === 'm2';
+    const cloudDesc = m2Enhanced
+      ? 'WebDAV · OneDrive（<b style="color:var(--p)">' + (p.cloudCount > 0 ? 'OneDrive 已连接' : '尚未配置账号') + '</b>）'
+      : 'WebDAV · OneDrive';
+    html += '<div class="dialog-backdrop" onclick="closeModal(' + p.idx + ')">' +
+      '<div class="dialog-panel" onclick="event.stopPropagation()">' +
+        '<div style="font-size:18px;font-weight:800;text-align:center">添加密码库</div>' +
+        '<div class="muted" style="font-size:12px;text-align:center;margin:6px 0 12px">选择要添加的库</div>' +
+        '<div class="dlg-opt" onclick="dlgPick(' + p.idx + ',\'连接 Bitwarden\')">' +
+          '<div class="icon-box neutral">' + icon('cloud', 20) + '</div>' +
+          '<div><div style="font-size:14px;font-weight:700">连接 Bitwarden</div><div class="muted" style="font-size:11.5px">账号登录 · 跨设备同步</div></div>' +
+        '</div>' +
+        '<div class="dlg-opt" onclick="dlgPick(' + p.idx + ',\'本地 KDBX 文件\')">' +
+          '<div class="icon-box neutral">' + icon('file', 20) + '</div>' +
+          '<div><div style="font-size:14px;font-weight:700">本地 KDBX 文件</div><div class="muted" style="font-size:11.5px">支持新建 · 全程离线</div></div>' +
+        '</div>' +
+        '<div class="dlg-opt" onclick="dlgPick(' + p.idx + ',\'从网盘添加\')">' +
+          '<div class="icon-box neutral">' + icon('download', 20) + '</div>' +
+          '<div><div style="font-size:14px;font-weight:700">从网盘添加</div><div class="muted" style="font-size:11.5px">' + cloudDesc + '</div></div>' +
+        '</div>' +
+        (m2Enhanced ? '<div style="height:1px;background:var(--line);margin:8px 6px"></div><div class="row between" style="padding:10px 10px 4px;cursor:pointer;border-radius:12px" onclick="event.stopPropagation();cloudAccountFromModal(' + p.idx + ')"><span style="font-size:12.5px;font-weight:700;color:var(--p)">管理网盘账号</span><span style="color:var(--p)">' + icon('chev', 16) + '</span></div>' : '') +
+        '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="pill" style="background:transparent;color:var(--p)" onclick="closeModal(' + p.idx + ')">取消</button></div>' +
+      '</div>' +
+    '</div>';
+  } else if (p.modal === 'defaultSheet') {
+    const vs = vaultsOf(p);
+    let items = '';
+    vs.forEach(v => {
+      const chk = v.id === p.defaultId ? ' checked' : '';
+      items += '<div class="radio-row" style="padding:11px 8px" onclick="sheetPickDefault(' + p.idx + ',\'' + v.id + '\')">' +
+        '<span class="radio' + chk + '" style="border-color:var(--p)"></span>' +
+        '<span class="grow" style="font-size:14px;font-weight:600">' + v.name + '</span>' +
+        '<span class="muted" style="font-size:11px">' + (v.unlocked ? '已解锁' : '未解锁') + '</span>' +
+      '</div>';
+    });
+    html += '<div class="sheet-backdrop" onclick="closeModal(' + p.idx + ')">' +
+      '<div class="sheet-panel" onclick="event.stopPropagation()">' +
+        '<div class="grabber"></div>' +
+        '<div style="font-size:16px;font-weight:800;padding:0 4px 3px">选择默认密码库</div>' +
+        '<div class="muted" style="font-size:11.5px;padding:0 4px 8px">只决定冷启动优先打开哪个库，不影响当前浏览</div>' +
+        items +
+      '</div>' +
+    '</div>';
+  }
+  return html;
+}
+
+function currentPageHtml(p) {
+  const k = p.idx;
+  let body = '';
+  if (k === 0) {
+    // 现状对照
+    body += vaultListHtml(p, 'current', false);
+    body += statsCardHtml(p, '库统计（点击进安全中心）');
+    body += '<div class="sec-title"><span>库的来源</span></div><div class="group-card">' +
+      '<div class="v-row" onclick="openModal(' + k + ',\'add\')"><div class="icon-box neutral" style="width:36px;height:36px;border-radius:12px">' + icon('plus', 19) + '</div><div class="grow"><div class="v-name">添加密码库</div><div class="v-sub">连接 Bitwarden 云端，或打开本机 .kdbx 文件</div></div></div>' +
+      '<div class="v-div"></div>' +
+      '<div class="v-row" onclick="cloudAccountTap(' + k + ')"><div class="icon-box neutral" style="width:36px;height:36px;border-radius:12px">' + icon('cloud', 19) + '</div><div class="grow"><div class="v-name">网盘账号</div><div class="v-sub">管理 OneDrive 与 NAS（WebDAV）的登录状态与凭据</div></div></div>' +
+    '</div>';
+    body += '<div class="pain-box">现状痛点（本页可切场景验证）：<br>① 「添加密码库」沉在页面最底部，不在第一视线；<br>② 「设为默认库」藏在每行 <b>⋮</b> 二级菜单里，且点击后会顺带切走正在浏览的库；<br>③ 当前活跃库未解锁时，<b>「库统计」连同「密码安全中心」入口整组消失</b>（切到「当前库未解锁」场景看上方空白）；<br>④ 「网盘账号」和「从网盘添加」分隔两地，配凭据要跳出上下文。</div>';
+  } else if (k === 1) {
+    body += g1BodyHtml(p);
+    body += vaultListHtml(p, 'g1', uiModeM === 'm3');
+    if (p.empty && uiModeM === 'm3') body += fusionHtml(p, 'standalone');
+  } else if (k === 2) {
+    body += g2BodyHtml(p);
+    body += vaultListHtml(p, 'g2', uiModeM === 'm3');
+    body += statsCardHtml(p, '库统计');
+    if (p.empty && uiModeM === 'm3') body += fusionHtml(p, 'standalone');
+  } else {
+    body += g3BodyHtml(p);
+    body += vaultListHtml(p, 'g3', uiModeM === 'm3');
+    body += statsCardHtml(p, '库统计');
+    if (p.empty && uiModeM === 'm3') body += fusionHtml(p, 'standalone');
+  }
+  if (p.feedback) body += toastFeedback(p.feedback);
+  body += modalsHtml(p);
+  return body;
+}
+
+const BOARD_META = [
+  { tag: '现状对照', sub: '红框标注当前结构在「添加库 / 设默认 / 网盘账号」上的四个摩擦点' },
+  { tag: 'G1 · 主从联动卡', sub: '摘要卡 = 选中库详情 + 统计 + 一键设默认；安全中心常驻' },
+  { tag: 'G2 · 全局概况 + 内嵌选默认', sub: '摘要卡固定看全局，卡内展开选默认（同自动锁定 C1 语言）' },
+  { tag: 'G3 · 极简横幅 + 双按钮坞', sub: '大数字横幅 + 底部滑出选默认面板；库统计保持独立卡' }
+];
+
+function renderAll() {
+  let html = '';
+  phones.forEach(p => {
+    const meta = BOARD_META[p.idx];
+    html += '<div class="board" id="board-' + p.idx + '">' +
+      '<div class="board-tag"><span>' + meta.tag + '</span>' + (p.idx > 0 ? '<span class="badge neutral" style="font-size:10px">' + uiModeM.toUpperCase() + '</span>' : '<span class="badge neutral" style="font-size:10px;background:rgba(248,113,113,.15);color:#F87171">BEFORE</span>') + '</div>' +
+      '<div class="board-sub">' + meta.sub + '</div>' +
+      '<div class="phone">' + statusBarHtml() + currentPageHtml(p) + '</div>' +
+    '</div>';
+  });
+  document.getElementById('boards').innerHTML = html;
+}
+
+// ---------------- 交互 ----------------
+
+function setModeM(m) {
+  uiModeM = m;
+  document.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+  phones.forEach(p => { p.feedback = ''; });
+  renderAll();
+}
+
+function setPurple(i) {
+  uiPurple = i;
+  const pal = PURPLES[i][uiDark ? 'dark' : 'light'];
+  const root = document.documentElement.style;
+  root.setProperty('--p', pal.p);
+  root.setProperty('--on-p', pal.onp);
+  root.setProperty('--pc', pal.pc);
+  root.setProperty('--on-pc', pal.onpc);
+  document.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('active', Number(b.dataset.p) === i));
+}
+
+function toggleMode() {
+  uiDark = !uiDark;
+  document.documentElement.setAttribute('data-mode', uiDark ? 'dark' : 'light');
+  document.getElementById('btn-mode').textContent = uiDark ? '切换浅色模式' : '切换深色模式';
+  setPurple(uiPurple);
+}
+
+function toggleAnno() {
+  showAnno = !showAnno;
+  document.getElementById('btn-anno').textContent = '交互批注：' + (showAnno ? '开' : '关');
+  renderAll();
+}
+
+function applyScene(sc) {
+  document.querySelectorAll('[data-sc]').forEach(b => b.classList.toggle('active', b.dataset.sc === sc));
+  phones.forEach(p => {
+    Object.assign(p, freshPhoneState(p.idx));
+    if (sc === 'other') {
+      p.activeId = 'v2'; p.focusId = 'v2';
+      p.feedback = '已点选「个人 Bitwarden」（非默认库）：看 G1 的「设为默认库」点亮；G2/G3 摘要卡显示全局默认仍是 valk.kdbx。';
+    } else if (sc === 'locked') {
+      p.activeId = 'v3'; p.focusId = 'v3';
+      p.feedback = '当前目标库未解锁：注意现状「库统计 + 安全中心」整组消失；G1 显示锁态并提供「设为默认 / 去解锁」。';
+    } else if (sc === 'empty') {
+      p.empty = true; p.defaultId = null; p.cloudCount = 0; p.activeId = null; p.focusId = null;
+      p.feedback = '空库 + 未配网盘账号的新手态：所有添加与网盘入口仍完整可达。';
+    } else {
+      p.feedback = '';
+    }
+  });
+  renderAll();
+}
+
+function spotCombo(skel, m) {
+  setModeM(m);
+  document.querySelectorAll('.combo').forEach(b => b.classList.remove('active'));
+  document.getElementById(skel === 'g2' ? 'cb-g2m1' : 'cb-g1m1').classList.add('active');
+  const targetIdx = skel === 'g1' ? 1 : (skel === 'g2' ? 2 : 3);
+  phones.forEach(p => { p.menuId = null; });
+  renderAll();
+  document.querySelectorAll('.board').forEach((b, i) => b.classList.toggle('spotlight', i === targetIdx || i === 0 ? i === targetIdx : false));
+  const el = document.getElementById('board-' + targetIdx);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+}
+
+function onRowClick(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  if (!v) return;
+  p.menuId = null;
+  p.justChangedDefault = false;
+  if (idx === 1) {
+    // G1：焦点切到该行；已解锁同时切活跃库（沿用原 selectVault 语义），未解锁仅预览
+    p.focusId = id;
+    if (v.unlocked) {
+      p.activeId = id;
+      p.feedback = '已点选已解锁库「' + v.name + '」→ 切为当前库，上方摘要卡同步更新。';
+    } else {
+      p.feedback = '未解锁库「' + v.name + '」仅在上方预览（不打扰当前活跃库）：可直接在上方「设为默认库」或点「去解锁」。';
+    }
+  } else {
+    if (v.unlocked) {
+      p.activeId = id;
+      p.feedback = '已切换当前浏览库为「' + v.name + '」（与原有点行切库逻辑一致）。';
+    } else {
+      p.feedback = '「' + v.name + '」未解锁：真机将跳转它的解锁页（默认库不受影响）。';
+    }
+  }
+  renderAll();
+}
+
+function g1SetDefault(idx) {
+  const p = phones[idx];
+  const v = findVault(p, p.focusId);
+  if (!v) return;
+  p.defaultId = v.id;
+  // 原规则：已解锁顺带切活跃库；未解锁只写默认
+  if (v.unlocked) p.activeId = v.id;
+  p.feedback = '✓ 已将「' + v.name + '」设为默认库' + (v.unlocked ? '（已解锁，保持当前使用）' : '（未解锁也可设，不影响当前浏览）') + '。看下方列表副标题的「默认库」标签同步移动。';
+  renderAll();
+}
+
+function toggleG2(idx) {
+  const p = phones[idx];
+  p.g2Open = !p.g2Open;
+  p.justChangedDefault = false;
+  p.menuId = null;
+  renderAll();
+}
+
+function g2PickDefault(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  if (!v) return;
+  p.defaultId = id;
+  p.g2Open = false;
+  p.justChangedDefault = true;
+  renderAll();
+}
+
+function sheetPickDefault(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  if (!v) return;
+  p.defaultId = id;
+  p.modal = null;
+  p.feedback = '✓ 已通过底部面板将默认库设为「' + v.name + '」，当前浏览库未变。';
+  renderAll();
+}
+
+function openModal(idx, kind) {
+  const p = phones[idx];
+  p.menuId = null;
+  p.modal = kind;
+  renderAll();
+}
+function closeModal(idx) {
+  phones[idx].modal = null;
+  renderAll();
+}
+function dlgPick(idx, label) {
+  const p = phones[idx];
+  p.modal = null;
+  p.feedback = '→ 走原回调进入「' + label + '」流程（与线上跳转完全一致）。';
+  renderAll();
+}
+function cloudAccountFromModal(idx) {
+  const p = phones[idx];
+  p.modal = null;
+  p.feedback = '→ 从添加弹窗内直接进入 onOpenCloudAccounts() 管理网盘账号，配完回来可继续添加。';
+  renderAll();
+}
+function sourceTap(idx, kind) {
+  const p = phones[idx];
+  p.menuId = null;
+  if (kind === 'bitwarden') p.feedback = '→ 直接调用 onAddBitwardenVault()（跳过中间三选一弹窗，少一步）';
+  else if (kind === 'local') p.feedback = '→ 直接调用 onAddKdbxVault()（打开/新建本地 .kdbx）';
+  else p.feedback = '→ 直接调用 onAddCloudVault()（进入 WebDAV / OneDrive 选库流程；账号状态在下方一眼可见）';
+  renderAll();
+}
+function cloudAccountTap(idx) {
+  const p = phones[idx];
+  p.menuId = null;
+  p.feedback = '→ 进入 onOpenCloudAccounts()「网盘账号」页（现有页面，不改动）。';
+  renderAll();
+}
+function secTap(idx) {
+  const p = phones[idx];
+  p.menuId = null;
+  p.feedback = '→ 进入「密码安全中心」（onOpenVaultSecurity）。';
+  renderAll();
+}
+function unlockTap(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  p.feedback = '→ 跳转「' + (v ? v.name : '') + '」的解锁页（onOpenLockedVault，原逻辑不变）。';
+  renderAll();
+}
+function rowSync(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  p.menuId = null;
+  p.feedback = '→ 触发「' + (v ? v.name : '') + '」同步（仅云端来源显示此按钮，本地单文件不画假同步）。';
+  renderAll();
+}
+function toggleMenu(idx, id) {
+  const p = phones[idx];
+  p.menuId = p.menuId === id ? null : id;
+  renderAll();
+}
+function menuSetDefault(idx, id) {
+  const p = phones[idx];
+  const v = findVault(p, id);
+  p.menuId = null;
+  p.defaultId = id;
+  if (v && v.unlocked) p.activeId = id;
+  p.feedback = '通过 ⋮ 菜单设为默认（原行为：若该库已解锁，会顺带把当前活跃库也切过去）。';
+  renderAll();
+}
+function menuAction(idx, text) {
+  phones[idx].menuId = null;
+  phones[idx].feedback = text;
+  renderAll();
+}
+
+setPurple(0);
+renderAll();
+</script>
+</body>
+</html>

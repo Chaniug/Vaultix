@@ -2,7 +2,14 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-28 晚 · **v0.15.7 已发布 Latest**；本地未 push 5 commit：写回基线收敛、预热覆盖 Never 恢复并让位前台、手动填充锁态修复、解锁页三处微调、自动锁定 UI 四方案待拍板）
+## 🔄 最新状态（2026-12-28 深夜 · **紫罗兰摘要卡全站推广 + 原地切库抽屉 + 锁与安全/外观去弹窗已全量落地**；线上正式版仍为 v0.15.7，本地全部 commit **未 push**）
+
+- **本批落地（用户拍板「按推荐全做」）**：新增第 5 档色板 `VaultixAccentPalette.VIOLET`（272° 紫罗兰，原四档不动）；共享 L2 紫雾组件 `ui/common/SummaryHeroCard.kt`（`SummaryHeroCard` / `SummaryPill`）；7 个页面/流程全部落地并真机装机验收：外观（色点 1 步换色自动关动态取色、去两弹窗）、权限（卡内补授权）、网盘账号（健康摘要）、自动填充（6 组→摘要卡+匹配组）、安全中心（风险筛选胶囊+内嵌泄露检测）、锁与安全（三解锁胶囊+剪贴板内嵌时长）、密码库管理（G2 内嵌只改默认不乱切 + M1 三列来源坞外置）、主界面菜单「切换密码库」改原地底部抽屉（`VaultSwitchSheet`，不再清栈跳列表页，抽屉内可设默认/添加）。
+- **门禁**：全项目 `detekt` 绿、`app` 全量单测（1025+）全绿、孤儿串基线更新至 112（`.ai/tools/orphan_strings_baseline.txt` 随代码提交）。`MatchingDeclarationName` 已加 `excludes: ['**/ui/**']`（仅豁免 Compose UI，逻辑层严格不变）。
+- **详档与接力**：`.ai/SESSION-2026-12-28-purple-summary-cards.md`（含源码规则测试避让清单、真机截图自查二次精修记录、性能下一刀与门面导出工具链）。
+- **紧接待办（已排好队）**：① 用户挑 Banner 款号（4 款对比 HTML：`Docs/progress/banner-social-preview-options-2026-12-28.html`）→ 导出 WebP 替换 `Docs/assets/` 与 `site/assets/` 两份 `vaultix-banner.webp` + 1280×640 Social preview 上传 + 编写并推送分篇 GitHub Wiki + push `main`（**不碰 `rele`、不 bump VERSION**，除非用户另行拍板）；② 性能下一刀：冷拉起瘦身（~645ms 初始化段按启动来源延后非必需初始化）+ KDBX 写后读回分级异步与 WAL 自检轻量化。
+
+### 前序状态（2026-12-28 晚 · v0.15.7 已发布 Latest；写回基线、预热覆盖 Never、C1 自动锁定页）
 
 - **线上正式版仍是 v0.15.7**（下方前序状态块）；本地 `main` 基于 `af3b0358` 有 5 个本地 commit（**未 push、未碰 rele**）：
   `56dd30f3`（解锁页去门禁提示文案 / 折纸 V 60→76dp / 按钮下移，真机截图验收）→
