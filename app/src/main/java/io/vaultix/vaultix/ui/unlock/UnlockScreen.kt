@@ -346,14 +346,6 @@ private fun UnlockPaneContent(
     state: UnlockViewModel.UiState,
     viewModel: UnlockViewModel,
 ) {
-            if (state.viewGateLocked) {
-                Text(
-                    text = stringResource(R.string.unlock_view_locked_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = Spacing.sm),
-                )
-            }
             if (!state.viewGateLocked && state.houseKeyInMemory == true && state.vault?.unlocked == false) {
                 // 房钥匙已在内存、目标库正在后台秒开：不渲染 N1 / PIN / 密码面板，杜绝解锁页一闪与误触。
                 Box(

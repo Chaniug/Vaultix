@@ -51,12 +51,12 @@ internal fun DoorLockDefaultPane(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 品牌徽记（无底框纯折纸 V）：外层保留 80dp 占位使整组居中位置不变，V 本体 60dp 更醒目。
+        // 品牌徽记（无底框纯折纸 V）：外层 96dp 占位，V 本体 76dp 更醒目。
         Box(
-            modifier = Modifier.size(80.dp),
+            modifier = Modifier.size(96.dp),
             contentAlignment = Alignment.Center,
         ) {
-            VaultixFoldedV(modifier = Modifier.size(60.dp))
+            VaultixFoldedV(modifier = Modifier.size(76.dp))
         }
         Spacer(Modifier.height(Spacing.lg))
         Text(
@@ -70,7 +70,7 @@ internal fun DoorLockDefaultPane(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(88.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth().height(56.dp),
