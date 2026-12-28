@@ -12,7 +12,8 @@
 - **门禁全绿**：全项目 `detekt` 绿；`data:kdbx`、`data:repository`、`app`（1017 条）全模块单测全绿。
 - **取证修正两条旧认知**：① 本机 WAL 写回后信封盐刷新健康（实测冷启动首切 269/326ms `accelSkipped=true`），5.9s 撞 Argon2 来自外部换盐或信封未补盐；
   ② `et_code` 目标 App 的 6 个 `EditText` 根本没暴露 resource-id（`id=- viewHint=- inputType=0`），不能按 `et_code` 字符串补规则，需抓 AssistStructure。
-- **当前等用户拍板**：自动锁定设置 UI 选型（A 弹窗网格归一 / B BottomSheet / C 独立二级页，或混搭），真源 HTML：`Docs/progress/auto-lock-ui-options-2026-12-28.html`。
+- **自动锁定 C1 已实施装机（2026-12-28 20:00，本地 commit 未 push）**：改为独立二级页 `AutoLockScreen.kt`（路由 `AutoLockRoute`，走 `settingsComposable` 契约）+ 纯逻辑 `AutoLockScreenLogic.kt`；全胶囊流（「从不」在时长胶囊末位）、门禁开关卡仅选中「从不」时内嵌于该组底部、自定义就地展开输入与快捷分钟（无二级弹窗）、摘要卡即选即生效实时刷新，删掉旧 `AutoLockDialog`（`SettingsComponents.kt` -363 行）。门禁：全项目 `detekt` 绿、`AutoLockScreenLogicTest` + `SettingsTransitionRulesTest` + `ThemeDefaultRulesTest` 全绿、孤儿串未超基线；真机两张截图验收并恢复用户「从不」。⚠️ 注意用户偏好「从不」位置与 11-05 旧反馈略有不同（C1 末位是用户看着 HTML 拍板的），若他要求提回首位只改 `TIMED_PILL_TIMEOUTS` 顺序与对应单测。
+- **当前等用户拍板（摘要卡推广 + 紫色风格）**：用户拍板 C1 后追加要求「摘要卡通用组件推广到密码库管理上方/库统计/密码安全中心上方」+「更现代化、紫色款、参考 Apple HIG 与 Google Material 3 Expressive」。对比方案已出 HTML（未落代码）：`Docs/progress/summary-card-purple-options-2026-12-28.html`（F1 M3 Expressive / F2 Apple Inset Grouped / F3 紫晶折中，紫色 3 档色相 + 深浅色 + 安全三态演示）。拍板点：① 风格 F1/F2/F3；② 紫色调档与「新增 `VaultixAccentPalette.VIOLET` 色板 vs 设默认档 vs 覆盖动态取色」（现有四档与「只换强调色、surface 中性底不动」约束见 `VaultixAccentPalette.kt` 文件头，动默认 BLUE 需用户明确点头）；③ 摘要卡圆角用独立 `Hero` 规格不全局改 `VaultixCorner.Panel(16dp)`；④ 复用组件严禁齐刷刷数字方盒（用户曾否 2×2 方盒「呆板」），安全统计严禁把「未解锁 / 泄露未检测」画成 0 风险。
 - 详档：[SESSION-2026-12-28-baseline-prewarm-manualfill.md](./SESSION-2026-12-28-baseline-prewarm-manualfill.md)。
 
 ## 📦 前序状态（2026-12-28 · **v0.15.7 已正式发布（Latest）**：WAL `fsync` + Vaultwarden 400/409 防丢 + 解锁页无底折纸 V 徽记）
