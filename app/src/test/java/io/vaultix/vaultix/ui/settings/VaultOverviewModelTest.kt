@@ -42,4 +42,18 @@ class VaultOverviewModelTest {
         assertEquals(0, m.unlockedCount)
         assertNull(m.defaultVaultName)
     }
+
+    @Test
+    fun `D1 空三态与就绪态分流`() {
+        // ① 完全没有库：即使外部误传 statsReady=true 也必须是 EMPTY_VAULTS（横幅只给添加引导）
+        assertEquals(VaultHeroStatsState.EMPTY_VAULTS, vaultHeroStatsState(0, false, false))
+        assertEquals(VaultHeroStatsState.EMPTY_VAULTS, vaultHeroStatsState(0, true, true))
+        // ② 有库但当前浏览库未解锁 / 未选库：即使残留旧 stats 也不能画数字
+        assertEquals(VaultHeroStatsState.LOCKED_OR_NONE, vaultHeroStatsState(2, false, true))
+        assertEquals(VaultHeroStatsState.LOCKED_OR_NONE, vaultHeroStatsState(2, false, false))
+        // ③ 当前浏览库已解锁但统计尚未发出（null）：走 LOADING，绝不画 0
+        assertEquals(VaultHeroStatsState.LOADING, vaultHeroStatsState(1, true, false))
+        // ④ 浏览库已解锁且统计已就绪：才画完整统计
+        assertEquals(VaultHeroStatsState.READY, vaultHeroStatsState(1, true, true))
+    }
 }

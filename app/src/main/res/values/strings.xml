@@ -348,7 +348,7 @@
          设置首页那一行的标题也用同一个串（同一件事，两处必须同名）。 -->
     <string name="lock_and_security_title">锁与安全</string>
     <string name="unlock_method_scope_note">三种方式打开的是同一个应用锁。你可以只开其中一种，也可以全开；添加、更换或删除密码库都不需要重新设置它们。</string>
-    <string name="settings_add_vault_desc">连接 Bitwarden 云端，或打开本机 .kdbx 文件</string>
+    <!-- D1（2026-12-29）：原 settings_add_vault_desc 随摘要卡内嵌选默认空分支一并移除。 -->
     <!-- 已有一个库时的措辞：避免「连接 Bitwarden」暗示要改当前库（见 .ai/decisions/设置页信息架构-定稿.md §5.2） -->
     <string name="settings_active_vault_none">未解锁任何库</string>
     <!-- 2026-09-15 精简：原为「勾选表示本次使用该库；「设为默认」决定下次打开应用先进入
@@ -363,15 +363,13 @@
     <string name="settings_unlock_method_summary_fmt">指纹 %1$s · PIN %2$s</string>
     <!-- 设备无生物识别硬件时指纹段的措辞（区别于「未启用」：不是用户不想开，是开不了）。 -->
     <string name="settings_unlock_state_unavailable">不可用</string>
-    <string name="vault_management_group_sources">库的来源</string>
     <string name="vault_summary_overview_fmt">%1$d 个库 · %2$d 已解锁</string>
-    <string name="vault_summary_change">更改</string>
     <string name="vault_summary_header">密码库总览</string>
+    <string name="vault_summary_empty_hint">还没有密码库，去下方添加</string>
+    <string name="vault_status_default_already">已是默认库</string>
     <string name="vault_src_bw_short">Bitwarden</string>
     <string name="vault_src_local_short">本地 KDBX</string>
     <string name="vault_src_cloud_short">网盘添加</string>
-    <string name="vault_summary_collapse">收起</string>
-    <string name="vault_summary_default_only_hint">只改下次启动先开的默认库，不改变当前正在浏览的库</string>
     <!-- ★ 2026-09-30 模型修订（用户拍板「全局默认 + 每库可覆盖」）：
          设置页「自动锁定」行的副标题 —— 说明它是**所有库的默认**，
          以及每库可在自己 ⋮ 里单独指定（第一项「跟随全局」= 删掉覆盖）。 -->
@@ -1949,16 +1947,17 @@
           本地 KDBX 没有「同步」（它的真相就是那个文件）、KDBX 没有「退出」（与锁定同义）。
         ================================================================
     -->
-    <string name="vault_management_group_all">全部密码库</string>
-    <!-- B1（2026-12-23）：「库统计」卡片（库管理页，仅已解锁的活跃库显示）。
-         借鉴 KeePassXC 2.8 数据库统计，补上 Vaultix 的验证码 / 通行密钥计数。 -->
-    <string name="vault_stats_title">库统计</string>
+    <!-- B1（2026-12-23）：「库统计」（借鉴 KeePassXC 2.8 数据库统计，补验证码 / 通行密钥计数）。
+         2026-12-29 D1 起内嵌在密码库总览摘要横幅底部，不再单独成组；含空三态文案。 -->
     <string name="vault_stats_entries">条目</string>
     <string name="vault_stats_totp">验证码</string>
     <string name="vault_stats_passkeys">通行密钥</string>
     <string name="vault_stats_folders">文件夹</string>
     <string name="vault_stats_breakdown_title">类型分布</string>
-    <string name="vault_stats_scope_fmt">当前库：%1$s</string>
+    <string name="vault_stats_scope_fmt">正在统计：%1$s</string>
+    <string name="vault_stats_locked_hint">该库已锁定，解锁后查看统计与安全中心</string>
+    <string name="vault_stats_no_browsing_hint">选择一个已解锁的密码库后查看统计与安全中心</string>
+    <string name="vault_stats_loading_fmt">正在读取「%1$s」的统计…</string>
     <string name="vault_stats_pill_clean">本机良好</string>
     <string name="vault_stats_pill_attention">需关注</string>
     <string name="security_center_entry_title">密码安全中心</string>
