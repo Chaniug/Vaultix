@@ -197,6 +197,7 @@ class VaultConverterRepositoryImpl @Inject constructor(
             // 用户能做的只有换一个文件）—— 但它必须**显式列出来**，否则会掉进
             // 下面的 `else` 变成一条带原始 message 的 Generic，反而更含糊。
             is KdbxOpenError.EmptyFile -> VaultConversionException.NotKdbxFile()
+            is KdbxOpenError.ResourceLimitExceeded -> VaultConversionException.Generic(error.guidance)
             is KdbxOpenError.UnsupportedVersion -> VaultConversionException.UnsupportedKdbxVersion(error.version)
             is KdbxOpenError.InvalidCredentials -> VaultConversionException.WrongPassword()
             is KdbxOpenError.Unknown -> VaultConversionException.Generic(error.detail)

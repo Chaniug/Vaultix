@@ -298,12 +298,15 @@ internal object KdbxTransformKeyCache {
     }
 
     private class CachingProvider(private val contentDigest: ByteArray) : KdfProvider {
-        override fun transformKey(kdfParameters: KdfParameters, compositeKey: ByteArray): ByteArray =
-            getOrCompute(contentDigest, compositeKey) {
+        override fun transformKey(kdfParameters: KdfParameters, compositeKey: ByteArray): ByteArray {
+            // KDF 内存防爆闸（解码路径专用，不走 deriveShared，必须在进缓存与派生前卡住）。
+            KdbxSafetyLimits.ensureArgon2MemoryAllowed(kdfParameters)
+            return getOrCompute(contentDigest, compositeKey) {
                 // 经 Java 桥取 kotpass 的默认实现（它是 internal object，
                 // Kotlin 源码直接引用会 INVISIBLE_REFERENCE，见桥接类 KDoc）。
                 KotpassKdfBridge.defaultProvider().transformKey(kdfParameters, compositeKey)
             }
+        }
     }
 
     /**

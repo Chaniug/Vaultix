@@ -17,6 +17,7 @@ import io.vaultix.database.dao.PendingOpDao
 import io.vaultix.database.dao.VaultDao
 import io.vaultix.database.entity.CipherEntity
 import io.vaultix.database.entity.PendingOpEntity
+import io.vaultix.database.entity.VaultEntity
 import io.vaultix.domain.ItemRepository
 import io.vaultix.domain.ReadOnlyVaultException
 import io.vaultix.domain.TrashEntry
@@ -107,20 +108,33 @@ class ItemRepositoryImpl @Inject constructor(
 
     // ---- 解密结果缓存（2026-09-29，对齐 Bitwarden decryptCipherListResultStateFlow）----
 
-    /**
-     * 每 vault 一份的共享解密流。**解锁期间常驻、锁库即清空**（见 [observedItemsFlow]）。
-     */
-    private val sharedItemFlows = ConcurrentHashMap<String, SharedFlow<List<VaultItem>>>()
-
     /** 缓存流的驱动 scope（进程级；收集的执行线程由各段的 flowOn 决定）。 */
     private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * 解密流缓存键存在性无需清理：map 的键是 vaultId，随库删除后留一个空流
-     * （上游 `cipherDao.observeByVault` 对已删 vault 发空列表），无泄漏面。
+     * 全仓**唯一一份** `vaults` 表共享流（by lazy：绝不在构造函数订阅 `vaultDao`，保留单测后置打桩时序）。
+     * 所有库的读流共用这一份上游，不再每个库各挂一遍 `vaultDao.observeAll()` Room 观察器。
      */
+    private val vaultRowsShared: SharedFlow<List<VaultEntity>> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        vaultDao.observeAll().shareIn(shareScope, started = SharingStarted.Eagerly, replay = 1)
+    }
+
+    /**
+     * 按库共享的明文列表热流注册表（R2-1，2026-12-29）：存活库保持 `Eagerly` 热流供自动填充秒读；
+     * 库被移除时取消该库独立子 Job 并摘除缓存（旧 map 永不清理导致移除后订阅链永久驻留）。
+     *
+     * 同样 `by lazy` 到首次调用 [observeItems] 才实例化：对账协程开始收集时调用方已打好 DAO 桩。
+     */
+    private val itemFlowCache: SharedItemFlowCache<List<VaultItem>> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SharedItemFlowCache(
+            parentScope = shareScope,
+            liveIds = vaultRowsShared.map { rows -> rows.mapTo(mutableSetOf()) { it.id } },
+            flowFactory = { id, entryScope -> observedItemsFlow(id, entryScope) },
+        )
+    }
+
     override fun observeItems(vaultId: String): Flow<List<VaultItem>> =
-        sharedItemFlows.getOrPut(vaultId) { observedItemsFlow(vaultId) }
+        itemFlowCache.observe(vaultId)
 
     /**
      * 锁态可用的「有没有条目」判定（自动填充空库抑制弹层用）。
@@ -170,8 +184,8 @@ class ItemRepositoryImpl @Inject constructor(
      * 填充每次都撞冷启动解密。Eagerly 的代价（解锁期间明文列表常驻内存）
      * 与 Bitwarden 解锁后全量持有 CipherView 同一取舍，且锁库即清（见上）。
      */
-    private fun observedItemsFlow(vaultId: String): SharedFlow<List<VaultItem>> =
-        vaultDao.observeAll()
+    private fun observedItemsFlow(vaultId: String, entryScope: CoroutineScope): SharedFlow<List<VaultItem>> =
+        vaultRowsShared
             .map { vaults -> VaultKind.fromName(vaults.firstOrNull { it.id == vaultId }?.kind) }
             .distinctUntilChanged()
             .flatMapLatest { kind ->
@@ -181,7 +195,7 @@ class ItemRepositoryImpl @Inject constructor(
                     observeState(vaultId, cipherDao.observeByVault(vaultId))
                 }
             }
-            .shareIn(shareScope, started = SharingStarted.Eagerly, replay = 1)
+            .shareIn(entryScope, started = SharingStarted.Eagerly, replay = 1)
 
     /**
      * KDBX 库的回收站流（施工单 S5）。

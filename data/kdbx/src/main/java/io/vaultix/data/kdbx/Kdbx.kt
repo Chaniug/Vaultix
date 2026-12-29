@@ -68,6 +68,18 @@ sealed interface KdbxOpenError {
     }
 
     /**
+     * 文件声明的加密内存参数或块长度超出本机安全上限（派生 / 解码前主动拒绝）。
+     *
+     * 单独一支而不归 [InvalidCredentials]：它**不是密码错**——若报成密码错误，用户只会反复输对密码
+     * 然后反复被告知密码不对。文案挂在类型上（同 [EmptyFile.guidance]），各消费点共用同一份。
+     */
+    data object ResourceLimitExceeded : KdbxOpenError {
+        val guidance: String
+            get() = "这个文件的加密参数超出本机安全内存上限，已为保护手机停止打开。" +
+                "请用电脑上的 KeePassXC 打开该库，把加密内存参数（Argon2 内存）调低到 64 MB 左右后另存，再导入本机。"
+    }
+
+    /**
      * KDBX 版本不受支持。
      *
      * ⚠️ **2026-09-30 起这不再是"罕见的老文件"**：用户拍板本应用**只支持 KDBX 4.x**，
@@ -1415,6 +1427,7 @@ class KdbxFailure(val error: KdbxOpenError, cause: Throwable? = null) : Exceptio
     when (error) {
         is KdbxOpenError.NotKdbxFile -> "不是 KDBX 文件"
         is KdbxOpenError.EmptyFile -> error.guidance
+        is KdbxOpenError.ResourceLimitExceeded -> error.guidance
         is KdbxOpenError.UnsupportedVersion -> error.guidance
         is KdbxOpenError.InvalidCredentials -> invalidCredentialMessage(error.attempted)
         is KdbxOpenError.SourceUnavailable -> error.detail
