@@ -38,6 +38,15 @@ import kotlinx.coroutines.withContext
 const val NEVER_AUTO_UNLOCK_STORAGE_KEY = "never_auto_unlock_house_key_v2"
 
 /**
+ * 冷启动恢复的库顺序（纯函数）：首选与旧实现完全一致（默认库有房信封取默认库，否则第一个房间），
+ * 随后带上其余所有房间 id 去重（保证后续库也被恢复，但首选库总是最先开出来）。
+ */
+internal fun orderRestoreTargets(defaultId: String?, roomIds: List<String>): List<String> {
+    val first = defaultId?.takeIf { it in roomIds } ?: roomIds.firstOrNull()
+    return listOfNotNull(first) + roomIds.filter { it != first }
+}
+
+/**
  * 「从不（Never）档」专用的房钥匙自动恢复信封协调器 —— 严格对齐 Bitwarden 官方 `userAutoUnlockKey` 语义。
  *
  * ## 与旧 `house_lock_auto` 旁路的根本区别（安全铁律）
@@ -193,18 +202,28 @@ class NeverAutoUnlockCoordinator @Inject constructor(
             }
             if (!adopted || houseKeyStore.currentLockEpoch != epochAtStart) return@withLock false
 
-            val defaultId = runCatching { vaultPreferences.defaultVaultId.first() }.getOrNull()
-            val target = defaultId?.takeIf { houseKeyStore.hasRoom(it) }
-                ?: houseKeyStore.roomVaultIds().firstOrNull()
-            if (target != null && houseKeyStore.currentLockEpoch == epochAtStart) {
-                runCatching { doorLocks.get().ensureVaultUnlocked(target) }
-                    .onFailure { if (it is CancellationException) throw it }
-            }
+            restoreAllRoomTargets(epochAtStart)
             val ok = houseKeyStore.isUnlocked && houseKeyStore.currentLockEpoch == epochAtStart
             VaultixLog.d(TAG) { "Never 档自动恢复完成 unlocked=$ok" }
             ok
         } finally {
             _isRestoring.value = false
+        }
+    }
+
+    /**
+     * 默认库优先开，其余有房信封的库也一并恢复（Never「从不锁定」要求非真锁死亡后所有可恢复库可用）：
+     * 否则后台进程被系统清理后由自动填充冷启动拉起时只有默认库解锁（unlocked=1），
+     * 不在 KdbxRoomPreWarmer 预开范围内的 Bitwarden 库会一直锁着、候选搜不到它们。
+     * 房间走本地信封开库（KV2 加速器命中时毫秒级）；每个库前核对锁世代与真锁标记，中途手动真锁立即停。
+     */
+    private suspend fun restoreAllRoomTargets(epochAtStart: Long) {
+        val defaultId = runCatching { vaultPreferences.defaultVaultId.first() }.getOrNull()
+        val roomIds = runCatching { houseKeyStore.roomVaultIds() }.getOrDefault(emptyList())
+        for (target in orderRestoreTargets(defaultId, roomIds)) {
+            if (houseKeyStore.currentLockEpoch != epochAtStart || !houseKeyStore.isUnlocked) break
+            runCatching { doorLocks.get().ensureVaultUnlocked(target) }
+                .onFailure { if (it is CancellationException) throw it }
         }
     }
 

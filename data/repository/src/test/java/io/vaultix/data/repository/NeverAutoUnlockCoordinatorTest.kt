@@ -123,6 +123,32 @@ class NeverAutoUnlockCoordinatorTest {
     }
 
     @Test
+    fun `多房间冷启动恢复除默认库外其余有房信封库也全部恢复`() = runTest {
+        val house1 = newHouse()
+        house1.enrollPinLock("482915")
+        house1.sealRoom("bw-vault", "bw-key".toByteArray())
+        house1.sealRoom("kdbx-default", "kdbx-key".toByteArray())
+        val coord1 = coordinator(house1)
+        every { vaultPrefs.defaultVaultId } returns flowOf("kdbx-default")
+        assertTrue(coord1.saveEnvelope())
+
+        val house2 = newHouse()
+        val coord2 = coordinator(house2)
+        assertTrue(coord2.restoreIfNeeded())
+        assertTrue(house2.isUnlocked)
+        coVerify(exactly = 1) { doorLocks.ensureVaultUnlocked("kdbx-default") }
+        coVerify(exactly = 1) { doorLocks.ensureVaultUnlocked("bw-vault") }
+    }
+
+    @Test
+    fun `恢复目标排序保持旧首选并去重追加其余房间`() {
+        assertEquals(listOf("kdbx", "bw", "kdbx2"), orderRestoreTargets("kdbx", listOf("bw", "kdbx", "kdbx2")))
+        assertEquals(listOf("bw", "kdbx"), orderRestoreTargets("not-room", listOf("bw", "kdbx")))
+        assertEquals(emptyList<String>(), orderRestoreTargets("only-default-no-room", emptyList()))
+        assertEquals(emptyList<String>(), orderRestoreTargets(null, emptyList()))
+    }
+
+    @Test
     fun `档位切离Never时即使有残留信封也拒绝恢复并立即焚毁`() = runTest {
         val house1 = newHouse()
         house1.enrollPinLock("482915")
