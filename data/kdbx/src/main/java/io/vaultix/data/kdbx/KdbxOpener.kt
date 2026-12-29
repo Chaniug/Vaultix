@@ -95,8 +95,20 @@ internal object KdbxSessionStore {
         val session: KdbxSession,
     )
 
+    /** 按库独立递增的版本计数（不带任何明文），供单库读流只被本库改动唤醒。 */
+    private val vaultRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val revisionsByVault: Flow<Map<String, Long>> = vaultRevisions
+
+    private fun bumpVault(vaultId: String) {
+        vaultRevisions.update { current ->
+            val next = (current[vaultId] ?: 0L) + 1L
+            current + (vaultId to next)
+        }
+    }
+
     fun put(vaultId: String, session: KdbxSession) {
         sessions[vaultId] = session
+        bumpVault(vaultId)
         notifyChanged()
     }
 
@@ -121,6 +133,7 @@ internal object KdbxSessionStore {
         val snapshot = rollbackSnapshots.remove(token) ?: return false
         if (snapshot.vaultId != vaultId) return false
         sessions[vaultId] = snapshot.session
+        bumpVault(vaultId)
         notifyChanged()
         return true
     }
@@ -136,6 +149,7 @@ internal object KdbxSessionStore {
             .filter { it.value.vaultId == vaultId }
             .map { it.key }
             .forEach { token -> rollbackSnapshots.remove(token) }
+        bumpVault(vaultId)
         notifyChanged()
     }
 
@@ -143,6 +157,7 @@ internal object KdbxSessionStore {
         sessions.values.forEach { it.bridge?.wipe() }
         sessions.clear()
         rollbackSnapshots.clear()
+        vaultRevisions.update { current -> current.mapValues { (_, v) -> v + 1L } }
         notifyChanged()
     }
 

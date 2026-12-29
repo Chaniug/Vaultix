@@ -193,7 +193,7 @@ class ItemRepositoryImpl @Inject constructor(
      * 条目没有 `<Times>` 时就是 `null`，UI 不显示倒计时而不是显示一个编出来的日期。
      */
     private fun kdbxTrash(vaultId: String): Flow<List<TrashEntry>> =
-        kdbxSessions.asSignal()
+        kdbxSessions.asSignalFor(vaultId)
             .map {
                 Kdbx.contentOf(vaultId)?.trashItems.orEmpty().map { trash ->
                     TrashEntry(
@@ -202,6 +202,7 @@ class ItemRepositoryImpl @Inject constructor(
                     )
                 }
             }
+            .distinctUntilChanged()
             // ⚠️ 2026-11-08 真机：这里只读**已映射好的内存会话**，不做任何加解密，
             //    却原先挂在 @CryptoDispatcher（Dispatchers.Default.limitedParallelism(2)，
             //    专供 Argon2id）上。写回编码 / 往返自检 / 后台上传解码一占满那 2 个槽，
@@ -217,8 +218,9 @@ class ItemRepositoryImpl @Inject constructor(
      * 之间不变**（KDBX 阶段 A 是只读的，本来就不会变）。
      */
     private fun kdbxItems(vaultId: String): Flow<List<VaultItem>> =
-        kdbxSessions.asSignal()
+        kdbxSessions.asSignalFor(vaultId)
             .map { Kdbx.contentOf(vaultId)?.items.orEmpty() }
+            .distinctUntilChanged()
             // 同 [kdbxTrash]：纯内存映射不该与 KDF 抢 limitedParallelism(2) 的槽位。
             .flowOn(Dispatchers.Default)
 

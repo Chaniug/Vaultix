@@ -38,7 +38,6 @@ import app.keemobile.kotpass.database.getEntry
 import app.keemobile.kotpass.database.modifiers.binaries
 import app.keemobile.kotpass.database.modifiers.modifyBinaries
 import app.keemobile.kotpass.database.modifiers.modifyEntry
-import app.keemobile.kotpass.database.modifiers.modifyEntries
 import app.keemobile.kotpass.database.modifiers.modifyGroup
 import app.keemobile.kotpass.database.modifiers.modifyParentGroup
 import app.keemobile.kotpass.database.modifiers.moveEntry
@@ -195,32 +194,30 @@ internal object KdbxItemWriter {
         //   `applyDomainFields` 里按 `after.updatedAt` 算出的余数**必然过期** ——
         //   落盘后会变成「秒是新的、毫秒余数是旧的」，读回的时间戳自相矛盾。
         //   ⇒ 这里再进一次 `modifyEntries`，用上游刚刚写入的真实时间重算余数。
-        //   ⚠️ `modifyEntries` 的 lambda 是**接收者** lambda（`Entry.() -> Entry`，用 `this`），
-        //   不是 `(Entry) -> Entry`；同时它遍历**全库**条目 ⇒ 必须自己按 uuid 守卫。
-        //   混用两种 lambda 形态本项目已栽过（见 `restoreFromRecycleBin` 的注释）。
-        //   ⚠️ 把目标 uuid 存成局部变量：接收者 lambda 里 `uuid` 会被解析成 `Entry.uuid`（`this.uuid`），
-        //   恰好是"看起来对、其实取的是当前条目"的那类隐蔽写法，显式命名避免歧义。
+        //   ★ 2026-12-29 修复（被 KdbxMemorySmartTest 的引用复用断言抓到）：
+        //     此前用全库 `modifyEntries` + `if (uuid != targetUuid)` 守卫——但 `uuid` 与 `targetUuid`
+        //     都是外层局部变量（局部变量优先于 `Entry.uuid` 隐式接收者成员），`uuid != targetUuid` **恒为 false**，
+        //     结果改 1 条就给全库每条写 `VPX_TIME_MS` 并把 `lastModificationTime` 刷成 `Instant.now()`！
+        //     后果除了破坏条目复用，更严重的是「最近修改时间」全库漂移，多端合并（按 LastModificationTime 判新旧）时
+        //     会拿旧内容覆盖电脑上刚改过的条目。⇒ 改用 `modifyEntry(targetUuid)`，只碰目标条目。
         val targetUuid = uuid
         // 先搬分组、再补毫秒余数：`moveEntry` 会刷新 `locationChanged` 等时间戳，
         // 余数必须按**最终**那个 `Entry.times` 计算，否则落盘后会出现
         // 「秒是新的、毫秒余数是旧的」这类自相矛盾的时间戳。
         val relocated = relocate(updated, uuid, before, after)
-        val withMillis = relocated.modifyEntries {
-            if (uuid != targetUuid) {
-                this
-            } else {
-                val times = this.times
-                copy(
-                    fields = fields + (
-                        KdbxToolFields.TIME_MS to EntryValue.Plain(
-                            KdbxToolFields.encodeTimeMillis(
-                                times?.creationTime?.toEpochMilli(),
-                                times?.lastModificationTime?.toEpochMilli(),
-                            ),
-                        )
+        val stamp = Instant.now()
+        val withMillis = relocated.modifyEntry(targetUuid) {
+            val currentTimes = times
+            copy(
+                fields = fields + (
+                    KdbxToolFields.TIME_MS to EntryValue.Plain(
+                        KdbxToolFields.encodeTimeMillis(
+                            currentTimes?.creationTime?.toEpochMilli(),
+                            stamp.toEpochMilli(),
                         ),
-                )
-            }
+                    )
+                    ),
+            )
         }
         return KdbxWriteResult(withMillis, uuid)
     }

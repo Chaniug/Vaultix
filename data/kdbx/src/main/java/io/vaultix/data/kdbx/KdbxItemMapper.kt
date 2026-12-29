@@ -47,79 +47,37 @@ import io.vaultix.model.VaultUri
 import java.time.Instant
 import java.util.UUID
 
-/** 把已解密的 kotpass 数据库映射为 Vaultix 领域模型。 */
-internal fun KeePassDatabase.toMappedContent(): KdbxMappedContent {
+/**
+ * 把已解密的 kotpass 数据库映射为 Vaultix 领域模型。
+ *
+ * @param reuseFrom 上一次映射结果（可选）：利用 kotpass 不可变树的结构共享，若某条目的源 `Entry`
+ *   对象引用（`===`）与 `folderId` 均未变，直接复用上次的 `VaultItem` 实例，避免「改 1 条重映射全库」。
+ *   复用结果与全量新映射在 `equals` 与 `binaryNames` 上完全一致。
+ */
+internal fun KeePassDatabase.toMappedContent(
+    reuseFrom: KdbxMappedContent? = null,
+): KdbxMappedContent {
     val root = content.group
     val meta = content.meta
-    val recycleBinUuid = meta.recycleBinUuid
-    val items = mutableListOf<VaultItem>()
-    val trash = mutableListOf<KdbxTrashItem>()
-    val folders = mutableListOf<VaultFolder>()
-    val groupPaths = mutableMapOf<UUID, String>()
-    var recycleBinCount = 0
-    // 库内二进制：`meta.binaries` 是 `hash -> BinaryData`，名字不在这里 —— 名字挂在
-    // 条目的 `BinaryReference` 上（KDBX 4 按内容哈希去重，同名不同内容会是两条）。
-    // 这里收集"hash -> 名字"只为**展示**；字节在导出时按 hash 现取（见 Kdbx.binaryOf）。
-    val binaryNames = linkedMapOf<String, String>()
-
     // 自定义图标的字节按 UUID 存一份（条目只带 id）：同一定义常被多条共用，
     // 放进 `VaultItem` 就是 N 份副本。见 `KdbxCustomIconStore`。
     meta.customIcons.forEach { (uuid, icon) -> KdbxCustomIconStore.put(uuid.toString(), icon.data) }
-
-    fun walk(group: Group, parentPath: String, inRecycleBin: Boolean) {
-        val isRoot = group.uuid == root.uuid
-        // 根分组是**数据库根**、不是用户建的文件夹：根的直属子分组才是顶层文件夹，
-        // 因此根的路径为空串（否则每个文件夹都会带上「库名/」前缀）。
-        val currentPath = when {
-            isRoot -> ""
-            parentPath.isEmpty() -> group.name
-            else -> "$parentPath/${group.name}"
-        }
-        groupPaths[group.uuid] = currentPath
-        // 回收站整棵子树都不进列表（对齐 Bitwarden 的 deletedDate 语义：回收站是独立视图）。
-        val nowInRecycleBin = inRecycleBin || (!isRoot && isRecycleBin(group, meta, recycleBinUuid))
-        if (!isRoot && !nowInRecycleBin) {
-            folders += VaultFolder(id = folderIdOf(group.uuid), name = currentPath)
-        }
-        group.entries.forEach { entry ->
-            val folderId = if (isRoot) null else folderIdOf(group.uuid)
-            if (nowInRecycleBin) {
-                recycleBinCount++
-                // 回收站条目也要映射（施工单 S5）：回收站页与"恢复"都要靠它。
-                // ⚠️ 时间取 lastModificationTime —— KDBX 没有独立的删除时间，
-                //    详见 KdbxTrashItem 的 KDoc（**不许当成删除时间展示**）。
-                trash += KdbxTrashItem(
-                    item = entry.toVaultItem(folderId = folderId, binaryNames = binaryNames),
-                    lastModifiedAtMillis = entry.times?.lastModificationTime?.toEpochMilli(),
-                )
-            } else {
-                items += entry.toVaultItem(folderId = folderId, binaryNames = binaryNames)
-            }
-        }
-        group.groups.forEach { child -> walk(child, currentPath, nowInRecycleBin) }
-    }
-
-    walk(root, parentPath = "", inRecycleBin = false)
-    return KdbxMappedContent(
-        items = items,
-        folders = folders,
-        recycleBinCount = recycleBinCount,
-        trashItems = trash,
-        groupPaths = groupPaths,
-        binaryNames = binaryNames,
-        rootGroupUuid = root.uuid,
-    )
+    return KdbxMappedContentBuilder(
+        meta = meta,
+        rootUuid = root.uuid,
+        prevIndex = reuseFrom?.entryReuseIndex.orEmpty(),
+    ).build(root)
 }
 
 /** 是否位于回收站：优先按 meta 的 recycleBinUuid，其次按分组名兜底（老库常没设 meta）。 */
-private fun isRecycleBin(group: Group, meta: Meta, recycleBinUuid: UUID?): Boolean {
+internal fun isRecycleBin(group: Group, meta: Meta, recycleBinUuid: UUID?): Boolean {
     if (meta.recycleBinEnabled && recycleBinUuid != null) return group.uuid == recycleBinUuid
     return group.name.lowercase() in RECYCLE_BIN_NAMES
 }
 
 private val RECYCLE_BIN_NAMES = setOf("recyclebin", "recycle bin", "trash", "回收站")
 
-private fun Entry.toVaultItem(
+internal fun Entry.toVaultItem(
     folderId: String?,
     binaryNames: MutableMap<String, String> = mutableMapOf(),
 ): VaultItem {
@@ -551,7 +509,7 @@ private const val DEFAULT_TITLE = "（未命名）"
  * 为什么不直接跳过这条附件：`BinaryReference.name` 在 KDBX 规范里是**可选**的
  * （早期 KeePass 只写 hash），但这些字节确实挂在条目上 —— 跳过就是"用户看不到自己的文件"。
  */
-private const val KDBX_FALLBACK_ATTACHMENT_NAME = "（附件）"
+internal const val KDBX_FALLBACK_ATTACHMENT_NAME = "（附件）"
 
 /**
  * 全部 URI（W4 读方向）：标准 `Url` + `VPX_URL_1..n` + 包名字段合回一个列表。
@@ -649,9 +607,15 @@ private fun EntryFields.metaOf(fieldName: String): String? =
 /**
  * KDBX 的整秒时间 + 我们补存的毫秒余数 = 原始毫秒时间戳。
  *
- * @param remainder 秒以下的毫秒（0..999）；null = 没有余数记录（KDBX 原生条目）⇒ 保持整秒。
- * ⚠️ 余数为 null 时**不能**当"错误"处理，也不能归零：绝大多数条目（第三方工具写的）
- *   本来就没有这个键，能给出整秒已经是完整信息。
+ * @param remainder 秒以下的毫秒（0..999）；null = 没有余数记录（KDBX 原生条目）⇒ 保持原毫秒。
+ * ⚠️ 幂等：必须先把本值截到**整秒**（`epochSecond * 1000`）再加余数，不能直接用 `toEpochMilli()` 相加。
+ * 落盘文件里的 `<Times>` 虽是整秒，但 `mutate` 在编码前映射的是内存态 kotpass 树（`TimeData` 自带毫秒），
+ * 直接用 `toEpochMilli() + remainder` 会把余数加两遍（实测 `328ms → 656ms`）。
+ * 余数为 null 时保持 `toEpochMilli()` 原值（KDBX 原生内存态条目的真实毫秒不抹掉）。
  */
-private fun Instant.withRemainder(remainder: Long?): Long =
-    toEpochMilli() + (remainder ?: 0L)
+private const val MILLIS_PER_SECOND = 1000L
+
+private fun Instant.withRemainder(remainder: Long?): Long {
+    val ms = toEpochMilli()
+    return if (remainder == null) ms else (ms - ms.mod(MILLIS_PER_SECOND)) + remainder
+}

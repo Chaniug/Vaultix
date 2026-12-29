@@ -64,7 +64,15 @@ data class KdbxMappedContent(
      * 这也与 `VaultAttachment` 只承载元信息的约定一致。
      */
     val binaryNames: Map<String, String> = emptyMap(),
-)
+) {
+    /**
+     * 增量映射复用索引（非构造属性：不参与 `equals`/`hashCode`，不进入任何对账与编码逻辑）：
+     * `uuid → (源 kotpass Entry 引用, folderId, 映射出的 VaultItem)`。
+     * kotpass 不可变树在改单条时未改 Entry 引用保持 `===`，下次映射据此直接复用旧 `VaultItem`。
+     */
+    internal var entryReuseIndex: Map<UUID, Triple<app.keemobile.kotpass.models.Entry, String?, VaultItem>> =
+        emptyMap()
+}
 
 /**
  * 回收站里的一条（KDBX 版）。

@@ -32,6 +32,8 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -833,7 +835,8 @@ object Kdbx {
             )
         }
 
-        val content = result.database.toMappedContent()
+        val nextDatabase = KdbxHistoryTrimmer.trimToMetaLimit(result.database)
+        val content = nextDatabase.toMappedContent(reuseFrom = session.content)
         // ⚠️ 会话必须换成**新的**那一份：后续读（`contentOf`）与下一次写都基于它，
         //    漏掉这一步的表现是"改完界面没变、再改一次又回到老值"（读到的还是旧库）。
         // ★ 2026-11-08：**先提交会话，再编码**。整库编码是一次 KDF 量级的耗时操作，
@@ -851,7 +854,7 @@ object Kdbx {
         KdbxSessionStore.put(
             vaultId,
             KdbxSession(
-                database = result.database,
+                database = nextDatabase,
                 content = content,
                 credentialLabel = session.credentialLabel,
                 credentials = session.credentials,
@@ -875,7 +878,7 @@ object Kdbx {
         // ⚠️ 会话已先行提交 ⇒ 编码失败时 **persist 还没被调用**，没人会替我们回滚。
         //    必须就地退回旧会话并丢掉快照，否则又变成「内存删了、文件没动」。
         val bytes = try {
-            KdbxEncoder.encode(result.database, session.bridge)
+            KdbxEncoder.encode(nextDatabase, session.bridge)
         } catch (error: Exception) {
             KdbxSessionStore.put(vaultId, session)
             KdbxSessionStore.discardRollback(previousSessionToken)
@@ -1061,6 +1064,12 @@ object Kdbx {
      */
     fun sessionRevision(): Flow<Int> = KdbxSessionStore.revisions
 
+    /** 指定库自己的会话代次流（其它库改动不发射），用于按库隔离的读流连接块。 */
+    fun vaultSessionRevision(vaultId: String): Flow<Long> =
+        KdbxSessionStore.revisionsByVault
+            .map { it[vaultId] ?: 0L }
+            .distinctUntilChanged()
+
     /**
      * 把 [vaultId] 的会话**编码并安全落盘**到 [target]（阶段 B：写回）。
      *
@@ -1226,6 +1235,8 @@ object Kdbx {
         // 会话没了这个问题就不成立（下次解锁 / 对账会重新建立，见 `KdbxBaseStore` 文件头）。
         KdbxBaseStore.clear(vaultId)
         writeLocks.remove(vaultId)
+        // 释放只属于已锁库的自定义图标字节（其它仍解锁库共享的图标保留）。
+        KdbxCustomIconStore.pruneUnused()
     }
 
     /** 锁定全部（退出数据库 / 全量锁定）。连内存派生密钥缓存一并清零。幂等。 */
@@ -1235,7 +1246,7 @@ object Kdbx {
         // 单一真锁层：锁外不滞留任何派生密钥，重开加速由房钥匙信封内的加速器承担。
         KdbxTransformKeyCache.clear()
         // 自定义图标的字节也随库一起丢：它们是**库内容**，全量锁定之后本机不该再留着。
-        // （单个库 lock 不清 —— 见 `KdbxCustomIconStore` 的生命周期说明。）
+        // （单个库 lock 走 `KdbxCustomIconStore.pruneUnused` 按仍解锁库引用收敛。）
         KdbxCustomIconStore.clear()
         writeLocks.clear()
     }

@@ -58,6 +58,15 @@ class KdbxSessionFlow @Inject constructor() {
         Kdbx.sessionRevision().map { },
     )
 
+    /**
+     * 按库隔离的信号：只响应「本库会话内容变化」与「生命周期广播（解锁/锁库等）」，
+     * **其它库**的条目编辑不再唤醒本库读流。
+     */
+    fun asSignalFor(vaultId: String): Flow<Unit> = merge(
+        revision.map { },
+        Kdbx.vaultSessionRevision(vaultId).map { },
+    )
+
     /** 会话集合发生变化（解锁 / 锁定 / 移除 / 切换库）。 */
     fun bump() {
         revision.update { it + 1 }
