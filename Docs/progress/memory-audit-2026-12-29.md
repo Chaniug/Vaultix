@@ -82,3 +82,22 @@ Vaultix（当时手机上的本地 Debug 包）实测：
   - **冻结后台且包为 Debuggable**：`run-as <pkg> cat /proc/<pid>/smaps` 读出来本地汇总——走 App 自身 UID，不受 shell SELinux 限制，冻结进程也不卡 Binder！
 - 荣耀机上启动带图标别名的 App：`am start` 用 `--user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n <pkg>/<cls>`（省略 `--user 0` 时部分别名解析会报 `Error type 3`）；Bitwarden 换图标机制会停用 `.MainActivity` 别名。
 - 本环境 Bash 工具会吞含单引号的 heredoc ⇒ **写 `.py`/`.sh` 一律用 Write 工具写文件再执行**。
+
+## 六、换装本地 Release（含本次优化）后的真机实测（19:18，同一台手机）
+
+装机核证：`adb install -r` 成功，`pkgFlags=[HAS_CODE ALLOW_CLEAR_USER_DATA]`（`DEBUGGABLE` 已去掉）；
+手机内 `base.apk` SHA-256 = `1bd8d27e5f848396ec79b53c154058b0a8c53b2a4985fb829181cf19345c5189`（7,988,990 B），与本地构建逐字节一致；数据与解锁态完整保留。
+测试状态：已解锁停在「密码」列表页（真实库条目已加载）、`vault_timeout=-2`（从不锁定）、默认填充为 Vaultix、挂着黑阈。
+
+| 阶段 | TOTAL PSS | Java Heap PSS | Native Heap PSS | Graphics PSS | Code PSS | Private Other PSS | SwapPss | VmRSS / VmSwap（proc） |
+|---|---|---|---|---|---|---|---|---|
+| 前台列表页稳态 | **135.7 MB**（138,919 KB） | 15.2 MB | 44.6 MB | 31.8 MB | 17.6 MB | 15.2 MB | 0.09 MB | 313.6 MB / 14.1 MB 附近 |
+| 退后台 ~1.2s | **82.7 MB**（84,673 KB） | 9.0 MB | 41.8 MB | **2.8 MB** | 1.2 MB | 17.8 MB | 0.06 MB | — |
+| 退后台 ~2.3s | **75.9 MB**（77,765 KB） | **8.7 MB** | 37.3 MB | **0.8 MB** | 1.2 MB | 17.8 MB | **0.06 MB（59 KB）** | — |
+| 退后台 10s / 30s / 60s / 90s | （进程冻结，`dumpsys` 不读，看 `/proc`） | — | — | — | — | — | — | RSS **241.9 → 241.4 MB** 冻结平稳；VmSwap **14.0 MB 不动** |
+
+同条件横向结论：
+1. 与手机上此前的 Debug 包比，后台匿名 DEX 负担消失：`Private Other` 从 **120.2 MB → 15.2 MB**，前台 PSS 降了 **99 MB**。
+2. Vaultix 退后台后**主动释放图形缓冲**：`Graphics` PSS 在 2 秒内从 31.8 MB 降到 0.8 MB，带动总 PSS 2 秒内从 135.7 MB 降到 **75.9 MB**。
+3. 与官方 Bitwarden 对比：Vaultix Release 后台 PSS **~75.9 MB**（低于 Bitwarden 前台稳态的 96.7 MB），**SwapPss 仅 0.06 MB、VmSwap 仅 14 MB**（Bitwarden 后台 VmSwap 为 28~44 MB，且 VmSwap 更大）。
+   两者 RSS 都在 ~210~240 MB 量级——那是共享系统页与缓存页的口径，说明**在真实 Release 条件下 Vaultix 比官方 Bitwarden 更省私有内存和 Swap**。
