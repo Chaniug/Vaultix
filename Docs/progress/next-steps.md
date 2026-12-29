@@ -7,13 +7,13 @@
 
 ---
 
-## 当前状态（2026-12-29 凌晨 · 正式版 **v0.16.0** 已发布 Latest · 紫罗兰摘要卡/切库抽屉/预热基线/`et_code` 全部上线 · 详见 `.ai/README.md` 顶部最新状态）
+## 当前状态（2026-12-29 晚 · 正式版 **v0.17.0** 已发布 Latest · D1 库管理/内存治理/Edge 保存四道闸/冷启动与 Never 恢复上线 · 详见 `.ai/README.md` 顶部最新状态）
 
 | 项 | 值 |
 |---|---|
-| 分支 | 日常开发在 `main`（`rele` 已通过 GitHub PR #43 合并至 `e54f309e`）；下次发版须先 bump `VERSION` 再在 GitHub 远端合并 `main → rele` |
-| 版本 | `VERSION` = `0.16.0`（严禁同号重推正式版；`main` CI 只更新 `preview` 调试预览包） |
-| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部最新状态 + 发版分篇 [`.ai/SESSION-2026-12-29-release-v0.16.0.md`](../../.ai/SESSION-2026-12-29-release-v0.16.0.md) |
+| 分支 | 日常开发在 `main`（`rele` 已通过 GitHub PR #44 合并至 `3bf6642e`）；下次发版须先 bump `VERSION` 再在 GitHub 远端合并 `main → rele` |
+| 版本 | `VERSION` = `0.17.0`（严禁同号重推正式版；`main` CI 只更新 `preview` 调试预览包） |
+| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部最新状态 + 发版分篇 [`.ai/SESSION-2026-12-29-release-v0.17.0.md`](../../.ai/SESSION-2026-12-29-release-v0.17.0.md) |
 
 ## 一、✅ 已完成 / 已发布（无需再做，勿重复施工）
 

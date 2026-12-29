@@ -2,11 +2,15 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-29 凌晨 · **v0.16.0 已正式发布（Latest）**：紫罗兰色板与 7 处摘要卡、原地切库抽屉、自动锁定 C1、预热/基线修复与 `et_code` 识别全部随正式版上线；V2「棱镜白昼」宣传片已交付）
+## 🔄 最新状态（2026-12-29 晚 · **v0.17.0 已正式发布（Latest）**：D1 密码库管理页、内存治理与两项时间戳修复、Edge 保存四道闸、KDBX 冷启动相位收敛与 Never 全房间恢复全部上线）
 
-- **正式版 Latest**：`Vaultix v0.16.0`（tag → `rele` 的 `e54f309e`，`VERSION=0.16.0`，APK 7,988,990 B），经 GitHub PR #43 远端合并触发 Stable Release run `52331201451` 一次全绿；签名 `7e6c8c07…1fd8` 与 v0.15.7 一致；更新说明 `Docs/release-notes/v0.16.0.md`。**用户自行下载安装，未代装机。**
-- **V2 宣传片「棱镜白昼」40s 已交付**：浅色瓷白 + 蓝青棱镜配色、120 BPM 原创配乐与逐帧音效；成片在 `promo/out/final/Vaultix-promo-v2-9x16.mp4`（6.1MB，已入手机相册 `DCIM/Camera/`）与 `Vaultix-promo-v2-16x9.mp4`（5.3MB），源码 `promo/src/v2/`。官网 `https://vaultix.valkjin.top/` 已改版上线（**当前官网播放器嵌的是 V1 横屏视频**，用户若要换 V2 只换 `site/assets/promo-wide.mp4` 即可）。
-- **详档与下一棒入口**：[`.ai/SESSION-2026-12-29-release-v0.16.0.md`](./SESSION-2026-12-29-release-v0.16.0.md)。剩余代码真待办：① P0 KDBX `3B` 三方合并（只做 3B）；② P2.5 WAL 自检轻量化与写后读回分级；③ 真机复验 `et_code`；用户侧网页两小动作（Wiki 网页建 Home 后跑 `bash scripts/sync-wiki.sh`；Settings 传 Social preview 图）。
+- **正式版 Latest**：`Vaultix v0.17.0`（tag → `rele` 的 `3bf6642e`，`VERSION=0.17.0` / versionCode `17000`，APK 7,988,226 B），经 GitHub PR #44 远端合并触发 Stable Release run `52543769630` 一次全绿；签名 `7e6c8c07…1fd8` 与 v0.16.0 一致；更新说明 `Docs/release-notes/v0.17.0.md`。**用户明确「我自己去下载即可」，未代下未代装官方包。**
+- **Release 内存与冷启动真机实测正常**：本地同代码同签名 Release 已覆盖装机验证——冷启动约 0.5s 直达列表（不闪解锁页与假空态），前台 PSS 约 118.4 MB（Java 堆 12.1 MB），退后台 2.2s 降至 **80.4 MB**（SwapPss 0.08 MB），90s 驻留存活。此前高占用系 Debug 包 109.6 MB 未压缩 DEX 所致。自动填充候选维持**只搜当前活跃库**（用户拍板，勿擅改）。
+- **详档与下一棒入口**：[`.ai/SESSION-2026-12-29-release-v0.17.0.md`](./SESSION-2026-12-29-release-v0.17.0.md)。Wiki 已上线（Home + 6 篇正文 200）；V2 宣传片在 `promo/out/final/`（官网仍嵌 V1 横屏，可换）；Social preview 图仍需用户在 Settings 手动上传。剩余代码候选（未拍板不动工）：包 3 写锁挂 `Session` 所有权（独立 commit）与网络原子写（独立 commit）、`3B` 合并纯引擎。
+
+### 前序状态（2026-12-29 凌晨 · v0.16.0 已发布，发版分篇 [`.ai/SESSION-2026-12-29-release-v0.16.0.md`](./SESSION-2026-12-29-release-v0.16.0.md)）
+
+- v0.16.0（PR #43 → `e54f309e`，run `52331201451` 全绿）上线紫罗兰色板与摘要卡、原地切库抽屉、自动锁定 C1、预热/基线修复与 `et_code`；V2「棱镜白昼」40s 宣传片交付（9:16 已入手机相册 `DCIM/Camera/`）。Wiki 后续已完成初始化并同步上线。
 
 ### 前序状态（2026-12-28 深夜二更 · 批次核销与性能取证定案，均已包含在 v0.16.0 内）
 
