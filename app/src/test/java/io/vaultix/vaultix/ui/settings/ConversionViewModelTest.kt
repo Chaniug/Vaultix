@@ -75,11 +75,29 @@ class ConversionViewModelTest {
     @After
     fun tearDown() {
         // ViewModel 的 viewModelScope 不属于 runTest 的 TestScope，测试结束不会自动取消；
-        // 残留协程在 Dispatchers.Default 跑完后再回写 Main，异常会累积到下一个 runTest
-        // 并报 UncaughtExceptionsBeforeTest（CI #604 及 2026-12-25 复发）。
-        createdViewModels.forEach { it.viewModelScope.cancel() }
+        // 残留协程在 Dispatchers.Default / IO 跑完后再回写 Main，异常会累积到下一个 runTest
+        // 并报 UncaughtExceptionsBeforeTest（CI #604、2026-12-25、2026-12-29 CI run 52519048870 三次复发）。
+        //
+        // 根因：仅 `cancel()` 只是标记取消——挂在真实 IO/Default 线程上的子协程还要回到 Main 执行完
+        // `afterResume` 收尾才算完成。若此处先 `resetMain()`，它们回 Main 时 TestMainDispatcher 已被撤掉。
+        // 修法：① 把 Main 换成真实可立即执行的 `Dispatchers.Unconfined`（挂起的收尾立即放行）；
+        //       ② `cancel()` 后 `join()` 等每个 viewModelScope 的所有子协程真正 `Completed`（带超时兜底）；
+        //       ③ 全部落地后才 `resetMain()`。
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        kotlinx.coroutines.runBlocking {
+            createdViewModels.forEach { it.viewModelScope.cancel() }
+            createdViewModels.forEach { vm ->
+                kotlinx.coroutines.withTimeoutOrNull(TEARDOWN_JOIN_TIMEOUT_MS) {
+                    vm.viewModelScope.coroutineContext[kotlinx.coroutines.Job]?.join()
+                }
+            }
+        }
         createdViewModels.clear()
         Dispatchers.resetMain()
+    }
+
+    private companion object {
+        const val TEARDOWN_JOIN_TIMEOUT_MS = 2_000L
     }
 
     // ---- 预览（JSON → KDBX 的知情环节）----
