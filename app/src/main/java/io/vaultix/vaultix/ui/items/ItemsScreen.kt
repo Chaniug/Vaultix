@@ -970,8 +970,9 @@ private fun ItemsBody(
         showIcon = showIcon,
     )
     if (projection.items.isEmpty()) {
-        if (state.autoOpening) {
-            // 房钥匙在手正在后台秒开当前库：只画克制的加载进度，不闪「已锁定 / 暂无密码」空态。
+        val vaultSummaryLoading = state.vault?.let { it.unlocked && !projection.itemsLoaded } != false
+        if (state.autoOpening || vaultSummaryLoading) {
+            // 房钥匙秒开中 / 库摘要未读出 / 已解锁但条目流首值未到（未知 ≠ 空库，未知 ≠ 已锁定）：只画加载进度。
             Box(
                 modifier = Modifier.fillMaxWidth().padding(top = listTopInset + Spacing.xxl),
                 contentAlignment = Alignment.TopCenter,

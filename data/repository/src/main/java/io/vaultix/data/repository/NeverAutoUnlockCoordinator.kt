@@ -67,6 +67,18 @@ class NeverAutoUnlockCoordinator @Inject constructor(
     /** 当前是否正在执行自动恢复（供自动填充只在真实恢复进行中等待，杜绝空等超时）。 */
     val isRestoring: StateFlow<Boolean> = _isRestoring.asStateFlow()
 
+    /**
+     * 进程启动首轮 Never 信封恢复是否尚未落定（供根导航决定要不要先停在 Splash，不误弹解锁页）。
+     *
+     * 初值取 `!houseKeyStore.isUnlocked`（纯内存读，绝不碰 Keystore）：
+     * 冷启动时 KDBX 默认库的恢复要走「解房钥匙 → Argon2 KDF → 解密开库」，
+     * 这段窗口里 `observeUnlockedVaultIds()` 会先发出空集、`KdbxRoomPreWarmer` 又要延迟 1.5s 才预开；
+     * 若根导航只看解锁集合，就会误判成「已锁定」先把 UnlockScreen 推出来、恢复完再跳回去
+     * （用户看到的「一闪而过、带切换密码库按钮的解锁页」）。首轮 `ensureRestoreJob()` 落定后清零。
+     */
+    private val _startupRestorePending = MutableStateFlow(!houseKeyStore.isUnlocked)
+    val startupRestorePending: StateFlow<Boolean> = _startupRestorePending.asStateFlow()
+
     /** 房钥匙内存解锁态的可观察真源（供解锁页在迟到恢复完成时自动放行并撤掉指纹框）。 */
     val houseKeyUnlockedFlow: StateFlow<Boolean> get() = houseKeyStore.isUnlockedFlow
 
@@ -89,7 +101,15 @@ class NeverAutoUnlockCoordinator @Inject constructor(
                 }
             }
         }
-        ensureRestoreJob()
+        // 首轮恢复落定前保持 startupRestorePending=true，让根导航停在 Splash 等结论，
+        // 不要先把 UnlockScreen 推出来再跳回；join 只等本协调器自有作用域里的共享任务，异常/取消也必清零。
+        scope.launch {
+            try {
+                ensureRestoreJob().join()
+            } finally {
+                _startupRestorePending.value = false
+            }
+        }
     }
 
     /** 当前档位为 Never 且信封在盘（且房钥匙尚未在内存）时，是否值得等一次自动恢复。 */

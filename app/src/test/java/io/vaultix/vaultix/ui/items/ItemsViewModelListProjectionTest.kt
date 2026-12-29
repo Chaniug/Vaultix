@@ -123,6 +123,18 @@ class ItemsViewModelListProjectionTest {
         assertThat(beta.items.map { it.title }).containsExactly("Beta")
     }
 
+    @Test
+    fun `已解锁库条目流首值未到达时 itemsLoaded 为 false 首值到达后同快照变 true`(): Unit = runBlocking {
+        val itemsFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<VaultItem>>(replay = 1)
+        val vm = makeViewModel(itemsFlow)
+        val notLoaded = withTimeout(5_000) { vm.listProjection.first { !it.itemsLoaded } }
+        assertThat(notLoaded.items).isEmpty()
+
+        itemsFlow.emit(listOf(item("1", "Alpha")))
+        val loaded = withTimeout(5_000) { vm.listProjection.first { it.itemsLoaded } }
+        assertThat(loaded.items.map { it.id }).containsExactly("1")
+    }
+
     private fun item(id: String, title: String, favorite: Boolean = false) = VaultItem(
         id = id,
         title = title,
@@ -132,7 +144,7 @@ class ItemsViewModelListProjectionTest {
         favorite = favorite,
     )
 
-    private fun makeViewModel(itemsFlow: MutableStateFlow<List<VaultItem>>): ItemsViewModel {
+    private fun makeViewModel(itemsFlow: kotlinx.coroutines.flow.Flow<List<VaultItem>>): ItemsViewModel {
         val repository = mockk<ItemRepository>()
         coEvery { repository.observeItems(any()) } returns itemsFlow
         coEvery { repository.observeSyncStates(any()) } returns flowOf(emptyMap())
