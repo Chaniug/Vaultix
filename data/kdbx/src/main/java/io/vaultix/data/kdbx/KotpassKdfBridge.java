@@ -75,6 +75,8 @@ public final class KotpassKdfBridge {
     }
 
     private static byte[] runKdfGated(KdfParameters parameters, byte[] compositeKey) {
+        // 派生前先卡 Argon2 内存上限（防止恶意 KDF 参数撑爆 Java 堆 / toInt 溢出），再排队等锁。
+        KdbxSafetyLimits.INSTANCE.ensureArgon2MemoryAllowed(parameters);
         KDF_GATE.acquireUninterruptibly();
         try {
             // 把 CPU 密集的 Argon2 放到低优先级（nice）上跑：Android 调度器优先保 UI/触控线程，绝不掉帧。
@@ -96,6 +98,8 @@ public final class KotpassKdfBridge {
      * - 同一时刻最多一个 KDF 实际执行（`KDF_GATE`），不同库同时缺加速器也只排队不挤爆 CPU。
      */
     public static byte[] deriveShared(KdfParameters parameters, byte[] compositeKey) {
+        // 入队前早退：超参数直接抛给调用方，不占 INFLIGHT、不排队进 KDF_GATE。
+        KdbxSafetyLimits.INSTANCE.ensureArgon2MemoryAllowed(parameters);
         String key = deriveKey(parameters, compositeKey);
         CompletableFuture<byte[]> future;
         boolean owner = false;

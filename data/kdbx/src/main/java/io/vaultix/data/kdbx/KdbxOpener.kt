@@ -20,6 +20,7 @@
 package io.vaultix.data.kdbx
 
 import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.cryptography.format.KdfProvider
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.decode
@@ -95,8 +96,20 @@ internal object KdbxSessionStore {
         val session: KdbxSession,
     )
 
+    /** 按库独立递增的版本计数（不带任何明文），供单库读流只被本库改动唤醒。 */
+    private val vaultRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val revisionsByVault: Flow<Map<String, Long>> = vaultRevisions
+
+    private fun bumpVault(vaultId: String) {
+        vaultRevisions.update { current ->
+            val next = (current[vaultId] ?: 0L) + 1L
+            current + (vaultId to next)
+        }
+    }
+
     fun put(vaultId: String, session: KdbxSession) {
         sessions[vaultId] = session
+        bumpVault(vaultId)
         notifyChanged()
     }
 
@@ -121,6 +134,7 @@ internal object KdbxSessionStore {
         val snapshot = rollbackSnapshots.remove(token) ?: return false
         if (snapshot.vaultId != vaultId) return false
         sessions[vaultId] = snapshot.session
+        bumpVault(vaultId)
         notifyChanged()
         return true
     }
@@ -136,6 +150,7 @@ internal object KdbxSessionStore {
             .filter { it.value.vaultId == vaultId }
             .map { it.key }
             .forEach { token -> rollbackSnapshots.remove(token) }
+        bumpVault(vaultId)
         notifyChanged()
     }
 
@@ -143,6 +158,7 @@ internal object KdbxSessionStore {
         sessions.values.forEach { it.bridge?.wipe() }
         sessions.clear()
         rollbackSnapshots.clear()
+        vaultRevisions.update { current -> current.mapValues { (_, v) -> v + 1L } }
         notifyChanged()
     }
 
@@ -167,22 +183,15 @@ internal object KdbxOpener {
 
         val candidates = buildCredentialCandidates(password = password, keyFileBytes = keyFileBytes)
         // ★ #246 第五批：同一份文件字节 + 同一组凭据的 KDF 结果可以复用。
-        //   必须在 forEach **外面**建一次：每个候选凭据都试同一个 provider，
+        //   必须在循环 **外面**建一次：每个候选凭据都试同一个 provider，
         //   它们的 compositeKey 不同 ⇒ 各自独立命中/未命中（见缓存类 KDoc）。
         val kdfProvider = KdbxTransformKeyCache.providerFor(bytes)
         val attempted = mutableListOf<String>()
         var lastError: Throwable? = null
-        candidates.forEach { candidate ->
+        for (candidate in candidates) {
             attempted += candidate.label
             val decoded = runCatching {
-                ByteArrayInputStream(bytes).use { input ->
-                    KeePassDatabase.decode(
-                        inputStream = input,
-                        credentials = candidate.credentials,
-                        cipherProviders = KDBX_CIPHER_PROVIDERS,
-                        kdfProvider = kdfProvider,
-                    )
-                }
+                decodeLimited(bytes, candidate.credentials, kdfProvider)
             }
             decoded.getOrNull()?.let { database ->
                 return Result.success(
@@ -194,7 +203,14 @@ internal object KdbxOpener {
                     ),
                 )
             }
-            lastError = decoded.exceptionOrNull()
+            val error = decoded.exceptionOrNull()
+            // 资源参数超限与密码错无关：立即短路返回明确原因，不再拿其它候选凭据反复重跑。
+            if (KdbxSafetyLimits.isLimitException(error)) {
+                return Result.failure(
+                    KdbxFailure(KdbxOpenError.ResourceLimitExceeded, cause = error),
+                )
+            }
+            lastError = error
         }
         // 全部候选都失败：按「凭据不对」归类（格式已在上面判过，走到这里说明文件本身可解析）。
         return Result.failure(
@@ -224,7 +240,7 @@ internal object KdbxOpener {
      * 解码失败几乎只意味着一件事：**远端这个库换了主密码或 keyfile**。
      * 那与"用户输错了密码"是两回事 —— 归到 [KdbxOpenError.RemoteCredentialsMismatch]
      * 而不是 [KdbxOpenError.InvalidCredentials]，否则用户会看到"密码不正确"，
-     * 然后去怀疑一个其实没输错的密码。
+     * 然后去怀疑一个其实没输错的密码（若属于安全上限拒绝则归 [KdbxOpenError.ResourceLimitExceeded]）。
      *
      * ⚠️ 失败时**调用方的会话必须原封不动**：远端那份解不开，本地这份仍是用户
      *   此刻唯一可信的内容，不能拿解不开的字节把它顶掉。
@@ -239,14 +255,7 @@ internal object KdbxOpener {
         val provider = bridge?.providerForDecode(bytes) ?: KdbxTransformKeyCache.providerFor(bytes)
 
         return runCatching {
-            ByteArrayInputStream(bytes).use { input ->
-                KeePassDatabase.decode(
-                    inputStream = input,
-                    credentials = credentials,
-                    cipherProviders = KDBX_CIPHER_PROVIDERS,
-                    kdfProvider = provider,
-                )
-            }
+            decodeLimited(bytes, credentials, provider)
         }.fold(
             onSuccess = { database ->
                 Result.success(
@@ -260,20 +269,16 @@ internal object KdbxOpener {
                 )
             },
             onFailure = { error ->
-                Result.failure(
-                    KdbxFailure(KdbxOpenError.RemoteCredentialsMismatch, cause = error),
-                )
+                val openError: KdbxOpenError = if (KdbxSafetyLimits.isLimitException(error)) {
+                    KdbxOpenError.ResourceLimitExceeded
+                } else {
+                    KdbxOpenError.RemoteCredentialsMismatch
+                }
+                Result.failure(KdbxFailure(openError, cause = error))
             },
         )
     }
 
-    /**
-     * 先判格式再谈解密（[open] 与 [reopen] 共用的第一道闸）。
-     *
-     * ⚠️ 抽出来的理由与 `Kdbx.readFailure` 一样：**两个入口的格式判据必须同一份**。
-     * 各写一遍的话，将来改格式策略（比如再收窄一次版本）一定会漏掉一个 ——
-     * 而漏掉的那个会表现为"不是 KDBX 文件却报密码错误"，方向完全指错。
-     */
     /** 钥匙坯开库（`KV2`）：不依赖原始主密码；失败时本次新建的 bridge 就地清零。 */
     fun openWithBridge(
         bytes: ByteArray,
@@ -286,14 +291,7 @@ internal object KdbxOpener {
         }
         val placeholder = Credentials.from(EncryptedValue.fromString(""))
         return runCatching {
-            ByteArrayInputStream(bytes).use { input ->
-                KeePassDatabase.decode(
-                    inputStream = input,
-                    credentials = placeholder,
-                    cipherProviders = KDBX_CIPHER_PROVIDERS,
-                    kdfProvider = bridge.providerForDecode(bytes),
-                )
-            }
+            decodeLimited(bytes, placeholder, bridge.providerForDecode(bytes))
         }.fold(
             onSuccess = { database ->
                 Result.success(
@@ -308,9 +306,12 @@ internal object KdbxOpener {
             },
             onFailure = { error ->
                 bridge.wipe()
-                Result.failure(
-                    KdbxFailure(KdbxOpenError.InvalidCredentials(listOf(LABEL_KEY_MATERIAL)), cause = error),
-                )
+                val openError: KdbxOpenError = if (KdbxSafetyLimits.isLimitException(error)) {
+                    KdbxOpenError.ResourceLimitExceeded
+                } else {
+                    KdbxOpenError.InvalidCredentials(listOf(LABEL_KEY_MATERIAL))
+                }
+                Result.failure(KdbxFailure(openError, cause = error))
             },
         )
     }
@@ -325,16 +326,11 @@ internal object KdbxOpener {
         val candidates = buildCredentialCandidates(password = password, keyFileBytes = keyFileBytes)
         val kdfProvider = KdbxTransformKeyCache.providerFor(bytes)
         for (candidate in candidates) {
-            val decoded = runCatching {
-                ByteArrayInputStream(bytes).use { input ->
-                    KeePassDatabase.decode(
-                        inputStream = input,
-                        credentials = candidate.credentials,
-                        cipherProviders = KDBX_CIPHER_PROVIDERS,
-                        kdfProvider = kdfProvider,
-                    )
-                }
-            }.getOrNull()
+            val result = runCatching {
+                decodeLimited(bytes, candidate.credentials, kdfProvider)
+            }
+            if (KdbxSafetyLimits.isLimitException(result.exceptionOrNull())) return null
+            val decoded = result.getOrNull()
             if (decoded != null) {
                 val composite = KotpassKdfBridge.compositeKey(candidate.credentials)
                 val digest = KdbxTransformKeyCache.kdfDigest(bytes)
@@ -345,7 +341,31 @@ internal object KdbxOpener {
         return null
     }
 
+    /**
+     * 4 个解码入口共用的单一解码闸：外层套「文件自身字节数 + 固定余量」读取上限流，
+     * 防 KDBX 密文块头虚报超大 `length` 诱导 okio `require(length)` 拉流分配。
+     * KDF 内存上限由下层 provider / `KotpassKdfBridge` 在派生执行前拦截。
+     */
+    private fun decodeLimited(
+        bytes: ByteArray,
+        credentials: Credentials,
+        kdfProvider: KdfProvider,
+    ): KeePassDatabase {
+        val maxBytes = bytes.size.toLong() + OUTER_STREAM_SLACK_BYTES
+        return KdbxSafetyLimits.cappedInputStream(ByteArrayInputStream(bytes), maxBytes).use { input ->
+            KeePassDatabase.decode(
+                inputStream = input,
+                credentials = credentials,
+                cipherProviders = KDBX_CIPHER_PROVIDERS,
+                kdfProvider = kdfProvider,
+            )
+        }
+    }
+
     private const val LABEL_KEY_MATERIAL = "key-material"
+
+    /** 外层读取余量（64 KiB）：大于任何块头/缓冲预读开销，同时足以在伪造长度刚超出文件时立刻截断。 */
+    private const val OUTER_STREAM_SLACK_BYTES = 64L * 1024L
 
     private fun formatFailure(bytes: ByteArray): KdbxFailure? = when (val format = inspectKdbxFormat(bytes)) {
         is KdbxFormat.NotKdbx -> KdbxFailure(KdbxOpenError.NotKdbxFile)

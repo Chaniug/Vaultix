@@ -166,6 +166,82 @@ class FillTargetResolverTest {
         assertThat(FillTargetResolver.inheritWebDomain(null, null)).isNull()
     }
 
+    // ── P0-1：容器重定向归属与字段去重（防同一 autofillId 多属主） ──
+
+    @Test
+    fun `container yields to a descendant that has its own classification`() {
+        assertThat(
+            FillTargetResolver.shouldYieldRedirectToTarget(
+                redirectedToDescendant = true,
+                targetHasOwnClassification = true,
+            ),
+        ).isTrue()
+    }
+
+    @Test
+    fun `container keeps redirect when descendant is UNKNOWN or rejected by rules`() {
+        // UNKNOWN 或规则拒绝（classifyNode 为 null）时，子框自己不会进字段表，容器绝不能让位丢掉这个框。
+        assertThat(
+            FillTargetResolver.shouldYieldRedirectToTarget(
+                redirectedToDescendant = true,
+                targetHasOwnClassification = false,
+            ),
+        ).isFalse()
+    }
+
+    @Test
+    fun `non-redirected node never yields to anyone`() {
+        assertThat(
+            FillTargetResolver.shouldYieldRedirectToTarget(
+                redirectedToDescendant = false,
+                targetHasOwnClassification = true,
+            ),
+        ).isFalse()
+    }
+
+    @Test
+    fun `FillTargetNode carries hasOwnClassification with safe default`() {
+        assertThat(leaf(canReceive = true).hasOwnClassification).isFalse()
+        val own = FillTargetNode(canReceiveValue = true, hasOwnClassification = true, identity = "in")
+        assertThat(own.hasOwnClassification).isTrue()
+    }
+
+    @Test
+    fun `dedupeFieldsAndCredentialIds keeps first per id and never pairs same username and password id`() {
+        data class Row(val id: String, val kind: String)
+
+        val rows = listOf(
+            Row("u1", "both"), // 第一个同时被误认成账号+密码的行
+            Row("u1", "password"), // 同 id 重复项：去重后被去掉
+            Row("p1", "password"),
+            Row("p2", "password"),
+        )
+        val res = FillTargetResolver.dedupeFieldsAndCredentialIds(
+            fields = rows,
+            idOf = { it.id },
+            isUsername = { it.kind == "user" || it.kind == "both" },
+            isPassword = { it.kind == "pass" || it.kind == "password" || it.kind == "both" },
+        )
+        // 保留首条（u1 的 both 版本）、u1 出现一次
+        assertThat(res.fields.map { it.id }).containsExactly("u1", "p1", "p2").inOrder()
+        assertThat(res.usernameId).isEqualTo("u1")
+        assertThat(res.passwordId).isEqualTo("p1") // 跳过与 usernameId 同为 u1 的首个密码候选
+        assertThat(res.usernameId).isNotEqualTo(res.passwordId)
+    }
+
+    @Test
+    fun `dedupeFieldsAndCredentialIds handles only one field with dual roles without reusing id`() {
+        data class Row(val id: String)
+        val res = FillTargetResolver.dedupeFieldsAndCredentialIds(
+            fields = listOf(Row("only")),
+            idOf = { it.id },
+            isUsername = { true },
+            isPassword = { true },
+        )
+        assertThat(res.usernameId).isEqualTo("only")
+        assertThat(res.passwordId).isNull()
+    }
+
     // ── 构造小工具 ──
 
     /** 叶子节点。[canReceive] 即 `autofillType == TEXT`；[identity] 仅用于辨认命中了哪个节点。 */

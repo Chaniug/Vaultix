@@ -11,6 +11,7 @@ package io.vaultix.vaultix.ui.settings
 import io.vaultix.vaultix.ui.common.SubpageShell
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,60 +27,35 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.vaultix.datastore.VaultTimeout
 import io.vaultix.model.VaultItemType
-import io.vaultix.model.VaultKind
 import io.vaultix.model.VaultSummary
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.common.Capability
@@ -91,7 +67,6 @@ import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.vaultlist.SyncNotice
 import io.vaultix.vaultix.ui.security.VaultSecurityViewModel
 import io.vaultix.vaultix.ui.common.KdbxConflictChoice
-import io.vaultix.vaultix.ui.vaultlist.kdbxSyncLineText
 import io.vaultix.vaultix.ui.common.KdbxConflictDialog
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
@@ -182,10 +157,38 @@ fun VaultManagementScreen(
             //   AutofillStatusCard / PermissionStatusCard 自带的 vertical = md 撑出边距，
             //   本页没有那张卡，只能自己补。
             Spacer(Modifier.height(Spacing.sm))
+            // D1（2026-12-29 用户拍板）：原生库行直接进上方摘要横幅，底部固定当前浏览库完整统计，
+            // 下方只留独立的「添加密码库」卡；原「全部密码库」组与独立「库统计」组均已并入。
             VaultManagementSummaryCard(
                 vaults = switchable,
+                activeVaultId = active?.id,
                 defaultVaultId = default?.id,
-                onSetDefaultOnly = viewModel::setDefaultOnly,
+                busyVaultId = busyVaultId,
+                actions = VaultHeroActions(
+                    // §8 点按语义不变：已解锁 → 只切浏览目标；未解锁 → 去解锁页。
+                    onSelect = { vault ->
+                        if (vault.unlocked) {
+                            viewModel.selectVault(vault.id)
+                        } else {
+                            onOpenLockedVault(vault.id)
+                        }
+                    },
+                    onSetDefaultOnly = viewModel::setDefaultOnly,
+                    onLock = { vaultActions.lock(it) },
+                    onSync = { vaultActions.sync(it) },
+                    onMoveToCloud = onOpenKdbxCloudGuide,
+                    onSignOut = { vaultActions.requestSignOut(it) },
+                    onRemove = { vaultActions.requestRemove(it) },
+                ),
+                statsBottom = {
+                    HeroStatsBottom(
+                        browsingVault = switchable.firstOrNull { it.id == active?.id },
+                        vaultsCount = switchable.size,
+                        vaultStats = vaultStats,
+                        security = securityState,
+                        onOpenSecurity = onOpenVaultSecurity,
+                    )
+                },
             )
             VaultSourceDockCard(
                 accounts = dockAccounts,
@@ -194,54 +197,6 @@ fun VaultManagementScreen(
                 onAddCloudKdbx = onAddCloudVault,
                 onOpenCloudAccounts = onOpenCloudAccounts,
             )
-            // ---- 全部密码库（§8：行内单选浏览 + 默认标记 + 状态 + 同步 + ⋮）----
-            // ⚠️ 库一个都没有时不画这一组（"空组 + 空态文案"是两种空，这里直接不出现更诚实：
-            //    没有库时下面的「添加密码库」才是用户该看的东西）。
-            if (switchable.isNotEmpty()) {
-                SettingsGroupTitle(stringResource(R.string.vault_management_group_all))
-                SettingsGroupCard {
-                    switchable.forEachIndexed { index, vault ->
-                        if (index > 0) SettingsDivider()
-                        VaultActionRow(
-                            vault = vault,
-                            isActive = vault.id == active?.id,
-                            isDefault = vault.id == default?.id,
-                            busy = busyVaultId == vault.id,
-                            actions = VaultRowActions(
-                                // §8 点按语义：已解锁 → 只切浏览目标；未解锁 → 去解锁页
-                                //（2026-09-15 空白页 bug 的教训，这个分支不能退化）。
-                                onSelect = {
-                                    if (vault.unlocked) {
-                                        viewModel.selectVault(vault.id)
-                                    } else {
-                                        onOpenLockedVault(vault.id)
-                                    }
-                                },
-                                // 设为默认只管冷启动先开谁，**不要求当下解锁**（既有决策）；
-                                // 已解锁时顺带切过去，避免「活跃 A / 默认 B」的不一致观感。
-                                onSetDefault = { viewModel.setDefaultOnly(vault.id) },
-                                onLock = { vaultActions.lock(vault) },
-                                onSync = { vaultActions.sync(vault) },
-                                onMoveToCloud = onOpenKdbxCloudGuide,
-                                onSignOut = { vaultActions.requestSignOut(vault) },
-                                onRemove = { vaultActions.requestRemove(vault) },
-                            ),
-                        )
-                    }
-                }
-            }
-
-            // ---- 库统计（B1，2026-12-23，借鉴 KeePassXC 2.8 数据库统计）----
-            // ⚠️ 只画**已解锁**的活跃库：`vaultStats == null` 时整组不出现
-            //   （锁态条目流故意发空列表，不能拿"不知道"冒充"0 条目"）。
-            vaultStats?.let { stats ->
-                VaultStatsGroup(
-                    stats = stats,
-                    security = securityState,
-                    onOpenSecurity = onOpenVaultSecurity,
-                )
-            }
-
     }
 
     // ---- 对话框 ----
@@ -264,68 +219,108 @@ fun VaultManagementScreen(
 }
 
 /**
- * 「库统计」卡片（B1 初版 2026-12-23；同日二版重做视觉）：**总览 + 类型分布**。
- *
- * ## 二版为什么推翻 2×2 指标块
- *
- * 初版四个等大的 `surfaceContainerHigh` 方块 + 一行类型小字：四个盒子一样重、没有视觉焦点，
- * 用户实机反馈「很呆板、效果不好看、不够高级」。二版把信息重新分了三层：
- * 1. **一个主数字**（条目总数，`headlineLarge`）当锚点；
- * 2. 右侧三行次级指标（验证码 / 通行密钥 / 文件夹）：小图标着色 + 标签 + 右对齐数字，
- *    不再各占一个方盒 —— 去掉盒子后版面更轻，也和设置组卡的留白一致；
- * 3. 下半部分把原来的类型小字换成**分段分布条 + 图例**：段色直接用 [paletteFor] 的
- *    条目类型内容色（与列表/表单的类型色同源），一眼能看出结构比例。
- *
- * 统计是**只读数字**：不用 `SettingsRow`（48dp 行 + 图标槽会读成"可点"），也不把整卡做成
- * `SettingsGroupCard`（那是行的容器）；外层仍是独立 `Card` + `VaultixCorner.Panel`。
- * 锁态整组不出现仍由调用方的 `vaultStats?.let` 保证（见 [VaultStatsViewModel] 的 null 语义）。
+ * D1 横幅底部统计区（空三态守卫）：状态分流全部交给纯函数 [vaultHeroStatsState]，这里只负责画文案/数字。
+ * - 无库 / 未解锁 / 加载中各自说清状态，绝不把「不知道」画成「0 条」。
  */
 @Composable
-private fun VaultStatsGroup(
-    stats: VaultStatsViewModel.VaultStats,
+private fun HeroStatsBottom(
+    browsingVault: VaultSummary?,
+    vaultsCount: Int,
+    vaultStats: VaultStatsViewModel.VaultStats?,
     security: VaultSecurityViewModel.UiState,
     onOpenSecurity: () -> Unit,
 ) {
-    SettingsGroupTitle(stringResource(R.string.vault_stats_title))
-    // 整卡可点击（M3 Card onClick 自带按压波纹与读屏「按钮」语义）→ 进入「密码安全中心」。
-    Card(
-        onClick = onOpenSecurity,
+    when (vaultHeroStatsState(vaultsCount, browsingVault?.unlocked == true, vaultStats != null)) {
+        VaultHeroStatsState.EMPTY_VAULTS -> Unit
+        VaultHeroStatsState.LOCKED_OR_NONE -> HeroStatsHint(
+            text = stringResource(
+                if (browsingVault == null) R.string.vault_stats_no_browsing_hint else R.string.vault_stats_locked_hint,
+            ),
+        )
+        VaultHeroStatsState.LOADING -> HeroStatsHint(
+            text = stringResource(
+                R.string.vault_stats_loading_fmt,
+                browsingVault?.name.orEmpty(),
+            ),
+        )
+        VaultHeroStatsState.READY -> {
+            val stats = vaultStats ?: return@HeroStatsBottom
+            VaultStatsContent(
+                stats = stats,
+                security = security,
+                scopeName = security.vaultName.ifBlank { browsingVault?.name.orEmpty() },
+                onOpenSecurity = onOpenSecurity,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroStatsHint(text: String) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-        shape = VaultixCorner.Panel,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+            .padding(horizontal = Spacing.xs, vertical = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.lg),
-        ) {
-            if (security.vaultName.isNotBlank()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    Text(
-                        text = stringResource(R.string.vault_stats_scope_fmt, security.vaultName),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                    )
-                    SecurityPill(clean = !security.hasLocalIssues)
-                }
-                Spacer(Modifier.height(Spacing.md))
+        Icon(
+            Icons.Filled.Lock,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(UiSize.InlineIcon),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * 「库统计」内容块（二版：总览锚点 + 右侧三小指标 + 分段分布条 + 安全中心入口）。
+ *
+ * D1（2026-12-29）起直接嵌在密码库总览摘要横幅底部，不再自带外层 `Card` 与组标题；
+ * 整块可点击（自带波纹）进入「密码安全中心」。「绝不拿 null 画 0」由 [HeroStatsBottom] 保证。
+ */
+@Composable
+private fun VaultStatsContent(
+    stats: VaultStatsViewModel.VaultStats,
+    security: VaultSecurityViewModel.UiState,
+    scopeName: String,
+    onOpenSecurity: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(VaultixCorner.Small)
+            .clickable(onClick = onOpenSecurity, role = Role.Button)
+            .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        if (scopeName.isNotBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Text(
+                    text = stringResource(R.string.vault_stats_scope_fmt, scopeName),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SecurityPill(clean = !security.hasLocalIssues)
             }
-            VaultStatsOverview(stats = stats)
-            StatsDivider()
-            VaultStatsDistribution(stats = stats)
-            StatsDivider()
-            SecurityEntryRow(security = security)
         }
+        VaultStatsOverview(stats = stats)
+        VaultStatsDistribution(stats = stats)
+        StatsDivider()
+        SecurityEntryRow(security = security)
     }
 }
 
@@ -596,221 +591,6 @@ private val VAULT_STATS_BAR_HEIGHT = 10.dp
 private val VAULT_STATS_BAR_GAP = 2.dp
 private val VAULT_STATS_LEGEND_DOT = 8.dp
 private val VAULT_STAT_LINE_LABEL_WIDTH = 52.dp
-
-/**
- * 一行的全部动作回调（打包传递：单独列参数会撞上 detekt `LongParameterList`
- * 的实际上限 7 个 —— #130 的勘误，别再当 8）。
- */
-private class VaultRowActions(
-    /** 点整行：已解锁 → 切浏览目标；未解锁 → 去解锁页（§8 点按语义）。 */
-    val onSelect: () -> Unit,
-    /**
-     * 设为默认库（冷启动先开谁，独立于浏览与解锁状态）。
-     *
-     * ★ 2026-11-08：入口从行尾星标移进 ⋮ 菜单 —— 它是一次性设置，不该占行内最高频的位置。
-     */
-    val onSetDefault: () -> Unit,
-    val onLock: () -> Unit,
-    val onSync: () -> Unit,
-    /**
-     * 「放到网盘…」：打开引导页（2026-11-10）。
-     *
-     * ⚠️ 它**不是**一次迁移：只讲三步，不碰文件。命名用 `onMoveToCloud` 是为了
-     *    和菜单文案对应；真做迁移的那天，这个回调应该换成另一个名字（别再往里塞逻辑）。
-     */
-    val onMoveToCloud: () -> Unit,
-    val onSignOut: () -> Unit,
-    val onRemove: () -> Unit,
-)
-
-/**
- * 一个库 = 一行（§8 形态）：库名 + 状态/默认标记副标题 + 右侧**同步 + ⋮**。
- *
- * ★ 2026-09-30 批次 C：从「每行一个 ⋮」升级为**行内单选浏览**——
- * - 图标槽：当前浏览的库给 `Check`（显式单选，同旧库选择器的选中语义）；
- *   未解锁的库**永不画 Check**（「已选中但内容空白」的观感，2026-09-15 的教训）。
- * - 点整行 = 切浏览目标 / 去解锁。
- *
- * ★ 2026-11-08：行尾从「**星标 + ⋮**」改成「**同步 + ⋮**」。
- *
- * 起因：用户反馈「同步要点击库后面的 3 个点才展开，有点麻烦」。按 M3 的
- * `ListItem` 分层——`trailing` 只承诺放**一个高频动作**，其余进 overflow——
- * 这一行原来的排布正好是反的：
- * - 星标（设为默认库）是**一次性设置**，却占着最高频的位置；
- * - 同步是「改完就想点」的高频动作，却藏在 ⋮ 的第二层。
- *
- * ⇒ 星标降级成副标题里的「默认库」三个字（"哪个是默认"本来就是**状态**，
- *   不是动作），「设为默认库」移进 ⋮；行尾腾出来的位置给同步。
- *   条目页 ⋮ 菜单里的同步同理（见 `ItemsScreen` 的 `MenuSyncAction`）。
- *
- * ⚠️ 同步按钮**只在 [canSyncToRemote] 时出现**：本地 KDBX（`content://`）
- *    的真相就是那个文件，没有"另一端"，给它画同步按钮是假的。
- *
- * ★ 菜单项**按能力显示**，不是全列出来再禁用：
- * - 本地 KDBX 没有「同步」—— 同上；
- * - KDBX 没有「退出」—— 它没有账号、没有 token，退出与锁定是同一件事。
- *
- * 「状态放副标题」是 §11.10 明确要求的：真正要"看得见"的信息是**状态**，
- * 不是"这里可以点"。§8 之后副标题再带上**该库自己的**档位（D3）。
- */
-@Composable
-private fun VaultActionRow(
-    vault: VaultSummary,
-    isActive: Boolean,
-    isDefault: Boolean,
-    busy: Boolean,
-    actions: VaultRowActions,
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    SettingsRow(
-        icon = {
-            when {
-                // 当前浏览目标：显式单选标记（未解锁项永不画，见 KDoc）。
-                isActive && vault.unlocked ->
-                    Icon(Icons.Filled.Check, contentDescription = null)
-                vault.kind == VaultKind.BITWARDEN ->
-                    Icon(Icons.Filled.Cloud, contentDescription = null)
-                else -> Icon(Icons.Filled.Storage, contentDescription = null)
-            }
-        },
-        title = vault.name,
-        subtitle = vaultStatusSubtitle(vault = vault, isDefault = isDefault),
-        // 右侧有同步 + ⋮ 两个按钮槽，宽度不够时单行省略，不再把「同步」拆成「已同 / 步」两行。
-        subtitleMaxLines = 1,
-        onClick = actions.onSelect,
-        trailing = {
-            if (busy) {
-                // 忙碌时两个按钮都不给：一次只该跑一个动作，避免连点出两个相互打架的结果。
-                CircularProgressIndicator(modifier = Modifier.size(UiSize.InlineProgress))
-            } else {
-                // 同步 = 本行唯一的高频动作，直接露出（1 步可达，不再经 ⋮）。
-                if (vault.canSyncToRemote()) {
-                    IconButton(onClick = actions.onSync) {
-                        Icon(
-                            Icons.Filled.Sync,
-                            contentDescription = stringResource(R.string.vault_action_sync),
-                        )
-                    }
-                }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(
-                            Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.content_desc_more_options),
-                        )
-                    }
-                    VaultActionMenu(
-                        expanded = menuExpanded,
-                        vault = vault,
-                        isDefault = isDefault,
-                        onDismiss = { menuExpanded = false },
-                        actions = actions,
-                    )
-                }
-            }
-        },
-    )
-}
-
-/**
- * ⋮ 菜单（按能力出现，见 [VaultActionRow]；破坏性动作置底且标红 —— 定稿 §2①）。
- *
- * ⚠️ 「同步」**不在**这里（2026-11-08）：它已经露在行尾。同一个动作既在行内
- *    又在菜单里，只会让菜单变长、让用户犹豫点哪个 —— M3 的 overflow 只收
- *    「行内没位置放的低频动作」。
- */
-@Composable
-private fun VaultActionMenu(
-    expanded: Boolean,
-    vault: VaultSummary,
-    isDefault: Boolean,
-    onDismiss: () -> Unit,
-    actions: VaultRowActions,
-) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        // ★ 2026-11-08：星标降级后，「设为默认库」落到这里；已经是默认库时整项不显示
-        //   （显示一个点了没反应的项，比不显示更让人困惑）。
-        if (!isDefault) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.settings_vault_set_default)) },
-                leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },
-                onClick = {
-                    onDismiss()
-                    actions.onSetDefault()
-                },
-            )
-        }
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.vault_action_lock)) },
-            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-            onClick = {
-                onDismiss()
-                actions.onLock()
-            },
-        )
-        // ★ 2026-11-10：本地 KDBX 的「放到网盘…」—— 它进的是**说明页**，
-        //   不是"立即上传"（理由见 `KdbxCloudGuideScreen` 的 KDoc）。
-        //   放在「退出」之前：同属非破坏性动作，且比"移除"更常用。
-        if (vault.canMoveToCloud()) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.vault_action_move_to_cloud)) },
-                leadingIcon = { Icon(Icons.Filled.CloudUpload, contentDescription = null) },
-                onClick = {
-                    onDismiss()
-                    actions.onMoveToCloud()
-                },
-            )
-        }
-        if (vault.canSignOutOfDevice()) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.vault_action_signout)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
-                onClick = {
-                    onDismiss()
-                    actions.onSignOut()
-                },
-            )
-        }
-        // 破坏性动作**置底且标红**（定稿 §2①），与上面各项隔一层视觉分区。
-        CompositionLocalProvider(
-            LocalContentColor provides MaterialTheme.colorScheme.error,
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.vault_remove_menu)) },
-                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                onClick = {
-                    onDismiss()
-                    actions.onRemove()
-                },
-            )
-        }
-    }
-}
-
-/**
- * 状态副标题：默认标记（+ 解锁态 + 网盘同步态）。
- *
- * ★ 2026-11-08：「默认库」从行尾星标降级成这里的**文字**。它本来就是状态
- *    （"冷启动先开哪个"），做成可点按钮等于用最高频的位置放最低频的动作。
- *    放在第一段是因为它决定"这个库有多重要"，比解锁态更该被先看到。
- *
- * ⚠️ 2026-09-30 晚：**档位段已删**。它随「每库自动锁定入口」一起进来（§8/D3），
- * 而那个入口用户已要求移除 ⇒ 每行再重复一遍同一个全局档位只是噪音
- * （所有库的档位现在必然相同）。档位只在设置首页那一行说一次。
- */
-@Composable
-private fun vaultStatusSubtitle(vault: VaultSummary, isDefault: Boolean): String {
-    val default = if (isDefault) stringResource(R.string.settings_vault_default_badge) else null
-    val unlocked = stringResource(
-        if (vault.unlocked) R.string.vault_status_unlocked else R.string.vault_status_locked,
-    )
-    // ★ 2026-11-10 晚：判据改走**全项目唯一**那句（`vaultSyncLineResOf`）。
-    //   此前这里自带一份 `when`，且把 `LOCAL_ONLY` 映射成「已同步」——
-    //   本地文件被说成"已同步"，正是用户这轮反馈的来源之一。
-    //   本地 KDBX 现在恒为 null（本页因此不再出现那一段）。
-    val sync = kdbxSyncLineText(vault)
-    return listOfNotNull(default, unlocked, sync).joinToString(" · ")
-}
 
 /** 逐库动作的三种对话框：确认（退出 / 移除）· 冲突拍板 · 结果。 */
 @Composable

@@ -196,6 +196,13 @@ class ItemsViewModel @Inject constructor(
     data class UiState(
         val vault: VaultSummary? = null,
         val items: List<VaultItem> = emptyList(),
+        /**
+         * 当前浏览库的条目流**是否已发过首值**（`false` = 尚未读出，不是「空库」）。
+         *
+         * 没有它时 `_state.items` 初值 `emptyList()` 会让解锁后的冷启动第一帧画出
+         * 「还没有保存的密码」空态，等几十~几百毫秒后真数据才到（肉眼可见的空态闪烁）。
+         */
+        val itemsLoaded: Boolean = false,
         /** 目标库未解锁但房钥匙在手、正在后台秒开：显示加载进度，不闪「已锁定 / 暂无密码」空态。 */
         val autoOpening: Boolean = false,
         val query: String = "",
@@ -248,8 +255,8 @@ class ItemsViewModel @Inject constructor(
     private val _saveEvents = Channel<SaveEvent>(Channel.BUFFERED)
     val saveEvents = _saveEvents.receiveAsFlow()
 
-    /** 最近一次条目流发射及其属主 vaultId：供标题与列表在原子 update 内配对，杜绝切库残影。 */
-    private val latestItemsSnapshot = MutableStateFlow<Pair<String, List<VaultItem>>>(vaultId to emptyList())
+    /** 最近一次条目流发射及其属主 vaultId：null = 首值尚未到达（供标题与列表配对，杜绝切库残影与假空态）。 */
+    private val latestItemsSnapshot = MutableStateFlow<Pair<String, List<VaultItem>>?>(null)
 
     init {
         // 由路由参数进入时把该库登记为活跃库：保证主界面 Tab、autofill、
@@ -269,10 +276,12 @@ class ItemsViewModel @Inject constructor(
             }.collect { vault ->
                 _state.update { st ->
                     val snap = latestItemsSnapshot.value
+                    val loaded = vault != null && snap?.first == vault.id
                     st.copy(
                         vault = vault,
                         // 铁律：state.items 只允许属于当前 state.vault.id，否则立刻清空，绝不跨库显示旧明文。
-                        items = if (snap.first == vault?.id) snap.second else emptyList(),
+                        items = if (loaded) snap?.second.orEmpty() else emptyList(),
+                        itemsLoaded = loaded,
                     )
                 }
             }
@@ -283,7 +292,8 @@ class ItemsViewModel @Inject constructor(
                 .collect { (ownerId, list) ->
                     latestItemsSnapshot.value = ownerId to list
                     _state.update { st ->
-                        st.copy(items = if (st.vault?.id == ownerId) list else emptyList())
+                        val loaded = st.vault?.id == ownerId
+                        st.copy(items = if (loaded) list else emptyList(), itemsLoaded = loaded)
                     }
                 }
         }
@@ -542,28 +552,82 @@ class ItemsViewModel @Inject constructor(
         }
     }
 
+    /** 过滤输入切片（纯投影：只含条目、首值已读标记与筛选维度，不含 syncNote / syncStates 等无关字段）。 */
+    internal data class ListFilterInput(
+        val items: List<VaultItem>,
+        val itemsLoaded: Boolean,
+        val query: String,
+        val organizationFilter: String?,
+        val quickFilter: ItemsQuickFilter,
+        val tagFilter: String?,
+    )
+
     /**
-     * 按当前搜索词 + 快捷筛选过滤后的可见条目（空词 + All = 全部）。
+     * 列表原子投影快照：同一个 StateFlow 值里的 [query]、[items] 与 [itemsLoaded] 同源同批算出。
      *
-     * 顺序固定为「先筛选再搜索」：两者都是 `filter`，交换顺序结果相同，
-     * 但筛选在前可以让搜索只在子集上跑（快捷筛选之后通常只剩几条）。
+     * 解决旧 `visibleItems` 的两个连接块问题：
+     * 1. **跨帧错拍**：`state.query` 主线程当帧更新、异步 `visibleItems` 晚一帧才到，
+     *    界面短暂出现「搜索框是新词、列表还是旧词结果」。现在列表与空态统一读本快照的 `query`；
+     *    `itemsLoaded=false` 时也只画加载态，不闪「还没有保存的密码」空态。
+     * 2. **过宽订阅重算**：原先 `_state.map` 直接扫整份 UiState，`syncNote` 消失、同步角标变动
+     *    都会触发一次全库过滤；现在先投成 [ListFilterInput] 做 `distinctUntilChanged()`。
      */
-    val visibleItems: StateFlow<List<VaultItem>> = _state
-        .map { state ->
-            ItemFilter.filter(
-                state.items
-                    .applyOrganizationFilter(state.organizationFilter)
-                    .applyQuickFilter(state.quickFilter)
-                    .applyTagFilter(state.tagFilter),
-                state.query,
+    data class ListProjection(
+        val query: String,
+        val organizationFilter: String?,
+        val quickFilter: ItemsQuickFilter,
+        val tagFilter: String?,
+        val items: List<VaultItem>,
+        val itemsLoaded: Boolean = false,
+    )
+
+    /** 纯切片函数（单测可直接断言无关状态不进切片）。 */
+    internal fun toListFilterInput(state: UiState): ListFilterInput = ListFilterInput(
+        items = state.items,
+        itemsLoaded = state.itemsLoaded,
+        query = state.query,
+        organizationFilter = state.organizationFilter,
+        quickFilter = state.quickFilter,
+        tagFilter = state.tagFilter,
+    )
+
+    /**
+     * 按当前搜索词 + 三个筛选维度过滤后的原子列表投影（在 Default 线程计算，不占主线程）。
+     *
+     * 顺序固定为「先筛选再搜索」：两者都是 `filter`，交换顺序结果相同，筛选在前缩小搜索子集。
+     */
+    val listProjection: StateFlow<ListProjection> = _state
+        .map(::toListFilterInput)
+        .distinctUntilChanged()
+        .map { input ->
+            val filtered = ItemFilter.filter(
+                input.items
+                    .applyOrganizationFilter(input.organizationFilter)
+                    .applyQuickFilter(input.quickFilter)
+                    .applyTagFilter(input.tagFilter),
+                input.query,
+            )
+            ListProjection(
+                query = input.query,
+                organizationFilter = input.organizationFilter,
+                quickFilter = input.quickFilter,
+                tagFilter = input.tagFilter,
+                items = filtered,
+                itemsLoaded = input.itemsLoaded,
             )
         }
-        // 过滤 / 排序是纯 CPU 计算，不占主线程（与 `observeState` 解码同一条节奏）。
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = emptyList(),
+            initialValue = ListProjection(
+                query = "",
+                organizationFilter = null,
+                quickFilter = ItemsQuickFilter.All,
+                tagFilter = null,
+                items = emptyList(),
+                itemsLoaded = false,
+            ),
         )
 
     /**

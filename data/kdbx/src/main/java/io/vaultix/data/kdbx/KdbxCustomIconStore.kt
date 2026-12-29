@@ -22,9 +22,9 @@
  * ## 生命周期
  *
  * 只活在内存里，随**库解锁时的解析**填充（`KeePassDatabase.toMappedContent`）。
- * `lockAll()` 时整体清空（见 `Kdbx.lockAll`）；`lock(vaultId)` **不清** ——
- * 清不干净（这里没有"这个图标属于哪个库"的信息），而残留只是几 KB 的 PNG，
- * 下次解锁会按 UUID 覆盖。**宁可多留一点内存，也不要引入一张会漂移的反向索引表**。
+ * `lockAll()` 时整体清空（见 `Kdbx.lockAll`）；`lock(vaultId)` 调 [pruneUnused]
+ * 按「当前仍解锁会话引用的图标集合」收敛——不维护反向索引表，而是直接从活着的
+ * `meta.customIcons` 求并集，共享图标只要还有一个已解锁库在用就不会被误删。
  *
  * ⚠️ 内容是**用户数据**（图标本身不是密钥，但属于库内容）：不进日志、不落盘。
  * ---------------------------------------------------------------------------
@@ -45,6 +45,21 @@ internal object KdbxCustomIconStore {
 
     fun get(id: String?): ByteArray? = id?.let { icons[it] }
 
+    /**
+     * 单库锁定后清理孤儿图标：只保留「仍解锁的会话」引用的自定义图标，其余释放。
+     * 被多个库共享的图标只要还有一个已解锁库在用就不会被误删。
+     */
+    @Synchronized
+    fun pruneUnused() {
+        val aliveIds = KdbxSessionStore.unlockedIds()
+            .mapNotNull { KdbxSessionStore.get(it)?.database?.content?.meta?.customIcons?.keys }
+            .flatten()
+            .map { it.toString() }
+            .toSet()
+        icons.keys.retainAll(aliveIds)
+    }
+
+    @Synchronized
     fun clear() {
         icons.clear()
     }

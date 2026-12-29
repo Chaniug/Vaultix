@@ -11,6 +11,7 @@
  */
 package io.vaultix.vaultix.autofill
 
+import android.app.PendingIntent
 import android.app.assist.AssistStructure
 import android.content.Intent
 import android.os.Build
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 系统自动填充服务（M2-a）。
@@ -153,6 +155,7 @@ class VaultixAutofillService : AutofillService() {
             callback.onSuccess(null)
             return
         }
+        val isInCompatMode = request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST != 0
         val inlineSpec: InlinePresentationSpec? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             request.inlineSuggestionsRequest?.inlinePresentationSpecs?.firstOrNull()
         } else {
@@ -166,9 +169,9 @@ class VaultixAutofillService : AutofillService() {
                 return@launch
             }
             if (AutofillConfigCache.fillAssistEnabled) fillAssistRepository.refreshIfStaleAsync(scope)
-            val response = responseMerger.result(scope, mergeKeyOf(parsed)) {
+            val response = responseMerger.result(scope, mergeKeyOf(parsed, isInCompatMode)) {
                 logFillRequest(parsed)
-                runCatching { buildResponse(parsed, inlineSpec) }
+                runCatching { buildResponse(parsed, inlineSpec, isInCompatMode) }
                     .onFailure {
                         if (it is CancellationException) throw it
                         AutofillLogger.d("buildResponse failed: ${it.javaClass.simpleName}")
@@ -213,8 +216,9 @@ class VaultixAutofillService : AutofillService() {
         }
     }
 
-    private fun mergeKeyOf(parsed: ParsedStructure): String =
-        "${parsed.packageName}|${parsed.webDomain}|${fieldSequence(parsed)}|${AutofillDatasets.allFillableIds(parsed).size}"
+    private fun mergeKeyOf(parsed: ParsedStructure, isInCompatMode: Boolean): String =
+        "${parsed.packageName}|${parsed.webDomain}|${fieldSequence(parsed)}|" +
+            "${AutofillDatasets.allFillableIds(parsed).size}|compat=$isInCompatMode"
 
     private fun logFillRequest(parsed: ParsedStructure) {
         AutofillLogger.d(
@@ -228,72 +232,117 @@ class VaultixAutofillService : AutofillService() {
     }
 
     /**
-     * 保存回调：用户在 App / 网页提交登录表单后由框架调用（**前提是 FillResponse 挂了
-     * `SaveInfo`**，见 [AutofillSaveInfo]）。
+     * 保存回调：先异步算好要不要弹（四道闸过滤），再**唯一一次**回调框架。
      *
-     * 这里只做「取当前账号密码 + 拉起确认界面」，真正的落库在 [AutofillSaveActivity]：
-     * 保存要写密文，必须在解锁会话里进行，且要让用户确认存成什么名字。
+     * 不提前 `callback.onSuccess()` 丢回调、也不在协程里直接 `startActivity`：
+     * 有确认页意图时走 `callback.onSuccess(pi.intentSender)` 由系统框架在保存会话落定后拉起
+     * （对齐 Bitwarden / Keyguard / KeePassDX），无保存价值时走无参 `callback.onSuccess()` 安静吞掉。
      */
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        // 先回执：框架不等我们，保存界面自己异步起。
-        callback.onSuccess()
-        scope.launch { handleSaveRequest(request) }
+        scope.launch {
+            val pendingIntent = runCatching { buildSavePendingIntent(request) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+            if (pendingIntent != null) {
+                callback.onSuccess(pendingIntent.intentSender)
+            } else {
+                callback.onSuccess()
+            }
+        }
     }
 
     /**
-     * 保存请求的实际处理（在 [scope] 里跑：要读偏好、要解析结构）。
-     *
-     * ⚠️ 2026-10-26 修了三处（`.ai/ISSUES.md` #187）：
-     *
-     * 1. **`parse` 必须带 `fillAssistRules`**。原写法是方法引用
-     *    `AssistStructureParser::parse`，于是 `fillAssistRules` 永远取默认的
-     *    `FillAssistRules.EMPTY` ⇒ 在填充时**认得出**字段的站点（靠站点选择器），
-     *    到了保存时**认不出**，用户看到"能填但不能存"。
-     * 2. **取字段不再"第一个是账号、第一个是密码"**。那种取法在真实页面上很容易抓到
-     *    搜索框 / 验证码框 / 隐藏输入，把错误的值存进库里（比不存更糟）。改为复用
-     *    `AutofillFillTargetPolicy.fillTargets` 的判定顺序，并跳过隐藏字段。
-     * 3. **明文不再进 Intent**：交给 [PendingSaveStore] 暂存，Intent 只带一次性票据。
+     * 保存四道闸（返回 `null` = 不打扰用户）：
+     * 1. 开关关闭 / 解析为空 / 屏蔽包名（含 Vaultix 自身）→ null；
+     * 2. 跨屏归并字段有效性：密码必须来自最后一屏且非空非掩码圆点串，账号借同 `originKey` 前屏且非空；
+     * 3. **库内已有完全相同凭据**（同站 + 同账号 + 密码逐字相等）→ 不弹（密码变了才会弹更新）；
+     * 4. 通过上述闸才暂存票据并构造系统 `IntentSender`。
      */
-    private suspend fun handleSaveRequest(request: SaveRequest) {
-        val structure = request.fillContexts.lastOrNull()?.structure ?: return
-        if (!AutofillConfigCache.autofillSavePrompt) return
-
-        val fillAssistEnabled = AutofillConfigCache.fillAssistEnabled
-        val parsed = runCatching {
-            AssistStructureParser.parse(
-                structure = structure,
-                fillAssistRules = if (fillAssistEnabled) {
-                    fillAssistRepository.currentRules()
-                } else {
-                    FillAssistRules.EMPTY
-                },
-            )
-        }.getOrNull() ?: return
-
-        val username = saveValueOf(parsed, AutofillSaveMatcher.SAVE_USERNAME_HINTS)
-        val password = saveValueOf(parsed, AutofillSaveMatcher.SAVE_PASSWORD_HINTS)
-        if (username.isEmpty() && password.isEmpty()) {
-            AutofillLogger.d("saveRequest: 没有取到可保存的值，放弃")
-            return
-        }
-        val webDomain = parsed.webDomain ?: parsed.fallbackWebDomain
-        val token = pendingSaveStore.stage(
-            username = username,
-            password = password,
-            packageName = parsed.packageName,
-            webDomain = webDomain,
+    private suspend fun buildSavePendingIntent(request: SaveRequest): PendingIntent? {
+        if (!AutofillConfigCache.autofillSavePrompt) return null
+        val contexts = parseSaveContexts(request)
+        val last = contexts.lastOrNull() ?: return null
+        if (AutofillRequestContextPolicy.isBlockedPackage(last.packageName, packageName)) return null
+        val candidate = AutofillSaveMatcher.resolveSaveCandidate(
+            contexts.map { p ->
+                AutofillSaveMatcher.ContextInput(
+                    originKey = p.webDomain ?: p.fallbackWebDomain ?: p.packageName,
+                    username = saveValueOf(p, AutofillSaveMatcher.SAVE_USERNAME_HINTS),
+                    password = saveValueOf(p, AutofillSaveMatcher.SAVE_PASSWORD_HINTS),
+                )
+            },
         )
-        AutofillLogger.d(
-            "saveRequest pkg=${parsed.packageName} domain=$webDomain " +
-                "hasUser=${username.isNotEmpty()} hasPass=${password.isNotEmpty()}",
+        if (candidate == null) {
+            AutofillLogger.d("saveRequest 跳过：字段不完整或为掩码值")
+            return null
+        }
+        val webDomain = last.webDomain ?: last.fallbackWebDomain
+        val uri = AutofillSaveMatcher.targetUri(webDomain, last.packageName)
+        if (isCredentialAlreadySaved(uri, candidate)) {
+            AutofillLogger.d("saveRequest 抑制：库内已有完全相同凭据 domain=$webDomain")
+            return null
+        }
+        return createSavePendingIntent(last, candidate, webDomain)
+    }
+
+    /** 解析全部 `fillContexts`（对齐 Bitwarden 遍历所有上下文），解析失败的单帧跳过。 */
+    private suspend fun parseSaveContexts(request: SaveRequest): List<ParsedStructure> {
+        val rules = if (AutofillConfigCache.fillAssistEnabled) {
+            fillAssistRepository.currentRules()
+        } else {
+            FillAssistRules.EMPTY
+        }
+        return request.fillContexts.mapNotNull { ctx ->
+            runCatching {
+                AssistStructureParser.parse(structure = ctx.structure, fillAssistRules = rules)
+            }.getOrNull()
+        }
+    }
+
+    /** 查所有已解锁库（`collectCandidatesOrEmpty` 自带 2s 超时保护）是否已有同站同账号同密码条目。 */
+    private suspend fun isCredentialAlreadySaved(
+        uri: String?,
+        candidate: AutofillSaveMatcher.SaveCandidate,
+    ): Boolean {
+        val unlockedIds = runCatching { vaultRepository.observeUnlockedVaultIds().first() }
+            .getOrDefault(emptySet())
+        if (unlockedIds.isEmpty()) return false
+        val credentials = collectCandidatesOrEmpty(unlockedIds).credentials
+        val existing = credentials.map { c ->
+            AutofillSaveMatcher.ExistingLogin(
+                username = c.username,
+                password = c.password,
+                uris = c.uris.map { it.uri },
+            )
+        }
+        return AutofillSaveMatcher.alreadySaved(existing, uri, candidate.username, candidate.password)
+    }
+
+    /** 明文只进 [PendingSaveStore]，Intent 只带一次性票据；交系统 `IntentSender` 启动。 */
+    private fun createSavePendingIntent(
+        last: ParsedStructure,
+        candidate: AutofillSaveMatcher.SaveCandidate,
+        webDomain: String?,
+    ): PendingIntent {
+        val token = pendingSaveStore.stage(
+            username = candidate.username,
+            password = candidate.password,
+            packageName = last.packageName,
+            webDomain = webDomain,
         )
         val intent = AutofillSaveIntents.create(
-            context = this@VaultixAutofillService,
-            packageName = parsed.packageName,
+            context = this,
+            packageName = last.packageName,
             webDomain = webDomain,
             token = token,
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        AutofillLogger.d("saveRequest 拉起确认页 domain=$webDomain")
+        return PendingIntent.getActivity(
+            this,
+            saveRequestSeq.getAndIncrement(),
+            intent,
+            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        withContext(Dispatchers.Main) { startActivity(intent) }
     }
 
     /**
@@ -322,6 +371,7 @@ class VaultixAutofillService : AutofillService() {
     private suspend fun buildResponse(
         parsed: ParsedStructure,
         inlineSpec: InlinePresentationSpec?,
+        isInCompatMode: Boolean,
     ): FillResponse? {
         val ids = AutofillDatasets.allFillableIds(parsed)
         if (ids.isEmpty()) {
@@ -362,7 +412,7 @@ class VaultixAutofillService : AutofillService() {
         if (!hasItems) {
             // 锁态：无从得知匹配 ⇒ 解锁也白解；解锁态：一条都没有 ⇒ 搜索也搜不到。
             AutofillLogger.d("emptyVault: no items at all → save-only（不弹解锁/搜索）")
-            return saveOnlyResponse(parsed)
+            return saveOnlyResponse(parsed, isInCompatMode)
         }
         if (unlocked.isEmpty()) {
             AutofillLogger.d("locked: no unlocked vault → unlock fallback")
@@ -402,7 +452,7 @@ class VaultixAutofillService : AutofillService() {
                     // ⇒ 用户「第一次在某站点登录」时库往往是锁着的（冷启动直接来浏览器），
                     //   于是这一路径**永远**不会收到保存提示，保存功能等于只对"已解锁用户"生效。
                     // 下面「无匹配」分支本来就挂了（那里还有一段解释），锁态分支是漏网的那个。
-                    saveInfo = AutofillSaveInfo.build(parsed),
+                    saveInfo = AutofillSaveInfo.build(parsed, isInCompatMode),
                     inlineSpec = inlineSpec,
                 )
             }
@@ -422,7 +472,7 @@ class VaultixAutofillService : AutofillService() {
             serverOrigin = vault.serverOrigin,
         )
 
-        val saveInfo = buildSaveInfoOrNull(parsed)
+        val saveInfo = buildSaveInfoOrNull(parsed, isInCompatMode)
         // 带 TOTP 的条目挂点选专用轻回调（AutofillTotpCallbackActivity），点选哪条才复制哪条验证码
         // （受 autoCopyTotp 开关门控）；普通无 TOTP 条目一律框架直填，不走 MODE_COPY_TOTP。
         val copyTotp = AutofillConfigCache.autoCopyTotp
@@ -519,11 +569,12 @@ class VaultixAutofillService : AutofillService() {
         }
 
     /** 构造 SaveInfo 并对缺失原因留痕（早退分支不静默）。 */
-    private fun buildSaveInfoOrNull(parsed: ParsedStructure) = AutofillSaveInfo.build(parsed).also {
-        if (it == null) {
-            AutofillLogger.d("saveInfo skipped: 可见账号/密码框缺失 → 不挂保存提示")
+    private fun buildSaveInfoOrNull(parsed: ParsedStructure, isInCompatMode: Boolean) =
+        AutofillSaveInfo.build(parsed, isInCompatMode).also {
+            if (it == null) {
+                AutofillLogger.d("saveInfo skipped: 兼容模式或可见密码框缺失 → 不挂保存提示")
+            }
         }
-    }
 
     /**
      * 给响应挂品牌头（`FillResponse.Builder.setHeader` 仅 API 28+）。
@@ -547,8 +598,8 @@ class VaultixAutofillService : AutofillService() {
      * ⚠️ 不能图省事返回 `null`：框架只在 FillResponse 带 SaveInfo 时才回调 `onSaveRequest`，
      * 返回 null 等于把「新条目保存」也一起关掉。
      */
-    private suspend fun saveOnlyResponse(parsed: ParsedStructure): FillResponse? {
-        val saveInfo = AutofillSaveInfo.build(parsed) ?: run {
+    private suspend fun saveOnlyResponse(parsed: ParsedStructure, isInCompatMode: Boolean): FillResponse? {
+        val saveInfo = AutofillSaveInfo.build(parsed, isInCompatMode) ?: run {
             AutofillLogger.d("saveOnly: 账号/密码框缺失，无 SaveInfo → 完全不响应")
             return null
         }
@@ -573,6 +624,9 @@ class VaultixAutofillService : AutofillService() {
     private companion object {
         const val REQUEST_UNLOCK = 1001
         const val REQUEST_SEARCH = 1002
+
+        /** 保存确认页 `PendingIntent` 的自增 requestCode（配合 FLAG_CANCEL_CURRENT 防互相覆盖）。 */
+        private val saveRequestSeq = AtomicInteger(10_000)
 
         /** 下拉面板最多给几条建议（超出转「在 Vaultix 中搜索」，防响应过大被系统丢弃）。 */
         const val MAX_DATASETS = 10

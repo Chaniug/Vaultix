@@ -38,6 +38,15 @@ import kotlinx.coroutines.withContext
 const val NEVER_AUTO_UNLOCK_STORAGE_KEY = "never_auto_unlock_house_key_v2"
 
 /**
+ * 冷启动恢复的库顺序（纯函数）：首选与旧实现完全一致（默认库有房信封取默认库，否则第一个房间），
+ * 随后带上其余所有房间 id 去重（保证后续库也被恢复，但首选库总是最先开出来）。
+ */
+internal fun orderRestoreTargets(defaultId: String?, roomIds: List<String>): List<String> {
+    val first = defaultId?.takeIf { it in roomIds } ?: roomIds.firstOrNull()
+    return listOfNotNull(first) + roomIds.filter { it != first }
+}
+
+/**
  * 「从不（Never）档」专用的房钥匙自动恢复信封协调器 —— 严格对齐 Bitwarden 官方 `userAutoUnlockKey` 语义。
  *
  * ## 与旧 `house_lock_auto` 旁路的根本区别（安全铁律）
@@ -67,6 +76,18 @@ class NeverAutoUnlockCoordinator @Inject constructor(
     /** 当前是否正在执行自动恢复（供自动填充只在真实恢复进行中等待，杜绝空等超时）。 */
     val isRestoring: StateFlow<Boolean> = _isRestoring.asStateFlow()
 
+    /**
+     * 进程启动首轮 Never 信封恢复是否尚未落定（供根导航决定要不要先停在 Splash，不误弹解锁页）。
+     *
+     * 初值取 `!houseKeyStore.isUnlocked`（纯内存读，绝不碰 Keystore）：
+     * 冷启动时 KDBX 默认库的恢复要走「解房钥匙 → Argon2 KDF → 解密开库」，
+     * 这段窗口里 `observeUnlockedVaultIds()` 会先发出空集、`KdbxRoomPreWarmer` 又要延迟 1.5s 才预开；
+     * 若根导航只看解锁集合，就会误判成「已锁定」先把 UnlockScreen 推出来、恢复完再跳回去
+     * （用户看到的「一闪而过、带切换密码库按钮的解锁页」）。首轮 `ensureRestoreJob()` 落定后清零。
+     */
+    private val _startupRestorePending = MutableStateFlow(!houseKeyStore.isUnlocked)
+    val startupRestorePending: StateFlow<Boolean> = _startupRestorePending.asStateFlow()
+
     /** 房钥匙内存解锁态的可观察真源（供解锁页在迟到恢复完成时自动放行并撤掉指纹框）。 */
     val houseKeyUnlockedFlow: StateFlow<Boolean> get() = houseKeyStore.isUnlockedFlow
 
@@ -89,7 +110,15 @@ class NeverAutoUnlockCoordinator @Inject constructor(
                 }
             }
         }
-        ensureRestoreJob()
+        // 首轮恢复落定前保持 startupRestorePending=true，让根导航停在 Splash 等结论，
+        // 不要先把 UnlockScreen 推出来再跳回；join 只等本协调器自有作用域里的共享任务，异常/取消也必清零。
+        scope.launch {
+            try {
+                ensureRestoreJob().join()
+            } finally {
+                _startupRestorePending.value = false
+            }
+        }
     }
 
     /** 当前档位为 Never 且信封在盘（且房钥匙尚未在内存）时，是否值得等一次自动恢复。 */
@@ -173,18 +202,28 @@ class NeverAutoUnlockCoordinator @Inject constructor(
             }
             if (!adopted || houseKeyStore.currentLockEpoch != epochAtStart) return@withLock false
 
-            val defaultId = runCatching { vaultPreferences.defaultVaultId.first() }.getOrNull()
-            val target = defaultId?.takeIf { houseKeyStore.hasRoom(it) }
-                ?: houseKeyStore.roomVaultIds().firstOrNull()
-            if (target != null && houseKeyStore.currentLockEpoch == epochAtStart) {
-                runCatching { doorLocks.get().ensureVaultUnlocked(target) }
-                    .onFailure { if (it is CancellationException) throw it }
-            }
+            restoreAllRoomTargets(epochAtStart)
             val ok = houseKeyStore.isUnlocked && houseKeyStore.currentLockEpoch == epochAtStart
             VaultixLog.d(TAG) { "Never 档自动恢复完成 unlocked=$ok" }
             ok
         } finally {
             _isRestoring.value = false
+        }
+    }
+
+    /**
+     * 默认库优先开，其余有房信封的库也一并恢复（Never「从不锁定」要求非真锁死亡后所有可恢复库可用）：
+     * 否则后台进程被系统清理后由自动填充冷启动拉起时只有默认库解锁（unlocked=1），
+     * 不在 KdbxRoomPreWarmer 预开范围内的 Bitwarden 库会一直锁着、候选搜不到它们。
+     * 房间走本地信封开库（KV2 加速器命中时毫秒级）；每个库前核对锁世代与真锁标记，中途手动真锁立即停。
+     */
+    private suspend fun restoreAllRoomTargets(epochAtStart: Long) {
+        val defaultId = runCatching { vaultPreferences.defaultVaultId.first() }.getOrNull()
+        val roomIds = runCatching { houseKeyStore.roomVaultIds() }.getOrDefault(emptyList())
+        for (target in orderRestoreTargets(defaultId, roomIds)) {
+            if (houseKeyStore.currentLockEpoch != epochAtStart || !houseKeyStore.isUnlocked) break
+            runCatching { doorLocks.get().ensureVaultUnlocked(target) }
+                .onFailure { if (it is CancellationException) throw it }
         }
     }
 

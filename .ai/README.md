@@ -2,7 +2,13 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-28 深夜二更 · **批次核销与性能取证定案**：紫罗兰 UI 与切库抽屉已推送 main；冷拉起延后钩子被 Release 实测证伪、标记不做；`et_code` 分类器已修；CI 源码门禁已修复）
+## 🔄 最新状态（2026-12-29 凌晨 · **v0.16.0 已正式发布（Latest）**：紫罗兰色板与 7 处摘要卡、原地切库抽屉、自动锁定 C1、预热/基线修复与 `et_code` 识别全部随正式版上线；V2「棱镜白昼」宣传片已交付）
+
+- **正式版 Latest**：`Vaultix v0.16.0`（tag → `rele` 的 `e54f309e`，`VERSION=0.16.0`，APK 7,988,990 B），经 GitHub PR #43 远端合并触发 Stable Release run `52331201451` 一次全绿；签名 `7e6c8c07…1fd8` 与 v0.15.7 一致；更新说明 `Docs/release-notes/v0.16.0.md`。**用户自行下载安装，未代装机。**
+- **V2 宣传片「棱镜白昼」40s 已交付**：浅色瓷白 + 蓝青棱镜配色、120 BPM 原创配乐与逐帧音效；成片在 `promo/out/final/Vaultix-promo-v2-9x16.mp4`（6.1MB，已入手机相册 `DCIM/Camera/`）与 `Vaultix-promo-v2-16x9.mp4`（5.3MB），源码 `promo/src/v2/`。官网 `https://vaultix.valkjin.top/` 已改版上线（**当前官网播放器嵌的是 V1 横屏视频**，用户若要换 V2 只换 `site/assets/promo-wide.mp4` 即可）。
+- **详档与下一棒入口**：[`.ai/SESSION-2026-12-29-release-v0.16.0.md`](./SESSION-2026-12-29-release-v0.16.0.md)。剩余代码真待办：① P0 KDBX `3B` 三方合并（只做 3B）；② P2.5 WAL 自检轻量化与写后读回分级；③ 真机复验 `et_code`；用户侧网页两小动作（Wiki 网页建 Home 后跑 `bash scripts/sync-wiki.sh`；Settings 传 Social preview 图）。
+
+### 前序状态（2026-12-28 深夜二更 · 批次核销与性能取证定案，均已包含在 v0.16.0 内）
 
 - **批次核销（防接力误做）**：统一门锁批次 1～6、9 月旧「房子化」批次 3/4/5、KDBX 合并批 1/2 均已发布且标记「无需再做」；合并 `3A` 已否决不做（只做 `3B`）。已同步标记进各施工单、`next-steps.md` 与本批核销分篇 [`.ai/SESSION-2026-12-28-coldstart-truth-and-batch-audit.md`](./SESSION-2026-12-28-coldstart-truth-and-batch-audit.md)。
 - **冷拉起瘦身结论反转（实测铁证）**：`fullRelease`（8MB R8 + Baseline Profile）同机实测 `fork→Application` 就绪中位 **14ms**（`init` 前仅 7ms、`onCreate` 5ms）；此前 ~645ms 系 44MB Debug 包未混淆 dex 装载开销，**`Application` 钩子仅 1ms，延后补传/WAL/预热钩子的计划已作废**。

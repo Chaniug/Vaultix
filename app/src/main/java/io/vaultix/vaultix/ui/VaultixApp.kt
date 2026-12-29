@@ -29,6 +29,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.addvault.AddCloudVaultScreen
@@ -125,39 +126,36 @@ fun VaultixApp(
     val rootNavState by rootNavViewModel.rootNavState.collectAsStateWithLifecycle()
     // 是否要先看引导（无库 **且** 没看过）。见 `RootNavViewModel.showOnboarding`。
     val showOnboarding by rootNavViewModel.showOnboarding.collectAsStateWithLifecycle()
-    // 首帧是否已经落过路由：落过之后「已解锁」不再重复换栈（换栈会重建主界面、
-    // 丢失 Tab 位置），只有「锁定」才强制收敛回解锁页。
+    // 首帧是否已经落过路由：落过之后「已解锁」不再重复换栈（换栈会重建主界面、丢失 Tab 位置）。
     var routedOnce by rememberSaveable { mutableStateOf(false) }
+    // 记录当前解锁页是不是「根导航因 VaultLocked 主动送进来的」：
+    // 这样迟到恢复完成（rootLandedOnUnlock=true）时能自动放行回主界面，且不干扰用户手动点进 UnlockRoute。
+    var rootLandedOnUnlock by rememberSaveable { mutableStateOf(false) }
 
-    // ⚠️ 起始路由固定为启动占位：库列表首帧到达前**不下结论**。
-    // 旧实现用 remember 固化首帧计算结果——而首帧永远是"锁定"（Flow 初始值是
-    // VaultLocked），于是：全新安装（一个库都没有）→ 永久停在解锁页 → 解锁页没有
-    // 库可解锁 → 一直转圈；且固化之后后续状态变化也不会再改起始路由。
-    // 现在 startDestination 只承担"未知"语义，真正的落点由下面的 LaunchedEffect 驱动。
     LaunchedEffect(rootNavState) {
         when (val state = rootNavState) {
-            // 首帧未到：停在启动占位，什么都不做
+            // 首帧或 Never 首轮恢复未落定：停在 Splash，不置 routedOnce，绝不出 UnlockScreen。
             RootNavState.Splash -> return@LaunchedEffect
-            // 有库但锁着（含自动锁定 / 主页查看锁）→ 解锁入口，清掉所有已失效的明文界面。
-            // ⚠️ 这里**每次**都收敛：自动锁定必须能把手上的条目页关掉。
-            // 查看层锁（state.vaultId 非空）同样收敛，但解锁页只做一次认证就回来 ——
-            // 会话密钥没被清，所以不必重登。
-            is RootNavState.VaultLocked ->
-                navController.navigateToRoot(UnlockEntryRoute(vaultId = state.vaultId.orEmpty()))
-            // 首次使用（一个库都没有）→ 先看引导（若没看过），否则直接去库列表添加。
-            // ⚠️ 只有**真正的冷启动**才落引导：`routedOnce` 已为真时说明本次会话已经落过
-            // 某条路由，此时再因为"库被删光"而跳到引导会打断用户手上的操作
-            // （典型场景：在设置里删掉最后一个库）。删光库的老用户下次启动
-            // `onboarding_seen` 已是 true，本来也不会被拦。
-            RootNavState.Onboarding -> if (!routedOnce && showOnboarding) {
-                navController.navigateToRoot(OnboardingRoute)
-            } else {
-                navController.navigateToRoot(VaultListRoute)
+            is RootNavState.VaultLocked -> {
+                if (navController.currentDestination?.hasRoute<UnlockEntryRoute>() != true) {
+                    navController.navigateToRoot(UnlockEntryRoute(vaultId = state.vaultId.orEmpty()))
+                }
+                rootLandedOnUnlock = true
             }
-            // 已解锁：仅在首帧落一次（对齐 Bastion「解锁即进主界面」）；
-            // 解锁动作本身由 UnlockScreen 的 onUnlocked 负责跳转。
-            RootNavState.VaultUnlockedGraph -> if (!routedOnce) {
-                navController.navigateToRoot(MainShellRoute)
+            RootNavState.Onboarding -> {
+                if (!routedOnce && showOnboarding) {
+                    navController.navigateToRoot(OnboardingRoute)
+                } else if (navController.currentDestination?.hasRoute<VaultListRoute>() != true) {
+                    navController.navigateToRoot(VaultListRoute)
+                }
+                rootLandedOnUnlock = false
+            }
+            RootNavState.VaultUnlockedGraph -> {
+                val onMainShell = navController.currentDestination?.hasRoute<MainShellRoute>() == true
+                if ((!routedOnce || rootLandedOnUnlock) && !onMainShell) {
+                    navController.navigateToRoot(MainShellRoute)
+                }
+                rootLandedOnUnlock = false
             }
         }
         routedOnce = true
@@ -221,7 +219,7 @@ fun VaultixApp(
         ) {
             // 导航图按链路拆分（detekt LongMethod ≤150 行）
             vaultEntryGraph(navController, shellBridge, liquidGlassDock, topBarBlur)
-            settingsGraph(navController)
+            settingsGraph(navController, shellBridge)
             itemsGraph(navController)
         }
     }
@@ -562,7 +560,10 @@ private inline fun <reified T : Any> NavGraphBuilder.settingsComposable(
 /**
  * 设置链路：设置首页 → 自动填充二级设置 / 密码库管理二级页 → 添加库。
  */
-private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
+private fun NavGraphBuilder.settingsGraph(
+    navController: NavHostController,
+    shellBridge: MainShellViewModel,
+) {
     settingsComposable<SettingsRoute> {
         SettingsScreen(
             onBack = { navController.popBackStack() },
@@ -599,8 +600,16 @@ private fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             onOpenCloudAccounts = { navController.navigate(CloudAccountsRoute) },
             // 本地 KDBX 的 ⋮ →「放到网盘」引导页（2026-11-10）。只给方法，不代搬文件。
             onOpenKdbxCloudGuide = { navController.navigate(KdbxCloudGuideRoute) },
-            // 点未解锁的库 → 去解锁页（2026-09-15 修的空白页 bug，语义不能退化）。
-            onOpenLockedVault = { vaultId -> navController.navigate(UnlockRoute(vaultId)) },
+            // 点未解锁的库 → 先开后切：房钥匙在手时后台开好再切活跃库（原地更新统计，不闪解锁页）；
+            // 确实要主密码/门锁时才去解锁页（同样守住 2026-09-15 空白页 bug 防线）。
+            onOpenLockedVault = { vaultId ->
+                shellBridge.switchVaultSmart(
+                    vaultId = vaultId,
+                    alreadyUnlocked = false,
+                    onEnterMainShell = {},
+                    onNeedDoorLock = { id -> navController.navigate(UnlockRoute(id)) },
+                )
+            },
             onOpenVaultSecurity = { navController.navigate(VaultSecurityRoute) },
         )
     }

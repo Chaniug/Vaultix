@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.vaultix.common.logging.VaultixLog
 import io.vaultix.datastore.VaultixPreferences
+import io.vaultix.domain.EnsureVaultUnlockOutcome
 import io.vaultix.domain.HouseDoorLockRepository
 import io.vaultix.domain.VaultRepository
 import io.vaultix.vaultix.session.ActiveVaultStore
@@ -63,10 +64,11 @@ class MainShellViewModel @Inject constructor(
         runCatching { doorLocks.isHouseKeyInMemory() }.getOrDefault(false)
 
     /**
-     * 智能切库：已解锁或房钥匙在手 ⇒ 直接设为活跃库并回主界面（[init] 收集器并行开房间）；
-     * 房钥匙不在 ⇒ 走 [onNeedDoorLock] 过门锁页。
-     *
-     * 活跃库未变（StateFlow 等值不重发）时手动补一次开库，避免原地卡在锁定态。
+     * 智能切库（**先开后切**，2026-12-29 修正）：
+     * - 已解锁 ⇒ 立即原地设为活跃库，零导航零等待；
+     * - 未解锁但房钥匙在手 ⇒ **先挂起 `ensureVaultUnlocked` 确认真的开好会话，再 `select`**，
+     *   全程不把活跃库指向未解锁的库（否则下游看到锁态会先推 `UnlockRoute` 或显示空列表，造成闪跳）；
+     * - 开库结论为需密码 / 需门锁 / 失败（或房钥匙不在）⇒ **保持当前活跃库不变**，回调 [onNeedDoorLock] 去解锁页。
      */
     fun switchVaultSmart(
         vaultId: String,
@@ -84,13 +86,17 @@ class MainShellViewModel @Inject constructor(
                 onNeedDoorLock(vaultId)
                 return@launch
             }
-            val sameActive = activeVaultStore.current() == vaultId
-            activeVaultStore.select(vaultId)
-            if (sameActive) {
-                runCatching { doorLocks.ensureVaultUnlocked(vaultId) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            val outcome = runCatching { doorLocks.ensureVaultUnlocked(vaultId) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull()
+            val opened = outcome == EnsureVaultUnlockOutcome.Opened ||
+                outcome == EnsureVaultUnlockOutcome.AlreadyUnlocked
+            if (opened) {
+                activeVaultStore.select(vaultId)
+                onEnterMainShell()
+            } else {
+                onNeedDoorLock(vaultId)
             }
-            onEnterMainShell()
         }
     }
 

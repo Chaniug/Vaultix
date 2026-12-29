@@ -29,11 +29,14 @@ package io.vaultix.vaultix.autofill.parser
  * @param children 直接子节点，**顺序即 DFS 顺序**（决定下钻时取哪一个后代）。
  * @param identity 回指调用方真实节点用的不透明标识（如从根出发的子索引路径）。
  *   本模块不解释它，只负责原样带回。
+ * @param hasOwnClassification 该节点**自身**是否有明确（非 `UNKNOWN`、未被规则拒绝）的语义分类。
+ *   容器下钻重定向时用它判断「目标子框是否本来就会自己产出字段」。
  */
 internal data class FillTargetNode(
     val canReceiveValue: Boolean,
     val children: List<FillTargetNode> = emptyList(),
     val identity: Any? = null,
+    val hasOwnClassification: Boolean = false,
 )
 
 /** 容器重定向与逐字段站点继承的策略本体（全部为纯函数，便于 JVM 单测）。 */
@@ -105,4 +108,46 @@ internal object FillTargetResolver {
      */
     internal fun inheritWebDomain(nodeWebDomain: String?, parentWebDomain: String?): String? =
         nodeWebDomain?.takeIf { it.isNotBlank() } ?: parentWebDomain
+
+    /**
+     * 容器重定向后是否应**放弃自己产出字段、交给落点子框自己产出**。
+     *
+     * 背景：容器（如 `<form autocomplete="username">`）下钻到子 `<input>` 时，若子 `<input>` 自己也有明确
+     * 分类，DFS 稍后遍历到子节点会**用同一个 `autofillId` 再写一条字段**，容器再写一条就产生同 id 重复项，
+     * 且容器语义（父容器偏宽的分类）可能盖掉子框语义。此时容器让位给子框即可（对齐 Bitwarden `45b356f`）。
+     *
+     * ⚠️ **不能判 `classified != null`**：`HintClassifier.classify` 兜底永远返回非 null 的 `UNKNOWN`；
+     * 也不能在 `hasOwnClassification=false`（含「规则拒绝分类返回 null」）时让位 —— 那种情况子框自己不会
+     * 进字段表，容器让位就会**把这个框彻底弄丢**。
+     */
+    internal fun shouldYieldRedirectToTarget(
+        redirectedToDescendant: Boolean,
+        targetHasOwnClassification: Boolean,
+    ): Boolean = redirectedToDescendant && targetHasOwnClassification
+
+    /** 字段去重与双 id 归一的结果（纯 JVM 可测，不要求构造框架 `AutofillId`）。 */
+    internal data class DedupedFieldIds<T, K>(
+        val fields: List<T>,
+        val usernameId: K?,
+        val passwordId: K?,
+    )
+
+    /**
+     * 字段表按 `id` 保留**首条**去重，并保证选出的 `usernameId` 与 `passwordId` **恒不相等**。
+     *
+     * 原实现 `usernameId` / `passwordId` 各自取首条匹配项，在重复 id 或双重语义下可能出现
+     * `usernameId == passwordId` → 一次填充两个框互相覆盖。去重保留首条（容器不让位但同 id 重叠时保先到者），
+     * `passwordId` 额外跳过与 `usernameId` 相同的项（`distinctBy` 保序 ⇒ 在原 `fields` 上挑首条等价）。
+     */
+    internal fun <T, K> dedupeFieldsAndCredentialIds(
+        fields: List<T>,
+        idOf: (T) -> K,
+        isUsername: (T) -> Boolean,
+        isPassword: (T) -> Boolean,
+    ): DedupedFieldIds<T, K> {
+        val deduped = fields.distinctBy(idOf)
+        val usernameId = deduped.firstOrNull(isUsername)?.let(idOf)
+        val passwordId = deduped.firstOrNull { isPassword(it) && idOf(it) != usernameId }?.let(idOf)
+        return DedupedFieldIds(fields = deduped, usernameId = usernameId, passwordId = passwordId)
+    }
 }
