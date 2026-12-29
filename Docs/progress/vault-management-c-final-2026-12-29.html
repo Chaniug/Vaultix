@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>密码库横幅 C 定稿对比：库统计放横幅哪个位置？</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; background: #eef0e6; color: #1b1d17; -webkit-font-smoothing: antialiased; }
+  header.top { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,0.92); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(0,0,0,0.07); padding: 12px 22px; }
+  .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .top-title { font-size: 16px; font-weight: 800; margin-right: 6px; }
+  .seg { display: inline-flex; background: #eceee6; border-radius: 999px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 99px; font-size: 12.5px; font-weight: 600; color: #4d5144; cursor: pointer; font-family: inherit; }
+  .seg button.active { background: #fff; color: #111; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+  .hint-bar { font-size: 12.5px; color: #565a4d; line-height: 1.6; margin-top: 9px; }
+
+  .board { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; padding: 24px 22px 40px; max-width: 1600px; margin: 0 auto; }
+  .col { width: 392px; flex-shrink: 0; }
+  .col-head { margin-bottom: 12px; padding: 0 4px; }
+  .col-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .tag-rec { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: #2563eb; color: #fff; font-weight: 700; }
+  .col-desc { font-size: 12.5px; color: #5b5f52; line-height: 1.6; margin-top: 6px; }
+
+  .phone {
+    --p-bg: #f7f8f0; --p-card: #ffffff; --p-card2: #f2f4ea; --p-hero: #eaecdd; --p-inner: #f8f9f2;
+    --p-div: rgba(0,0,0,0.08); --p-txt: #1e201b; --p-sub: #6b6e63;
+    --p-accent: #5d6434; --p-on-accent: #ffffff; --p-accent-soft: #e3e6d1; --p-accent-txt: #4d5428;
+    --p-err: #ba1a1a; --p-menu: #ffffff;
+    position: relative; width: 392px; height: 900px; border-radius: 38px;
+    background: var(--p-bg); color: var(--p-txt); overflow: hidden; user-select: none;
+    box-shadow: 0 18px 44px rgba(20,25,10,0.14), 0 0 0 8px #20231d, 0 0 0 9px rgba(0,0,0,0.15);
+  }
+  .phone.dark {
+    --p-bg: #141510; --p-card: #1e2018; --p-card2: #262920; --p-hero: #2a2e20; --p-inner: #23261d;
+    --p-div: rgba(255,255,255,0.09); --p-txt: #eceee5; --p-sub: #a9ada0;
+    --p-accent: #b7c48a; --p-on-accent: #2a320e; --p-accent-soft: #3a4028; --p-accent-txt: #d7e2b4;
+    --p-err: #ffb4ab; --p-menu: #2c3026;
+  }
+  .phone.violet {
+    --p-bg: #f8f7fc; --p-card: #ffffff; --p-card2: #f2effa; --p-hero: #efeaf9; --p-inner: #f6f3fc;
+    --p-div: rgba(30,20,60,0.08); --p-txt: #1d1a26; --p-sub: #6d687a;
+    --p-accent: #6a4bc4; --p-on-accent: #ffffff; --p-accent-soft: #ece4ff; --p-accent-txt: #5a3bb0; --p-menu: #ffffff;
+  }
+  .phone.violet.dark {
+    --p-bg: #131118; --p-card: #1d1b24; --p-card2: #262230; --p-hero: #2b2538; --p-inner: #231f2e;
+    --p-div: rgba(255,255,255,0.08); --p-txt: #ece8f5; --p-sub: #aca4bd;
+    --p-accent: #cdb8ff; --p-on-accent: #38205f; --p-accent-soft: #3c3154; --p-accent-txt: #e0d1ff; --p-menu: #2e283c;
+  }
+
+  .appbar { height: 62px; display: flex; align-items: center; gap: 16px; padding: 0 18px; font-size: 20px; font-weight: 700; }
+  .appbar .back { font-size: 23px; font-weight: 400; opacity: 0.85; }
+  .body { padding: 4px 14px 20px; height: calc(900px - 62px); overflow-y: auto; scrollbar-width: none; }
+  .body::-webkit-scrollbar { display: none; }
+
+  .grp-title { font-size: 12.5px; font-weight: 600; color: var(--p-sub); margin: 16px 4px 8px; }
+  .card { background: var(--p-card); border-radius: 20px; overflow: hidden; }
+  .hero { background: var(--p-hero); border-radius: 24px; padding: 14px 12px 12px; }
+  .hero-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 10px; }
+  .hero-title { font-size: 16px; font-weight: 800; }
+  .hero-badge { font-size: 12px; font-weight: 700; color: var(--p-accent-txt); background: var(--p-accent-soft); padding: 5px 10px; border-radius: 99px; }
+
+  .v-row { display: flex; align-items: center; gap: 11px; padding: 11px 6px; cursor: pointer; position: relative; border-top: 1px solid var(--p-div); }
+  .v-row:hover { background: rgba(128,128,128,0.04); }
+  .v-ic { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: var(--p-accent); flex-shrink: 0; border-radius: 50%; }
+  .v-ic.on { background: var(--p-accent); color: var(--p-on-accent); }
+  .v-main { flex: 1; min-width: 0; }
+  .v-name { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-sub { font-size: 12px; color: var(--p-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-actions { display: flex; align-items: center; gap: 0; flex-shrink: 0; }
+  .ib { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--p-txt); opacity: 0.8; cursor: pointer; font-size: 16px; }
+  .ib:hover { background: rgba(0,0,0,0.06); }
+
+  /* 统计区：与现有 VaultStatsGroup 子组件一致 */
+  .stats-block { padding: 12px 8px 6px; }
+  .scope-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .scope-txt { font-size: 12px; color: var(--p-sub); font-weight: 600; }
+  .pill-clean { font-size: 11px; font-weight: 700; background: var(--p-accent-soft); color: var(--p-accent-txt); padding: 3px 9px; border-radius: 99px; }
+  .ov-row { display: flex; align-items: center; justify-content: space-between; }
+  .big-num { font-size: 32px; font-weight: 700; line-height: 1.1; }
+  .big-sub { font-size: 12px; color: var(--p-sub); margin-top: 3px; }
+  .mini-line { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--p-sub); margin: 3px 0; }
+  .mini-line b { color: var(--p-txt); font-weight: 600; min-width: 24px; text-align: left; }
+  .mini-line .lb { width: 56px; }
+  .bar-wrap { margin-top: 12px; }
+  .bar-title { font-size: 11.5px; color: var(--p-sub); margin-bottom: 6px; }
+  .bar { height: 8px; border-radius: 99px; overflow: hidden; display: flex; gap: 2px; background: var(--p-card2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 10.5px; color: var(--p-sub); margin-top: 7px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+  .sec-entry { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--p-div); cursor: pointer; }
+  .sec-ic { width: 32px; height: 32px; border-radius: 50%; background: var(--p-accent-soft); color: var(--p-accent-txt); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .sec-t { font-size: 14px; font-weight: 600; }
+  .sec-s { font-size: 11.5px; color: var(--p-sub); margin-top: 1px; }
+
+  .clickable:hover { background: rgba(128,128,128,0.05); border-radius: 14px; }
+
+  .src-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 12px; }
+  .src-btn { background: var(--p-card2); border-radius: 14px; padding: 11px 4px; text-align: center; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .src-btn .ic { font-size: 20px; margin-bottom: 4px; }
+
+  .menu-pop { position: absolute; right: 8px; top: 44px; z-index: 30; width: 178px; background: var(--p-menu); border-radius: 14px; padding: 5px 0; box-shadow: 0 12px 32px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.06); font-size: 13px; }
+  .menu-item { padding: 10px 15px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--p-txt); }
+  .menu-item.danger { color: var(--p-err); }
+  .menu-sep { height: 1px; background: var(--p-div); margin: 4px 0; }
+  .scrim { position: fixed; inset: 0; z-index: 20; }
+  .toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; background: rgba(28,30,24,0.92); color: #fff; padding: 8px 14px; border-radius: 99px; font-size: 12px; white-space: nowrap; max-width: 92%; pointer-events: none; }
+  .footer-note { max-width: 1400px; margin: 0 auto; padding: 0 24px 40px; font-size: 13px; color: #4e5346; line-height: 1.8; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <span class="top-title">方案 C 定稿：骨架已按你的意见固定，只挑「统计放哪」</span>
+    <div class="seg" id="segPalette">
+      <button class="active" onclick="setPalette('olive')">截图橄榄绿</button>
+      <button onclick="setPalette('violet')">紫罗兰</button>
+    </div>
+    <div class="seg" id="segTheme">
+      <button class="active" onclick="setDark(false)">浅色</button>
+      <button onclick="setDark(true)">深色</button>
+    </div>
+    <div class="seg" id="segScene">
+      <button class="active" onclick="setScene('normal')">截图状态</button>
+      <button onclick="setScene('demo')">切浏览到 Demo</button>
+      <button onclick="setScene('lockedOne')">Demo 未解锁</button>
+      <button onclick="setScene('statsNull')">统计加载中（空三态）</button>
+    </div>
+  </div>
+  <div class="hint-bar">
+    三台的共同骨架：<b>上方横幅</b> = 密码库标题与计数 + 库行（C 原生行：✓ 当前浏览、★/☆ 设默认、同步、⋮）+ 内嵌库统计（点击进入密码安全中心）；<b>下方</b>只有独立的「添加密码库」组。原来的「全部密码库」和独立「库统计」组都已消失。
+  </div>
+</header>
+
+<div class="board" id="board"></div>
+
+<div class="footer-note">
+  <b>空三态保护（全部变体一致）</b>：① 统计流未读出来 / 正在加载（<code>vaultStats == null</code> 且库已解锁）→ 显示「正在读取当前库统计…」，绝不画 0 条；② 当前浏览库被锁定 → 显示「该库已锁定，解锁后查看统计与安全中心」；③ 完全没有密码库 → 上方横幅只显示一句「还没有密码库，去下方添加」。
+</div>
+
+<script>
+const ICONS = {
+  check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  cloud: '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0012 4a7.48 7.48 0 00-6.95 4.58A5.5 5.5 0 006.5 19.5h12a5 5 0 00.85-9.46z"/></svg>',
+  db: '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C7.58 3 4 4.79 4 7s3.58 4 8 4 8-1.79 8-4-3.58-4-8-4zM4 9v5c0 2.21 3.58 4 8 4s8-1.79 8-4V9c-1.7 1.47-4.9 2-8 2s-6.3-.53-8-2zm0 7v3c0 2.21 3.58 4 8 4s8-1.79 8-4v-3c-1.7 1.47-4.9 2-8 2s-6.3-.53-8-2z"/></svg>',
+  sync: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 01-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0115.5-6.3L21 8"/><path d="M3 21v-5h5M21 3v5h-5"/></svg>',
+  more: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+};
+
+const VAULTS_META = [
+  { id: 'bw', name: 'Bitwarden', kind: 'cloud', canSync: true, canSignOut: true, canMove: false,
+    stats: { total: 219, withTotp: 42, passkeys: 3, folders: 8, logins: 186, cards: 18, notes: 12, ssh: 3 } },
+  { id: 'demo', name: 'Vaultix-Demo.kdbx', kind: 'local', canSync: false, canSignOut: false, canMove: true,
+    stats: { total: 9, withTotp: 4, passkeys: 2, folders: 3, logins: 6, cards: 2, notes: 1, ssh: 0 } },
+  { id: 'valk', name: 'valk.kdbx', kind: 'local', canSync: false, canSignOut: false, canMove: true,
+    stats: { total: 218, withTotp: 56, passkeys: 4, folders: 12, logins: 190, cards: 14, notes: 10, ssh: 4 } },
+];
+
+let ui = { palette: 'olive', dark: false, scene: 'normal' };
+let states = [0, 1, 2].map((i) => freshState());
+
+function freshState() {
+  return { vaults: VAULTS_META.map((v) => ({ ...v, unlocked: true })), activeId: 'bw', defaultId: 'bw', openMenu: null, syncing: null, toast: null, timer: null };
+}
+function toast(st, msg) {
+  st.toast = msg;
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => { st.toast = null; renderAll(); }, 1700);
+}
+
+function setPalette(p) { ui.palette = p; renderAll(); }
+function setDark(d) { ui.dark = d; renderAll(); }
+function setScene(sc) {
+  ui.scene = sc;
+  states = [0, 1, 2].map(() => {
+    const s = freshState();
+    if (sc === 'demo') s.activeId = 'demo';
+    if (sc === 'lockedOne') { s.vaults[1].unlocked = false; }
+    return s;
+  });
+  renderAll();
+}
+
+function vaultRowHtml(who, v) {
+  const st = states[who];
+  const isActive = v.id === st.activeId && v.unlocked;
+  const isDef = v.id === st.defaultId;
+  const busy = st.syncing === v.id;
+  return `
+    <div class="v-row" onclick="onRowTap(${who},'${v.id}')">
+      <div class="v-ic ${isActive ? 'on' : ''}">${isActive ? ICONS.check : (v.kind === 'cloud' ? ICONS.cloud : ICONS.db)}</div>
+      <div class="v-main">
+        <div class="v-name">${v.name}</div>
+        <div class="v-sub">${v.unlocked ? '已解锁' : '未解锁'}${isDef ? ' · ★ 默认库' : ''}</div>
+      </div>
+      <div class="v-actions" onclick="event.stopPropagation()">
+        ${busy ? '<span style="font-size:11px;color:var(--p-sub);padding:0 4px">…</span>' : `
+          <div class="ib" style="color:${isDef ? 'var(--p-accent)' : 'var(--p-sub)'};opacity:${isDef ? 1 : 0.6}" title="${isDef ? '已是默认库' : '设为默认库'}" onclick="onStar(${who},'${v.id}')">${isDef ? '★' : '☆'}</div>
+          ${v.canSync ? `<div class="ib" onclick="onSync(${who},'${v.id}')">${ICONS.sync}</div>` : ''}
+          <div class="ib" onclick="toggleMenu(${who},'${v.id}')">${ICONS.more}</div>`}
+      </div>
+      ${st.openMenu === v.id ? menuHtml(who, v) : ''}
+    </div>`;
+}
+
+function menuHtml(who, v) {
+  return `
+    <div class="menu-pop" onclick="event.stopPropagation()">
+      <div class="menu-item" onclick="menuLock(${who},'${v.id}')">🔒&nbsp; 锁定</div>
+      ${v.canMove ? `<div class="menu-item" onclick="toast(states[${who}],'打开「放到网盘」说明页');renderAll()">☁️&nbsp; 放到网盘…</div>` : ''}
+      ${v.canSignOut ? `<div class="menu-item" onclick="toast(states[${who}],'弹出退出确认框（二次确认）');renderAll()">↩&nbsp; 退出登录</div>` : ''}
+      <div class="menu-sep"></div>
+      <div class="menu-item danger" onclick="toast(states[${who}],'弹出红色移除确认框（不直接删）');renderAll()">🗑&nbsp; 移除</div>
+    </div>`;
+}
+
+function statsFullHtml(st, lockedText) {
+  const v = st.vaults.find((x) => x.id === st.activeId);
+  if (!v || !v.unlocked) {
+    return `<div class="stats-block" style="text-align:center;font-size:12px;color:var(--p-sub);padding:16px 8px">🔒 ${lockedText || '当前没有已解锁的浏览库，解锁后可查看统计与安全中心'}</div>`;
+  }
+  if (ui.scene === 'statsNull') {
+    return `<div class="stats-block" style="text-align:center;font-size:12px;color:var(--p-sub);padding:16px 8px">⏳ 正在读取「${v.name}」的统计…（空三态：加载中绝不画 0）</div>`;
+  }
+  const s = v.stats;
+  const pLogin = (s.logins / s.total) * 100;
+  const pCard = (s.cards / s.total) * 100;
+  return `
+    <div class="stats-block clickable" onclick="toast(states[0],'演示点击'),toast(states[1],'进入密码安全中心'),toast(states[2],'进入密码安全中心')">
+      <div class="scope-row">
+        <span class="scope-txt">正在统计：${v.name}</span>
+        <span class="pill-clean">本地无风险</span>
+      </div>
+      <div class="ov-row">
+        <div>
+          <div class="big-num">${s.total}</div>
+          <div class="big-sub">条目总数</div>
+        </div>
+        <div>
+          <div class="mini-line"><span style="color:#10b981">⏱</span><span class="lb">验证码</span><b>${s.withTotp}</b></div>
+          <div class="mini-line"><span style="color:#f59e0b">🔑</span><span class="lb">通行密钥</span><b>${s.passkeys}</b></div>
+          <div class="mini-line"><span style="color:var(--p-sub)">📁</span><span class="lb">文件夹</span><b>${s.folders}</b></div>
+        </div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-title">类型分布</div>
+        <div class="bar">
+          <div style="width:${pLogin}%;background:#6366f1"></div>
+          <div style="width:${pCard}%;background:#f59e0b"></div>
+          <div style="width:8%;background:#10b981"></div>
+          <div style="width:4%;background:#94a3b8"></div>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#6366f1"></i>登录 ${s.logins}</span>
+          <span><i class="dot" style="background:#f59e0b"></i>卡片 ${s.cards}</span>
+          <span><i class="dot" style="background:#10b981"></i>笔记 ${s.notes}</span>
+        </div>
+      </div>
+      <div class="sec-entry">
+        <div class="sec-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6c0 5.25 3.4 10.15 8 11 4.6-.85 8-5.75 8-11V5l-8-3z"/></svg></div>
+        <div style="flex:1"><div class="sec-t">密码安全中心</div><div class="sec-s">弱密码、复用密码与泄露检测</div></div>
+        <span style="color:var(--p-sub)">›</span>
+      </div>
+    </div>`;
+}
+
+function statsCompactHtml(st) {
+  const v = st.vaults.find((x) => x.id === st.activeId);
+  if (!v || !v.unlocked || ui.scene === 'statsNull') {
+    return `<div class="stats-block" style="text-align:center;font-size:12px;color:var(--p-sub);padding:12px">🔒 解锁当前浏览库后可查看统计</div>`;
+  }
+  const s = v.stats;
+  return `
+    <div class="stats-block clickable" style="padding-top:10px;padding-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="scope-txt">${v.name} · <b style="color:var(--p-txt);font-size:15px">${s.total}</b> 条</span>
+        <span class="sec-t" style="font-size:12.5px;color:var(--p-accent-txt)">🛡 安全中心 ›</span>
+      </div>
+      <div style="display:flex;gap:12px;font-size:11.5px;color:var(--p-sub);margin-top:7px">
+        <span>⏱ 验证码 ${s.withTotp}</span><span>🔑 密钥 ${s.passkeys}</span><span>📁 文件夹 ${s.folders}</span>
+      </div>
+      <div class="bar" style="height:6px;margin-top:8px">
+        <div style="width:86%;background:#6366f1"></div><div style="width:8%;background:#f59e0b"></div><div style="width:6%;background:#10b981"></div>
+      </div>
+    </div>`;
+}
+
+function addCardHtml(who) {
+  return `
+    <div class="grp-title">添加密码库</div>
+    <div class="card">
+      <div class="src-grid">
+        <div class="src-btn" onclick="toast(states[${who}],'添加 Bitwarden 云端库');renderAll()"><div class="ic">${ICONS.cloud}</div>Bitwarden</div>
+        <div class="src-btn" onclick="toast(states[${who}],'选择本地 KDBX 文件');renderAll()"><div class="ic" style="color:var(--p-accent)">📁</div>本地 KDBX</div>
+        <div class="src-btn" onclick="toast(states[${who}],'从网盘添加库');renderAll()"><div class="ic">⬇️</div>网盘添加</div>
+      </div>
+      <div style="height:1px;background:var(--p-div);margin:0 14px"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;cursor:pointer" onclick="toast(states[${who}],'进入网盘账号管理页');renderAll()">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="color:var(--p-accent)">${ICONS.cloud}</span>
+          <div>
+            <div style="font-size:14px;font-weight:600">网盘账号</div>
+            <div style="font-size:11.5px;color:var(--p-sub);margin-top:2px">共 2 个账号 · 关联 1 个库在使用</div>
+          </div>
+        </div>
+        <span style="color:var(--p-sub)">›</span>
+      </div>
+    </div>`;
+}
+
+function renderD1(st, i) {
+  const unlockedCount = st.vaults.filter((v) => v.unlocked).length;
+  return `
+    <div class="hero">
+      <div class="hero-head"><span class="hero-title">密码库总览</span><span class="hero-badge">${st.vaults.length} 个库 · ${unlockedCount} 已解锁</span></div>
+      <div>
+        ${st.vaults.map((v) => vaultRowHtml(i, v)).join('')}
+      </div>
+      <div style="margin:8px 2px 0;border-top:1.5px solid var(--p-div)">
+        ${statsFullHtml(st)}
+      </div>
+    </div>
+    ${addCardHtml(i)}
+    ${st.openMenu ? `<div class="scrim" onclick="closeAll()"></div>` : ''}`;
+}
+
+function renderD2(st, i) {
+  const unlockedCount = st.vaults.filter((v) => v.unlocked).length;
+  return `
+    <div class="hero">
+      <div class="hero-head"><span class="hero-title">密码库总览</span><span class="hero-badge">${st.vaults.length} 个库 · ${unlockedCount} 已解锁</span></div>
+      <div>
+        ${st.vaults.map((v) => {
+          const isCur = v.id === st.activeId;
+          return vaultRowHtml(i, v) + (isCur ? `<div style="border-left:2px solid var(--p-accent);margin:0 6px">${statsFullHtml(st)}</div>` : '');
+        }).join('')}
+      </div>
+    </div>
+    ${addCardHtml(i)}
+    ${st.openMenu ? `<div class="scrim" onclick="closeAll()"></div>` : ''}`;
+}
+
+function renderD3(st, i) {
+  const unlockedCount = st.vaults.filter((v) => v.unlocked).length;
+  return `
+    <div class="hero">
+      <div class="hero-head"><span class="hero-title">密码库总览</span><span class="hero-badge">${st.vaults.length} 个库 · ${unlockedCount} 已解锁</span></div>
+      <div>
+        ${st.vaults.map((v) => vaultRowHtml(i, v)).join('')}
+      </div>
+      <div style="margin:8px 2px 0;border-top:1.5px solid var(--p-div)">
+        ${statsCompactHtml(st)}
+      </div>
+    </div>
+    ${addCardHtml(i)}
+    ${st.openMenu ? `<div class="scrim" onclick="closeAll()"></div>` : ''}`;
+}
+
+function renderAll() {
+  document.querySelectorAll('.seg').forEach((seg) => {
+    seg.querySelectorAll('button').forEach((b) => {
+      const t = b.textContent; b.classList.remove('active');
+      if (seg.id === 'segPalette' && ((ui.palette === 'olive' && t.includes('橄榄')) || (ui.palette === 'violet' && t.includes('紫罗兰')))) b.classList.add('active');
+      if (seg.id === 'segTheme' && ((ui.dark && t === '深色') || (!ui.dark && t === '浅色'))) b.classList.add('active');
+      if (seg.id === 'segScene') {
+        if (ui.scene === 'normal' && t === '截图状态') b.classList.add('active');
+        if (ui.scene === 'demo' && t.includes('Demo')) b.classList.add('active');
+        if (ui.scene === 'lockedOne' && t.includes('未解锁')) b.classList.add('active');
+        if (ui.scene === 'statsNull' && t.includes('加载中')) b.classList.add('active');
+      }
+    });
+  });
+
+  const cols = [
+    { title: 'D1 · 列表在上 + 统计固定横幅底部', desc: '三行库位置永远固定不动，下方统一显示「正在统计：当前库」的完整统计块（与现有统计组件完全同款）。点哪行只变底部数字，绝不上下跳。', render: renderD1, tag: '<span class="tag-rec">推荐</span>' },
+    { title: 'D2 · 统计跟在被选中的那一行下方', desc: '当前浏览行的正下方直接展开它的统计（左侧带紫色竖条标所属）。离库最近，但你点靠下的行时，上方统计收起会把列表顶来顶去——点几行试试手感。', render: renderD2, tag: '' },
+    { title: 'D3 · 列表在上 + 紧凑统计横带', desc: '列表与统计同样固定分区、不跳动，但统计压缩成 3 行轻量块（总数+三小指标+细分布条），首屏最短，详情去安全中心看。', render: renderD3, tag: '' },
+  ];
+
+  document.getElementById('board').innerHTML = cols.map((c, i) => {
+    const st = states[i];
+    const cls = `${ui.dark ? 'dark' : ''} ${ui.palette === 'violet' ? 'violet' : ''}`;
+    return `
+      <div class="col">
+        <div class="col-head"><div class="col-title">${c.title} ${c.tag}</div><div class="col-desc">${c.desc}</div></div>
+        <div class="phone ${cls}">
+          <div class="appbar"><span class="back">‹</span><span>密码库</span></div>
+          <div class="body">${c.render(st, i)}</div>
+          ${st.toast ? `<div class="toast">${st.toast}</div>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function onRowTap(who, vid) {
+  const st = states[who];
+  st.openMenu = null;
+  const v = st.vaults.find((x) => x.id === vid);
+  if (!v.unlocked) { toast(st, `「${v.name}」未解锁 → 去解锁页`); renderAll(); return; }
+  st.activeId = vid;
+  renderAll();
+}
+function onStar(who, vid) {
+  const st = states[who];
+  st.defaultId = vid;
+  toast(st, `★ 默认库改为「${st.vaults.find((x) => x.id === vid).name}」（当前浏览不变）`);
+  renderAll();
+}
+function onSync(who, vid) {
+  const st = states[who];
+  st.openMenu = null; st.syncing = vid; renderAll();
+  setTimeout(() => { st.syncing = null; toast(st, '同步完成'); renderAll(); }, 800);
+}
+function toggleMenu(who, vid) { states[who].openMenu = states[who].openMenu === vid ? null : vid; renderAll(); }
+function menuLock(who, vid) {
+  const st = states[who];
+  st.openMenu = null;
+  const v = st.vaults.find((x) => x.id === vid);
+  v.unlocked = false;
+  toast(st, `已锁定「${v.name}」`);
+  renderAll();
+}
+function closeAll() { states.forEach((s) => { s.openMenu = null; }); renderAll(); }
+
+renderAll();
+</script>
+</body>
+</html>
