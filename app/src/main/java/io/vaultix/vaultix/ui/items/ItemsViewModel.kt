@@ -542,28 +542,76 @@ class ItemsViewModel @Inject constructor(
         }
     }
 
+    /** 过滤输入切片（纯投影：只含条目与四个筛选输入维度，不含 syncNote / syncStates 等无关字段）。 */
+    internal data class ListFilterInput(
+        val items: List<VaultItem>,
+        val query: String,
+        val organizationFilter: String?,
+        val quickFilter: ItemsQuickFilter,
+        val tagFilter: String?,
+    )
+
     /**
-     * 按当前搜索词 + 快捷筛选过滤后的可见条目（空词 + All = 全部）。
+     * 列表原子投影快照：同一个 StateFlow 值里的 [query] 与 [items] 同源同批算出。
      *
-     * 顺序固定为「先筛选再搜索」：两者都是 `filter`，交换顺序结果相同，
-     * 但筛选在前可以让搜索只在子集上跑（快捷筛选之后通常只剩几条）。
+     * 解决旧 `visibleItems` 的两个连接块问题：
+     * 1. **跨帧错拍**：`state.query` 主线程当帧更新、异步 `visibleItems` 晚一帧才到，
+     *    界面短暂出现「搜索框是新词、列表还是旧词结果」。现在列表与空态统一读本快照的 `query`。
+     * 2. **过宽订阅重算**：原先 `_state.map` 直接扫整份 UiState，`syncNote` 消失、同步角标变动
+     *    都会触发一次全库过滤；现在先投成 [ListFilterInput] 做 `distinctUntilChanged()`。
      */
-    val visibleItems: StateFlow<List<VaultItem>> = _state
-        .map { state ->
-            ItemFilter.filter(
-                state.items
-                    .applyOrganizationFilter(state.organizationFilter)
-                    .applyQuickFilter(state.quickFilter)
-                    .applyTagFilter(state.tagFilter),
-                state.query,
+    data class ListProjection(
+        val query: String,
+        val organizationFilter: String?,
+        val quickFilter: ItemsQuickFilter,
+        val tagFilter: String?,
+        val items: List<VaultItem>,
+    )
+
+    /** 纯切片函数（单测可直接断言无关状态不进切片）。 */
+    internal fun toListFilterInput(state: UiState): ListFilterInput = ListFilterInput(
+        items = state.items,
+        query = state.query,
+        organizationFilter = state.organizationFilter,
+        quickFilter = state.quickFilter,
+        tagFilter = state.tagFilter,
+    )
+
+    /**
+     * 按当前搜索词 + 三个筛选维度过滤后的原子列表投影（在 Default 线程计算，不占主线程）。
+     *
+     * 顺序固定为「先筛选再搜索」：两者都是 `filter`，交换顺序结果相同，筛选在前缩小搜索子集。
+     */
+    val listProjection: StateFlow<ListProjection> = _state
+        .map(::toListFilterInput)
+        .distinctUntilChanged()
+        .map { input ->
+            val filtered = ItemFilter.filter(
+                input.items
+                    .applyOrganizationFilter(input.organizationFilter)
+                    .applyQuickFilter(input.quickFilter)
+                    .applyTagFilter(input.tagFilter),
+                input.query,
+            )
+            ListProjection(
+                query = input.query,
+                organizationFilter = input.organizationFilter,
+                quickFilter = input.quickFilter,
+                tagFilter = input.tagFilter,
+                items = filtered,
             )
         }
-        // 过滤 / 排序是纯 CPU 计算，不占主线程（与 `observeState` 解码同一条节奏）。
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = emptyList(),
+            initialValue = ListProjection(
+                query = "",
+                organizationFilter = null,
+                quickFilter = ItemsQuickFilter.All,
+                tagFilter = null,
+                items = emptyList(),
+            ),
         )
 
     /**

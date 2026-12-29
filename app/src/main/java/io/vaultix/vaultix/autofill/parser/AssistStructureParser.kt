@@ -84,12 +84,18 @@ object AssistStructureParser {
         // `Exact` / `StartsWith` / `RegularExpression` 三条规则全部失配）。
         val webScheme = meta.webScheme
         val webUri = effectiveDomain?.let { UriMatcher.pageUri(webScheme, it) }
-        val resolved = promoteUsernameField(fields)
+        val promoted = promoteUsernameField(fields)
+        // 按 autofillId 去重 + 保证 usernameId != passwordId（P0-1 兜底）。
         // 只认**可见**的账号 / 密码框：隐藏框（自动填充辅助框、隐藏的登录弹层）既不该被填，
         // 也不该凭它触发保存提示 —— 否则「只填了个搜索词」也会弹保存；`SaveInfo` 的
         // requiredIds 正是取自这两个 id。
-        val usernameId = resolved.firstOrNull { it.hint == FieldHint.USERNAME && it.isVisible }?.id
-        val passwordId = resolved.firstOrNull { it.hint == FieldHint.PASSWORD && it.isVisible }?.id
+        val normalized = FillTargetResolver.dedupeFieldsAndCredentialIds(
+            fields = promoted,
+            idOf = { it.id },
+            isUsername = { it.hint == FieldHint.USERNAME && it.isVisible },
+            isPassword = { it.hint == FieldHint.PASSWORD && it.isVisible },
+        )
+        val resolved = normalized.fields
         // #307：fields=0 时 UnknownFieldDiagnostics 一条 probe 都打不出（被准入闸拒绝的节点
         // 不进字段表）。补一段结构级诊断，一次看清夸克登录页把输入框做成了什么控件，
         // 区分「树里无节点」「非标准控件被准入闸拒」「规则拒绝」三种修法完全不同的情况。
@@ -103,8 +109,8 @@ object AssistStructureParser {
             fallbackWebDomain = fallbackWebDomain,
             webUri = webUri,
             webView = webView,
-            usernameId = usernameId,
-            passwordId = passwordId,
+            usernameId = normalized.usernameId,
+            passwordId = normalized.passwordId,
             fields = resolved,
         )
     }
@@ -213,13 +219,20 @@ object AssistStructureParser {
                 // 否则框架回填时整条 dataset 会因「目标不可填」被丢弃
                 // （上游原文：`buildFilledItemOrNull` returns null and **drops the field
                 // from the fill dataset entirely**）。判据与算法见 [FillTargetResolver]。
-                val target = resolveFillTarget(node)
+                val redirect = resolveFillTarget(node, hostRules)
                 // ⚠️ 写回界面的地址是 `autofillId`，**不是** `ViewNode.id`：
                 // `ViewNode.id` 是 `R.id.xxx` 那个 int，和自动填充寻址毫无关系。
                 // [isFillableTarget] 已保证目标带 autofillId，这里再取一次 nullable 值
                 // 是为了让编译器自己证明非空，避免 `!!`。
+                val target = redirect?.node
                 val targetId = target?.autofillId
-                if (target != null && targetId != null) {
+                // P0-1：容器下钻到了「自己有明确非 UNKNOWN 分类」的子框 ⇒ 子框稍后自己会产出字段，
+                // 容器这里让位不再重复写同一 autofillId（子框无明确分类时才由容器把语义带给子框）。
+                val yieldToTarget = FillTargetResolver.shouldYieldRedirectToTarget(
+                    redirectedToDescendant = redirect?.isRedirect == true,
+                    targetHasOwnClassification = redirect?.targetHasOwnClassification == true,
+                )
+                if (!yieldToTarget && target != null && targetId != null) {
                     out += ParsedField(
                         id = targetId,
                         hint = classified.hint,
@@ -309,19 +322,33 @@ object AssistStructureParser {
      * 路径取回原节点。选路径而非对象引用，是因为 [FillTargetNode] 是 data class：
      * 两棵结构相同的子树会 `equals` 相等，用它做 map 的键会互相覆盖。
      *
-     * @return 可写入的节点；整棵子树都不可填时返回 null（调用方丢弃该字段）。
+     * @return 落点节点与重定向标记；整棵子树都不可填时返回 null（调用方丢弃该字段）。
      */
-    private fun resolveFillTarget(node: ViewNode): ViewNode? {
+    private fun resolveFillTarget(node: ViewNode, hostRules: List<HostRule>): ResolvedRedirect? {
         // 单节点快速路径：绝大多数节点自己就是输入框，不必建整棵投影树。
-        if (isFillableTarget(node)) return node
+        if (isFillableTarget(node)) {
+            return ResolvedRedirect(node = node, isRedirect = false, targetHasOwnClassification = true)
+        }
         val byPath = mutableMapOf<NodePath, ViewNode>()
-        val projection = project(node, emptyList(), byPath)
+        val projection = project(node, emptyList(), byPath, hostRules)
         val target = FillTargetResolver.resolveFillTarget(projection) ?: return null
         // `NodePath` 是 `List<Int>` 的 typealias，泛型擦除下不能直接 `as? NodePath`；
         // 逐元素安全转换 —— 形状不符即当作无路径（与原先查不到路径返回 null 同语义）。
         val path: NodePath = (target.identity as? List<*>)?.map { it as? Int ?: return null } ?: return null
-        return byPath[path]
+        val targetView = byPath[path] ?: return null
+        return ResolvedRedirect(
+            node = targetView,
+            isRedirect = true,
+            targetHasOwnClassification = target.hasOwnClassification,
+        )
     }
+
+    /** 落点 `ViewNode` 加上重定向来源信息（供调用方判断是否让位给子框自己产出）。 */
+    private class ResolvedRedirect(
+        val node: ViewNode,
+        val isRedirect: Boolean,
+        val targetHasOwnClassification: Boolean,
+    )
 
     /**
      * 把 [node] 子树投影成 [FillTargetNode]，同时把「路径 → 原节点」记进 [byPath]。
@@ -332,16 +359,35 @@ object AssistStructureParser {
         node: ViewNode,
         path: NodePath,
         byPath: MutableMap<NodePath, ViewNode>,
+        hostRules: List<HostRule>,
     ): FillTargetNode {
         byPath[path] = node
         val children = (0 until node.childCount).mapNotNull { index ->
-            node.getChildAt(index)?.let { child -> project(child, path + index, byPath) }
+            node.getChildAt(index)?.let { child -> project(child, path + index, byPath, hostRules) }
         }
         return FillTargetNode(
             canReceiveValue = isFillableTarget(node),
             children = children,
             identity = path,
+            hasOwnClassification = hasOwnSemanticClass(node, hostRules),
         )
+    }
+
+    /**
+     * 子节点是否有**自己的非 `UNKNOWN` 语义分类**（`null` = 规则拒绝、或 `UNKNOWN` 都算没有）。
+     *
+     * ⚠️ 不能把 `classifyNode(...) != null` 当判据：`HintClassifier.classify` 兜底返回 `UNKNOWN`（非 null），
+     * 误判会让容器把真正需要它语义重定向的 `<form autocomplete=username>` → 无 hint 子输入框场景丢掉。
+     */
+    private fun hasOwnSemanticClass(node: ViewNode, hostRules: List<HostRule>): Boolean {
+        val ownHint = classifyNode(
+            node = node,
+            hints = node.autofillHints?.map { it.toString() },
+            inputType = node.inputType,
+            signal = BrowserUrlBars.formSignalOf(node),
+            hostRules = hostRules,
+        )?.hint
+        return ownHint != null && ownHint != FieldHint.UNKNOWN
     }
 
     /**

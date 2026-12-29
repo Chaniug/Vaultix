@@ -635,7 +635,7 @@ fun ItemsScreen(
     viewModel: ItemsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val visibleItems by viewModel.visibleItems.collectAsStateWithLifecycle()
+    val listProjection by viewModel.listProjection.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val organizations by viewModel.organizations.collectAsStateWithLifecycle()
     val groupMode by viewModel.groupMode.collectAsStateWithLifecycle()
@@ -683,7 +683,7 @@ fun ItemsScreen(
     BackHandler(enabled = selectedIds.isNotEmpty()) { selectedIds = emptySet() }
 
     // 分组（纯逻辑在 ItemsGrouping.kt；不分组时只有一项、标题为空 → UI 不画分组头）。
-    val groups = rememberGroupedItems(visibleItems, folders, groupMode, siteMatchMode)
+    val groups = rememberGroupedItems(listProjection.items, folders, groupMode, siteMatchMode)
 
     // 底部导航条「+」→ 打开新建表单（Tab 内嵌时不展示自己的 FAB）
     AddRequestEffect(addRequest, onAddConsumed) {
@@ -717,7 +717,7 @@ fun ItemsScreen(
         bottomBar = {
             if (selectedIds.isNotEmpty()) {
                 ItemsSelectionBar(
-                    visibleItems = visibleItems,
+                    visibleItems = listProjection.items,
                     selectedIds = selectedIds,
                     onSelectionChange = { selectedIds = it },
                     onDelete = { victims -> victims.forEach(viewModel::deleteItem) },
@@ -747,7 +747,7 @@ fun ItemsScreen(
                     // 空态与列表的分流抽到 [ItemsBody]：本函数已贴着 detekt 的
                     // LongMethod ≤150（内联分支会直接顶破），且这里的参数传递本就很长。
                     ItemsBody(
-                        visibleItems = visibleItems,
+                        projection = listProjection,
                         state = state,
                         groups = groups,
                         listState = listState,
@@ -937,7 +937,7 @@ private fun AddRequestEffect(
  */
 @Composable
 private fun ItemsBody(
-    visibleItems: List<VaultItem>,
+    projection: ItemsViewModel.ListProjection,
     state: ItemsViewModel.UiState,
     groups: List<ItemsGroup>,
     listState: LazyListState,
@@ -969,7 +969,7 @@ private fun ItemsBody(
         serverOrigin = state.vault?.origin,
         showIcon = showIcon,
     )
-    if (visibleItems.isEmpty()) {
+    if (projection.items.isEmpty()) {
         if (state.autoOpening) {
             // 房钥匙在手正在后台秒开当前库：只画克制的加载进度，不闪「已锁定 / 暂无密码」空态。
             Box(
@@ -986,10 +986,10 @@ private fun ItemsBody(
         // ⚠️ 2026-12-23：筛选到 0 条且搜索框为空时也不能回落「还没有保存的密码」
         //   （条目都在，只是被筛选藏起来）；把当前筛选摘要传下去单列一种空态。
         ItemsEmptyState(
-            query = state.query,
+            query = projection.query,
             topInset = listTopInset,
             locked = state.vault?.unlocked == false,
-            filterSummary = filterSummaryOf(state, organizations),
+            filterSummary = filterSummaryOf(projection, organizations),
             onUnlock = onUnlockVault,
             onClearFilters = onClearFilters,
         )
@@ -1053,13 +1053,33 @@ private fun ItemsEmptyState(
 private fun filterSummaryOf(
     state: ItemsViewModel.UiState,
     organizations: List<VaultOrganization>,
+): String? = filterSummaryText(state.quickFilter, state.organizationFilter, state.tagFilter, organizations)
+
+/** 列表空态专用：与列表本体同源（读同一个 [ItemsViewModel.ListProjection] 的筛选维度，避免错拍）。 */
+@Composable
+private fun filterSummaryOf(
+    projection: ItemsViewModel.ListProjection,
+    organizations: List<VaultOrganization>,
+): String? = filterSummaryText(
+    projection.quickFilter,
+    projection.organizationFilter,
+    projection.tagFilter,
+    organizations,
+)
+
+@Composable
+private fun filterSummaryText(
+    quickFilter: ItemsQuickFilter,
+    organizationId: String?,
+    tagFilter: String?,
+    organizations: List<VaultOrganization>,
 ): String? {
-    val quick = state.quickFilter.takeIf { it != ItemsQuickFilter.All }
+    val quick = quickFilter.takeIf { it != ItemsQuickFilter.All }
         ?.let { stringResource(quickFilterLabelRes(it)) }
-    val org = state.organizationFilter?.let { id ->
+    val org = organizationId?.let { id ->
         organizations.firstOrNull { it.id == id }?.name
     }
-    val tag = state.tagFilter?.let { "#$it" }
+    val tag = tagFilter?.let { "#$it" }
     return listOfNotNull(quick, org, tag).joinToString(" · ").ifBlank { null }
 }
 
