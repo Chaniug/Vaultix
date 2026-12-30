@@ -7,13 +7,13 @@
 
 ---
 
-## 当前状态（2026-12-29 晚 · 正式版 **v0.17.0** 已发布 Latest · D1 库管理/内存治理/Edge 保存四道闸/冷启动与 Never 恢复上线 · 详见 `.ai/README.md` 顶部最新状态）
+## 当前状态（2026-12-31 凌晨 · 正式版 **v0.18.0** 已发布 Latest · UI 精修 E1–E3 / 方案 B、荣耀 SharedView 正式路径、修复版荣耀原生琉璃三档互斥上线 · 详见 `.ai/README.md` 顶部最新状态）
 
 | 项 | 值 |
 |---|---|
-| 分支 | 日常开发在 `main`（`rele` 已通过 GitHub PR #44 合并至 `3bf6642e`）；下次发版须先 bump `VERSION` 再在 GitHub 远端合并 `main → rele` |
-| 版本 | `VERSION` = `0.17.0`（严禁同号重推正式版；`main` CI 只更新 `preview` 调试预览包） |
-| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部最新状态 + 发版分篇 [`.ai/SESSION-2026-12-29-release-v0.17.0.md`](../../.ai/SESSION-2026-12-29-release-v0.17.0.md) |
+| 分支 | 日常开发在 `main`（`rele` 已通过 GitHub PR #45 远端合并至 `31a394d9`）；下次发版须先 bump `VERSION` 并按 `.ai/conventions/8.14-发版SOP与预检.md` 本地预检后再在 GitHub 远端合并 `main → rele` |
+| 版本 | `VERSION` = `0.18.0`（严禁同号重推正式版；`main` CI 只更新 `preview` 调试预览包） |
+| 真源 | [`.ai/README.md`](../../.ai/README.md) 顶部最新状态 + 本轮分篇 [`.ai/SESSION-2026-12-31-honor-glass-fix-and-v0.18.0.md`](../../.ai/SESSION-2026-12-31-honor-glass-fix-and-v0.18.0.md) |
 
 ## 一、✅ 已完成 / 已发布（无需再做，勿重复施工）
 
@@ -21,6 +21,7 @@
 - **KDBX WAL 本地优先、假冲突根治（合并批 1/2）、WAL `fsync`、Bitwarden 400 out-of-date 防弃单与 409 无损重推**：均已发布上线。
 - **写回基线收敛（`9dbd96db`）、预热覆盖 Never 恢复 + 前台让位（`58e9ff87`）、手动填充按活跃库判锁（`93978c01`）、解锁页去提示 + 76dp 折纸 V + 按钮下移**：均已推送 `main` 并装机验证（12-28 21:50 手测日志实证预开正常、`写回基线按远端版本对齐 ok=true`）。
 - **自动锁定 C1 独立二级页（`a81d4610`）与紫罗兰色板 + 7 处摘要卡推广 + 原地切库抽屉**：均已实施、真机截图验收并推送 `main`。
+- **v0.18.0 批次（UI 精修方案 B / E1–E3、⋮ 菜单与切库抽屉美化、日志降噪、荣耀 SharedView 正式路径 / Risk 自检 / 通透与 Risk dev 体验场、修复版荣耀原生琉璃三档互斥材质）**：均已实施、全量门禁通过，其中修复版荣耀方案经用户真机亲测拍板；代码 `7025c209` / `4bf5c296` 与版本提交 `9e03dd11` 已推 `main` 并经 PR #45 远端合入 `rele`。定稿见 `.ai/decisions/荣耀原生Kit与液态玻璃接入-定稿.md`。
 
 ## 二、⛔ 已证伪 / 已否决 / 不需要做（明确停止施工，附证据）
 
@@ -31,6 +32,9 @@
 | **KDBX 合并 `3A`（自动静默合并）方案** | 用户已拍板 **只做 `3B`（双卡对比 + History 后悔药）**，3A 永不施工（相关段落仅存档）。 |
 | **KDBX 上传「复用已知 eTag 省掉 `write` 内重复 `stat`」** | 12-27 深夜已核查：非空 `expectedVersion` 下 `Kdbx.saveVia` 与 `CachedKdbxFileSource.write` **已经不重复 `stat`**；`sync` 开头的 `stat` 是三态分流闸，不能删。 |
 | **性能 B 方案（B1~B5 轻候选投影等）盲目立项** | 真机实测热进程填充组装仅 **10~61ms**，先不盲目重构投影层；若未来有明确冷态/大库瓶颈数据再单独立项。 |
+| **荣耀原生玻璃挂 `decorView` 覆盖 Compose 主界面 / 替换顶栏三小圆钮** | 5+ 轮真机证伪：双坐标系错位、隐形副本抢点击、同窗口模糊不到 Compose 文字、容器缩放露方形缓冲块、`AndroidView` 隐形死区。已拍板正解：顶栏纯 Compose，菜单/`+` 走独立 `Popup`，底栏四层结构（`.ai/issues/06-界面与交互-part31.md` #310/#311）。 |
+| **荣耀底栏小透镜「纯按住不动就浮出」或缩放玻璃容器本身** | 用户 2026-12-31 拍板：只有「按住 + 水平拖动越 slop」才出透镜（`lensShowOnHold=false`）；玻璃容器只平移不缩放，内容矢量绘制（`HonorGlassDockSurface` + 定稿 §4）。 |
+| **荣耀 Identity Kit 替代现有 BiometricPrompt 解锁 / 全局开启预测式返回叠加 SharedView** | Identity Kit 2D 人脸弱且无 `CryptoObject` 密钥门控，现有 `BIOMETRIC_STRONG` 已支持 3D 人脸密钥；预测式返回与 SharedView 返回形变叠播，`enableOnBackInvokedCallback=false` 保持全局关闭（定稿 §5–§6）。 |
 
 ## 三、⬜ 真正剩余的待办（按优先级）
 
