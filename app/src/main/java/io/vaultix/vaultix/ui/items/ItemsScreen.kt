@@ -152,6 +152,8 @@ import io.vaultix.vaultix.ui.glass.glassDecoPill
 import io.vaultix.vaultix.ui.glass.glassButtonInk
 import io.vaultix.vaultix.ui.glass.GlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LiquidGlassSheet
+import io.vaultix.vaultix.ui.glass.LocalHonorGlassEnabled
+import io.vaultix.vaultix.ui.glass.isHonorGlassRuntimeSupported
 import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
 import io.vaultix.vaultix.ui.glass.isDarkSurface
@@ -218,6 +220,9 @@ import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import io.vaultix.vaultix.ui.common.motionSpatialFast
+import androidx.compose.ui.platform.LocalView
+import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
 
 /**
  * 条目列表（Docs/08 S7 最小版）+ 新建条目对话框（S10 最小版）。
@@ -230,8 +235,17 @@ import kotlinx.coroutines.launch
 /** 同步成功/跳过提示的自动消失延迟（ms）。 */
 private const val NOTE_DISMISS_DELAY_MS = 2_000L
 
-/** 卡片之间的纵向间距（8dp；水平留白由 LazyColumn 的 contentPadding 统一给）。 */
-private val ITEM_CARD_GAP = Spacing.sm
+/**
+ * Inset Grouped 分组底板的圆角半径（2026-12-30 包 E2，对齐方案视觉稿 22dp）。
+ * 整组共享一张圆角底板：仅组内首行带上圆角、末行带下圆角、单条组四角全圆角。
+ */
+private val GROUP_CARD_CORNER = 22.dp
+
+/** 行间细分割线宽度（0.5dp 细线，替代每行 0.5dp 外描边卡框）。 */
+private val GROUP_DIVIDER_THICKNESS = 0.5.dp
+
+/** 底板模式下的行垂直内边距（12dp，比散卡 16dp 紧凑，一屏多看 2~3 条）。 */
+private val GROUP_ROW_VERTICAL_PADDING = Spacing.md
 
 /**
  * #285 第 2 项：**分组的 Gestalt 接近性**（组内紧 / 组间松）。
@@ -255,8 +269,12 @@ private val ITEM_CARD_GAP = Spacing.sm
  */
 private val GROUP_SECTION_GAP = 20.dp
 
-/** 组内条目间距：明显小于组间距，靠「近」读成整体。 */
-private val GROUP_ITEM_GAP = Spacing.xs
+/**
+ * 组内条目纵向间距：**0dp**（2026-12-30 包 E2 Inset Grouped）。
+ * 行与行不再各自独立成卡，而是零间距拼接成一张 22dp 圆角底板，行间用缩进细线分隔；
+ * 组与组之间仍由 [GROUP_SECTION_GAP] 拉开，满足「组内一体 / 组间分明」。
+ */
+private val GROUP_ITEM_GAP = 0.dp
 
 /** 分组头与首条之间的额外间距（头自身还有 `Spacing.xs` 的下内边距）。 */
 private val GROUP_HEADER_GAP = UiSize.HairGap
@@ -1663,50 +1681,64 @@ private fun ItemsMoreMenu(
     onLock: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var honorMenuExpanded by remember { mutableStateOf(false) }
     // 冲突三选项对话框（2026-12-20）：在条目页就地拍板，不再只能去「密码库」页。
     var conflictDialogOpen by remember { mutableStateOf(false) }
     // 三组共享一个 interactionSource：M3 分组菜单的"悬停变圆角"是按组算的，
     // 各自 remember 会让鼠标从一组划到另一组时圆角闪一下。触屏无关，平板 / DeX 有关。
     val groupInteraction = remember { MutableInteractionSource() }
-    // 2026-12-21（液态玻璃延伸 · P0）：液态玻璃开启时，⋮ 菜单不再用独立窗口的
-    // DropdownMenuPopup（拿不到玻璃源）⇒ 投递到壳层渲染的玻璃浮层（GlassMoreMenuOverlay，
-    // 在录源子树之外 → 真模糊）。关闭时仍走原 M3 菜单。
+    val honorMenuEnabled = LocalHonorGlassEnabled.current && isHonorGlassRuntimeSupported(LocalContext.current)
+    // 荣耀档走独立 Popup 窗口（不投递 GlassOverlayHost，不留隐形副本）；App 液态档投递壳层玻璃浮层；其余原 M3。
     val glassHost = LocalGlassOverlayHost.current
-    val glassMenu = LocalLiquidGlassEnabled.current && glassHost != null
+    val glassMenu = !honorMenuEnabled && LocalLiquidGlassEnabled.current && glassHost != null
     var anchorBounds by remember { mutableStateOf(Rect.Zero) }
     Box(
         modifier = Modifier.onGloballyPositioned { anchorBounds = it.boundsInRoot() },
     ) {
         MenuVaultAnchor(vaultCard = vaultCard, onClick = {
-            val host = glassHost
-            if (glassMenu) {
-                host.show {
-                    GlassMoreMenuOverlay(
-                        anchor = anchorBounds,
-                        host = host,
-                        vaultCard = vaultCard,
-                        onSwitchVault = onSwitchVault,
-                        onOpenTotp = onOpenTotp,
-                        onOpenTrash = onOpenTrash,
-                        onOpenFolders = onOpenFolders,
-                        onRetrySync = onRetrySync,
-                        onOpenConflict = {
-                            host.clear()
-                            conflictDialogOpen = true
-                        },
-                        onLock = onLock,
-                    )
+            if (honorMenuEnabled) {
+                honorMenuExpanded = true
+            } else if (glassMenu) {
+                glassHost.let { host ->
+                    host.show {
+                        GlassMoreMenuOverlay(
+                            anchor = anchorBounds,
+                            host = host,
+                            vaultCard = vaultCard,
+                            onSwitchVault = onSwitchVault,
+                            onOpenTotp = onOpenTotp,
+                            onOpenTrash = onOpenTrash,
+                            onOpenFolders = onOpenFolders,
+                            onRetrySync = onRetrySync,
+                            onOpenConflict = {
+                                host.clear()
+                                conflictDialogOpen = true
+                            },
+                            onLock = onLock,
+                        )
+                    }
                 }
             } else {
                 expanded = true
             }
         })
+        if (honorMenuExpanded && honorMenuEnabled) {
+            HonorMoreMenuPopup(
+                onDismiss = { honorMenuExpanded = false },
+                vaultCard = vaultCard,
+                onSwitchVault = onSwitchVault,
+                onOpenTotp = onOpenTotp,
+                onOpenTrash = onOpenTrash,
+                onOpenFolders = onOpenFolders,
+                onRetrySync = onRetrySync,
+                onLock = onLock,
+                onOpenConflict = {
+                    honorMenuExpanded = false
+                    conflictDialogOpen = true
+                },
+            )
+        }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
-            // #302（2026-11-17）从「三张等权白卡」改成「两段主次」：
-            //   段 1 身份带 = 底色 surfaceContainerHigh 的信息带（不是白卡），回答"我在哪"；
-            //   段 2 动作区 = 一张白卡，导航项与状态行之间用 1dp 分隔线分区（不是第二张卡）。
-            // 为什么合并：三张同构白卡视觉权重相同，但身份是背景信息、导航是主操作、
-            //   状态是次操作，三者被等量呈现 ⇒ 看着"堆、碎、没主次"。
             if (vaultCard != null) {
                 MenuGroup(interaction = groupInteraction, tinted = true) {
                     MenuVaultHeader(
@@ -1727,8 +1759,6 @@ private fun ItemsMoreMenu(
                     onOpenFolders = onOpenFolders,
                     close = { expanded = false },
                 )
-                // 动作区内分区：导航（去别处）在上，对本库操作在下。
-                // 用分隔线而非第二张卡 —— 这两组都是"动作"，与主次无关，只是子分区。
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = Spacing.md),
                     thickness = GROUP_BORDER_WIDTH,
@@ -1767,14 +1797,11 @@ private fun ItemsMoreMenu(
 }
 
 /**
- * ⋮ 更多菜单的**同窗玻璃版**（2026-12-21，液态玻璃延伸 · P0）。
+ * ⋮ 更多菜单的**同窗玻璃版**（2026-12-21，液态玻璃延伸 · P0；2026-12-30 荣耀档拆到独立弹窗后恢复纯净）。
  *
  * 由 [GlassOverlayHost] 在壳层根 Box 渲染（录源子树之外）⇒ 面板表面用 [LiquidGlassSheet]
- * 做**真模糊**（24dp 模糊 + 玻璃装饰）。内容与 M3 菜单版同源：复用 [MenuVaultHeader] /
+ * 做真模糊（24dp 模糊 + 玻璃装饰）。内容与 M3 菜单版同源：复用 [MenuVaultHeader] /
  * [MenuNavItems] / [MenuActionBar]，只把 [MenuGroup] 的实色分组换成玻璃分组 [GlassMenuGroup]。
- *
- * 定位：右缘对齐 ⋮ 锚点右缘、顶边在锚点下沿 + 6dp（与 DropdownMenu 的跟随方向一致）；
- * 夹在屏幕宽度之内。点外部遮罩 / 返回键 / 选中任一项后关闭（[host] 的 `clear()`）。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1793,7 +1820,6 @@ private fun GlassMoreMenuOverlay(
     val close: () -> Unit = { host.clear() }
     BackHandler(onBack = close)
     Box(modifier = Modifier.fillMaxSize()) {
-        // 点外部关闭：整屏半透明遮罩（与下拉菜单「点外面收起」同语义）。
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2019,7 +2045,7 @@ private fun MenuGroupGap() {
  *    （没有"另一端"，写「已同步」是编造远端）；Bitwarden 只有 `syncDot`（灯在、无文案）。
  */
 @Composable
-private fun MenuVaultHeader(
+internal fun MenuVaultHeader(
     card: VaultCardInfo,
     onSyncAction: (() -> Unit)?,
     onConflictAction: () -> Unit,
@@ -2037,6 +2063,8 @@ private fun MenuVaultHeader(
                 Text(
                     text = card.name,
                     style = MaterialTheme.typography.titleMedium,
+                    // 显式 onSurface：脱离主窗口 Surface 渲染（如独立琉璃弹窗）时也绝不落回 LocalContentColor 默认黑。
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -2243,7 +2271,7 @@ private fun MenuVaultBadge(kind: VaultKind) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MenuNavItems(
+internal fun MenuNavItems(
     onOpenTotp: (() -> Unit)?,
     onOpenTrash: () -> Unit,
     onOpenFolders: () -> Unit,
@@ -2281,47 +2309,29 @@ private class MenuNavItem(
 )
 
 /**
- * 动作区底部的**三连操作条**（2026-12-15 定稿方案 ③；2026-12-20 按用户反馈换样式）：
- * `[⟳ 同步] [⇄ 切换密码库] [🔒 锁定]` 三个等宽格，单库时中间整格消失。
+ * 菜单底部三连动作组（2026-12-30 审美重制）：
+ * `[同步] [切换密码库] [锁定]` 三格等宽独立胶囊，单库时中间格整格消失退化为两格。
  *
- * ## 2026-12-20 为什么去掉灰色轨道
- *
- * 用户实机圈图反馈「切换密码库的按钮有点不好看」。原实现三格嵌在一条
- * `surfaceContainer` 灰色胶囊轨道里、只有中间格铺 `primaryContainer` 淡蓝实底 ——
- * 灰底上的淡蓝椭圆读起来像 **tab 的选中态**（"我被选中了吗"），不像一个动作按钮，
- * 另两格没有底也让三格视觉不平衡。
- *
- * 现在：**去掉外层灰轨道**，三格独立直立在动作区白卡上，彼此留 [Spacing.xs] 间隙：
- * - 中间「切换密码库」= 独立的 tonal 主按钮（`primaryContainer` 实底 +
- *   `onPrimaryContainer` 图标/文字，M3 FilledTonal 按钮口径，对比度更稳）；
- * - 两侧「同步 / 锁定」= 透明幽灵按钮（`onSurfaceVariant` 图标/文字，仅按压涟漪）；
- * - 几何不变：三格等宽同高、`VaultixCorner.Pill` 胶囊圆角；同步仍在左、锁定仍在最右。
- *
- * ## 为什么切换库居中且高亮
- * 它是这次改造的主角（从导航组挪下来），居中 + 主按钮色让它一眼可见；
- * 两侧保留"同步在左、锁定在最右"的既有安全约定 —— 锁定仍在最右、离拇指最远。
- *
- * ## 单库退化
- * [onSwitchVault] 为 null（只有一个库）时中间格**整格消失**，两格等宽均分 ——
- * 不留空槽、不显示死键（与旧实现"单库隐藏切换库项"同一纪律）。
- *
- * ⚠️ 锁定**不染 error 红**：锁库可恢复，不是不可逆动作。
- * ⚠️ 不要再把三格包进整条 `surfaceContainer` 底 —— 那正是 12-20 被否的形态
- *    （`ItemsMoreMenuGroupingTest` 钉住操作条内不得再画整条轨道底色）。
+ * ## 本轮改了什么（同时守住 12-25 玻璃材质契约与 12-20 禁整条轨道契约）
+ * - **两侧继续复用公共玻璃装饰材质 `glassDecoPill`**（玻璃菜单下与顶栏圆钮、底栏同源，不自绘灰底）；
+ *   但把玻璃浓度从 `alphaScale = 0.85` 调清透到 [MENU_ACTION_GLASS_ALPHA]，告别「一坨死黑椭圆」；
+ * - **间距从 4dp 拉大到 8dp**，三格高度统一 [MENU_ACTION_CELL_HEIGHT]，不再挤成三块贴贴的药饼；
+ * - 两侧文字提升到 `onSurface`（不再灰暗），中间「切换密码库」保留唯一 `primaryContainer` tonal 焦点；
+ * - 非玻璃菜单下两侧也给统一轻色胶囊底，避免「一格有色两格透明」的不平衡。
  */
 @Composable
-private fun MenuActionBar(
+internal fun MenuActionBar(
     onSync: () -> Unit,
     onSwitchVault: (() -> Unit)?,
     onLock: () -> Unit,
-    /** 玻璃菜单版：两侧幽灵按钮加玻璃底（同步 / 锁定不再只是透明文字）。 */
+    /** 玻璃菜单版：两侧动作胶囊走玻璃材质。 */
     glass: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MenuActionCell(
@@ -2351,12 +2361,10 @@ private fun MenuActionBar(
 }
 
 /**
- * 操作条里的**一格**：图标 + 文字，整格可点。
+ * 操作条里的一格：统一胶囊形 + 上图下文。
  *
- * [highlighted] = tonal 主按钮（中间「切换库」：`primaryContainer` 底 +
- * `onPrimaryContainer` 图标/文字）；false = 透明幽灵按钮（`onSurfaceVariant`）。
- * 只改底色与图标/文字色，不改尺寸 —— 三格几何一致才是"和谐"的来源。
- * 读屏由整格 `contentDescription` 给名字，图标不重复播报。
+ * [highlighted] = true 时用 `primaryContainer` / `onPrimaryContainer` tonal 焦点色；
+ * false 时在玻璃菜单用清透 `glassDecoPill`、非玻璃菜单用统一轻色底。
  */
 @Composable
 private fun MenuActionCell(
@@ -2368,29 +2376,29 @@ private fun MenuActionCell(
     glass: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val dark = isDarkSurface(scheme.surface)
-    val container = when {
-        highlighted -> MaterialTheme.colorScheme.primaryContainer
-        // 2026-12-21 晚：玻璃菜单两侧幽灵按钮要有玻璃底（与中间 tonal 主键分层）。
-        // 2026-12-25：改由 glassDecoPill 画（同一套装饰玻璃材质，与顶栏圆钮 / 底栏同参数口径）。
-        glass -> Color.Transparent
-        else -> Color.Transparent
+    val container = if (highlighted) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        scheme.onSurface.copy(alpha = MENU_ACTION_MUTED_BG_ALPHA)
     }
-    val tint = when {
-        highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
-        glass -> scheme.onSurface
-        else -> scheme.onSurfaceVariant
+    val tint = if (highlighted) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        scheme.onSurface
     }
+    // 玻璃分支保留 glassDecoPill 公共材质（GlassIconButtonRulesTest 钉住玻璃按钮同源）；
+    // 圆角 PILL 与高度收紧，浓度降到 0.55 让底色透出来不发闷。
     val glassCoat = if (glass && !highlighted) {
-        Modifier.glassDecoPill(shape = VaultixCorner.Pill, alphaScale = 0.85f)
+        Modifier.glassDecoPill(shape = VaultixCorner.Pill, alphaScale = MENU_ACTION_GLASS_ALPHA)
     } else {
         Modifier
     }
+    val baseCoat = if (highlighted || !glass) Modifier.background(container) else Modifier
     Column(
         modifier = modifier
             .clip(VaultixCorner.Pill)
-            .background(container)
             .then(glassCoat)
+            .then(baseCoat)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .heightIn(min = MENU_ACTION_CELL_HEIGHT)
@@ -2404,12 +2412,13 @@ private fun MenuActionCell(
             tint = tint,
             modifier = Modifier.size(UiSize.SecondaryIcon),
         )
-        Spacer(Modifier.height(Spacing.xs))
+        Spacer(Modifier.height(UiSize.TightGap))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = tint,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -2433,7 +2442,7 @@ private fun MenuActionCell(
 private val MENU_PANEL_WIDTH = 280.dp
 
 /** 分组描边宽度：与 `EntryCard` 的卡片描边同值（项目里 1dp 是"卡片边界"的统一写法）。 */
-private val GROUP_BORDER_WIDTH = 1.dp
+internal val GROUP_BORDER_WIDTH = 1.dp
 
 /** 库身份徽标的直径（40dp：与正文两行字等高，不喧宾夺主）。 */
 private val MENU_VAULT_BADGE_SIZE = 40.dp
@@ -2445,7 +2454,9 @@ private val MENU_VAULT_BADGE_ICON_SIZE = 22.dp
 private val SYNC_LINE_DOT_SIZE = 8.dp
 
 /** 三连操作条每格的最小高度（图标 20dp + 间隙 4dp + 文字约 16dp + 上下留白）。 */
-private val MENU_ACTION_CELL_HEIGHT = 52.dp
+private val MENU_ACTION_CELL_HEIGHT = 56.dp
+private const val MENU_ACTION_MUTED_BG_ALPHA = 0.07f
+private const val MENU_ACTION_GLASS_ALPHA = 0.55f
 
 /** 同步告警条的底色透明度（淡底承载文字，不与白卡抢视觉权重）。 */
 private const val MENU_SYNC_ACTION_BG_ALPHA = 0.12f
@@ -2790,6 +2801,17 @@ private fun itemsTitle(vaultName: String, filterLabel: String?): TopBarTitle =
  * 抽成独立 composable 的原因：主函数加了顶栏/分组/沉浸式留白后行数越界
  * （detekt `LongMethod` ≤150 / `CyclomaticComplexMethod` ≤14，本项目门禁在 CI 之前跑）。
  */
+/**
+ * Inset Grouped 底板的位置圆角（包 E2）：首行上圆角 22dp、末行下圆角 22dp、
+ * 中间行直角（与相邻行无缝拼接），单条组四角全圆角。
+ */
+private fun groupItemShape(isFirst: Boolean, isLast: Boolean): Shape = when {
+    isFirst && isLast -> RoundedCornerShape(GROUP_CARD_CORNER)
+    isFirst -> RoundedCornerShape(topStart = GROUP_CARD_CORNER, topEnd = GROUP_CARD_CORNER)
+    isLast -> RoundedCornerShape(bottomStart = GROUP_CARD_CORNER, bottomEnd = GROUP_CARD_CORNER)
+    else -> RoundedCornerShape(0.dp)
+}
+
 @Composable
 private fun ItemsList(
     groups: List<ItemsGroup>,
@@ -2853,15 +2875,7 @@ private fun ItemsList(
         // 只读提示排在它下面 —— 那是"为什么按钮少了"的解释，属于对**内容**的补充。
         if (vaultCard != null) {
             item(key = "vault-status", contentType = ItemsContentType.HEADER) {
-                // 分组模式的组间距由 GroupHeader 的 top 给；非分组模式这里补一档卡间距，
-                // 让状态行与首条之间保持原来的 8dp，不多不少。
-                Box(
-                    modifier = if (grouped) {
-                        Modifier
-                    } else {
-                        Modifier.padding(bottom = ITEM_CARD_GAP)
-                    },
-                ) {
+                Box(modifier = Modifier.padding(bottom = Spacing.sm)) {
                     VaultStatusRow(card = vaultCard)
                 }
             }
@@ -2897,15 +2911,18 @@ private fun ItemsList(
             }
             if (group.key !in collapsedGroups) {
                 val firstItemId = group.items.firstOrNull()?.id
+                val lastItemId = group.items.lastOrNull()?.id
                 items(group.items, key = { it.id }, contentType = { ItemsContentType.ITEM }) { item ->
-                    // #285：组内首条贴着分组头，其余 4dp；非分组模式维持 8dp。
-                    // 组间距 20dp 由 GroupHeader 自己给 ⇒ 「组内紧 / 组间松」。
+                    // 包 E2（Inset Grouped）：组内行与行零间距拼成一张圆角底板，
+                    // 首行贴分组头（GROUP_HEADER_GAP），组间距由 GroupHeader 顶部给。
+                    val isFirstInGroup = item.id == firstItemId
+                    val isLastInGroup = item.id == lastItemId
                     val topGap = when {
-                        // 非分组模式复刻 spacedBy 的行为：首条不额外留白。
-                        !grouped -> if (item.id == firstItemId) 0.dp else ITEM_CARD_GAP
-                        item.id == firstItemId -> GROUP_HEADER_GAP
-                        else -> GROUP_ITEM_GAP
+                        !isFirstInGroup -> GROUP_ITEM_GAP
+                        grouped -> GROUP_HEADER_GAP
+                        else -> if (vaultCard != null) Spacing.sm else 0.dp
                     }
+                    val rowShape = groupItemShape(isFirst = isFirstInGroup, isLast = isLastInGroup)
                     Box(modifier = Modifier.padding(top = topGap)) {
                         // 「长按选中 → 左滑 → 松手过半 → 二次确认」删除
                         // （软删除进回收站，见 ItemsViewModel.deleteItem）。
@@ -2917,6 +2934,7 @@ private fun ItemsList(
                         PressAndSwipeToDelete(
                             onDelete = { onDelete(item) },
                             selectable = item.id in selectedIds,
+                            shape = rowShape,
                         ) {
                             ItemRow(
                                 item = item,
@@ -2939,6 +2957,8 @@ private fun ItemsList(
                                 ),
                                 onToggleSelect = { onToggleSelect(item) },
                                 onClick = { onOpenItem(item) },
+                                rowShape = rowShape,
+                                showBottomDivider = !isLastInGroup,
                             )
                         }
                     }
@@ -3356,90 +3376,80 @@ private fun CollapsedGroupStack(
     )
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    // 2026-12-30 包 E2：去掉「两层错位卡沿 + 顶部小切口」的不对称小纸壳装饰，
+    // 折叠组与展开组共用同一种 22dp 圆角无描边面板语言，按压反馈走 MotionScheme 弹簧。
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) STACK_PRESS_SCALE else 1f,
-        animationSpec = tween(STACK_PRESS_MS),
+        animationSpec = motionSpatialFast(),
         label = "groupStackPress",
     )
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
+    EntryCard(
+        onClick = onExpand,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(GROUP_CARD_CORNER),
+        showBorder = false,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentPadding = PaddingValues(
+            horizontal = Spacing.lg,
+            vertical = GROUP_ROW_VERTICAL_PADDING,
+        ),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             },
-    ) {
-        // 文件夹切口：顶部左侧小标签，与两层错位卡沿组成「纸叠索引」轮廓
-        // （借鉴 flyingrtx「切口层叠文件夹」的形状语言，静态绘制、无常驻动画）。
-        Box(
-            modifier = Modifier
-                .padding(start = Spacing.lg)
-                .width(GROUP_STACK_TAB_WIDTH)
-                .height(GROUP_STACK_TAB_HEIGHT)
-                .clip(RoundedCornerShape(topStart = Spacing.md, topEnd = Spacing.md))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.md)
-                .height(STACK_LAYER_HEIGHT)
-                .clip(RoundedCornerShape(topStart = Spacing.xs, topEnd = Spacing.md))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.xs)
-                .height(STACK_LAYER_HEIGHT)
-                .clip(RoundedCornerShape(topStart = Spacing.sm, topEnd = Spacing.md))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        )
-        EntryCard(onClick = onExpand, interactionSource = interaction) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(EntryCardIconSize)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Layers,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(UiSize.SecondaryIcon),
                 )
-                Spacer(Modifier.width(EntryCardIconSpacing))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(EntryCardTextSpacing),
-                ) {
-                    Text(
-                        text = group.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = EntryCardTitleLineHeight,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Filled.ExpandMore,
-                    contentDescription = stringResource(R.string.items_group_stack_expand),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(UiSize.SecondaryIcon),
+            }
+            Spacer(Modifier.width(EntryCardIconSpacing))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(EntryCardTextSpacing),
+            ) {
+                Text(
+                    text = group.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = EntryCardTitleLineHeight,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Icon(
+                imageVector = Icons.Filled.ExpandMore,
+                contentDescription = stringResource(R.string.items_group_stack_expand),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(UiSize.SecondaryIcon)
+                    .graphicsLayer { rotationZ = COLLAPSED_ARROW_ROTATION },
+            )
         }
     }
 }
 
-private val STACK_LAYER_HEIGHT = 4.dp
-private val GROUP_STACK_TAB_WIDTH = 56.dp
-private val GROUP_STACK_TAB_HEIGHT = 16.dp
 private const val STACK_PRESS_SCALE = 0.985f
-private const val STACK_PRESS_MS = 120
+private const val COLLAPSED_ARROW_ROTATION = -90f
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -3460,6 +3470,10 @@ private fun ItemRow(
     cloud: ItemCloudBadge?,
     onToggleSelect: () -> Unit,
     onClick: () -> Unit,
+    /** Inset Grouped 底板中本行的圆角角色（由 [groupItemShape] 算出）。 */
+    rowShape: Shape = RoundedCornerShape(GROUP_CARD_CORNER),
+    /** 是否在本行底部叠一条缩进细分割线（组内非末行 = true，末行 = false）。 */
+    showBottomDivider: Boolean = false,
 ) {
     // 卡片外框规格见 [EntryCard]（对齐 Bastion PasswordEntryCard：M3 默认 Card 底色/高度 +
     // 12dp 圆角 + 16dp 内边距 + 标题 SemiBold + 6dp 行距）。
@@ -3467,51 +3481,83 @@ private fun ItemRow(
     // ⚠️ 长按选中由本卡片自己的 `onLongClick` **独占**（见 [EntryCard] 文档）。外层
     // [PressAndSwipeToDelete] 只负责「长按成立后进入拖拽删除」的信号，不再回调选中，
     // 否则一次长按会同时触发两次 toggle（净无操作）—— 正是用户反馈「长按进不了多选」的根因。
-    EntryCard(
-        onClick = if (isSelectionMode) onToggleSelect else onClick,
-        onLongClick = if (isSelectionMode) null else onToggleSelect,
-        selected = isSelected,
+    // 分割线的起始缩进与文字首字对齐：左内边距 16dp + 图标 40dp + 图标间距 16dp = 72dp。
+    val dividerStart = if (showIcon) {
+        Spacing.lg + EntryCardIconSize + EntryCardIconSpacing
+    } else {
+        Spacing.lg
+    }
+    val rootView = LocalView.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                SharedViewBridge.recordItemBounds(item.id, coords.boundsInRoot(), rootView)
+            },
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
+        EntryCard(
+            onClick = if (isSelectionMode) onToggleSelect else onClick,
+            onLongClick = if (isSelectionMode) null else onToggleSelect,
+            selected = isSelected,
+            shape = rowShape,
+            showBorder = false,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentPadding = PaddingValues(
+                horizontal = Spacing.lg,
+                vertical = GROUP_ROW_VERTICAL_PADDING,
+            ),
         ) {
-            if (showIcon) {
-                // 站点图标（`<服务器>/icons/<域名>/icon.png`），取不到回退首字母头像。
-                // 此前这里恒为首字母 —— 整库都是字母块，正是用户反馈的「图标是 bug」。
-                SiteIcon(item = item, serverOrigin = serverOrigin)
-                Spacer(Modifier.width(EntryCardIconSpacing))
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(EntryCardTextSpacing),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = item.title.ifBlank { stringResource(R.string.items_item_unnamed) },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    // ⚠️ 显式收窄行高：`titleMedium` 默认 24sp 行高对"恒为一行、
-                    //    且被 maxLines=1 截断"的标题是纯浪费 —— 那一截余量会变成
-                    //    标题上方看不见的空白，把文本块在卡片里往下推。
-                    //    取整的来龙去脉见 [EntryCardTitleLineHeight] 的 KDoc。
-                    lineHeight = EntryCardTitleLineHeight,
-                    // ⚠️ 这里**新增**了 `maxLines = 1`，是一次**行为变更**（长标题原先会折行）。
-                    //    理由：TOTP / 卡包 / 通行密钥三个列表用的都是同一个 [EntryCard]，
-                    //    且早已是 `maxLines = 1` —— 密码页是**唯一的例外**。
-                    //    留例外就是「同一规格在不同页长得不一样」（8.4 的头号廉价感来源），
-                    //    所以这里不是"顺手改行为"，而是把漏掉的一处**补齐**。
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                if (showIcon) {
+                    // 站点图标（`<服务器>/icons/<域名>/icon.png`），取不到回退首字母头像。
+                    // 此前这里恒为首字母 —— 整库都是字母块，正是用户反馈的「图标是 bug」。
+                    SiteIcon(item = item, serverOrigin = serverOrigin)
+                    Spacer(Modifier.width(EntryCardIconSpacing))
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(EntryCardTextSpacing),
+                ) {
+                    Text(
+                        text = item.title.ifBlank { stringResource(R.string.items_item_unnamed) },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        // ⚠️ 显式收窄行高：`titleMedium` 默认 24sp 行高对"恒为一行、
+                        //    且被 maxLines=1 截断"的标题是纯浪费 —— 那一截余量会变成
+                        //    标题上方看不见的空白，把文本块在卡片里往下推。
+                        //    取整的来龙去脉见 [EntryCardTitleLineHeight] 的 KDoc。
+                        lineHeight = EntryCardTitleLineHeight,
+                        // ⚠️ 这里**新增**了 `maxLines = 1`，是一次**行为变更**（长标题原先会折行）。
+                        //    理由：TOTP / 卡包 / 通行密钥三个列表用的都是同一个 [EntryCard]，
+                        //    且早已是 `maxLines = 1` —— 密码页是**唯一的例外**。
+                        //    留例外就是「同一规格在不同页长得不一样」（8.4 的头号廉价感来源），
+                        //    所以这里不是"顺手改行为"，而是把漏掉的一处**补齐**。
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    // 副标题（信息密度见 [ItemRowSubtitle]）。
+                    ItemRowSubtitle(item = item, displayMode = displayMode)
+                }
+                ItemRowTrailing(
+                    item = item,
+                    isSelectionMode = isSelectionMode,
+                    isSelected = isSelected,
+                    cloud = cloud,
+                    onToggleSelect = onToggleSelect,
                 )
-                // 副标题（信息密度见 [ItemRowSubtitle]）。
-                ItemRowSubtitle(item = item, displayMode = displayMode)
             }
-            ItemRowTrailing(
-                item = item,
-                isSelectionMode = isSelectionMode,
-                isSelected = isSelected,
-                cloud = cloud,
-                onToggleSelect = onToggleSelect,
+        }
+        if (showBottomDivider) {
+            // 叠在行内底部：不额外增加行高，且处于左滑位移层内，左滑时随整行一起移动。
+            HorizontalDivider(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = dividerStart, end = Spacing.lg),
+                thickness = GROUP_DIVIDER_THICKNESS,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
         }
     }

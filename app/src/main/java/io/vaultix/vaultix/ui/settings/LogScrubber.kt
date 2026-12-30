@@ -3,30 +3,26 @@
  * Copyright (C) 2026 Vaultix contributors
  *
  * Vaultix is free software: you can redistribute it and/or modify it under the terms of the
- * GNU General Public License as published by the Free Software Foundation, either version 3
- * of the License, or (at your option) any later version.
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version.
  *
  * ---------------------------------------------------------------------------
- * 开发者日志的**脱敏**与**保留判定**（`.ai/ISSUES.md` #206，2026-10-29）。
+ * 开发者日志的**脱敏**与**保留判定**（`.ai/ISSUES.md` #206，2026-10-29；
+ * 2026-12-30 按真机刷屏实证重构保留判据）。
  *
- * ## 为什么要有这个对象（此前两个洞）
+ * ## 为什么 2026-12-30 废弃「整行关键词正则白名单」
  *
- * 1. **屏幕显示没有脱敏**：脱敏原先只发生在导出（`buildExportText` 的 `sanitize`），
- *    而对话框里**逐行显示的是原文**。日志源是 logcat —— 谁往里打了什么不受我们控制
- *    （第三方 SDK 常常把请求体整段打出来）。"导出时脱敏"保护的是**分享出去的那份**，
- *    没保护**正看着屏幕的人**。
- * 2. **`E/F` 兜底把白名单架空**：过滤条件原先是
- *    `KEEP_PATTERN.containsMatchIn(text) || level in "EF"` —— 第二条让白名单对
- *    `E`/`F` 级**完全失效**，而白名单存在的唯一理由就是挡噪声（Honor 机型的
- *    `afehal` 等实测几十秒就能把有效记录淹没）。**"兜底"比"主判据"更宽，等于没有判据。**
+ * 旧实现 `KEEP_PATTERN` 对**整行 text**（含 TAG 与消息正文）匹配
+ * `Vaultix|Credential|Autofill|Biometric|KeyStore…`，真机实测后果（107 条去重日志取证）：
+ * 1. **64/107（60%）是 Android 系统框架在 App 进程内打的调试日志**：
+ *    `AutofillManager: requestHideFillUi(null)` 单 TAG 就占 50 条（每 0.3~0.5 秒一条），
+ *    `AutofillClientController` 占 14 条 —— 它们不走 `VaultixLog` 的限频，却因为 TAG 里含
+ *    `Autofill` 被 `KEEP_PATTERN` 全数放行，把真正 33 条自家 `Vaultix*` 日志彻底淹没。
+ * 2. **ROM SDK 借路径混入错误兜底**：荣耀 `AwareLog` 打一条 E 级日志，正文里带
+ *    `/data/user/0/io.vaultix.vaultix/files/...` 路径，命中兜底 `SELF_HINT`（匹配
+ *    整行含 `vaultix`）被误判为「自家错误」放行；`GamesAware` 同理。
  *
- * ⇒ 修法：① **采集即脱敏**（一处生效，显示与导出都干净，且只脱敏保留下来的行）；
- *        ② `E/F` 兜底收窄为「**且**文本属于本应用」（见 [shouldKeep]）。
- *
- * ## 纪律
- *
- * 项目要求日志只记非敏感元数据（`AutofillLogger` KDoc），但**纪律靠人守、脱敏靠机器** ——
- * 这里就是那台机器，所以替换一律**保守**：宁可多遮，不可漏遮。
+ * ⇒ 新判据**只看独立的 TAG 字段**，绝不因消息正文里的单词或路径放行。
  * ---------------------------------------------------------------------------
  */
 package io.vaultix.vaultix.ui.settings
@@ -36,17 +32,23 @@ internal object LogScrubber {
     /**
      * 是否保留这一行。
      *
-     * 两条通路：
-     * - **白名单命中**（主判据）：与 adb 侧采集脚本同一套口径，避免"应用内看到的"和
-     *   "adb 看到的"两套过滤互相打架；
-     * - **`E/F` 且属于本应用**（兜底）：自家崩溃/断言不该因为 TAG 不在白名单里被丢掉。
-     *
-     * ⚠️ 兜底**必须**带 [SELF_HINT] 限定：不带限定的 `level in "EF"` 会让白名单在
-     * 错误级别上失效 —— 那正是本条要修的洞。
+     * @param tag 日志 TAG（**不带末尾冒号**，由 `parseEntry` 单独解析传入）
+     * @param text 可读行文本（含消息正文，仅用于识别崩溃头）
+     * @param level 级别字符（`V/D/I/W/E/F`）
      */
-    fun shouldKeep(text: String, level: Char): Boolean {
-        if (KEEP_PATTERN.containsMatchIn(text)) return true
-        return level in ERROR_LEVELS && SELF_HINT.containsMatchIn(text)
+    fun shouldKeep(tag: String, text: String, level: Char): Boolean {
+        val cleanTag = tag.trim().removeSuffix(":")
+        // ① 自家日志：TAG 本身以 vaultix 开头（VaultixAutofill / VaultixDoorLock /
+        //    vaultix.vaultix 进程兜底等）。自家生产代码已全部收敛到 VaultixLog 门面，
+        //    门面输出的 TAG 全部以 "Vaultix" 开头，且自带每 tag 50 条/60s 限频。
+        if (cleanTag.startsWith(OWN_TAG_PREFIX, ignoreCase = true)) return true
+        // ② 崩溃栈必须完整保留（AndroidRuntime 及其后续无 tag 堆栈行靠 FATAL 上下文由整组保留，
+        //    这里先放行 AndroidRuntime 本身与 FATAL EXCEPTION 起始行）。
+        if (cleanTag == CRASH_TAG || text.contains("FATAL EXCEPTION")) return true
+        // ③ 极低频精确 TAG 白名单（凭据管理器框架交互结果，仅在真正调起凭据服务时出现），
+        //    只放 I/W/E/F（V/D 级连它自己的细枝末节也不看）。
+        //    刻意不含 AutofillManager / AutofillClientController 等系统调试刷屏 TAG。
+        return cleanTag in EXACT_TAG_WHITELIST && level in INFO_PLUS_LEVELS
     }
 
     /**
@@ -64,20 +66,11 @@ internal object LogScrubber {
         return out
     }
 
-    /**
-     * 关键字白名单：与本项目 adb 侧采集脚本保持**同一套口径**。
-     *
-     * ⚠️ 不要退回"保留所有 `E/F` 级"：那正是 #206 修掉的洞（噪声淹没有效记录）。
-     */
-    private val KEEP_PATTERN = Regex(
-        "Vaultix|Credential|passkey|Passkey|WebAuthn|Autofill|autofill|CredMan|FIDO|" +
-            "KeyStore|keystore|Biometric|AndroidRuntime|FATAL",
-    )
+    private const val OWN_TAG_PREFIX = "vaultix"
+    private const val CRASH_TAG = "AndroidRuntime"
+    private const val INFO_PLUS_LEVELS = "IWEF"
 
-    /** 兜底的"自家"标识：包名与进程名都含它（`io.vaultix.vaultix`）。 */
-    private val SELF_HINT = Regex("(?i)vaultix")
-
-    private const val ERROR_LEVELS = "EF"
+    private val EXACT_TAG_WHITELIST: Set<String> = setOf("CredMan")
 
     private val SENSITIVE_KV = Regex(
         "(?i)(password|passwd|pwd|secret|token|api_?key|private_?key|recovery)\\s*[=:]\\s*\\S+",

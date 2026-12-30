@@ -52,7 +52,9 @@
 package io.vaultix.vaultix.ui.common
 
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -167,6 +169,71 @@ fun DialogOutlinedActionButton(
  */
 private fun Modifier.dialogActionWidth(): Modifier =
     this.widthIn(min = ButtonDefaults.MinWidth)
+
+/**
+ * 对话框动作按钮（2026-12-30 包 E1 新增）：**淡色实心主行动**（`FilledTonalButton`）。
+ *
+ * 适用场景：
+ * - 「即选即存」单选项对话框的退出按钮（主题模式 / 剪贴板清除 / 自动锁定）——
+ *   用户拍板 E1：比裸文字有清晰落点，又不像线框按钮那样老气、不像实心主色那样喧宾夺主；
+ * - 单动作确认框（只有一个主要动作要人点）的主按钮。
+ *
+ * ⚠️ 与 [DialogOutlinedActionButton] 同样遵守 #284 wrap-content 宽度纪律：
+ * 只给 `widthIn(min = ButtonDefaults.MinWidth)` 下限，绝不加固定宽度 / IntrinsicSize。
+ */
+@Composable
+fun DialogTonalActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentColor: Color = Color.Unspecified,
+) {
+    if (contentColor == Color.Unspecified) {
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier.dialogActionWidth(),
+            enabled = enabled,
+            contentPadding = ButtonDefaults.ContentPadding,
+        ) {
+            Text(text)
+        }
+    } else {
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier.dialogActionWidth(),
+            enabled = enabled,
+            contentPadding = ButtonDefaults.ContentPadding,
+            colors = ButtonDefaults.filledTonalButtonColors(contentColor = contentColor),
+        ) {
+            Text(text)
+        }
+    }
+}
+
+/**
+ * 对话框动作按钮（2026-12-30 包 E1 新增）：**实心主色主操作**（M3 `Button`）。
+ *
+ * 适用场景：一个对话框里**唯一一颗**真正要去执行的主按钮（如更新弹窗的「前往下载」、
+ * 日志弹窗的「导出并分享」），旁边配 `DialogTextButton`（关闭 / 核对）拉开主次。
+ * 一个对话框最多一颗；单动作温和确认请优先用 [DialogTonalActionButton]。
+ */
+@Composable
+fun DialogFilledActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.dialogActionWidth(),
+        enabled = enabled,
+        contentPadding = ButtonDefaults.ContentPadding,
+    ) {
+        Text(text)
+    }
+}
 
 /**
  * 动作文案的排版样式由 M3 槽位供给（`DialogTokens.ActionLabelTextFont`），

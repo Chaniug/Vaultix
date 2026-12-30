@@ -43,11 +43,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 import io.vaultix.vaultix.ui.theme.Spacing
+import androidx.compose.foundation.layout.PaddingValues
 
 /** 卡片内边距（保持 Bastion 列表态 = 16dp 四边等宽）。 */
 private val CARD_PADDING = Spacing.lg
@@ -119,12 +121,19 @@ fun EntryCard(
     selected: Boolean = false,
     /** 可选外部交互源：折叠组卡用来观察按压缩放，其它列表保持默认内部实现。 */
     interactionSource: MutableInteractionSource? = null,
+    /** 外框形状（2026-12-30 包 E2：Inset Grouped 底板的首行/中间行/末行各用对应圆角）。 */
+    shape: Shape = VaultixCorner.Panel,
+    /** 是否画 0.5dp 描边（散卡默认 true；分组共享底板时传 false，边界由整组底板承担）。 */
+    showBorder: Boolean = true,
+    /** 卡片内容内边距（默认四边 16dp；分组底板行可给更紧凑的垂直间距）。 */
+    contentPadding: PaddingValues = PaddingValues(CARD_PADDING),
+    /** 底色覆盖（null = 默认 surfaceContainerLow；去描边共享底板传 surfaceContainer 拉开层次）。 */
+    containerColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape: Shape = VaultixCorner.Panel
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val baseColors = CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow,
     )
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -133,7 +142,11 @@ fun EntryCard(
         } else {
             baseColors
         },
-        elevation = CardDefaults.cardElevation(),
+        elevation = if (showBorder) {
+            CardDefaults.cardElevation()
+        } else {
+            CardDefaults.cardElevation(defaultElevation = 0.dp)
+        },
         shape = shape,
         // 2026-09-16 新增极细描边。
         // 原因：M3 filled card 的默认底色与页面背景的明度差本就小，在**动态取色**下
@@ -145,7 +158,11 @@ fun EntryCard(
         //    `ItemFormDialog.FormGroupCard` 那边明确写了「别指望卡片自己带边框来救」——
         //    那是**因为它不需要**（顶栏透明、卡片要"穿过"标题栏）。
         //    本卡片没有那个约束，描边是边界的主要来源，别删。
-        border = BorderStroke(CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outlineVariant),
+        border = if (showBorder) {
+            BorderStroke(CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outlineVariant)
+        } else {
+            null
+        },
     ) {
         Column(
             modifier = Modifier
@@ -175,7 +192,7 @@ fun EntryCard(
                         )
                     },
                 )
-                .padding(CARD_PADDING),
+                .padding(contentPadding),
             content = content,
         )
     }

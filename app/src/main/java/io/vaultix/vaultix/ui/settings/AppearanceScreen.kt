@@ -22,6 +22,9 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +36,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.isDevBuild
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.items.DisplayOptionsSheet
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.ThemeMode
+import io.vaultix.vaultix.ui.theme.VaultixCorner
 import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
 import io.vaultix.vaultix.ui.theme.supportsDynamicColor
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.Shield
+import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
+import io.vaultix.vaultix.ui.motionpreview.SharedViewPreviewActivity
+import io.vaultix.vaultix.ui.honorpreview.HonorSecuritySelfCheckActivity
+import io.vaultix.vaultix.ui.honorpreview.HonorTranslucentPreviewActivity
+import io.vaultix.vaultix.ui.honorpreview.TranslucentBridge
 
 /**
  * 外观设计二级页（2026-12-23 用户反馈「设置有点冗余」）。
@@ -46,7 +60,9 @@ import io.vaultix.vaultix.ui.theme.supportsDynamicColor
  * 原先设置首页「外观与自定义」组把 6 行外观项平铺出来（主题模式 / 主题色 / 动态取色 /
  * 纯黑背景 / 液态玻璃 / 条目显示），与「密码库与安全」那种「首页只放入口、细节进二级页」
  * 的信息架构不一致，也把首页拉得很长。现在首页只保留一行「外观设计」入口，
- * 本页按「主题 / 背景与材质 / 条目列表」三段收纳，偏好键与即选即生效语义完全不变。
+ * 本页按「主题 / 背景与材质 / 条目列表 / 过渡动画 / 荣耀原生能力」收纳，偏好键与即选即生效语义不变。
+ * 「荣耀原生能力」组（2026-12-30）：通透控件 Kit 原生液态玻璃体验场（默认关闭，按官方 `TransparencyFeatureConfig`
+ * 检测真实支持，不支持时整行禁用并说明）、Risk Detect Kit 设备与触控安全自检（只读本地计算，无需开关）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,11 +99,14 @@ private fun DisplaySection(
     /** null = 偏好尚未读出（见 [SettingsViewModel.UiState.dynamicColor]）。 */
     dynamicColor: Boolean?,
 ) {
+    val context = LocalContext.current
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val accentPaletteRaw by viewModel.accentPalette.collectAsStateWithLifecycle()
     val oledPureBlack by viewModel.oledPureBlack.collectAsStateWithLifecycle()
-    val liquidGlassDock by viewModel.liquidGlassDock.collectAsStateWithLifecycle()
+    val liquidGlassOverlay by viewModel.liquidGlassOverlay.collectAsStateWithLifecycle()
+    val honorGlassOverlay by viewModel.honorGlassOverlay.collectAsStateWithLifecycle()
     val topBarBlur by viewModel.topBarBlur.collectAsStateWithLifecycle()
+    val honorGlassSupported = remember { TranslucentBridge.isSupported(context) }
     // 系统能不能做真模糊（API 31+）。设置页要说清楚 —— 打开了却看不到模糊，
     // 用户会以为开关坏了（静默降级是最难排查的一类"功能不存在"）。
     val blurSupported = remember { isLiquidGlassBlurSupported() }
@@ -151,38 +170,69 @@ private fun DisplaySection(
             },
         )
         SettingsDivider()
-        // 液态玻璃（2026-10-27 用户需求；2026-12-21 从「液态玻璃底栏」统一升级为全局开关，
-        // 底栏 / 面板 / 菜单 / 浮件共用）：与「主题模式」同页 —— 属于整体观感级开关。
+        TopBarBlurRow(viewModel = viewModel, blurSupported = blurSupported, topBarBlur = topBarBlur)
+    }
+
+    // 底栏液态玻璃属性（2026-12-30 用户拍板）：磨砂玻璃是底栏默认底衬（两个液态玻璃都关时生效）；
+    // 开启 App 液态或荣耀液态任一属性即替代磨砂，二者互斥替换（开后一个自动关前一个，绝不叠加打架）。
+    SettingsGroupTitle(stringResource(R.string.appearance_dock_material_title))
+    SettingsGroupCard {
+        val frostedActive = liquidGlassOverlay != true && honorGlassOverlay != true
+        SettingsRow(
+            icon = { Icon(Icons.Filled.BlurLinear, contentDescription = null) },
+            title = stringResource(R.string.dock_material_frosted_title),
+            subtitle = stringResource(R.string.dock_material_frosted_desc),
+            trailing = {
+                DockMaterialBadge(
+                    text = stringResource(
+                        if (frostedActive) {
+                            R.string.dock_material_frosted_active_badge
+                        } else {
+                            R.string.dock_material_frosted_idle_badge
+                        },
+                    ),
+                    active = frostedActive,
+                )
+            },
+        )
+        SettingsDivider()
         SettingsRow(
             icon = { Icon(Icons.Filled.BlurOn, contentDescription = null) },
             title = stringResource(R.string.setting_liquid_glass),
-            // 22:37 用户反馈「看不出玻璃效果」：让状态**一眼可自证**。
-            // ⚠️ 2026-12-02 两处修正（与同页动态取色 / 解锁方式行同一套纪律）：
-            //  ① `null`（偏好未读出）不再落进 else 冒充「已开启」——首帧假开，
-            //     与 #84 三态契约、[unlockMethodSubtitle] 的处理一致：没读到就不说。
-            //     ⚠️ true 分支写 `== true` 而不能直接写 `liquidGlassDock`：它是委托属性，
-            //     Kotlin 不会因前面的 null 判断就把它智能转换为非空（CI 编译实证）。
-            //  ② 不支持模糊时**整行 + 开关都禁用**。此前只写了「不支持」文案却仍可拨动，
-            //     写进偏好后底层 `shouldApplyBlur` 恒 false（静默降级）——正是
-            //     [SettingsSwitch] KDoc 点名的那个反例。两处 enabled 缺一不可：
-            //     行的 enabled 只管文字变淡，管不到 trailing 槽里的开关。
             subtitle = when {
                 !blurSupported -> stringResource(R.string.setting_liquid_glass_unsupported)
-                liquidGlassDock == null -> null
-                liquidGlassDock == true -> stringResource(R.string.setting_liquid_glass_desc)
-                else -> stringResource(R.string.setting_liquid_glass_off)
+                liquidGlassOverlay == null -> null
+                liquidGlassOverlay == true -> stringResource(R.string.setting_liquid_glass_desc)
+                else -> stringResource(R.string.dock_material_liquid_off_desc)
             },
             enabled = blurSupported,
             trailing = {
                 SettingsSwitch(
-                    value = liquidGlassDock,
-                    onCheckedChange = viewModel::setLiquidGlassDock,
+                    value = liquidGlassOverlay,
+                    onCheckedChange = viewModel::setLiquidGlassOverlay,
                     enabled = blurSupported,
                 )
             },
         )
         SettingsDivider()
-        TopBarBlurRow(viewModel = viewModel, blurSupported = blurSupported, topBarBlur = topBarBlur)
+        SettingsRow(
+            icon = { Icon(Icons.Filled.Contrast, contentDescription = null) },
+            title = stringResource(R.string.dock_material_honor_title),
+            subtitle = when {
+                !honorGlassSupported -> stringResource(R.string.dock_material_honor_unsupported)
+                honorGlassOverlay == null -> null
+                honorGlassOverlay == true -> stringResource(R.string.dock_material_honor_desc)
+                else -> stringResource(R.string.dock_material_honor_off_desc)
+            },
+            enabled = honorGlassSupported,
+            trailing = {
+                SettingsSwitch(
+                    value = honorGlassOverlay,
+                    onCheckedChange = viewModel::setHonorGlassOverlay,
+                    enabled = honorGlassSupported,
+                )
+            },
+        )
     }
 
     SettingsGroupTitle(stringResource(R.string.appearance_section_list))
@@ -204,6 +254,108 @@ private fun DisplaySection(
         )
     }
 
+    SharedViewTransitionSection(viewModel = viewModel)
+    // 荣耀原生能力体验/自检工具组：纯 dev 调试控制内容，正式 Release 包整组（含标题）不渲染。
+    if (isDevBuild) {
+        HonorCapabilitySection()
+    }
+}
+
+/**
+ * 「荣耀原生能力」组（2026-12-30）：
+ * - 荣耀原生液态玻璃体验：按 `TransparencyFeatureConfig.isSupportTransparencyMaterial` 真实判定支持，
+ *   不支持时整行禁用并给出原因；支持时展示官方返回的当前机器档位与系统材质；
+ * - 设备与触控安全自检：Risk Detect Kit 纯本地接口（设备健康 / 前序风险来源 / 触控真伪采样），直接入口。
+ */
+@Composable
+private fun HonorCapabilitySection() {
+    val context = LocalContext.current
+    val glassSupported = remember { TranslucentBridge.isSupported(context) }
+    val glassSubtitle = if (glassSupported) {
+        stringResource(
+            R.string.honor_glass_entry_desc_fmt,
+            stringResource(TranslucentBridge.levelLabelRes(TranslucentBridge.materialLevel(context))),
+            stringResource(TranslucentBridge.materialLabelRes(TranslucentBridge.currentMaterial(context))),
+        )
+    } else {
+        stringResource(R.string.honor_glass_entry_unsupported)
+    }
+
+    SettingsGroupTitle(stringResource(R.string.honor_capability_section))
+    SettingsGroupCard {
+        SettingsRow(
+            icon = { Icon(Icons.Filled.BlurOn, contentDescription = null) },
+            title = stringResource(R.string.honor_glass_entry_title),
+            subtitle = glassSubtitle,
+            enabled = glassSupported,
+            onClick = {
+                context.startActivity(
+                    android.content.Intent(context, HonorTranslucentPreviewActivity::class.java),
+                )
+            },
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = { Icon(Icons.Filled.Shield, contentDescription = null) },
+            title = stringResource(R.string.honor_self_check_entry_title),
+            subtitle = stringResource(R.string.honor_self_check_entry_desc),
+            onClick = {
+                context.startActivity(
+                    android.content.Intent(context, HonorSecuritySelfCheckActivity::class.java),
+                )
+            },
+        )
+    }
+}
+
+/**
+ * 「过渡动画」组（2026-12-30 路线 S1，ITGSA SharedView Kit）：
+ * - 「无缝过渡动画」**默认关闭**；开启判据接 `ViewAnimationManager.isViewAnimationSupported()` 真实检测，
+ *   不支持时**整行 + 开关双 enabled 禁用**并显示原因（与上方液态玻璃 / 动态取色同一纪律，绝不做假开关）；
+ * - 开关打开后出现「预览无缝过渡效果」入口，进入**独立 Activity 的模拟卡片只读试验田**
+ *   （不碰主详情 NavHost 与锁栈、不显示任何真实密码）。
+ */
+@Composable
+private fun SharedViewTransitionSection(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val sharedViewEnabled by viewModel.sharedViewTransition.collectAsStateWithLifecycle()
+    val supported = remember { SharedViewBridge.isSupported() }
+    val shownChecked: Boolean? = if (supported) sharedViewEnabled else false
+
+    SettingsGroupTitle(stringResource(R.string.appearance_section_motion))
+    SettingsGroupCard {
+        SettingsRow(
+            icon = { Icon(Icons.Filled.Animation, contentDescription = null) },
+            title = stringResource(R.string.setting_shared_view_transition),
+            subtitle = when {
+                !supported -> stringResource(R.string.setting_shared_view_unsupported)
+                sharedViewEnabled == null -> null
+                else -> stringResource(R.string.setting_shared_view_transition_desc)
+            },
+            enabled = supported,
+            trailing = {
+                SettingsSwitch(
+                    value = shownChecked,
+                    onCheckedChange = viewModel::setSharedViewTransition,
+                    enabled = supported,
+                )
+            },
+        )
+        // 「预览无缝过渡效果」纯调试试验田入口：只在 dev/preview 包显示，正式 Release 包隐藏（2026-12-30 用户拍板）。
+        if (isDevBuild && supported && sharedViewEnabled == true) {
+            SettingsDivider()
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Slideshow, contentDescription = null) },
+                title = stringResource(R.string.setting_shared_view_preview_entry),
+                subtitle = stringResource(R.string.setting_shared_view_preview_entry_desc),
+                onClick = {
+                    context.startActivity(
+                        android.content.Intent(context, SharedViewPreviewActivity::class.java),
+                    )
+                },
+            )
+        }
+    }
 }
 
 /**
@@ -232,13 +384,30 @@ private fun SettingsDisplayOptionsHost(
     )
 }
 
-/**
- * 「顶部模糊」独立开关（2026-12-24，用户拍板默认开启）。
- *
- * 三态与「双 enabled」纪律照抄上方液态玻璃行：
- * - 系统不支持模糊（Android 12 以下）：整行与开关都禁用，副标题给不支持说明；
- * - 未读出（null）：副标题 null 不猜状态，开关画占位（与 #84 同一条契约）。
- */
+/** 磨砂基础底衬的状态小胶囊（无开关，避免「关磨砂」的假开关概念；与 D1「默认」胶囊同源视觉）。 */
+@Composable
+private fun DockMaterialBadge(text: String, active: Boolean) {
+    Surface(
+        shape = VaultixCorner.Pill,
+        color = if (active) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        )
+    }
+}
+
 @Composable
 private fun TopBarBlurRow(
     viewModel: SettingsViewModel,

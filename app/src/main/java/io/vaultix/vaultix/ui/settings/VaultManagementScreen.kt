@@ -36,11 +36,14 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -157,15 +160,15 @@ fun VaultManagementScreen(
             //   AutofillStatusCard / PermissionStatusCard 自带的 vertical = md 撑出边距，
             //   本页没有那张卡，只能自己补。
             Spacer(Modifier.height(Spacing.sm))
-            // D1（2026-12-29 用户拍板）：原生库行直接进上方摘要横幅，底部固定当前浏览库完整统计，
-            // 下方只留独立的「添加密码库」卡；原「全部密码库」组与独立「库统计」组均已并入。
+            // 2026-12-30 方案 B：上方紫雾卡只负责「选库」，下方独立白卡负责「当前浏览库统计 + 安全中心入口」，
+            // 两类点击热区物理分开；D1 行尾只留 ★ + ⋮（同步收进 ⋮ 第一项）。
             VaultManagementSummaryCard(
                 vaults = switchable,
                 activeVaultId = active?.id,
                 defaultVaultId = default?.id,
                 busyVaultId = busyVaultId,
                 actions = VaultHeroActions(
-                    // §8 点按语义不变：已解锁 → 只切浏览目标；未解锁 → 去解锁页。
+                    // §8 点按语义不变：已解锁 → 只切浏览目标；未解锁 → 先开后切（走 onOpenLockedVault 同一入口）。
                     onSelect = { vault ->
                         if (vault.unlocked) {
                             viewModel.selectVault(vault.id)
@@ -180,15 +183,14 @@ fun VaultManagementScreen(
                     onSignOut = { vaultActions.requestSignOut(it) },
                     onRemove = { vaultActions.requestRemove(it) },
                 ),
-                statsBottom = {
-                    HeroStatsBottom(
-                        browsingVault = switchable.firstOrNull { it.id == active?.id },
-                        vaultsCount = switchable.size,
-                        vaultStats = vaultStats,
-                        security = securityState,
-                        onOpenSecurity = onOpenVaultSecurity,
-                    )
-                },
+            )
+            VaultStatsCard(
+                browsingVault = switchable.firstOrNull { it.id == active?.id },
+                vaultsCount = switchable.size,
+                vaultStats = vaultStats,
+                security = securityState,
+                onOpenSecurity = onOpenVaultSecurity,
+                onUnlockVault = onOpenLockedVault,
             )
             VaultSourceDockCard(
                 accounts = dockAccounts,
@@ -199,12 +201,10 @@ fun VaultManagementScreen(
             )
     }
 
-    // ---- 对话框 ----
     // ⚠️ 2026-09-30 晚：**每库「自动锁定」入口已按用户要求移除**（原话：「感觉冗余了」）。
-    //    档位统一由设置首页的「自动锁定」一行掌管（对所有库生效）。
-    //    逐库覆盖的数据层仍然保留（见 `VaultTimeoutPreferences.vaultTimeoutOverride` 的 KDoc：
-    //    既有数据要能被正确解读、清理迁移要用、且单测钉住回退顺序），只是**不再有 UI 入口**
-    //    ⇒ 用户不会再遇到"某个库被一条看不见的覆盖钉住、改了全局却不动"。
+    //    档位统一由「锁与安全 → 自动锁定」页掌管（对所有库生效）。
+    //    逐库覆盖的数据层仍然保留（见 `VaultTimeoutPreferences.vaultTimeoutOverride` 的 KDoc）；
+    //    逐库「解锁方式 / 快速解锁」流程宿主也已搬到 [UnlockMethodScreen]（[QuickUnlockHost] 随它走）。
 
     // ---- 对话框 ----
     // ⚠️ 本页只有"添加库"一个对话框了：「库选择」早已上提到行内（§8）、
@@ -223,40 +223,89 @@ fun VaultManagementScreen(
  * - 无库 / 未解锁 / 加载中各自说清状态，绝不把「不知道」画成「0 条」。
  */
 @Composable
-private fun HeroStatsBottom(
+private fun VaultStatsCard(
     browsingVault: VaultSummary?,
     vaultsCount: Int,
     vaultStats: VaultStatsViewModel.VaultStats?,
     security: VaultSecurityViewModel.UiState,
     onOpenSecurity: () -> Unit,
+    onUnlockVault: (String) -> Unit,
 ) {
-    when (vaultHeroStatsState(vaultsCount, browsingVault?.unlocked == true, vaultStats != null)) {
-        VaultHeroStatsState.EMPTY_VAULTS -> Unit
-        VaultHeroStatsState.LOCKED_OR_NONE -> HeroStatsHint(
-            text = stringResource(
-                if (browsingVault == null) R.string.vault_stats_no_browsing_hint else R.string.vault_stats_locked_hint,
-            ),
-        )
-        VaultHeroStatsState.LOADING -> HeroStatsHint(
-            text = stringResource(
-                R.string.vault_stats_loading_fmt,
-                browsingVault?.name.orEmpty(),
-            ),
-        )
-        VaultHeroStatsState.READY -> {
-            val stats = vaultStats ?: return@HeroStatsBottom
-            VaultStatsContent(
-                stats = stats,
-                security = security,
-                scopeName = security.vaultName.ifBlank { browsingVault?.name.orEmpty() },
-                onOpenSecurity = onOpenSecurity,
-            )
+    if (vaultsCount == 0) return
+    val mode = vaultHeroStatsState(vaultsCount, browsingVault?.unlocked == true, vaultStats != null)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        shape = VaultixCorner.Panel,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.md),
+        ) {
+            when (mode) {
+                VaultHeroStatsState.EMPTY_VAULTS -> Unit
+                VaultHeroStatsState.LOCKED_OR_NONE -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            HeroStatsHint(
+                                text = stringResource(
+                                    if (browsingVault == null) {
+                                        R.string.vault_stats_no_browsing_hint
+                                    } else {
+                                        R.string.vault_stats_locked_hint
+                                    },
+                                ),
+                            )
+                        }
+                        if (browsingVault != null) {
+                            TextButton(onClick = { onUnlockVault(browsingVault.id) }) {
+                                Text(stringResource(R.string.unlock_submit))
+                            }
+                        }
+                    }
+                }
+                VaultHeroStatsState.LOADING -> {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        HeroStatsHint(
+                            text = stringResource(R.string.vault_stats_loading_fmt, browsingVault?.name.orEmpty()),
+                            showLockIcon = false,
+                        )
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(STATS_LOADING_BAR_HEIGHT),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                VaultHeroStatsState.READY -> {
+                    val stats = vaultStats ?: return@Column
+                    VaultStatsContent(
+                        stats = stats,
+                        security = security,
+                        scopeName = security.vaultName.ifBlank { browsingVault?.name.orEmpty() },
+                        onOpenSecurity = onOpenSecurity,
+                    )
+                }
+            }
         }
     }
 }
 
+private val STATS_LOADING_BAR_HEIGHT = 2.dp
+
 @Composable
-private fun HeroStatsHint(text: String) {
+private fun HeroStatsHint(text: String, showLockIcon: Boolean = true) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -264,12 +313,14 @@ private fun HeroStatsHint(text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Icon(
-            Icons.Filled.Lock,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(UiSize.InlineIcon),
-        )
+        if (showLockIcon) {
+            Icon(
+                Icons.Filled.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(UiSize.InlineIcon),
+            )
+        }
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
@@ -282,8 +333,8 @@ private fun HeroStatsHint(text: String) {
 /**
  * 「库统计」内容块（二版：总览锚点 + 右侧三小指标 + 分段分布条 + 安全中心入口）。
  *
- * D1（2026-12-29）起直接嵌在密码库总览摘要横幅底部，不再自带外层 `Card` 与组标题；
- * 整块可点击（自带波纹）进入「密码安全中心」。「绝不拿 null 画 0」由 [HeroStatsBottom] 保证。
+ * 2026-12-30 方案 B 起位于下方独立白底统计卡内（不再嵌在紫雾选库横幅底部）；
+ * 整块可点击（自带波纹）进入「密码安全中心」。「绝不拿 null 画 0」由 [VaultStatsCard] 保证。
  */
 @Composable
 private fun VaultStatsContent(
@@ -653,7 +704,7 @@ private fun VaultSignOutDialog(
             )
         },
         dismissButton = {
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
             )
@@ -680,7 +731,7 @@ private fun VaultRemoveDialog(
             )
         },
         dismissButton = {
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
             )

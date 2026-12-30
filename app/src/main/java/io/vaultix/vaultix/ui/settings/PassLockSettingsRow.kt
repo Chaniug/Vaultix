@@ -21,8 +21,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
-import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.DialogTextButton
+import io.vaultix.vaultix.ui.common.DialogTonalActionButton
 import io.vaultix.vaultix.ui.common.PrimaryActionButton
 import io.vaultix.vaultix.ui.theme.Spacing
 
@@ -116,7 +116,7 @@ fun PassLockSettingsHost(
                 )
             },
             dismissButton = {
-                DialogOutlinedActionButton(
+                DialogTextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = viewModel::dismissDialog,
                 )
@@ -129,7 +129,7 @@ fun PassLockSettingsHost(
             title = { Text(stringResource(R.string.pass_lock_change_done_title)) },
             text = { Text(stringResource(R.string.pass_lock_change_done_body)) },
             confirmButton = {
-                DialogTextButton(
+                DialogTonalActionButton(
                     text = stringResource(R.string.action_continue),
                     onClick = viewModel::dismissChangeDone,
                 )

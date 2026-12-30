@@ -9,11 +9,13 @@
 package io.vaultix.vaultix.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,18 +71,16 @@ import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 
 private val HERO_ROW_ICON_BOX = 32.dp
-private val HERO_ROW_ICON_SIZE = 20.dp
-private val HERO_ROW_ACTION_BUTTON = 36.dp
-private const val HERO_DIVIDER_ALPHA = 0.5f
+private val HERO_ROW_ICON_SIZE = 18.dp
+private val MINI_BADGE_SIZE = 14.dp
 
 /**
- * D1 横幅内逐库动作（2026-12-29 用户拍板 D1）。
+ * D1 横幅内逐库动作（2026-12-30 方案 B 拍板版）。
  *
- * 与旧版的三处刻意差异（均已拍板）：
- * - **★ 回到行尾**调 [onSetDefaultOnly]（只写默认库，不切当前浏览、不打断正在看的条目列表，
- *   与 `setDefaultOnly` 的语义严格一致），⋮ 里不再重复放「设为默认库」；
- * - **同步**保留在行尾（仅 `canSyncToRemote` 的库显示）；
- * - 点行 [onSelect] 由调用方执行「已解锁 → 切浏览目标 / 未解锁 → 去解锁页」。
+ * - **★ 留在行尾**调 [onSetDefaultOnly]（只写默认库，不切当前浏览，设默认 1 步直达），⋮ 里不重复放；
+ * - **行尾只留 ★ + ⋮ 两个动作**（配额 = 2）：[onSync] 收进 ⋮ 菜单第一项（仅 `canSyncToRemote` 的库显示），
+ *   不再让 3 个 48dp 按钮（共 152dp）挤占库名与副标题宽度；
+ * - 点行 [onSelect] 由调用方执行「已解锁 → 切浏览目标 / 未解锁 → 先开后切」。
  */
 internal class VaultHeroActions(
     val onSelect: (VaultSummary) -> Unit,
@@ -93,9 +93,11 @@ internal class VaultHeroActions(
 )
 
 /**
- * D1 库总览摘要横幅（替代旧「G2 摘要卡 + 独立全部密码库组 + 独立库统计组」三段式）：
- * 上方紫雾横幅内直接平铺**原生库行**，横幅底部固定放**当前浏览库的完整统计**（[statsBottom]），
- * 库行位置固定不动，切换浏览目标只换底部数字、绝不上下跳动。
+ * D1 上方「选库」紫雾摘要横幅（2026-12-30 方案 B 拆分版）：
+ * 只放标题 + 原生库行（职责单一：选库 / 设默认 / 库操作）。
+ *
+ * 当前浏览库的完整统计已拆到下方独立的 [VaultStatsContent] 白底卡（由 `VaultManagementScreen` 组装），
+ * 不再把「点库切浏览」和「点统计进安全中心」两类点击热区塞进同一张近 680dp 高的紫雾大卡里。
  */
 @Composable
 internal fun VaultManagementSummaryCard(
@@ -104,7 +106,6 @@ internal fun VaultManagementSummaryCard(
     defaultVaultId: String?,
     busyVaultId: String?,
     actions: VaultHeroActions,
-    statsBottom: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val overview = buildVaultOverview(vaults = vaults, defaultVaultId = defaultVaultId)
@@ -133,10 +134,7 @@ internal fun VaultManagementSummaryCard(
             )
             return@SummaryHeroCard
         }
-        vaults.forEachIndexed { index, vault ->
-            if (index > 0) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = HERO_DIVIDER_ALPHA))
-            }
+        vaults.forEach { vault ->
             HeroVaultRow(
                 vault = vault,
                 isActive = vault.id == activeVaultId,
@@ -145,11 +143,6 @@ internal fun VaultManagementSummaryCard(
                 actions = actions,
             )
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(top = Spacing.xs),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-        statsBottom()
     }
 }
 
@@ -172,19 +165,31 @@ private fun HeroVaultRow(
             .clickable(onClick = { actions.onSelect(vault) }, role = Role.Button)
             .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         HeroVaultIcon(isChecked = isActive && vault.unlocked, kind = vault.kind)
         Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = vault.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isDefault) {
+                    Text(
+                        text = stringResource(R.string.settings_vault_default_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = Spacing.xs),
+                    )
+                }
+            }
             Text(
-                text = vault.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = vaultStatusSubtitle(vault = vault, isDefault = isDefault),
+                text = vaultStatusSubtitle(vault = vault),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -193,15 +198,13 @@ private fun HeroVaultRow(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            // 行尾配额 = 2（★ + ⋮）：标准 IconButton 48dp（不写 36dp 假尺寸），总占位仅 96dp。
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(UiSize.InlineProgress))
             } else {
-                IconButton(
-                    onClick = { actions.onSetDefaultOnly(vault.id) },
-                    modifier = Modifier.size(HERO_ROW_ACTION_BUTTON),
-                ) {
+                IconButton(onClick = { actions.onSetDefaultOnly(vault.id) }) {
                     Icon(
                         imageVector = if (isDefault) Icons.Filled.Star else Icons.Filled.StarBorder,
                         contentDescription = stringResource(
@@ -218,22 +221,8 @@ private fun HeroVaultRow(
                         },
                     )
                 }
-                if (vault.canSyncToRemote()) {
-                    IconButton(
-                        onClick = { actions.onSync(vault) },
-                        modifier = Modifier.size(HERO_ROW_ACTION_BUTTON),
-                    ) {
-                        Icon(
-                            Icons.Filled.Sync,
-                            contentDescription = stringResource(R.string.vault_action_sync),
-                        )
-                    }
-                }
                 Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(HERO_ROW_ACTION_BUTTON),
-                    ) {
+                    IconButton(onClick = { menuExpanded = true }) {
                         Icon(
                             Icons.Filled.MoreVert,
                             contentDescription = stringResource(R.string.content_desc_more_options),
@@ -251,37 +240,51 @@ private fun HeroVaultRow(
     }
 }
 
-/** 图标槽：当前已解锁浏览库给实心主色圆 + ✓；其余库只画库类型图标（未解锁永不画 ✓）。 */
+/**
+ * 图标槽：始终保留库类型图标（云库 / 本地），当前已解锁浏览库用主色描边浅底 + 右下角小勾角标区分，
+ * 不再用一整颗实心圆 ✓ 把「它是云库还是 KDBX 文件」的类型信息遮掉（未解锁永不画 ✓）。
+ */
 @Composable
 private fun HeroVaultIcon(isChecked: Boolean, kind: VaultKind) {
-    Box(
-        modifier = Modifier
-            .size(HERO_ROW_ICON_BOX)
-            .clip(CircleShape)
-            .then(
-                if (isChecked) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (isChecked) {
+    val typeIcon = if (kind == VaultKind.BITWARDEN) Icons.Filled.Cloud else Icons.Filled.Storage
+    Box(modifier = Modifier.size(HERO_ROW_ICON_BOX)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isChecked) 0.14f else 0.08f))
+                .then(
+                    if (isChecked) {
+                        Modifier.border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
-                Icons.Filled.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(HERO_ROW_ICON_SIZE),
-            )
-        } else {
-            Icon(
-                imageVector = if (kind == VaultKind.BITWARDEN) Icons.Filled.Cloud else Icons.Filled.Storage,
+                imageVector = typeIcon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(UiSize.InlineIcon),
+                modifier = Modifier.size(HERO_ROW_ICON_SIZE),
+            )
+        }
+        if (isChecked) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(MINI_BADGE_SIZE)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .padding(1.dp),
             )
         }
     }
 }
 
-/** 行尾 ⋮ 菜单（星标已在行尾，故菜单不再重复「设为默认库」；破坏性动作置底标红）。 */
+/** 行尾 ⋮ 菜单（★ 设默认在行尾不重复；同步收在菜单第一项，仅可同步库显示；破坏性动作置底标红）。 */
 @Composable
 private fun HeroVaultMenu(
     expanded: Boolean,
@@ -290,6 +293,16 @@ private fun HeroVaultMenu(
     actions: VaultHeroActions,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (vault.canSyncToRemote()) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.vault_action_sync)) },
+                leadingIcon = { Icon(Icons.Filled.Sync, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    actions.onSync(vault)
+                },
+            )
+        }
         DropdownMenuItem(
             text = { Text(stringResource(R.string.vault_action_lock)) },
             leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
@@ -334,15 +347,14 @@ private fun HeroVaultMenu(
     }
 }
 
-/** 状态副标题：默认标记 + 解锁态 + 网盘同步态（沿用唯一口径 `kdbxSyncLineText`）。 */
+/** 状态副标题：解锁态 + 网盘同步态（默认库状态由行尾 ★ 与库名旁小标签表达，不再重复一遍）。 */
 @Composable
-private fun vaultStatusSubtitle(vault: VaultSummary, isDefault: Boolean): String {
-    val default = if (isDefault) stringResource(R.string.settings_vault_default_badge) else null
+private fun vaultStatusSubtitle(vault: VaultSummary): String {
     val unlocked = stringResource(
         if (vault.unlocked) R.string.vault_status_unlocked else R.string.vault_status_locked,
     )
     val sync = kdbxSyncLineText(vault)
-    return listOfNotNull(default, unlocked, sync).joinToString(" · ")
+    return listOfNotNull(unlocked, sync).joinToString(" · ")
 }
 
 /**

@@ -49,6 +49,7 @@ import io.vaultix.vaultix.ui.glass.GlassOverlayHost
 import io.vaultix.vaultix.ui.glass.GlassOverlayHostRender
 import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
+import io.vaultix.vaultix.ui.glass.LocalHonorGlassEnabled
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.glass.rememberLiquidGlassSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -159,6 +160,8 @@ fun MainShellScreen(
      * 真源（DataStore），在组合顶层收一次、往下传**，避免"同一个开关两个 ViewModel 各读一份"。
      */
     liquidGlassDock: Boolean = false,
+    /** 荣耀液态玻璃底栏开关（只切底栏材质；「+」琉璃面板在液态 / 磨砂 / 荣耀三档下统一为亮点面板）。 */
+    honorGlassDock: Boolean = false,
     /** 顶部模糊独立开关（默认开启由顶层传入；API < 31 时本壳自动回退实色顶栏）。 */
     topBarBlur: Boolean = false,
 ) {
@@ -214,7 +217,8 @@ fun MainShellScreen(
     // （2）晚于底栏绘制，才能复用玻璃源做真模糊（见 GlassAddActionSheet / LiquidGlassSheet）。
     // CompositionLocal 把「液态玻璃开关」下发给页面内的浮件（多选操作条 / 菜单 / FAB）。
     CompositionLocalProvider(
-        LocalLiquidGlassEnabled provides liquidGlassDock,
+        LocalLiquidGlassEnabled provides (liquidGlassDock || honorGlassDock),
+        LocalHonorGlassEnabled provides honorGlassDock,
         LocalGlassOverlayHost provides glassOverlayHost,
         // 顶部模糊：顶栏与各 Tab 内容层共用同一个 glassSource（不重复录源）。
         // 源由各 Tab「内容层容器」（顶栏的兄弟节点、不含顶栏）登记 ⇒ 采样不到顶栏文字。
@@ -230,13 +234,14 @@ fun MainShellScreen(
                 onSelect = { currentTab = it },
                 onAdd = openAddSheet,
                 bottomBar = {
-                    VaultixBottomDock(
-                        tabs = VaultixNavItem.entries.toList(),
+                    MainDockSurfaceSwitch(
                         selected = currentTab,
                         onSelect = { currentTab = it },
                         onAdd = openAddSheet,
                         onTabReselect = scrollTop::request,
                         liquidGlass = liquidGlassDock,
+                        // 底栏实现不随 + 面板开合切换，避免底槽在弹窗开关瞬间换层跳动。
+                        useHonorGlass = honorGlassDock,
                         glassSource = glassSource,
                     )
                 },
@@ -351,36 +356,25 @@ fun MainShellScreen(
                 }
             }
 
-        // 液态玻璃开启时，「+」面板走同窗玻璃浮层（真模糊 + 玻璃卡片）；
-        // 关闭时仍在下方走原来的 ModalBottomSheet（原样）。
-        if (liquidGlassDock) {
-            GlassAddActionSheet(
-                visible = showAddSheet,
-                currentTab = currentTab,
-                source = glassSource,
-                onDefaultAction = { runDefaultAdd(currentTab) },
-                onPickType = { type -> runTypedAdd(type) },
-                onGeneratePassword = { showGenerator = true },
-                onDismiss = { showAddSheet = false },
-            )
-        }
-        // 壳层级玻璃浮层（⋮ 更多菜单等页面内浮层投递到这里渲染；见 GlassOverlayHost）。
-        GlassOverlayHostRender(host = glassOverlayHost)
-        }
-    }
-
-    // 动作面板与独立生成器放在 Scaffold **之外**、与 Tab 内容同级：
-    // 二者都是窗口级浮层，不参与 AnimatedContent 的 Tab 转场（8.4 #87 纪律）。
-    // ⚠️ 生成器必须由宿主渲染：面板收起后自己就退出组合，状态留不住（见 AddActionSheet 文件头）。
-    if (showAddSheet && !liquidGlassDock) {
-        AddActionSheet(
+        // 项目亮点琉璃「+」面板（2026-12-30 用户拍板）：液态玻璃 / 磨砂玻璃 / 荣耀液态玻璃
+        // 三档底栏下统一使用同一组彩色琉璃卡片面板（GlassAddActionSheet），不再退化为普通弹窗。
+        GlassAddActionSheet(
+            visible = showAddSheet,
             currentTab = currentTab,
+            source = glassSource,
             onDefaultAction = { runDefaultAdd(currentTab) },
             onPickType = { type -> runTypedAdd(type) },
             onGeneratePassword = { showGenerator = true },
             onDismiss = { showAddSheet = false },
         )
+        // 壳层级玻璃浮层（⋮ 更多菜单等页面内浮层投递到这里渲染；见 GlassOverlayHost）。
+        GlassOverlayHostRender(host = glassOverlayHost)
+        }
     }
+
+    // 独立生成器放在 Scaffold **之外**、与 Tab 内容同级：
+    // 它是窗口级浮层，不参与 AnimatedContent 的 Tab 转场（8.4 #87 纪律）。
+    // ⚠️ 生成器必须由宿主渲染：面板收起后自己就退出组合，状态留不住（见 AddActionSheet 文件头）。
     if (showGenerator) {
         StandalonePasswordGeneratorDialog(
             onCopyGeneratedPassword = onCopyGeneratedPassword,

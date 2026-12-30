@@ -36,22 +36,24 @@ class SettingsCapabilityGateTest {
     fun `液态玻璃不支持时整行与开关都要禁用`() {
         val count = Regex("enabled = blurSupported").findAll(screen).count()
         assertTrue(
-            "液态玻璃行与行内开关必须各自传 enabled = blurSupported（缺一个就会静默降级：写了偏好却无模糊）。实际 $count 处",
+            "App 液态玻璃开关行与行内开关必须各自传 enabled = blurSupported。实际 $count 处",
             count >= 2,
         )
     }
 
     @Test
-    fun `偏好未读出时不许冒充已开启`() {
+    fun `液态玻璃开关在未读出时不冒充开启且与荣耀互斥由偏好层保证`() {
         assertTrue(
-            "液态玻璃副标题必须在 null 时返回 null（#84 三态契约），否则首帧显示「已开启」是假答案",
-            screen.contains("liquidGlassDock == null -> null"),
+            "App 液态玻璃副标题必须在 null 时返回 null（#84 三态契约）",
+            screen.contains("liquidGlassOverlay == null -> null"),
         )
-        // ⚠️ 必须显式 `== true`：liquidGlassDock 是 collectAsStateWithLifecycle() 委托属性，
-        // Kotlin 不会因前面的 null 判断就把它智能转换为非空（CI 编译实证，run 46693879425）。
         assertTrue(
             "「已开启」文案必须由非空 true 分支独占，不能落在 else 兜底里",
-            screen.contains("liquidGlassDock == true -> stringResource(R.string.setting_liquid_glass_desc)"),
+            screen.contains("liquidGlassOverlay == true -> stringResource(R.string.setting_liquid_glass_desc)"),
+        )
+        assertTrue(
+            "荣耀液态玻璃开关也必须与 App 液态玻璃一样走三态 null 判断",
+            screen.contains("honorGlassOverlay == null -> null"),
         )
     }
 

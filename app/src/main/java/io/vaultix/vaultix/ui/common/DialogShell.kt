@@ -20,7 +20,7 @@
  *    当成一致性优点。真机上这就是「又大、空、不成比例」的来源。改为
  *    `wrapContentHeight` + `heightIn(max = 520.dp)`：内容少就收紧，内容多由内部
  *    滚动区自己限高（调用方给 `heightIn(max)` + `verticalScroll`，顺序不能反）。
- * 2. **按钮**：三个语义按钮全部从裸 `TextButton` 换成 `OutlinedButton`（有边框），
+ * 2. **按钮**：历史曾改为 OutlinedButton，2026-12-30 包 E1 起「关闭」回归低强调 `TextButton`，
  *    并新增 `DialogPrimaryButton`（filled，唯一主操作）/ `DialogSecondaryButton` /
  *    `DialogDangerButton`。M3 的 dialog 默认动作是低强调的 TextButton，但本项目
  *    设置流程里「继续 / 保存 / 关闭 PIN」需要更明确的落点，故采用中强调的
@@ -56,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -251,7 +252,9 @@ fun DialogBackButton(onClick: () -> Unit) {
  */
 @Composable
 fun DialogCloseButton(onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, contentPadding = DIALOG_BUTTON_PADDING) {
+    // 2026-12-30 包 E1：「关闭」是纯收起动作（无可取消内容），退为低强调 TextButton，
+    // 不再与主按钮一样画边框（M3 dialog 关闭动作用裸文字口径）。
+    TextButton(onClick = onClick, contentPadding = DIALOG_BUTTON_PADDING) {
         Text(stringResource(R.string.action_close))
     }
 }

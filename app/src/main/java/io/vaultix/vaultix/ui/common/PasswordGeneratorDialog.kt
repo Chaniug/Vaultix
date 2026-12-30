@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import io.vaultix.common.PasswordGenerator
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.Spacing
+import io.vaultix.vaultix.ui.common.DialogTextButton
 
 /**
  * 随机密码生成对话框（添加/编辑密码条目时使用，Bastion 同款能力）。
@@ -116,7 +117,7 @@ fun PasswordGeneratorDialog(
             )
         },
         dismissButton = {
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.gen_regenerate),
                 onClick = {
                     preview = generate(

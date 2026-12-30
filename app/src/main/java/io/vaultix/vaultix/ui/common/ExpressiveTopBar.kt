@@ -678,14 +678,19 @@ fun VaultixExpressiveTopBar(
                     horizontalArrangement = Arrangement.spacedBy(UiSize.HairGap),
                 ) {
                     titleText()
+                    // 2026-12-30 包 E3：单图标平滑旋转 180°，替代 ExpandMore/ExpandLess 硬切换图。
+                    // 只动绘制层 rotationZ（不触发重测量），面板本体与列表让位曲线不动。
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (titleExpanded) 180f else 0f,
+                        animationSpec = motionSpatialFast(),
+                        label = "topbar_title_chevron",
+                    )
                     Icon(
-                        imageVector = if (titleExpanded) {
-                            Icons.Filled.ExpandLess
-                        } else {
-                            Icons.Filled.ExpandMore
-                        },
+                        imageVector = Icons.Filled.ExpandMore,
                         contentDescription = null,
-                        modifier = Modifier.size(UiSize.SecondaryIcon),
+                        modifier = Modifier
+                            .size(UiSize.SecondaryIcon)
+                            .graphicsLayer { rotationZ = chevronRotation },
                         tint = contentColor,
                     )
                 }

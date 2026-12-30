@@ -40,6 +40,7 @@
 package io.vaultix.vaultix.ui.settings
 
 import io.vaultix.common.logging.VaultixLog
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +73,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,27 +97,26 @@ import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 
-/** 设置项最小高度（上游 72dp）。 */
-private val SETTINGS_ROW_MIN_HEIGHT = 72.dp
-
 /**
- * 图标（28dp 槽位）与文字之间的间距（上游 18dp）。
+ * 设置项最小高度（2026-12-30 方案 B：单行 56dp / 多行 72dp，对齐 M3 ListItem）。
  *
- * ⚠️ 写成字面量而不是 `Spacing.*`：18 不在 8dp 标尺上，但它是**上游定稿的视觉重量**，
- *    强行对齐到 16 会让图标贴字、对齐到 20 会让图标离家 —— 两种都是版式变更。
- *    `Spacing` 纪律第 2 条「不在标尺上的值保持字面量」正是为这种情况写的。
- *
- * ⚠️ 更不要写成 `UiSize.InlineIcon`：那是**元件有多大**（18dp 的行内图标），
- *    这里是**两个元素之间留多少**。值相同、语义不同，借用会让下一次调图标尺寸
- *    的人无意间把行内间距一起改掉。
+ * 单行不再被 72dp 撑高（既减少纵向稀疏，也消除了图标与单行标题的中线错位）；
+ * 单行上下内边距改为 `Spacing.xs`(4dp) ⇒ 行内可用高度 = 56 − 8 = **48dp**，开关 48dp 热区完整保留。
  */
-private val SETTINGS_ICON_GAP = 18.dp
+private val SETTINGS_ROW_SINGLE_MIN_HEIGHT = 56.dp
+private val SETTINGS_ROW_MULTI_MIN_HEIGHT = 72.dp
 
-/** 行内的水平内边距（上游 20dp）。 */
-private val SETTINGS_ROW_PADDING_H = 20.dp
+/** 图标槽（24dp）与文字之间的间距（M3 标尺 16dp；旧 18dp 收敛到标尺）。 */
+private val SETTINGS_ICON_GAP = 16.dp
 
-/** 图标槽位尺寸：图标本身多为 24dp，这里给 28dp 的容器（视觉重量对齐上游）。 */
-private val SETTINGS_ICON_BOX = 28.dp
+/** 行内的水平内边距（M3 标尺 16dp，旧 20dp 收敛）。 */
+private val SETTINGS_ROW_PADDING_H = 16.dp
+
+/** 图标槽位尺寸：M3 leading 图标标准 24dp（旧 28dp 收敛，图标视觉重量与标题相称）。 */
+private val SETTINGS_ICON_BOX = 24.dp
+
+/** 组标题左缩进：与卡片内图标左缘对齐（卡片外距 16dp + 行内边距 16dp = 32dp）。 */
+private val SETTINGS_TITLE_START_INSET = 32.dp
 
 /** 组内分隔线的起始缩进：对齐到文字左边缘（行内边距 + 图标槽 + 图标间距）。 */
 private val SETTINGS_DIVIDER_INSET =
@@ -141,7 +142,13 @@ private const val SETTINGS_SUBTITLE_MAX_LINES = 2
  * 对齐 Bastion「设置 → 自动填充」的嵌套结构，避免两层页面各写一套样式后逐渐漂移。
  */
 
-/** 分组标题（小号主色，左侧缩进；可点）。 */
+/**
+ * 分组标题（小号主色，与卡片内图标列左缘对齐；可点）。
+ *
+ * ★ 2026-12-30 方案 B 网格间距：左缩进 [SETTINGS_TITLE_START_INSET](32dp) 对齐图标槽左缘
+ * （此前 16dp 贴着卡片外框，跟卡片内 36dp 的图标脱节）；下内边距 0 + 卡片自带 8dp 上边距 = **组内 8dp**，
+ * 上一张卡 8dp 下边距 + 本标题 16dp 上边距 = **组间 24dp**（3 倍差，标题归属感清晰）。
+ */
 @Composable
 internal fun SettingsGroupTitle(title: String, onClick: (() -> Unit)? = null) {
     Column {
@@ -157,7 +164,7 @@ internal fun SettingsGroupTitle(title: String, onClick: (() -> Unit)? = null) {
                         Modifier
                     },
                 )
-                .padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm),
+                .padding(start = SETTINGS_TITLE_START_INSET, top = Spacing.lg, end = Spacing.lg, bottom = 0.dp),
         )
     }
 }
@@ -211,10 +218,11 @@ internal fun SettingsRow(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
+    val singleLine = subtitle == null
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = SETTINGS_ROW_MIN_HEIGHT)
+            .heightIn(min = if (singleLine) SETTINGS_ROW_SINGLE_MIN_HEIGHT else SETTINGS_ROW_MULTI_MIN_HEIGHT)
             // ⚠️ `clickable` 必须排在 `padding` **之前**：否则水波纹只覆盖内边距以内的
             // 那一小块，整行看上去"只有中间能点"（改成分组卡片后这一点尤其明显——
             // 点击热区小了，会让相邻行的边界变得可疑）。
@@ -225,22 +233,21 @@ internal fun SettingsRow(
                     Modifier
                 },
             )
-            .padding(horizontal = SETTINGS_ROW_PADDING_H, vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(
+                horizontal = SETTINGS_ROW_PADDING_H,
+                vertical = if (singleLine) Spacing.xs else Spacing.md,
+            ),
+        // ★ 2026-12-30 方案 B（对齐 M3 ListItem 标准几何）：
+        // 单行整体 CenterVertically、多行整体 Top，图标与文字 Column 都不单独写 align ——
+        // 旧实现只给图标 Box 写 align(Top)、文字 Column 继承居中，行被 minHeight=72 撑高后，
+        // 单行开关行的图标中心（y=14）比文字中心（y=24）高出 ~10dp。
+        verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
     ) {
         // 图标直出（不套圆形底衬）：主色由 LocalContentColor 供给，
         // 调用点传 `Icon(vector, contentDescription = null)` 即自动上主色。
-        //
-        // ★ 2026-11-08：图标**顶对齐到标题行**，不再随整行居中。
-        //   真机对比：副标题一行的行（密码库管理）与副标题两行的行（防截屏）
-        //   并排时，居中会让图标在两行之间上下跳 —— 同一列图标看起来"没对齐"。
-        //   M3 的多行 list item 也是让 leading 元素对齐 primary text，而不是整行居中。
-        //   ⚠️ `CompositionLocalProvider` 不是 RowScope，必须把 Box 放在它**外面**
-        //   才能用 `Modifier.align`；反过来会编译不过。
+        // 垂直对齐由外层 Row 按单行/多行统一决定，图标与文字始终同规则对齐。
         Box(
-            modifier = Modifier
-                .size(SETTINGS_ICON_BOX)
-                .align(Alignment.Top),
+            modifier = Modifier.size(SETTINGS_ICON_BOX),
             contentAlignment = Alignment.Center,
         ) {
             CompositionLocalProvider(
@@ -347,24 +354,19 @@ internal fun SettingsDivider() {
  * 几百毫秒里，用户手指已经落在开关位置上，点击却被吞掉 —— 于是在用户看来，
  * 「这个开关按了没反应（有时）」。这比"开关晚出现一会儿"更难理解。
  *
- * 修正为：占位期依然接收点击，语义是**「打开」**（`onCheckedChange(true)`）。
+ * 修正为：占位期依然接收点击。
  *
- * ### 为什么是「打开」而不是「取反」
+ * ### ★ 2026-12-30 方案 B 修订：占位期记录「奇偶反转意图」，真实值到达后再结算
  *
- * 因为 `value == null` 时**根本没有"当前值"可以取反** —— 取反需要先知道现在是开还是关，
- * 而那正是此刻不知道的东西。硬要"取反"，只能拿上一次会话的旧值来猜，等于把
- * 一个未定状态偷偷替换成一个可能过期的确定值，又回到了本篇开头反对的老路。
+ * 本节推翻旧版「占位点击固定传 `onCheckedChange(true)`」的取舍。旧写法的已知代价是：
+ * 若开关真实值本来就是「开」，用户在 `null` 窗口点一下想关，传进去的仍是 `true`（等于没反应）。
  *
- * 而「打开」在**所有**情形下都是安全的：
- * - 若该偏好本来就是开 → 点一下传 `true`，是幂等的，最终仍是开；
- * - 若本来就是关 → 点一下传 `true`，正是用户"我要打开它"的意图。
- *
- * 反方向的「关闭」则不安全：对本来就是开的偏好，用户看到空占位、点一下，结果偏好被
- * 关掉了，而他从头到尾没见过"开"的样子 —— 这是"我什么时候关的？"的来源。
- *
- * ⚠️ 已知代价：用户想关掉一个"本来是开"的开关，且恰好在 `null` 窗口内点击 ——
- * 那一下会变成"确认打开"而非关闭，他需要再点一次。这个窗口是**订阅建立的那一瞬**
- * （DataStore 首次 emit 极快），比"点击石沉大海"罕见得多，且用户再点一次即可纠正。
+ * 新写法**既不立刻盲猜取反（旧注释担心的"没见过开就关掉"），也不固定写死 true**，而是：
+ * - `null` 窗口里每点一次只累计意图计数（连点两次意图抵消），占位盒用淡主色底提示「已记下」；
+ * - 真实值 [value] 一到达（**此刻已经知道当前值，取反零猜测**），若意图为奇数次则精确回调一次 `!value`；
+ * - 结算后立即清零意图计数，之后外部原因引起的值变化不会重放旧点击；
+ * - 若页面在值到达前离开组合，`LaunchedEffect` 自动取消——**绝不在用户没看清开关时于后台偷改设置**。
+ * 纯判定逻辑见 [placeholderToggleTarget]（附 JVM 单测）。
  *
  * ### 触摸目标（2026-10-30）
  *
@@ -387,6 +389,14 @@ internal fun SettingsSwitch(
      */
     enabled: Boolean = true,
 ) {
+    var placeholderClicks by remember { mutableStateOf(0) }
+    LaunchedEffect(value) {
+        val known = value ?: return@LaunchedEffect
+        val target = placeholderToggleTarget(placeholderClicks, known)
+        placeholderClicks = 0
+        if (target != null) onCheckedChange(target)
+    }
+
     // ★ 2026-10-30：热区 48dp 外壳内置在这里（三态共用），调用点无需关心。
     SwitchWithTouchTarget {
         if (value != null) {
@@ -394,11 +404,22 @@ internal fun SettingsSwitch(
         } else {
             // 占位：尺寸对齐 M3 Switch 的视觉（track 52×32dp），避免数据到达时整行跳动。
             // 刻意**不用禁用态开关** —— 那个会被读成「关」，正是要避免的那个假答案。
-            // 点击仍然接收（见上方 KDoc）：语义固定为「打开」，避免"按了没反应"。
+            // 点击累计反转意图（见上方 KDoc）：淡主色底只表示「已记下」，不冒充开或关的位置。
+            val pendingInvert = placeholderClicks % 2 != 0
             Box(
                 modifier = Modifier
                     .size(SWITCH_VISUAL_WIDTH, SWITCH_VISUAL_HEIGHT)
-                    .then(if (enabled) Modifier.clickable { onCheckedChange(true) } else Modifier),
+                    .then(
+                        if (pendingInvert) {
+                            Modifier.background(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                shape = VaultixCorner.Pill,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .then(if (enabled) Modifier.clickable(role = Role.Switch) { placeholderClicks++ } else Modifier),
             )
         }
     }
@@ -429,7 +450,7 @@ internal val SWITCH_VISUAL_HEIGHT = 32.dp
  *
  * ## 做法：命中框只扩**纵向**，扩出去的部分由父级让出来
  *
- * 设置行内可用高度 = `SETTINGS_ROW_MIN_HEIGHT`(72) − 2×`Spacing.md`(12) = **48dp**，
+ * 设置行内可用高度 = 单行 56dp − 2×4dp（或多行 72dp − 2×12dp）= **48dp**，
  * 正好等于触摸目标下限。于是外壳**按 52×48dp 布局**、`Switch` 照旧 52×32dp
  * 居中画在里面 ⇒ 视觉零变化，命中框从 52×32 变成 52×48（上下各多 8dp，全落在行内边距里，
  * 不会顶到相邻行）。

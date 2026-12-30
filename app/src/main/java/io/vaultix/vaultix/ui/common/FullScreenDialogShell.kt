@@ -70,6 +70,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.Spacing
+import io.vaultix.vaultix.ui.common.DialogTextButton
 
 /**
  * **全屏编辑壳**：满宽标题栏 + 可滚动正文 + 满宽操作条，两条栏都**随滚动变透明**并**叠在正文之上**。
@@ -202,7 +203,7 @@ fun DiscardChangesDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             )
         },
         dismissButton = {
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.action_continue_edit),
                 onClick = onDismiss,
             )

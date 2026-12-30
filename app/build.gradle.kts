@@ -301,6 +301,22 @@ configurations.configureEach {
 }
 
 dependencies {
+    // 金标联盟 ITGSA SharedView Kit（一镜到底 / 无缝过渡动画）：仅 12KB 桥接壳，实现全在 ROM。
+    // ⚠️ 安全红线（2026-12-30 拍板路线 S1）：官方 Nexus 是 HTTP 明文 + 动态 `+` 版本，绝不引入；
+    //    只使用本地钉版 AAR 并由 `SharedViewAarIntegrityTest` 固定校验 SHA-256。
+    implementation(files("libs/sharedview-kit-1.0.0.5.aar"))
+
+    // 荣耀通透控件 Kit（Translucent Component Kit）：官方本地钉版 AAR，走系统琉光材质引擎。
+    // 官方 HTTPS CDN 下载实测 SHA-256 由 `HonorKitsIntegrityTest` 固定校验；不引远程动态仓。
+    implementation(files("libs/hnvisualeffect-11.0.0.134.aar"))
+    // 通透控件容器交互动画（isInteractive=true）内部引用 androidx.dynamicanimation 的 FloatPropertyCompat，
+    // 官方裸 AAR 不声明传递依赖——真机实测缺它会抛 NoClassDefFoundError，故显式钉版 Google 官方 HTTPS 依赖。
+    implementation("androidx.dynamicanimation:dynamicanimation:1.1.0")
+
+    // 荣耀风险检测 Kit（Risk Detect Kit）：官方 HTTPS Maven 固定版本 JAR（官网公布 SHA-256 钉死），
+    // 仅用纯本地只读/短采样接口（设备健康、前序应用、触控真伪），不引 mcs-services.json 云端服务。
+    implementation(files("libs/magic-android-35.40.1.200.jar"))
+
     // Compose（版本由 Compose BOM 统一管理）
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)

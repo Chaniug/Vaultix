@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix 设置与密码库管理 UI 精修方案对比（2026-12-30）</title>
+<style>
+  :root {
+    --bg: #f7f6fa;
+    --card: #ffffff;
+    --ink: #1d1b20;
+    --ink-2: #49454f;
+    --ink-3: #79747e;
+    --line: #e6e1ec;
+    --primary: #6750a4;
+    --primary-strong: #4f378b;
+    --primary-soft: #efeaf8;
+    --hero-bg: #f2edfb;
+    --hero-border: rgba(103, 80, 164, 0.18);
+    --danger: #d92d20;
+    --danger-soft: #fef1f0;
+    --ok: #1e7e4c;
+    --ok-soft: #e7f5ec;
+    --amber: #b54708;
+    --amber-soft: #fef4e5;
+    --radius: 20px;
+    --shadow: 0 2px 6px rgba(30,20,60,.04), 0 14px 34px rgba(30,20,60,.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 24px 80px;
+    background: radial-gradient(circle at 12% 0%, #efe8fc 0, transparent 36%), var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; }
+  .hero { margin-bottom: 26px; }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--primary); text-transform: uppercase; }
+  h1 { margin: 6px 0 10px; font-size: 30px; letter-spacing: -.01em; }
+  .lead { color: var(--ink-2); font-size: 14.5px; max-width: 980px; margin: 0; }
+  .stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 22px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 24px; color: var(--danger); letter-spacing: -.02em; }
+  .stat span { font-size: 12.5px; color: var(--ink-2); }
+  h2 { font-size: 21px; margin: 34px 0 6px; display: flex; align-items: center; gap: 10px; }
+  .sub { color: var(--ink-2); font-size: 13.5px; margin: 0 0 18px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+  .tag-red { background: var(--danger-soft); color: var(--danger); }
+  .tag-ok { background: var(--ok-soft); color: var(--ok); }
+  .tag-amber { background: var(--amber-soft); color: var(--amber); }
+  .tag-purple { background: var(--primary-soft); color: var(--primary-strong); }
+
+  /* Sticky view switcher */
+  .switcher-bar {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(247, 246, 250, .92); backdrop-filter: blur(10px);
+    padding: 12px 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line); margin-bottom: 18px;
+  }
+  .switch-pills { display: inline-flex; background: #eae5f2; border-radius: 999px; padding: 4px; gap: 2px; }
+  .switch-pills button {
+    border: 0; background: transparent; padding: 8px 18px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer;
+  }
+  .switch-pills button.active { background: #fff; color: var(--primary-strong); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .switcher-hint { font-size: 12.5px; color: var(--ink-3); }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  @media (max-width: 1200px) { .grid-3 { grid-template-columns: 1fr; } .stat-strip { grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .opt-card {
+    background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius);
+    padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .opt-card.selected { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(103,80,164,.14), var(--shadow); }
+  .opt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+  .opt-title { font-size: 18px; font-weight: 700; }
+  .opt-desc { font-size: 13px; color: var(--ink-2); min-height: 58px; margin: 6px 0 14px; }
+  .phone-slot { display: flex; justify-content: center; padding: 6px 0 12px; background: #f3f1f7; border-radius: 16px; }
+
+  /* Phone frame */
+  .phone {
+    width: 340px; background: #fcfbfe; border: 7px solid #25232a; border-radius: 34px;
+    overflow: hidden; position: relative; color: var(--ink);
+    box-shadow: 0 10px 26px rgba(20,15,40,.14);
+    font-size: 12px;
+  }
+  .statusbar { height: 26px; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; font-size: 10.5px; font-weight: 600; color: var(--ink-2); }
+  .topbar { height: 50px; display: flex; align-items: center; padding: 0 16px; font-size: 20px; font-weight: 600; letter-spacing: .01em; }
+  .topbar.sm { font-size: 16px; font-weight: 600; }
+  .topbar .back { width: 22px; margin-right: 10px; color: var(--ink-2); }
+  .body { padding: 0 16px 16px; }
+  .gt { font-size: 12px; font-weight: 600; color: var(--primary); }
+  .gcard { background: #f4f1f8; border-radius: 16px; overflow: hidden; }
+  .srow { display: flex; align-items: center; padding: 0 20px; position: relative; }
+  .srow + .srow::before { content: ""; position: absolute; top: 0; left: 66px; right: 0; height: 1px; background: rgba(121,116,126,.22); }
+  .srow .ic { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--primary); }
+  .srow .tx { flex: 1; margin-left: 18px; min-width: 0; }
+  .srow .t { font-size: 13px; font-weight: 500; line-height: 18px; }
+  .srow .st { font-size: 11px; color: var(--ink-3); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chev { color: var(--ink-3); font-size: 16px; margin-left: 6px; }
+  .sw { width: 34px; height: 20px; border-radius: 999px; background: var(--primary); position: relative; flex: none; margin-left: 8px; }
+  .sw::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: #fff; position: absolute; right: 3px; top: 3px; }
+  .sw.off { background: #e1dce8; }
+  .sw.off::after { background: #8b8694; right: auto; left: 3px; }
+
+  /* Hero card */
+  .hero-card {
+    background: var(--hero-bg); border: 1px solid var(--hero-border);
+    border-radius: 24px; padding: 16px;
+  }
+  .hero-head { display: flex; justify-content: space-between; align-items: center; }
+  .hero-title { font-size: 14px; font-weight: 700; }
+  .big-pill { min-width: 96px; height: 40px; padding: 0 12px; border-radius: 999px; background: #e5def7; color: var(--primary-strong); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; }
+  .mini-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; background: #e7e0f8; color: var(--primary-strong); font-size: 10.5px; font-weight: 600; }
+
+  .vrow { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-radius: 12px; }
+  .vrow + .vrow { border-top: 1px solid rgba(121,116,126,.2); }
+  .vicon { width: 32px; height: 32px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; color: var(--primary); position: relative; }
+  .vicon.checked { background: var(--primary); color: #fff; }
+  .vicon.ring { background: #e7e0f8; border: 1.5px solid var(--primary); }
+  .mini-check { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; background: var(--primary); color: #fff; border-radius: 50%; font-size: 9px; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--hero-bg); }
+  .vtx { flex: 1; min-width: 0; }
+  .vname { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+  .vsub { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vbtns { display: flex; align-items: center; gap: 4px; flex: none; }
+  .ib { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--ink-2); position: relative; }
+  .ib.star { color: var(--primary); }
+  .ib.small-look svg { width: 18px; height: 18px; }
+  .ib.badge48::after { content: ""; position: absolute; inset: 0; border: 1px dashed var(--danger); border-radius: 50%; }
+
+  .divider { height: 1px; background: rgba(121,116,126,.32); margin: 4px 0; }
+  .divider.soft { background: rgba(121,116,126,.2); }
+  .stat-block .scope { font-size: 11px; color: var(--ink-2); display: flex; justify-content: space-between; align-items: center; }
+  .clean-dot { background: var(--ok-soft); color: var(--ok); font-size: 9.5px; padding: 1px 7px; border-radius: 999px; }
+  .big-num { font-size: 28px; font-weight: 800; line-height: 1.2; margin: 6px 0 4px; }
+  .metrics { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+  .mline { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); }
+  .bar { display: flex; height: 8px; border-radius: 6px; overflow: hidden; margin: 10px 0 6px; gap: 2px; }
+  .legend { display: flex; gap: 10px; font-size: 10px; color: var(--ink-3); flex-wrap: wrap; }
+  .sec-link { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 500; color: var(--ink-2); padding-top: 8px; margin-top: 6px; border-top: 1px solid rgba(121,116,126,.22); }
+
+  /* Callout pins */
+  .pin { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 800; }
+  .callout-list { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+  .callout-list div { display: flex; gap: 8px; align-items: flex-start; }
+
+  /* Zoom panel */
+  .zoom-box { background: #fff; border: 1.5px solid var(--danger); border-radius: 14px; margin: 14px auto 6px; width: 290px; padding: 10px; position: relative; }
+  .measure { font-size: 10.5px; color: var(--danger); font-weight: 700; }
+  .ruler-row { display: flex; align-items: center; height: 72px; background: #f4f1f8; border-radius: 10px; padding: 0 20px; position: relative; }
+  .ruler-ic { width: 28px; height: 28px; color: var(--primary); display: flex; align-items: center; justify-content: center; margin-top: -10px; }
+  .ruler-txt { margin-left: 18px; font-size: 13px; font-weight: 500; line-height: 28px; }
+
+  /* Option meta & selector */
+  .meta { margin-top: 14px; font-size: 12.5px; color: var(--ink-2); }
+  .meta ul { margin: 6px 0 10px; padding-left: 18px; }
+  .meta li { margin-bottom: 3px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .pick-btn { margin-top: auto; width: 100%; border: 1.5px solid var(--primary); background: #fff; color: var(--primary-strong); padding: 10px 14px; border-radius: 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+  .opt-card.selected .pick-btn { background: var(--primary); color: #fff; }
+  .view-pane { display: none; }
+  .view-pane.active { display: block; }
+
+  .dock-note { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin-top: 18px; }
+  .subopts { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 14px; }
+  .radio-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer; }
+  .cta-box { margin-top: 22px; background: linear-gradient(135deg, #f1ebfd, #ffffff); border: 1.5px solid rgba(103,80,164,.3); border-radius: 20px; padding: 20px 22px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .cmd-text { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; background: #fff; border: 1px solid var(--line); padding: 10px 14px; border-radius: 10px; font-size: 13px; flex: 1; min-width: 260px; }
+  .copy-btn { background: var(--primary); color: #fff; border: 0; border-radius: 12px; padding: 12px 22px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  table.check { width: 100%; border-collapse: collapse; background: #fff; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); font-size: 12.5px; }
+  table.check th, table.check td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.check th { background: #f3f0f8; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="eyebrow">Vaultix UI Polish · 2026-12-30</div>
+    <h1>设置与密码库管理 UI 精修方案对比</h1>
+    <p class="lead">依据当前源码组件树与 dp 常量等比绘制（按 340~360dp 窄屏宽度折算），不含真实账号截图，未改动任何业务代码。手机当前处于系统锁屏，我未解锁屏幕或改任何锁屏设置；待你解锁手机后也可再实机逐页比对。</p>
+
+    <div class="stat-strip">
+      <div class="stat"><b>≈ 10 dp</b><span>无副标题单行设置行：图标中心比文字中心偏高（图标 Top 对齐，文字 Column 仍垂直居中，行被 72dp 撑高）</span></div>
+      <div class="stat"><b>16 / 36 / 82 dp</b><span>同一屏三条左缘线：组标题文字 16dp、组卡图标 36dp、组卡标题文字 82dp（20+28+18+16）</span></div>
+      <div class="stat"><b>16 vs 24 dp</b><span>组内间距（标题到卡）16dp、组间间距 24dp——只差 8dp，组标题归属感弱、像悬空注释</span></div>
+      <div class="stat"><b>152 dp</b><span>D1 行尾 3 个按钮（代码写 36dp 被 M3 顶回 48dp）+ 4dp 间距，360dp 窄屏下文字列只剩 ≈96dp</span></div>
+    </div>
+  </div>
+
+  <h2>一、现状解剖（按当前已发布代码还原）</h2>
+  <p class="sub">下面两台手机框就是现在装在你手机上的 v0.17.0 代码画出来的样子，红标编号对应下方问题说明。</p>
+
+  <div class="grid-2">
+    <!-- 现状 1：设置 / 开关行 -->
+    <div class="opt-card">
+      <div class="opt-head"><div class="opt-title">设置体系通用组件现状</div><span class="tag tag-red">几何未收口</span></div>
+      <div class="phone-slot">
+        <div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar">设置</div>
+          <div class="body">
+            <div class="gt" style="padding:16px 0 8px 0; margin-left:-16px; padding-left:0px;">密码库与安全</div>
+            <div class="gcard">
+              <div class="srow" style="height:72px;"><div class="ic">🔑</div><div class="tx"><div class="t">密码库管理</div><div class="st">2 个库已解锁 · 管理来源与默认库</div></div><div class="chev">›</div></div>
+              <div class="srow" style="height:72px;"><div class="ic">🛡</div><div class="tx"><div class="t">锁与安全</div><div class="st">指纹 已开启 · PIN 未开启</div></div><div class="chev">›</div></div>
+            </div>
+            <div class="gt" style="padding:16px 0 8px 0; margin-left:-16px;">外观与自定义</div>
+            <div class="gcard">
+              <div class="srow" style="height:72px;"><div class="ic">🎨</div><div class="tx"><div class="t">外观设计</div><div class="st">主题模式、色板与材质、条目显示选项</div></div><div class="chev">›</div></div>
+            </div>
+            <div style="margin-top:12px;">
+              <div class="gt" style="padding:4px 0 8px 0; margin-left:-16px;">隐私（锁与安全页内示例）</div>
+              <div class="gcard">
+                <div class="srow" style="height:72px;"><div class="ic" style="align-self:flex-start; margin-top:12px;">🛡</div><div class="tx" style="margin-top:10px;"><div class="t">防截屏</div></div><div class="sw"></div></div>
+                <div class="srow" style="height:72px;"><div class="ic" style="align-self:flex-start; margin-top:12px;">⏱</div><div class="tx" style="margin-top:10px;"><div class="t">剪贴板自动清除</div><div class="st">60 秒</div></div><div class="chev">›</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zoom exact math -->
+      <div class="zoom-box">
+        <div class="measure">局部放大 · 单行开关行源码几何推导</div>
+        <div class="ruler-row">
+          <div class="ruler-ic" style="margin-top:-10px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+          </div>
+          <div class="ruler-txt">防截屏</div>
+          <div class="sw"></div>
+        </div>
+        <div style="font-size:10.5px; color:var(--ink-2); margin-top:6px;">
+          内容盒高 = 72 − 24(padding) = <b>48dp</b>：图标 Top 对齐中心在 <b>y=14dp</b>，文字 CenterVertically 中心在 <b>y=24dp</b>。
+        </div>
+      </div>
+
+      <div class="callout-list">
+        <div><span class="pin">1</span><span><b>图标比文字高 ≈10dp</b>：<code>SettingsComponents.kt:243</code> 图标 <code>align(Top)</code>，第 257 行文字 <code>Column</code> 没写 <code>align</code> 而继承父级居中，叠加 <code>minHeight=72dp</code> 撑高所致。单行开关行（全 App 最多的一类）全部中招。</span></div>
+        <div><span class="pin">2</span><span><b>一屏三条左缘线</b>：组标题文字距屏左 <b>16dp</b>（贴着卡片外框），摘要卡文字 <b>32dp</b>，组卡图标 <b>36dp</b>，标题文字 <b>82dp</b>。文字列被前置缩进 66dp 挤占宽度。</span></div>
+        <div><span class="pin">3</span><span><b>节奏差反了</b>：标题底到卡片顶 = 8+8 = <b>16dp</b>；上一卡底到下一标题顶 = 8+16 = <b>24dp</b>。组内 16 / 组间 24 太接近，标题像悬空在两卡之间。</span></div>
+        <div><span class="pin">4</span><span><b>首页「外观与自定义」组只有 1 行</b>：组标题「外观与自定义」和行标题「外观设计」近义重复；且子页全有紫雾摘要卡，设置首页自身反而一张没有。首页顶部注释（<code>SettingsScreen.kt:93-100</code>）还停留在外观 5 行的旧版。</span></div>
+      </div>
+    </div>
+
+    <!-- 现状 2：D1 密码库管理 -->
+    <div class="opt-card">
+      <div class="opt-head"><div class="opt-title">密码库管理（D1 · 昨天刚上线版）</div><span class="tag tag-amber">自查 4 处可打磨</span></div>
+      <div class="phone-slot">
+        <div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar sm"><span class="back">‹</span>密码库管理</div>
+          <div class="body">
+            <div class="hero-card">
+              <div class="hero-head"><span class="hero-title">密码库总览</span><span class="big-pill">3 个库 · 3 已解锁</span></div>
+              <div style="height:8px"></div>
+              <div class="vrow">
+                <div class="vicon checked">✓</div>
+                <div class="vtx"><div class="vname">云端主库（Bitwarden）</div><div class="vsub">默认库 · 已解锁</div></div>
+                <div class="vbtns"><div class="ib star badge48">★</div><div class="ib badge48">⟳</div><div class="ib badge48">⋮</div></div>
+              </div>
+              <div class="vrow">
+                <div class="vicon">☁</div>
+                <div class="vtx"><div class="vname">团队共享库.kdbx</div><div class="vsub" style="color:var(--danger)">已解锁 · 已同…（被挤截断）</div></div>
+                <div class="vbtns"><div class="ib badge48">☆</div><div class="ib badge48">⟳</div><div class="ib badge48">⋮</div></div>
+              </div>
+              <div class="vrow">
+                <div class="vicon">🗄</div>
+                <div class="vtx"><div class="vname">本地备份库.kdbx</div><div class="vsub">已解锁</div></div>
+                <div class="vbtns"><div class="ib badge48">☆</div><div class="ib badge48">⋮</div></div>
+              </div>
+              <div class="divider" style="margin-top:8px;"></div>
+              <div class="stat-block">
+                <div class="scope"><span>正在统计：云端主库（Bitwarden）</span><span class="clean-dot">✓ 干净</span></div>
+                <div class="big-num">218 <span style="font-size:12px; font-weight:500; color:var(--ink-3)">条目</span></div>
+                <div class="metrics">
+                  <div class="mline"><span>验证码</span><b>45</b></div>
+                  <div class="mline"><span>通行密钥</span><b>21</b></div>
+                  <div class="mline"><span>文件夹</span><b>1</b></div>
+                </div>
+                <div class="bar"><span style="flex:85; background:#6750a4"></span><span style="flex:10; background:#0b7285"></span><span style="flex:5; background:#e8890c"></span></div>
+                <div class="legend"><span>● 登录 208</span><span>● 卡片 4</span><span>● 其它 6</span></div>
+                <div class="sec-link"><span>🛡 密码安全中心</span><span>›</span></div>
+              </div>
+            </div>
+            <div class="gt" style="padding:16px 0 8px 0; margin-left:-16px;">添加密码库</div>
+            <div class="gcard">
+              <div class="srow" style="height:64px;"><div class="ic">☁</div><div class="tx"><div class="t">添加 Bitwarden 云端库</div></div><div class="chev">›</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="callout-list">
+        <div><span class="pin">1</span><span><b>40dp 高按钮形胶囊看着能点却不能点</b>：<code>SummaryPill</code> 即使 <code>onClick=null</code> 也画成最小 96dp 宽、40dp 高的胶囊——与「密码库总览」标题并排时像个大按钮（其它 6 个设置页的纯状态标签同样如此）。</span></div>
+        <div><span class="pin">2</span><span><b>152dp 行尾按钮群挤爆文字</b>：<code>HERO_ROW_ACTION_BUTTON = 36.dp</code> 被 M3 <code>IconButton</code> 的 <code>minimumInteractiveComponentSize</code> 顶回 48dp（红虚线圈），3 个按钮 + 间距占 152dp。文字列在 360dp 屏只剩 ≈96dp，副标题「已同步」直接被截成「已同…」。</span></div>
+        <div><span class="pin">3</span><span><b>「默认」说了两遍 + 类型图标被勾遮掉</b>：副标题写「默认库」、行尾又放实心 ★；当前库画了实心圆 ✓ 后反而看不出它是云库还是 KDBX 文件。副标题「已解锁 · 已同步」跟同步图标也语义重叠。</span></div>
+        <div><span class="pin">4</span><span><b>一张大紫雾卡塞到底，点击热区上下挨着</b>：上半三行是「点库切浏览」，下半隔一条细线就是「点统计进安全中心」，整卡高约 680dp。点击目标紧挨着容易误点；且横幅里 <code>spacedBy(8dp)</code> 让标题、库行、分割线的呼吸节奏完全一样。另 <code>VaultManagementScreen.kt:202-207</code> 有重复的「对话框」注释头和过期说明（说自动锁定在首页，实际早已搬走）。</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>二、三套精修方案 A / B / C（先看着挑，不先动代码）</h2>
+  <p class="sub">点击下方按钮切换视图，三套方案会同时切到同一页面对比。核心区别：A 只修几何；B 补首页状态横幅并把 D1 统计拆成独立卡（我推荐）；C 把首页改成磁贴仪表盘（结构变化最大）。</p>
+
+  <div class="switcher-bar">
+    <div class="switch-pills">
+      <button class="active" data-view="home" onclick="setView('home', this)">设置首页</button>
+      <button data-view="vault" onclick="setView('vault', this)">密码库管理 D1</button>
+      <button data-view="row" onclick="setView('row', this)">单行开关行放大</button>
+    </div>
+    <span class="switcher-hint">三个方案同步切换，方便逐项横比</span>
+  </div>
+
+  <div class="grid-3">
+    <!-- 方案 A -->
+    <div class="opt-card" id="card-a">
+      <div class="opt-head"><div class="opt-title">方案 A · 纯网格对齐修复</div><span class="tag tag-ok">最小改动</span></div>
+      <div class="opt-desc">只修通用组件尺寸、间距、颜色胶囊与 D1 内部拥挤，<b>页面结构与入口数量完全不变</b>。适合不想改变使用习惯、只想把「歪、挤、散」一次修干净。</div>
+
+      <!-- A home -->
+      <div class="view-pane active" data-pane="home">
+        <div class="phone-slot"><div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar">设置</div>
+          <div class="body">
+            <!-- group title left aligned to icon left edge = 16+16=32dp => screen 32 -->
+            <div style="font-size:12px; font-weight:600; color:var(--primary); padding:18px 0 6px 16px;">密码库与安全</div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:66px; padding:0 16px; position:relative;">
+                <div style="width:24px; height:24px; color:var(--primary); display:flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg></div>
+                <div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">密码库管理</div><div style="font-size:11px; color:var(--ink-3);">3 个库 · 3 已解锁</div></div><span class="chev">›</span>
+              </div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:66px; padding:0 16px;">
+                <div style="width:24px; height:24px; color:var(--primary); display:flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg></div>
+                <div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">锁与安全</div><div style="font-size:11px; color:var(--ink-3);">指纹已开启 · 从不锁定</div></div><span class="chev">›</span>
+              </div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:66px; padding:0 16px;">
+                <div style="width:24px; height:24px; color:var(--primary); display:flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 0 18h1v-2h-1a7 7 0 1 1 7-7v1h2v-1a9 9 0 0 0-9-9z"/></svg></div>
+                <div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">自动填充</div><div style="font-size:11px; color:var(--ink-3);">已设为系统默认填充</div></div><span class="chev">›</span>
+              </div>
+            </div>
+            <!-- No redundant group title on single-item group -->
+            <div style="height:20px;"></div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:66px; padding:0 16px;">
+                <div style="width:24px; height:24px; color:var(--primary);">🎨</div>
+                <div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">外观设计</div><div style="font-size:11px; color:var(--ink-3);">主题色板、深色模式、条目显示</div></div><span class="chev">›</span>
+              </div>
+            </div>
+            <div style="font-size:12px; font-weight:600; color:var(--primary); padding:18px 0 6px 16px;">数据</div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px;">⇅</span><span style="margin-left:16px; font-size:13px;">导入与导出</span></div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+      <!-- A vault -->
+      <div class="view-pane" data-pane="vault">
+        <div class="phone-slot"><div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar sm"><span class="back">‹</span>密码库管理</div>
+          <div class="body">
+            <div class="hero-card">
+              <div class="hero-head"><span class="hero-title">密码库总览</span><span class="mini-tag">3 个库 · 3 已解锁</span></div>
+              <div style="height:10px"></div>
+              <div class="vrow">
+                <div class="vicon ring">☁<span class="mini-check">✓</span></div>
+                <div class="vtx"><div class="vname">云端主库 <span class="mini-tag" style="height:18px; font-size:9.5px;">默认</span></div><div class="vsub">已解锁</div></div>
+                <div class="vbtns" style="gap:2px;"><div class="ib star" style="width:44px;">★</div><div class="ib" style="width:44px;">⋮</div></div>
+              </div>
+              <div class="vrow">
+                <div class="vicon ring">🗄</div>
+                <div class="vtx"><div class="vname">团队共享库.kdbx</div><div class="vsub">已解锁 · 已同步</div></div>
+                <div class="vbtns" style="gap:2px;"><div class="ib star" style="width:44px;">☆</div><div class="ib" style="width:44px;">⋮</div></div>
+              </div>
+              <div class="vrow">
+                <div class="vicon">🗄</div>
+                <div class="vtx"><div class="vname">本地备份库.kdbx</div><div class="vsub">已解锁</div></div>
+                <div class="vbtns" style="gap:2px;"><div class="ib" style="width:44px;">☆</div><div class="ib" style="width:44px;">⋮</div></div>
+              </div>
+              <div class="divider" style="margin:10px 0 12px;"></div>
+              <div class="stat-block">
+                <div class="scope"><span>正在统计：云端主库</span><span class="clean-dot">✓ 干净</span></div>
+                <div class="big-num">218 <span style="font-size:12px; font-weight:500; color:var(--ink-3)">条目</span></div>
+                <div class="bar"><span style="flex:85; background:#6750a4"></span><span style="flex:10; background:#0b7285"></span><span style="flex:5; background:#e8890c"></span></div>
+                <div class="sec-link" style="border:0; margin-top:4px;"><span>🛡 密码安全中心</span><span>›</span></div>
+              </div>
+            </div>
+            <div style="height:16px"></div>
+            <div class="gcard">
+              <div style="padding:12px 16px; font-size:12.5px; font-weight:600;">添加密码库</div>
+              <div style="height:1px; background:var(--line); margin-left:56px;"></div>
+              <div style="padding:12px 16px; font-size:12.5px;">☁ 添加 Bitwarden 云端库</div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+      <!-- A row -->
+      <div class="view-pane" data-pane="row">
+        <div class="phone-slot"><div class="phone">
+          <div class="topbar sm">锁与安全 · 隐私（A 修后）</div>
+          <div class="body">
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;">
+                <div style="width:24px; height:24px; color:var(--primary); display:flex; align-items:center; justify-content:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg></div>
+                <div style="margin-left:16px; font-size:13.5px; font-weight:500; flex:1;">防截屏</div>
+                <div class="sw"></div>
+              </div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:72px; padding:0 16px;">
+                <div style="width:24px; height:24px; color:var(--primary); margin-right:16px; margin-top:-34px;">⏱</div>
+                <div style="flex:1;"><div style="font-size:13.5px; font-weight:500;">剪贴板自动清除</div><div style="font-size:11px; color:var(--ink-3);">60 秒未访问自动清空</div></div>
+                <span class="chev">›</span>
+              </div>
+            </div>
+            <div style="background:var(--ok-soft); color:var(--ok); padding:12px; border-radius:12px; margin-top:14px; font-size:12px;">
+              ✓ 单行高 <b>56dp</b>，图标与标题都在中线 y=28dp 处，零错位；<br>
+              ✓ 双行高 <b>72dp</b>，图标与文字块一起 Top 对齐（图标顶部与首行文字顶部齐平）；<br>
+              ✓ 文字左缘统一 <b>56dp</b>（16+24+16），比现状 66dp 多出 10dp 文字空间。
+            </div>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="meta">
+        <div class="pill-row"><span class="tag tag-ok">风险：极低</span><span class="tag tag-purple">纯 UI 常量与修饰符</span></div>
+        <ul>
+          <li><b>对齐</b>：单行 56dp 居中、多行 72dp 且文字 Column 补 <code>align(Top)</code>，修掉 10dp 错位。</li>
+          <li><b>网格</b>：行内边距 16dp、图标 24dp、间距 16dp；组标题缩进 32dp 对齐图标列；组内 6dp / 组间 20dp。</li>
+          <li><b>胶囊与 D1</b>：纯展示标签改为 22dp 高轻量徽章（不再伪装成按钮）；D1 图标保留类型 + 右下小勾角标；副标题去「默认库」改库名旁小「默认」标签。</li>
+          <li><b>D1 取舍</b>：行尾保留 <b>★ + ⋮</b>（设默认仍 1 步），同步按钮收进 ⋮（需要手动同步云库时多 1 次点击）。</li>
+        </ul>
+      </div>
+      <button class="pick-btn" onclick="pick('A')">我选方案 A</button>
+    </div>
+
+    <!-- 方案 B (Recommended) -->
+    <div class="opt-card selected" id="card-b" style="border-color:var(--primary);">
+      <div class="opt-head"><div class="opt-title">方案 B · 状态总览 + 选库/统计分卡</div><span class="tag tag-purple">我的推荐</span></div>
+      <div class="opt-desc">在 A 的全部对齐修复之上：① 设置首页加一张<b>紧凑安全姿态横幅</b>（一眼确认当前库、锁档、自动填充）；② D1 把「选库」和「看统计」拆成上下两张卡，消除一张大卡塞到底的拥挤与误点。</div>
+
+      <!-- B home -->
+      <div class="view-pane active" data-pane="home">
+        <div class="phone-slot"><div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar">设置</div>
+          <div class="body">
+            <div class="hero-card" style="margin-bottom:6px; padding:14px;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div style="width:36px; height:36px; border-radius:12px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-size:16px;">✓</div>
+                <div style="flex:1;">
+                  <div style="font-size:13.5px; font-weight:700;">云端主库已解锁</div>
+                  <div style="font-size:11px; color:var(--ink-2);">锁超时：从不锁定 · 后台指纹门禁已关</div>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; margin-top:10px;">
+                <span class="mini-tag" style="background:#fff; height:26px;">🔑 自动填充已生效</span>
+                <span class="mini-tag" style="background:#fff; height:26px;">🛡 调整自动锁定 ›</span>
+              </div>
+            </div>
+            <div style="font-size:12px; font-weight:600; color:var(--primary); padding:18px 0 6px 16px;">密码库与安全</div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:64px; padding:0 16px;"><span style="width:24px; color:var(--primary);">🗂</span><div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">密码库管理</div><div style="font-size:11px; color:var(--ink-3);">3 个库 · 3 已解锁</div></div><span class="chev">›</span></div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:64px; padding:0 16px;"><span style="width:24px; color:var(--primary);">🛡</span><div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">锁与安全</div><div style="font-size:11px; color:var(--ink-3);">指纹 / PIN / 隐私与剪贴板</div></div><span class="chev">›</span></div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:64px; padding:0 16px;"><span style="width:24px; color:var(--primary);">⚡</span><div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">自动填充</div><div style="font-size:11px; color:var(--ink-3);">默认填充服务与匹配规则</div></div><span class="chev">›</span></div>
+            </div>
+            <div style="height:20px;"></div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px;">🎨</span><div style="margin-left:16px; flex:1;"><div style="font-size:13px; font-weight:500;">外观设计</div><div style="font-size:11px; color:var(--ink-3);">主题色板、深色模式、条目显示</div></div><span class="chev">›</span></div>
+            </div>
+            <div style="font-size:12px; font-weight:600; color:var(--primary); padding:18px 0 6px 16px;">数据与关于</div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px;">⇅</span><span style="margin-left:16px; font-size:13px;">导入与导出</span></div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+      <!-- B vault -->
+      <div class="view-pane" data-pane="vault">
+        <div class="phone-slot"><div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar sm"><span class="back">‹</span>密码库管理</div>
+          <div class="body">
+            <!-- Purple hero only for selecting vault -->
+            <div class="hero-card" style="padding:14px;">
+              <div class="hero-head"><span class="hero-title">密码库总览</span><span class="mini-tag">3 库 · 3 已解锁</span></div>
+              <div style="height:8px"></div>
+              <div class="vrow" style="background:rgba(255,255,255,.55);">
+                <div class="vicon ring">☁<span class="mini-check">✓</span></div>
+                <div class="vtx"><div class="vname">云端主库</div><div class="vsub">已解锁</div></div>
+                <div class="vbtns" style="gap:0;"><div class="ib" style="width:44px;">⟳</div><div class="ib" style="width:44px;">⋮</div></div>
+              </div>
+              <div class="vrow">
+                <div class="vicon">🗄</div>
+                <div class="vtx"><div class="vname">团队共享库.kdbx <span class="mini-tag" style="height:17px; font-size:9px;">默认</span></div><div class="vsub">已解锁 · 已同步</div></div>
+                <div class="vbtns" style="gap:0;"><div class="ib" style="width:44px;">⟳</div><div class="ib" style="width:44px;">⋮</div></div>
+              </div>
+              <div class="vrow">
+                <div class="vicon">🗄</div>
+                <div class="vtx"><div class="vname">本地备份库.kdbx</div><div class="vsub">已解锁</div></div>
+                <div class="vbtns" style="gap:0;"><div class="ib" style="width:44px;">⋮</div></div>
+              </div>
+            </div>
+            <!-- Separate white stats card -->
+            <div style="background:#f4f1f8; border-radius:16px; padding:14px; margin-top:10px;" class="stat-block">
+              <div class="scope"><span style="font-weight:600; color:var(--ink);">当前库统计 · 云端主库</span><span class="clean-dot">✓ 安全</span></div>
+              <div style="display:flex; align-items:baseline; justify-content:space-between; margin-top:4px;">
+                <div class="big-num" style="margin:0;">218 <span style="font-size:12px; font-weight:500; color:var(--ink-3)">条目</span></div>
+                <div style="font-size:11px; color:var(--ink-2);">验证码 45 · 通行密钥 21</div>
+              </div>
+              <div class="bar"><span style="flex:85; background:#6750a4"></span><span style="flex:10; background:#0b7285"></span><span style="flex:5; background:#e8890c"></span></div>
+              <div class="sec-link"><span>🛡 进入密码安全中心</span><span>›</span></div>
+            </div>
+            <div style="font-size:12px; font-weight:600; color:var(--primary); padding:18px 0 6px 16px;">添加密码库</div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px;">☁</span><span style="margin-left:16px; font-size:12.5px;">Bitwarden 云端</span><span style="flex:1"></span><span class="chev">›</span></div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px;">🗄</span><span style="margin-left:16px; font-size:12.5px;">本地 / 网盘 KDBX</span><span style="flex:1"></span><span class="chev">›</span></div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+      <!-- B row -->
+      <div class="view-pane" data-pane="row">
+        <div class="phone-slot"><div class="phone">
+          <div class="topbar sm">锁与安全 · 隐私（B 修后）</div>
+          <div class="body">
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;">
+                <div style="width:24px; height:24px; color:var(--primary); display:flex; align-items:center; justify-content:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg></div>
+                <div style="margin-left:16px; font-size:13.5px; font-weight:500; flex:1;">防截屏</div>
+                <div class="sw"></div>
+              </div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:72px; padding:0 16px;">
+                <div style="width:24px; height:24px; color:var(--primary); margin-right:16px; margin-top:-34px;">⏱</div>
+                <div style="flex:1;"><div style="font-size:13.5px; font-weight:500;">剪贴板自动清除</div><div style="font-size:11px; color:var(--ink-3);">60 秒未访问自动清空</div></div>
+                <span class="chev">›</span>
+              </div>
+            </div>
+            <div style="background:var(--ok-soft); color:var(--ok); padding:12px; border-radius:12px; margin-top:14px; font-size:12px;">
+              B 的行对齐与 A 完全相同（56/72dp、56dp 文字缩进），另外开关占位期点击改为「读到值后执行一次取反」，修掉「想关却被写死成开」的隐患。
+            </div>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="meta">
+        <div class="pill-row"><span class="tag tag-ok">风险：低</span><span class="tag tag-purple">布局组合调整</span></div>
+        <ul>
+          <li><b>设置首页</b>：顶部加一张约 110dp 高的「当前安全姿态」横幅（当前库 + 锁超时 + 自动填充状态），与二级页视觉语言统一；下方入口行副标题改精短状态值，避免跟横幅重复啰嗦。</li>
+          <li><b>D1 分卡</b>：上面紫雾卡只负责「选库」，下面独立 16dp 白卡负责「当前库统计与安全中心入口」——两个点击热区彻底分开，切库时只有下面白卡刷新。</li>
+          <li><b>行尾动作配额 = 2</b>：最多露 2 个图标按钮，不再 3 个挤一行。下方勾选你更想露出哪 2 个。</li>
+          <li><b>外观组</b>：去掉单卡组的「外观与自定义」冗余标题，外观卡直接跟在密码库组下方（间距 20dp）。</li>
+        </ul>
+      </div>
+      <button class="pick-btn" onclick="pick('B')">我选方案 B</button>
+    </div>
+
+    <!-- 方案 C -->
+    <div class="opt-card" id="card-c">
+      <div class="opt-head"><div class="opt-title">方案 C · 磁贴仪表盘重排</div><span class="tag tag-amber">结构改动较大</span></div>
+      <div class="opt-desc">把设置首页改成「状态横幅 + 2×2 功能磁贴 + 低频列表」的仪表盘形态（Bitwarden / 部分现代开源 App 风格），D1 统计与横幅整合为上下分区但用分段头隔开。偏离现有「纯列表分流」定稿较多。</div>
+
+      <!-- C home -->
+      <div class="view-pane active" data-pane="home">
+        <div class="phone-slot"><div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar">设置</div>
+          <div class="body">
+            <div class="hero-card" style="padding:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div style="font-size:13.5px; font-weight:700;">云端主库 · 已解锁</div>
+                <span class="mini-tag">从不锁定</span>
+              </div>
+              <div style="font-size:11px; color:var(--ink-2); margin-top:4px;">指纹已开启 · 自动填充已设为默认</div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;">
+              <div class="gcard" style="padding:12px;"><div style="font-size:20px;">🗂</div><div style="font-size:12.5px; font-weight:600; margin-top:6px;">密码库管理</div><div style="font-size:10.5px; color:var(--ink-3);">3 个库已解锁</div></div>
+              <div class="gcard" style="padding:12px;"><div style="font-size:20px;">🛡</div><div style="font-size:12.5px; font-weight:600; margin-top:6px;">锁与安全</div><div style="font-size:10.5px; color:var(--ink-3);">从不锁定</div></div>
+              <div class="gcard" style="padding:12px;"><div style="font-size:20px;">⚡</div><div style="font-size:12.5px; font-weight:600; margin-top:6px;">自动填充</div><div style="font-size:10.5px; color:var(--ink-3);">默认填充已开启</div></div>
+              <div class="gcard" style="padding:12px;"><div style="font-size:20px;">🎨</div><div style="font-size:12.5px; font-weight:600; margin-top:6px;">外观设计</div><div style="font-size:10.5px; color:var(--ink-3);">品牌蓝 · 浅色</div></div>
+            </div>
+            <div style="font-size:12px; font-weight:600; color:var(--primary); padding:18px 0 6px 16px;">数据与系统</div>
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px;">⇅</span><span style="margin-left:16px; font-size:13px;">导入与导出</span></div>
+              <div style="height:1px; background:rgba(121,116,126,.22); margin-left:56px;"></div>
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px;">🔐</span><span style="margin-left:16px; font-size:13px;">权限管理</span></div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+      <!-- C vault -->
+      <div class="view-pane" data-pane="vault">
+        <div class="phone-slot"><div class="phone">
+          <div class="statusbar"><span>17:20</span><span>●●● 5G ▰</span></div>
+          <div class="topbar sm"><span class="back">‹</span>密码库管理</div>
+          <div class="body">
+            <div class="hero-card" style="padding:14px;">
+              <div class="hero-head"><span class="hero-title">密码库总览</span><span class="mini-tag">3 库</span></div>
+              <div style="height:8px"></div>
+              <div class="vrow"><div class="vicon ring">☁<span class="mini-check">✓</span></div><div class="vtx"><div class="vname">云端主库</div><div class="vsub">已解锁</div></div><div class="vbtns"><div class="ib star" style="width:44px;">★</div><div class="ib" style="width:44px;">⋮</div></div></div>
+              <div class="vrow"><div class="vicon">🗄</div><div class="vtx"><div class="vname">团队共享库.kdbx</div><div class="vsub">已解锁 · 已同步</div></div><div class="vbtns"><div class="ib" style="width:44px;">☆</div><div class="ib" style="width:44px;">⋮</div></div></div>
+              <div class="vrow"><div class="vicon">🗄</div><div class="vtx"><div class="vname">本地备份库.kdbx</div><div class="vsub">已解锁</div></div><div class="vbtns"><div class="ib" style="width:44px;">☆</div><div class="ib" style="width:44px;">⋮</div></div></div>
+              <div style="background:rgba(255,255,255,.65); border-radius:16px; padding:12px; margin-top:10px;" class="stat-block">
+                <div class="scope"><b>当前库统计 · 云端主库</b><span>›</span></div>
+                <div class="big-num" style="font-size:24px;">218 <span style="font-size:11px; color:var(--ink-3)">条目 · 验证码 45 · 密钥 21</span></div>
+                <div class="bar" style="margin:8px 0 0;"><span style="flex:85; background:#6750a4"></span><span style="flex:10; background:#0b7285"></span><span style="flex:5; background:#e8890c"></span></div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+      <!-- C row -->
+      <div class="view-pane" data-pane="row">
+        <div class="phone-slot"><div class="phone">
+          <div class="topbar sm">锁与安全（C 修后）</div>
+          <div class="body">
+            <div class="gcard">
+              <div style="display:flex; align-items:center; height:56px; padding:0 16px;"><span style="width:24px; color:var(--primary);">🛡</span><span style="margin-left:16px; font-size:13.5px; flex:1;">防截屏</span><div class="sw"></div></div>
+            </div>
+            <div style="font-size:12px; color:var(--ink-2); margin-top:12px;">通用行组件对齐修复与 A、B 完全一致；差异主要在设置首页与 D1 的内部容器组织。</div>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="meta">
+        <div class="pill-row"><span class="tag tag-amber">风险：中</span><span class="tag">偏离旧定稿</span></div>
+        <ul>
+          <li><b>优点</b>：设置首页信息模块化，四个核心域一屏平铺、图形化辨识度高。</li>
+          <li><b>代价</b>：2×2 磁贴没有列表项紧凑的副标题空间；磁贴本身就是自定义卡片容器，既有的「组内行」组件规范要在首页破例——与 2026-09-16 拍板「一组一张卡，不漂浮碎片卡」的纪律有张力。</li>
+          <li><b>D1</b>：仍保留一张紫雾大卡，但内部用半透明白底圆角块把统计区托出来（有轻微「卡中卡」风险）。</li>
+        </ul>
+      </div>
+      <button class="pick-btn" onclick="pick('C')">我选方案 C</button>
+    </div>
+  </div>
+
+  <h2>三、无论选哪套，都建议顺手修掉的 4 个细节隐患</h2>
+  <p class="sub">这几项属于「源码里看是潜在坑，真机上表现为偶发怪手感」的小问题，改动都很小。</p>
+  <table class="check">
+    <thead><tr><th style="width:18%">位置</th><th style="width:34%">现状与隐患</th><th style="width:34%">建议改法</th><th style="width:14%">成本</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>开关未读到值时点击</b><br><code>SettingsComponents.kt:340+</code></td>
+        <td>偏好未读到（<code>value == null</code>）时占位开关可点，但写死回调 <code>onCheckedChange(true)</code>——若真实值本来就是「开」，用户想点关却传了开（没反应或反向）。</td>
+        <td>不猜渲染状态的原则保留；占位期点击记一次 <b>「反转意图」</b>，等真实值 Flow 到达后执行一次 <code>!realValue</code>（页面销毁则取消，绝不跨页面残留）。</td>
+        <td>≈25 行 + 单测</td>
+      </tr>
+      <tr>
+        <td><b>检查更新弹窗排版</b><br><code>SettingsScreen.kt:375</code></td>
+        <td>窄 AlertDialog 里直接渲染整份 GitHub Release Markdown（含元信息表格、代码块、命令行）。GFM 表格在窄框里挤压换行、代码块横向溢出，更新日志被挤到屏幕下方。</td>
+        <td>保留「不在 App 内下载 APK」安全原则；弹窗只展示「当前版本 / 远端版本 + 精简更新摘要」，提供「在浏览器查看完整更新说明」出口；或把镜像开关与更新状态整合进「关于」页内嵌状态卡。</td>
+        <td>≈40 行 UI</td>
+      </tr>
+      <tr>
+        <td><b>锁页命名漂移</b><br><code>UnlockMethodScreen.kt</code></td>
+        <td>界面叫「锁与安全」，类名/路由注释/key 叫「解锁方式（UnlockMethod）」，设置首页组里 4 个入口「权限管理」排在第 4 位但 About KDoc 注释还写「权限在关于组」。</td>
+        <td>UI 文案与路由 key 不动（避免老用户迷路）；只统一 KDoc 与资源注释说明映射关系，并在 <code>.ai/conventions/8.10</code> 地图里登记一行「锁与安全 = UnlockMethodScreen」。</td>
+        <td>仅注释</td>
+      </tr>
+      <tr>
+        <td><b>D1 锁定态引导</b><br><code>HeroStatsBottom</code></td>
+        <td>当前浏览库未解锁时，横幅底部显示一句锁定提示纯文本（不可点），用户得自己往上找那一行去解锁。</td>
+        <td>锁定提示旁放一个「去解锁」轻文字按钮直接走「先开后切」入口；加载中显示克制的进度条而不是干文字（空三态哲学不变）。</td>
+        <td>≈15 行 UI</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="dock-note">
+    <b>最后一步：拍板后我直接按你的选择施工</b>
+    <div class="subopts">
+      <span style="font-size:13.5px; font-weight:600;">方案选择：</span>
+      <label class="radio-lbl"><input type="radio" name="plan" value="B" checked onchange="syncCmd()"> 方案 B（推荐）</label>
+      <label class="radio-lbl"><input type="radio" name="plan" value="A" onchange="syncCmd()"> 方案 A（最小改动）</label>
+      <label class="radio-lbl"><input type="radio" name="plan" value="C" onchange="syncCmd()"> 方案 C（磁贴仪表盘）</label>
+    </div>
+    <div class="subopts">
+      <span style="font-size:13.5px; font-weight:600;">D1 行尾露出的 2 个动作：</span>
+      <label class="radio-lbl"><input type="radio" name="actions" value="同步 + ⋮（设默认走 ⋮ 或库名旁点『默认』标签）" onchange="syncCmd()"> 同步 + ⋮</label>
+      <label class="radio-lbl"><input type="radio" name="actions" value="★ + ⋮（设默认 1 步直达，同步收进 ⋮）" checked onchange="syncCmd()"> ★ + ⋮（设默认最快）</label>
+      <label class="radio-lbl"><input type="radio" name="actions" value="按方案默认（A/C 用 ★+⋮，B 用 同步+⋮）" onchange="syncCmd()"> 交给你按方案默认</label>
+    </div>
+    <div class="subopts">
+      <label class="radio-lbl"><input type="checkbox" id="extraFix" checked onchange="syncCmd()"> 顺手修上面「4 个通用细节隐患」</label>
+    </div>
+
+    <div class="cta-box">
+      <div class="cmd-text" id="cmdText"></div>
+      <button class="copy-btn" onclick="copyCmd()" id="copyBtn">复制拍板口令</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentPlan = 'B';
+  function setView(v, btn) {
+    document.querySelectorAll('.view-pane').forEach(p => {
+      p.classList.toggle('active', p.getAttribute('data-pane') === v);
+    });
+    document.querySelectorAll('.switch-pills button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  function pick(p) {
+    currentPlan = p;
+    document.querySelectorAll('input[name="plan"]').forEach(r => r.checked = (r.value === p));
+    document.querySelectorAll('.opt-card').forEach(c => {
+      if (['card-a','card-b','card-c'].includes(c.id)) c.classList.toggle('selected', c.id === 'card-' + p.toLowerCase());
+    });
+    syncCmd();
+  }
+  function syncCmd() {
+    const p = document.querySelector('input[name="plan"]:checked').value;
+    const a = document.querySelector('input[name="actions"]:checked').value;
+    const ex = document.getElementById('extraFix').checked;
+    const parts = ['按 UI 精修 ' + p + ' 方案落地'];
+    parts.push('D1 行尾动作：' + a);
+    parts.push(ex ? '顺手修 4 个通用细节隐患（开关反转意图、更新弹窗排版、命名注释对齐、D1 锁定去解锁入口）' : '不改额外通用隐患，只动选中方案内的 UI');
+    parts.push('先跑 detekt 与单测，出增量 Debug 或同签名 Release 装机后我自己看');
+    document.getElementById('cmdText').textContent = parts.join('；') + '。';
+  }
+  function copyCmd() {
+    const t = document.getElementById('cmdText').textContent;
+    navigator.clipboard.writeText(t).then(() => {
+      document.getElementById('copyBtn').textContent = '已复制，粘到对话里即可';
+      setTimeout(() => document.getElementById('copyBtn').textContent = '复制拍板口令', 2000);
+    }).catch(() => {
+      alert(t);
+    });
+  }
+  syncCmd();
+</script>
+</body>
+</html>

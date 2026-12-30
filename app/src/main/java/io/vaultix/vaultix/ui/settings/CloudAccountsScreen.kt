@@ -126,6 +126,7 @@ import io.vaultix.vaultix.remote.CloudAccount
 import io.vaultix.vaultix.remote.CloudAccountKind
 import io.vaultix.vaultix.ui.common.PrimaryActionButton
 import io.vaultix.vaultix.ui.common.rememberFragmentActivity
+import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
@@ -285,7 +286,7 @@ fun CloudAccountsScreen(
                 )
             },
             dismissButton = {
-                DialogOutlinedActionButton(
+                DialogTextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = viewModel::dismissRemoval,
                 )

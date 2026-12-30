@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +45,31 @@ private val HeroCorner = 24.dp
 private const val HERO_ALPHA = 0.09f
 private const val BORDER_ALPHA = 0.16f
 private val PillMinHeight = 40.dp
+private val StatusBadgeMinHeight = 24.dp
+
+private fun summaryPillBackground(
+    scheme: ColorScheme,
+    enabled: Boolean,
+    selected: Boolean,
+    tonal: Boolean,
+): Color = when {
+    !enabled -> scheme.surfaceContainerLow
+    selected -> scheme.primary
+    tonal -> scheme.primary.copy(alpha = 0.14f).compositeOver(scheme.surfaceContainerLow)
+    else -> scheme.surfaceContainerHighest
+}
+
+private fun summaryPillForeground(
+    scheme: ColorScheme,
+    enabled: Boolean,
+    selected: Boolean,
+    tonal: Boolean,
+): Color = when {
+    !enabled -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
+    selected -> scheme.onPrimary
+    tonal -> scheme.primary
+    else -> scheme.onSurface
+}
 private val DotSize = 34.dp
 
 @Composable
@@ -72,7 +98,15 @@ fun SummaryHeroCard(
     }
 }
 
-/** 摘要卡内的胶囊动作/状态：selected 为实心主色，未选中为浮出胶囊色；action 为次要 tonal 胶囊。 */
+/**
+ * 摘要卡内的胶囊动作/状态：selected 为实心主色，未选中为浮出胶囊色；action 为次要 tonal 胶囊。
+ *
+ * ★ 2026-12-30 方案 B：**纯状态展示（`onClick == null`）与可点胶囊分样式**。
+ * 此前纯展示标签也画成 40dp 高、最小 72dp 宽的大胶囊，用户看着像按钮、点了却没反应。
+ * 现在 `onClick == null` 时画成 24dp 高的轻量状态徽章（`labelMedium` 字号、8dp 水平内边距、无最小宽度）；
+ * 可点胶囊保持原有 40dp 高度与 48dp 热区（由 `Modifier.heightIn(min = 40.dp)` 内部自带点击热区承担，
+ * 按钮不缩小以免丢触摸目标）。
+ */
 @Composable
 fun SummaryPill(
     text: String,
@@ -84,22 +118,17 @@ fun SummaryPill(
     leading: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val bg = when {
-        !enabled -> scheme.surfaceContainerLow
-        selected -> scheme.primary
-        tonal -> scheme.primary.copy(alpha = 0.14f).compositeOver(scheme.surfaceContainerLow)
-        else -> scheme.surfaceContainerHighest
-    }
-    val fg = when {
-        !enabled -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
-        selected -> scheme.onPrimary
-        tonal -> scheme.primary
-        else -> scheme.onSurface
-    }
+    val bg = summaryPillBackground(scheme, enabled = enabled, selected = selected, tonal = tonal)
+    val fg = summaryPillForeground(scheme, enabled = enabled, selected = selected, tonal = tonal)
+    val clickable = enabled && onClick != null
     Surface(
-        modifier = modifier
-            .widthIn(min = 72.dp)
-            .heightIn(min = PillMinHeight),
+        modifier = modifier.then(
+            if (clickable) {
+                Modifier.widthIn(min = 72.dp).heightIn(min = PillMinHeight)
+            } else {
+                Modifier.heightIn(min = StatusBadgeMinHeight)
+            },
+        ),
         shape = VaultixCorner.Pill,
         color = bg,
         contentColor = fg,
@@ -107,13 +136,16 @@ fun SummaryPill(
         Row(
             modifier = Modifier
                 .then(
-                    if (enabled && onClick != null) {
+                    if (clickable) {
                         Modifier.clickable(role = Role.Button, onClick = onClick)
                     } else {
                         Modifier
                     },
                 )
-                .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                .padding(
+                    horizontal = if (clickable) Spacing.md else Spacing.sm,
+                    vertical = Spacing.xs,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -123,8 +155,8 @@ fun SummaryPill(
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                style = if (clickable) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected || !clickable) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

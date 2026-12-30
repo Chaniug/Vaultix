@@ -145,8 +145,8 @@ import kotlin.math.roundToInt
  * 改尺寸 / 美化 / 扩展只动 [DefaultDockLayoutSpec] 或注入新 Spec / [DockLensStyle]，
  * 本文件不写死规格，几何计算统一走 [DockGeometry]。
  */
-private val Spec: DockLayoutSpec = DefaultDockLayoutSpec
-private val DockBarHeight: Dp get() = Spec.barHeight
+internal val Spec: DockLayoutSpec = DefaultDockLayoutSpec
+internal val DockBarHeight: Dp get() = Spec.barHeight
 
 /** 松手哨兵：负值 = 当前没有任何槽被按住。 */
 private const val DOCK_NO_PRESS = -1f
@@ -190,7 +190,7 @@ private val DOCK_PILL_HEIGHT = UiSize.TouchTarget
 private const val DOCK_GLASS_PRESSED_ALPHA = 0.12f
 
 /** 放大镜手势回调（由 [DockRow] 的 pointerInput 在绘制/手势阶段上报原始坐标）。 */
-private data class DockLensHandlers(
+internal data class DockLensHandlers(
     val onStart: (Float) -> Unit = {},
     val onShow: () -> Unit = {},
     val onMove: (Float) -> Unit = {},
@@ -615,7 +615,7 @@ private fun BoxScope.DockLensOverlay(
  * 事件都写 state 把整条底栏拖进重组。位置仍由 spring 平滑，不会逐帧抖。
  */
 @Composable
-private fun DockRow(
+internal fun DockRow(
     tabs: List<VaultixNavItem>,
     selected: VaultixNavItem,
     onSelect: (VaultixNavItem) -> Unit,
@@ -638,6 +638,8 @@ private fun DockRow(
     lens: DockLensHandlers = DockLensHandlers(),
     /** 透镜控制器：只在其绘制期读位置/可见性，用来把 L2 在透镜区「挖洞」（零重组）。 */
     lensController: DockLensController? = null,
+    /** true（默认，App 液态原行为）= 按住 120ms 未动也浮透镜；false（荣耀透镜）= 仅拖动达到阈值才浮出。 */
+    lensShowOnHold: Boolean = true,
 ) {
     // 2026-12-24：快速双击同一 Tab（≤350ms）→ 通知宿主「回到顶部」。
     // 用数组存上次点击时间与 ordinal，避免写 State 引起整行重组；判断只在点击回调里做。
@@ -658,13 +660,14 @@ private fun DockRow(
             // 两侧内缩 8dp：选中 pill 不会贴着胶囊两端圆角，五个按钮视觉更居中。
             .padding(horizontal = Spacing.sm)
             .height(DockBarHeight)
-            .pointerInput(Unit) {
+            .pointerInput(lensShowOnHold) {
                 awaitDockGesture(
                     scope = gestureScope,
                     slopPx = Spec.lensDragSlopDp.dp.toPx(),
                     onPress = onPress,
                     onPressPx = onPressPx,
                     lens = lens,
+                    showLensOnHold = lensShowOnHold,
                 )
             },
     ) {
@@ -1290,9 +1293,9 @@ private fun DockLens(
     }
 }
 
-/** 透镜内主色放大行：与 [DockRow] 的 5 等分槽逐像素对齐。 */
+/** 透镜内主色放大行：与 [DockRow] 的 5 等分槽逐像素对齐（App 透镜与荣耀小透镜共用同一行）。 */
 @Composable
-private fun DockLensTabsRow(
+internal fun DockLensTabsRow(
     tabs: List<VaultixNavItem>,
     tint: Color,
     addTint: Color,
@@ -1362,7 +1365,7 @@ private fun DockLensSlotContent(
  * 放大镜的稳定控制器：把位置 / 可见性 State 收在对象里，让 [VaultixBottomDock] 只持有
  * 引用而不在组合期读值 ⇒ 拖动时整条底栏（含 Haze 玻璃）零重组。
  */
-private class DockLensController(
+internal class DockLensController(
     val x: MutableFloatState,
     val visible: MutableState<Boolean>,
     /** 透镜当前绘制 alpha；L2 挖洞与此同步，避免淡出期常态图标突然重现与放大行重叠。 */
@@ -1383,7 +1386,7 @@ private class DockLensController(
  * - 拖到中央「+」槽走 [onAdd]，不再误用 `tabs[1]` 切到验证码。
  */
 @Composable
-private fun rememberDockLensHandlers(
+internal fun rememberDockLensHandlers(
     tabs: List<VaultixNavItem>,
     selected: VaultixNavItem,
     onSelect: (VaultixNavItem) -> Unit,
@@ -1444,6 +1447,7 @@ private suspend fun PointerInputScope.awaitDockGesture(
     onPress: (Float, Float) -> Unit,
     onPressPx: (Offset?) -> Unit,
     lens: DockLensHandlers,
+    showLensOnHold: Boolean = true,
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
@@ -1456,10 +1460,15 @@ private suspend fun PointerInputScope.awaitDockGesture(
         onPress(lastX, lastY)
         onPressPx(down.position)
         lens.onStart(lastX)
-        // 按住 120ms 才浮出透镜；快速单点在计时前已松手，holdJob 取消 ⇒ 不闪。
-        val holdJob = scope.launch {
-            delay(Spec.lensHoldMs)
-            lens.onShow()
+        // showLensOnHold=true（App 液态原口径）：按住 120ms 也浮透镜；
+        // showLensOnHold=false（荣耀口径）：不启动按住计时，只有真正水平拖动越过 slopPx 才 onShow。
+        val holdJob = if (showLensOnHold) {
+            scope.launch {
+                delay(Spec.lensHoldMs)
+                lens.onShow()
+            }
+        } else {
+            null
         }
         try {
             while (true) {
@@ -1474,10 +1483,9 @@ private suspend fun PointerInputScope.awaitDockGesture(
                 // 水平主导才判拖动切 Tab：斜向/竖向滑动列表不会误触发透镜与切页。
                 if (!dragged && dx >= slopPx && dx > dy) {
                     dragged = true
-                    if (holdJob.isActive) {
-                        holdJob.cancel()
-                        lens.onShow()
-                    }
+                    holdJob?.cancel()
+                    // onShow 幂等：无论此前是否因 hold 浮出过，越过拖动阈值都确保透镜出现并定位到手指当前位置。
+                    lens.onShow()
                     change.consume()
                 }
                 val moved = abs(nx - lastX) >= DOCK_TRACKING_QUANTUM ||
@@ -1497,7 +1505,7 @@ private suspend fun PointerInputScope.awaitDockGesture(
                 }
             }
         } finally {
-            holdJob.cancel()
+            holdJob?.cancel()
             lens.onEnd(lastX, dragged)
             onPressPx(null)
             onPress(DOCK_NO_PRESS, Spec.slotCenter)

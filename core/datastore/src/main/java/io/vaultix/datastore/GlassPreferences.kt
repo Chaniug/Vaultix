@@ -42,14 +42,46 @@ class GlassPreferences @Inject constructor(
     private companion object {
         /** 持久化键名：键名是对用户数据的接口，改名 = 老用户开关被重置，测试里硬编码钉住。 */
         val TOP_BAR_BLUR = booleanPreferencesKey("top_bar_blur")
+        val HONOR_GLASS_DOCK = booleanPreferencesKey("honor_glass_dock_v2")
+        val LIQUID_GLASS_DOCK = booleanPreferencesKey("liquid_glass_dock_v2")
     }
 
-    /** 顶部模糊：默认开启；与「液态玻璃」底栏开关互相独立。 */
+    /** 顶部模糊：默认开启；与底栏液态玻璃属性互相独立。 */
     val topBarBlur: Flow<Boolean> =
         dataStore.safePreferencesFlow().map { it[TOP_BAR_BLUR] ?: true }
 
     /** 写「顶部模糊」开关。 */
     suspend fun setTopBarBlur(enabled: Boolean) {
         dataStore.edit { it[TOP_BAR_BLUR] = enabled }
+    }
+
+    /**
+     * 底栏液态玻璃属性（2026-12-30 用户拍板「磨砂为默认底衬，液态属性往上叠加替换」模型）：
+     * - 两个液态玻璃属性都关闭时，底栏回落为磨砂玻璃；
+     * - 任一液态玻璃开启即替代磨砂；两种液态玻璃互斥（开后一种自动关掉前一种）。
+     * 读取侧同样做互斥收敛（历史残留双 true 时优先荣耀），保证 UI 永不同时渲染两层琉璃。
+     */
+    val liquidGlassOverlay: Flow<Boolean> =
+        dataStore.safePreferencesFlow().map { prefs ->
+            (prefs[LIQUID_GLASS_DOCK] ?: true) && prefs[HONOR_GLASS_DOCK] != true
+        }
+
+    val honorGlassOverlay: Flow<Boolean> =
+        dataStore.safePreferencesFlow().map { prefs -> prefs[HONOR_GLASS_DOCK] ?: false }
+
+    /** 写「App 液态玻璃」属性：开启时自动关闭荣耀液态玻璃属性。 */
+    suspend fun setLiquidGlassOverlay(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[LIQUID_GLASS_DOCK] = enabled
+            if (enabled) prefs[HONOR_GLASS_DOCK] = false
+        }
+    }
+
+    /** 写「荣耀液态玻璃」属性：开启时自动关闭 App 液态玻璃属性。 */
+    suspend fun setHonorGlassOverlay(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[HONOR_GLASS_DOCK] = enabled
+            if (enabled) prefs[LIQUID_GLASS_DOCK] = false
+        }
     }
 }

@@ -89,14 +89,17 @@ class MainActivity : FragmentActivity() {
                 .collectAsStateWithLifecycle(initialValue = false)
             // 底栏液态玻璃：与 themeMode / dynamicColor 同一取向 —— 观感偏好只在
             // 组合顶层收一次，再往下传给主壳（避免两处各读一份偏好）。
-            // ⚠️ 2026-11-09 默认开：首帧占位值必须跟 DataStore 的新默认值一致，
-            //    否则会「第一帧实色、第二帧玻璃」闪一下。低版本不支持真模糊 ⇒
-            //    首帧仍走实色分支，与随后降级档的实色观感一致，也不会闪。
-            val liquidGlassDock by preferences.liquidGlassDock
+            // 底栏液态玻璃属性（默认开磨砂底衬 + App 液态）：与荣耀液态玻璃在偏好层原子互斥，
+            // 两者都关时 liquidGlass = false 由 VaultixBottomDock 回落为磨砂玻璃。
+            val liquidGlassDock by glassPreferences.liquidGlassOverlay
                 .collectAsStateWithLifecycle(initialValue = isLiquidGlassBlurSupported())
             // 顶部模糊独立开关：默认开（首帧与真值一致，不闪实色），API < 31 在主壳内回退。
             val topBarBlur by glassPreferences.topBarBlur
                 .collectAsStateWithLifecycle(initialValue = isLiquidGlassBlurSupported())
+            val honorGlassOverlay by glassPreferences.honorGlassOverlay
+                .collectAsStateWithLifecycle(initialValue = false)
+            val sharedViewTransition by preferences.sharedViewTransitionEnabled
+                .collectAsStateWithLifecycle(initialValue = false)
             val screenSecure by preferences.screenSecurity
                 .collectAsStateWithLifecycle(initialValue = true)
 
@@ -120,7 +123,9 @@ class MainActivity : FragmentActivity() {
                 val externalUri by externalKdbxUri
                 VaultixApp(
                     liquidGlassDock = liquidGlassDock,
+                    honorGlassDock = honorGlassOverlay,
                     topBarBlur = topBarBlur,
+                    sharedViewTransition = sharedViewTransition,
                     externalKdbxUri = externalUri,
                     // ★ 消费即清：否则用户从添加页返回、或导航到别处之后再返回，
                     //   这条 URI 会**反复**把人拽回添加页（一个自己打不开的循环）。

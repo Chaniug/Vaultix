@@ -61,6 +61,9 @@ class ItemDetailViewModel @Inject constructor(
     val vaultId: String = checkNotNull(savedStateHandle[ARG_VAULT_ID])
     val itemId: String = checkNotNull(savedStateHandle[ARG_ITEM_ID])
 
+    /** 厂商无缝过渡动画开关（用于详情页内「出示二维码 / 条码」是否走全屏亮码 + 系统一镜到底）。 */
+    val sharedViewTransitionEnabled: kotlinx.coroutines.flow.Flow<Boolean> = prefs.sharedViewTransitionEnabled
+
     /**
      * 组织 id → 组织名（未解锁 / 无组织时为空 map，2026-10-21）。
      *
