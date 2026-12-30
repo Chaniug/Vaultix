@@ -44,6 +44,10 @@ class SharedViewPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!io.vaultix.vaultix.isDevBuild) {
+            finish()
+            return
+        }
         setContent {
             MotionPreviewTheme(preferences = preferences) {
                 PreviewListScreen(

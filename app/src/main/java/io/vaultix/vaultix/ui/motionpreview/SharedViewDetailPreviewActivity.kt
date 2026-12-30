@@ -53,6 +53,10 @@ class SharedViewDetailPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!io.vaultix.vaultix.isDevBuild) {
+            finish()
+            return
+        }
         radiusPx = intent.getFloatExtra(
             SharedViewPreviewActivity.EXTRA_RADIUS_PX,
             resources.displayMetrics.density * DEFAULT_CORNER_DP,

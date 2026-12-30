@@ -20,3 +20,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * ⚠️ 只管**视觉档位**；能不能真模糊仍由各浮层的条件决定（是否在录源子树之外）。
  */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
+
+/**
+ * 「荣耀液态玻璃」材质开关的 CompositionLocal 形式（2026-12-30 修复版口径）：
+ * 开启时由 `MainShellScreen` Provide `true` —— **只影响**底栏双层琉璃透镜、⋮ 菜单弹窗与「+」弹窗；
+ * **顶栏圆钮一律保持纯 Compose**（不读此开关，保证点击热区与语义零干扰）。
+ */
+val LocalHonorGlassEnabled = staticCompositionLocalOf { false }

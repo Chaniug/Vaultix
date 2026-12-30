@@ -110,6 +110,8 @@ fun VaultixApp(
      * （与 `VaultixTheme` 的 themeMode / dynamicColor 同一取向：观感偏好只有一个真源）。
      */
     liquidGlassDock: Boolean = false,
+    /** 荣耀液态玻璃底栏开关：开启时底栏单独用荣耀小沉浸玻璃（与 App 底栏玻璃互斥）。 */
+    honorGlassDock: Boolean = false,
     /** 顶部模糊独立开关（默认开启由 MainActivity 传入；详见 ui/glass/TopBarBlur.kt）。 */
     topBarBlur: Boolean = false,
     /** 厂商无缝过渡动画开关：开启且 ROM 支持时，列表卡片进详情走独立 Activity 由系统引擎一镜到底。 */
@@ -223,7 +225,9 @@ fun VaultixApp(
             sizeTransform = null,
         ) {
             // 导航图按链路拆分（detekt LongMethod ≤150 行）
-            vaultEntryGraph(navController, shellBridge, liquidGlassDock, topBarBlur, sharedViewTransition)
+            vaultEntryGraph(
+                navController, shellBridge, liquidGlassDock, honorGlassDock, topBarBlur, sharedViewTransition,
+            )
             settingsGraph(navController, shellBridge)
             itemsGraph(navController, sharedViewTransition)
         }
@@ -345,6 +349,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
     shellBridge: MainShellViewModel,
     /** 底栏液态玻璃（见 [VaultixApp] 同名参数）。 */
     liquidGlassDock: Boolean,
+    /** 荣耀液态玻璃底栏（见 [VaultixApp] 同名参数）。 */
+    honorGlassDock: Boolean,
     /** 顶部模糊（见 [VaultixApp] 同名参数）。 */
     topBarBlur: Boolean,
     /** 厂商无缝过渡动画开关（见 [VaultixApp] 同名参数）。 */
@@ -447,6 +453,7 @@ private fun NavGraphBuilder.vaultEntryGraph(
         val itemLaunchScheme = MaterialTheme.colorScheme
         MainShellScreen(
             liquidGlassDock = liquidGlassDock,
+            honorGlassDock = honorGlassDock,
             topBarBlur = topBarBlur,
             onOpenItem = { item ->
                 openItemSmart(navController, activeVaultId, item, sharedViewTransition, itemLaunchCtx, itemLaunchScheme)

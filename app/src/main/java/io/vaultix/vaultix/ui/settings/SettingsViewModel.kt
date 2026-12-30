@@ -601,6 +601,32 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { glassPreferences.setTopBarBlur(enabled) }
     }
 
+    /** App 液态玻璃叠加属性（三态：null = 未读出；与荣耀属性互斥，全关时底栏为磨砂）。 */
+    val liquidGlassOverlay: StateFlow<Boolean?> = glassPreferences.liquidGlassOverlay
+        .map<Boolean, Boolean?> { it }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    /** 荣耀液态玻璃叠加属性（三态：null = 未读出；与 App 属性互斥）。 */
+    val honorGlassOverlay: StateFlow<Boolean?> = glassPreferences.honorGlassOverlay
+        .map<Boolean, Boolean?> { it }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    fun setLiquidGlassOverlay(enabled: Boolean) {
+        viewModelScope.launch { glassPreferences.setLiquidGlassOverlay(enabled) }
+    }
+
+    fun setHonorGlassOverlay(enabled: Boolean) {
+        viewModelScope.launch { glassPreferences.setHonorGlassOverlay(enabled) }
+    }
+
     /** 厂商无缝过渡动画开关（三态：null = 未读出；默认 false 关闭，2026-12-30 路线 S1）。 */
     val sharedViewTransition: StateFlow<Boolean?> =
         preferences.sharedViewTransitionEnabled

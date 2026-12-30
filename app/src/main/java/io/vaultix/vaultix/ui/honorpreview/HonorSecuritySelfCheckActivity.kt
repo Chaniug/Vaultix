@@ -58,6 +58,10 @@ class HonorSecuritySelfCheckActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!io.vaultix.vaultix.isDevBuild) {
+            finish()
+            return
+        }
         enableEdgeToEdge()
         setContent {
             VaultixStandaloneActivityTheme(preferences = preferences) {

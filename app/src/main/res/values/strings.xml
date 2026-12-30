@@ -511,8 +511,12 @@
     <string name="setting_mask_notes_off">已关闭：备注在详情页直接显示</string>
     <string name="detail_notes_toggle">显示或隐藏备注</string>
     <string name="setting_liquid_glass">液态玻璃</string>
-    <string name="setting_liquid_glass_desc">已开启：底栏、面板与菜单统一使用液态玻璃材质</string>
-    <string name="setting_liquid_glass_off">已关闭：底栏回落为磨砂，面板与菜单恢复实色样式</string>
+    <string name="setting_liquid_glass_desc">已用 App 液态玻璃替代磨砂底衬（与荣耀液态玻璃二选一）</string>
+    <string name="appearance_dock_material_title">底栏玻璃材质</string>
+    <string name="dock_material_frosted_title">磨砂玻璃</string>
+    <string name="dock_material_frosted_desc">两个液态玻璃全关时才显现；开启任一液态玻璃即关闭磨砂</string>
+    <string name="dock_material_honor_title">荣耀液态玻璃</string>
+    <string name="dock_material_honor_unsupported">当前设备未声明支持荣耀通透材质</string>
     <string name="setting_liquid_glass_unsupported">当前系统版本不支持实时模糊，玻璃材质不可用</string>
     <string name="setting_top_bar_blur">顶部模糊</string>
     <string name="setting_top_bar_blur_desc">滚动时顶栏与状态栏相接处模糊滚过的内容，向下渐隐过渡</string>
@@ -2252,4 +2256,9 @@
     <string name="honor_glass_btn_si">玻璃按钮 · 小沉浸</string>
     <string name="honor_glass_btn_count_fmt">%1$s（%2$d）</string>
     <string name="honor_glass_preset_si">场景：小+沉浸</string>
+    <string name="dock_material_honor_desc">已用荣耀原生琉璃：双层底栏小透镜、⋮ 菜单与「+」琉璃弹窗</string>
+    <string name="dock_material_liquid_off_desc">开启后替代磨砂底衬（含原 L3 放大镜）；与荣耀液态玻璃二选一</string>
+    <string name="dock_material_honor_off_desc">开启后替代磨砂与 App 液态：底栏、⋮ 菜单与「+」用荣耀原生琉璃</string>
+    <string name="dock_material_frosted_active_badge">当前生效</string>
+    <string name="dock_material_frosted_idle_badge">已被覆盖</string>
 </resources>

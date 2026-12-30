@@ -74,6 +74,10 @@ class HonorTranslucentPreviewActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!io.vaultix.vaultix.isDevBuild) {
+            finish()
+            return
+        }
         val root = FrameLayout(this)
         root.setBackgroundColor(resolveWindowBackground())
 

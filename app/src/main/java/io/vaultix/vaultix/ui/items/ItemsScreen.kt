@@ -152,6 +152,8 @@ import io.vaultix.vaultix.ui.glass.glassDecoPill
 import io.vaultix.vaultix.ui.glass.glassButtonInk
 import io.vaultix.vaultix.ui.glass.GlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LiquidGlassSheet
+import io.vaultix.vaultix.ui.glass.LocalHonorGlassEnabled
+import io.vaultix.vaultix.ui.glass.isHonorGlassRuntimeSupported
 import io.vaultix.vaultix.ui.glass.LocalGlassOverlayHost
 import io.vaultix.vaultix.ui.glass.LocalLiquidGlassEnabled
 import io.vaultix.vaultix.ui.glass.isDarkSurface
@@ -1679,50 +1681,64 @@ private fun ItemsMoreMenu(
     onLock: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var honorMenuExpanded by remember { mutableStateOf(false) }
     // 冲突三选项对话框（2026-12-20）：在条目页就地拍板，不再只能去「密码库」页。
     var conflictDialogOpen by remember { mutableStateOf(false) }
     // 三组共享一个 interactionSource：M3 分组菜单的"悬停变圆角"是按组算的，
     // 各自 remember 会让鼠标从一组划到另一组时圆角闪一下。触屏无关，平板 / DeX 有关。
     val groupInteraction = remember { MutableInteractionSource() }
-    // 2026-12-21（液态玻璃延伸 · P0）：液态玻璃开启时，⋮ 菜单不再用独立窗口的
-    // DropdownMenuPopup（拿不到玻璃源）⇒ 投递到壳层渲染的玻璃浮层（GlassMoreMenuOverlay，
-    // 在录源子树之外 → 真模糊）。关闭时仍走原 M3 菜单。
+    val honorMenuEnabled = LocalHonorGlassEnabled.current && isHonorGlassRuntimeSupported(LocalContext.current)
+    // 荣耀档走独立 Popup 窗口（不投递 GlassOverlayHost，不留隐形副本）；App 液态档投递壳层玻璃浮层；其余原 M3。
     val glassHost = LocalGlassOverlayHost.current
-    val glassMenu = LocalLiquidGlassEnabled.current && glassHost != null
+    val glassMenu = !honorMenuEnabled && LocalLiquidGlassEnabled.current && glassHost != null
     var anchorBounds by remember { mutableStateOf(Rect.Zero) }
     Box(
         modifier = Modifier.onGloballyPositioned { anchorBounds = it.boundsInRoot() },
     ) {
         MenuVaultAnchor(vaultCard = vaultCard, onClick = {
-            val host = glassHost
-            if (glassMenu) {
-                host.show {
-                    GlassMoreMenuOverlay(
-                        anchor = anchorBounds,
-                        host = host,
-                        vaultCard = vaultCard,
-                        onSwitchVault = onSwitchVault,
-                        onOpenTotp = onOpenTotp,
-                        onOpenTrash = onOpenTrash,
-                        onOpenFolders = onOpenFolders,
-                        onRetrySync = onRetrySync,
-                        onOpenConflict = {
-                            host.clear()
-                            conflictDialogOpen = true
-                        },
-                        onLock = onLock,
-                    )
+            if (honorMenuEnabled) {
+                honorMenuExpanded = true
+            } else if (glassMenu) {
+                glassHost.let { host ->
+                    host.show {
+                        GlassMoreMenuOverlay(
+                            anchor = anchorBounds,
+                            host = host,
+                            vaultCard = vaultCard,
+                            onSwitchVault = onSwitchVault,
+                            onOpenTotp = onOpenTotp,
+                            onOpenTrash = onOpenTrash,
+                            onOpenFolders = onOpenFolders,
+                            onRetrySync = onRetrySync,
+                            onOpenConflict = {
+                                host.clear()
+                                conflictDialogOpen = true
+                            },
+                            onLock = onLock,
+                        )
+                    }
                 }
             } else {
                 expanded = true
             }
         })
+        if (honorMenuExpanded && honorMenuEnabled) {
+            HonorMoreMenuPopup(
+                onDismiss = { honorMenuExpanded = false },
+                vaultCard = vaultCard,
+                onSwitchVault = onSwitchVault,
+                onOpenTotp = onOpenTotp,
+                onOpenTrash = onOpenTrash,
+                onOpenFolders = onOpenFolders,
+                onRetrySync = onRetrySync,
+                onLock = onLock,
+                onOpenConflict = {
+                    honorMenuExpanded = false
+                    conflictDialogOpen = true
+                },
+            )
+        }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
-            // #302（2026-11-17）从「三张等权白卡」改成「两段主次」：
-            //   段 1 身份带 = 底色 surfaceContainerHigh 的信息带（不是白卡），回答"我在哪"；
-            //   段 2 动作区 = 一张白卡，导航项与状态行之间用 1dp 分隔线分区（不是第二张卡）。
-            // 为什么合并：三张同构白卡视觉权重相同，但身份是背景信息、导航是主操作、
-            //   状态是次操作，三者被等量呈现 ⇒ 看着"堆、碎、没主次"。
             if (vaultCard != null) {
                 MenuGroup(interaction = groupInteraction, tinted = true) {
                     MenuVaultHeader(
@@ -1743,8 +1759,6 @@ private fun ItemsMoreMenu(
                     onOpenFolders = onOpenFolders,
                     close = { expanded = false },
                 )
-                // 动作区内分区：导航（去别处）在上，对本库操作在下。
-                // 用分隔线而非第二张卡 —— 这两组都是"动作"，与主次无关，只是子分区。
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = Spacing.md),
                     thickness = GROUP_BORDER_WIDTH,
@@ -1783,14 +1797,11 @@ private fun ItemsMoreMenu(
 }
 
 /**
- * ⋮ 更多菜单的**同窗玻璃版**（2026-12-21，液态玻璃延伸 · P0）。
+ * ⋮ 更多菜单的**同窗玻璃版**（2026-12-21，液态玻璃延伸 · P0；2026-12-30 荣耀档拆到独立弹窗后恢复纯净）。
  *
  * 由 [GlassOverlayHost] 在壳层根 Box 渲染（录源子树之外）⇒ 面板表面用 [LiquidGlassSheet]
- * 做**真模糊**（24dp 模糊 + 玻璃装饰）。内容与 M3 菜单版同源：复用 [MenuVaultHeader] /
+ * 做真模糊（24dp 模糊 + 玻璃装饰）。内容与 M3 菜单版同源：复用 [MenuVaultHeader] /
  * [MenuNavItems] / [MenuActionBar]，只把 [MenuGroup] 的实色分组换成玻璃分组 [GlassMenuGroup]。
- *
- * 定位：右缘对齐 ⋮ 锚点右缘、顶边在锚点下沿 + 6dp（与 DropdownMenu 的跟随方向一致）；
- * 夹在屏幕宽度之内。点外部遮罩 / 返回键 / 选中任一项后关闭（[host] 的 `clear()`）。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1809,7 +1820,6 @@ private fun GlassMoreMenuOverlay(
     val close: () -> Unit = { host.clear() }
     BackHandler(onBack = close)
     Box(modifier = Modifier.fillMaxSize()) {
-        // 点外部关闭：整屏半透明遮罩（与下拉菜单「点外面收起」同语义）。
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2035,7 +2045,7 @@ private fun MenuGroupGap() {
  *    （没有"另一端"，写「已同步」是编造远端）；Bitwarden 只有 `syncDot`（灯在、无文案）。
  */
 @Composable
-private fun MenuVaultHeader(
+internal fun MenuVaultHeader(
     card: VaultCardInfo,
     onSyncAction: (() -> Unit)?,
     onConflictAction: () -> Unit,
@@ -2053,6 +2063,8 @@ private fun MenuVaultHeader(
                 Text(
                     text = card.name,
                     style = MaterialTheme.typography.titleMedium,
+                    // 显式 onSurface：脱离主窗口 Surface 渲染（如独立琉璃弹窗）时也绝不落回 LocalContentColor 默认黑。
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -2259,7 +2271,7 @@ private fun MenuVaultBadge(kind: VaultKind) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MenuNavItems(
+internal fun MenuNavItems(
     onOpenTotp: (() -> Unit)?,
     onOpenTrash: () -> Unit,
     onOpenFolders: () -> Unit,
@@ -2308,7 +2320,7 @@ private class MenuNavItem(
  * - 非玻璃菜单下两侧也给统一轻色胶囊底，避免「一格有色两格透明」的不平衡。
  */
 @Composable
-private fun MenuActionBar(
+internal fun MenuActionBar(
     onSync: () -> Unit,
     onSwitchVault: (() -> Unit)?,
     onLock: () -> Unit,
@@ -2430,7 +2442,7 @@ private fun MenuActionCell(
 private val MENU_PANEL_WIDTH = 280.dp
 
 /** 分组描边宽度：与 `EntryCard` 的卡片描边同值（项目里 1dp 是"卡片边界"的统一写法）。 */
-private val GROUP_BORDER_WIDTH = 1.dp
+internal val GROUP_BORDER_WIDTH = 1.dp
 
 /** 库身份徽标的直径（40dp：与正文两行字等高，不喧宾夺主）。 */
 private val MENU_VAULT_BADGE_SIZE = 40.dp
