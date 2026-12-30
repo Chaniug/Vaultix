@@ -77,6 +77,9 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.toArgb
+import io.vaultix.model.VaultItem
+import io.vaultix.vaultix.ui.detail.launchItemDetailWithKit
 
 /**
  * 应用导航（Docs/08 §1，M1 闭环）。
@@ -109,6 +112,8 @@ fun VaultixApp(
     liquidGlassDock: Boolean = false,
     /** 顶部模糊独立开关（默认开启由 MainActivity 传入；详见 ui/glass/TopBarBlur.kt）。 */
     topBarBlur: Boolean = false,
+    /** 厂商无缝过渡动画开关：开启且 ROM 支持时，列表卡片进详情走独立 Activity 由系统引擎一镜到底。 */
+    sharedViewTransition: Boolean = false,
     /**
      * 外部「用 Vaultix 打开 xxx.kdbx」带进来的 URI（2026-11-02）。
      *
@@ -218,9 +223,9 @@ fun VaultixApp(
             sizeTransform = null,
         ) {
             // 导航图按链路拆分（detekt LongMethod ≤150 行）
-            vaultEntryGraph(navController, shellBridge, liquidGlassDock, topBarBlur)
+            vaultEntryGraph(navController, shellBridge, liquidGlassDock, topBarBlur, sharedViewTransition)
             settingsGraph(navController, shellBridge)
-            itemsGraph(navController)
+            itemsGraph(navController, sharedViewTransition)
         }
     }
 }
@@ -342,6 +347,8 @@ private fun NavGraphBuilder.vaultEntryGraph(
     liquidGlassDock: Boolean,
     /** 顶部模糊（见 [VaultixApp] 同名参数）。 */
     topBarBlur: Boolean,
+    /** 厂商无缝过渡动画开关（见 [VaultixApp] 同名参数）。 */
+    sharedViewTransition: Boolean,
 ) {
     composable<SplashRoute> { SplashScreen() }
     // 首次启动引导（3 页）。两条出口都写 onboarding_seen，然后落品牌空态页。
@@ -420,7 +427,6 @@ private fun NavGraphBuilder.vaultEntryGraph(
                 )
             },
             onOpenSettings = { navController.navigate(SettingsRoute) },
-            skipSwitchPrelude = houseKeyReady,
         )
     }
     // 主界面（Tab 容器：密码 / 验证码 / 卡包 / 设置 + 中央「+」）
@@ -437,13 +443,13 @@ private fun NavGraphBuilder.vaultEntryGraph(
         // 能力不存在时隐藏，而不是给一个点了没意义的入口。
         val vaultCount by shellBridge.vaultCount.collectAsStateWithLifecycle()
         var showVaultSwitchSheet by remember { mutableStateOf(false) }
+        val itemLaunchCtx = LocalContext.current
+        val itemLaunchScheme = MaterialTheme.colorScheme
         MainShellScreen(
             liquidGlassDock = liquidGlassDock,
             topBarBlur = topBarBlur,
             onOpenItem = { item ->
-                activeVaultId?.let { vaultId ->
-                    navController.navigate(ItemRoute(vaultId = vaultId, itemId = item.id))
-                }
+                openItemSmart(navController, activeVaultId, item, sharedViewTransition, itemLaunchCtx, itemLaunchScheme)
             },
             onOpenTrash = {
                 activeVaultId?.let { navController.navigate(TrashRoute(vaultId = it)) }
@@ -686,10 +692,15 @@ private fun NavGraphBuilder.settingsGraph(
 /**
  * 条目链路：条目列表 → 验证码 → 通行密钥 → 回收站 → 条目详情。
  */
-private fun NavGraphBuilder.itemsGraph(navController: NavHostController) {
+private fun NavGraphBuilder.itemsGraph(
+    navController: NavHostController,
+    sharedViewTransition: Boolean = false,
+) {
     composable<ItemsRoute> { entry ->
         val route = entry.toRoute<ItemsRoute>()
         val viewModel: ItemsViewModel = hiltViewModel(entry)
+        val itemCtx = LocalContext.current
+        val itemScheme = MaterialTheme.colorScheme
         ItemsScreen(
             viewModel = viewModel,
             onBack = { navController.popBackStack() },
@@ -701,7 +712,7 @@ private fun NavGraphBuilder.itemsGraph(navController: NavHostController) {
                 navController.navigate(FoldersRoute(vaultId = route.vaultId))
             },
             onOpenItem = { item ->
-                navController.navigate(ItemRoute(vaultId = route.vaultId, itemId = item.id))
+                openItemSmart(navController, route.vaultId, item, sharedViewTransition, itemCtx, itemScheme)
             },
             onOpenTotp = {
                 navController.navigate(TotpCodesRoute(vaultId = route.vaultId))
@@ -744,5 +755,36 @@ private fun NavGraphBuilder.itemsGraph(navController: NavHostController) {
                 navController.popBackStack()
             },
         )
+    }
+}
+
+
+/**
+ * 点卡进详情分流（2026-12-30 用户拍板「无缝动画接进真实项目」）：
+ * - `useKit == true` 且 ROM 支持、源卡坐标可用、Kit 返回有效 options：打开独立
+ *   [io.vaultix.vaultix.ui.detail.ItemDetailActivity] 由系统进程接管一镜到底；
+ * - 开关关闭或 Kit 不可用：照旧走 NavHost [ItemRoute]（原「几乎无动效 + 禁预测式返回缩放」完整保留）。
+ */
+private fun openItemSmart(
+    navController: NavHostController,
+    vaultId: String?,
+    item: VaultItem,
+    useKit: Boolean,
+    context: android.content.Context,
+    scheme: androidx.compose.material3.ColorScheme,
+) {
+    val id = vaultId ?: return
+    val openedKit = useKit && runCatching {
+        launchItemDetailWithKit(
+            context = context,
+            vaultId = id,
+            item = item,
+            surfaceCardArgb = scheme.surfaceContainer.toArgb(),
+            onSurfaceTextArgb = scheme.onSurface.toArgb(),
+            listBgArgb = scheme.background.toArgb(),
+        )
+    }.getOrDefault(false)
+    if (!openedKit) {
+        navController.navigate(ItemRoute(vaultId = id, itemId = item.id))
     }
 }

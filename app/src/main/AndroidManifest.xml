@@ -4,6 +4,9 @@
 
     <!-- 相机：仅用于扫描 TOTP 的 otpauth:// 二维码（不拍照、不上传、不落盘） -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 荣耀风险检测服务（Risk Detect Kit）本地自检所需权限：真机 ROM 声明为 normal 级（安装即授予，
+         非 signature 白名单权限）；仅用于只读设备健康/前序来源与主动开启的触控采样，不收集个人信息。 -->
+    <uses-permission android:name="com.hihonor.security.permission.ACCESS_THREAT_DETECTION" />
     <!-- 通知：快速填充的「复制用户名」接力通知（Android 13+ 需运行时授权） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- CameraX 需要设备有后置摄像头（自动对焦可选） -->
@@ -77,6 +80,41 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Vaultix"
         tools:targetApi="34">
+
+        <!-- 2026-12-30 真实 UI 系统一镜到底载体（仅当「无缝过渡动画」开关开启且 ROM 支持时由列表拉起）：
+             不 NEW_TASK、不改 taskAffinity（压在 MainActivity 上）；显式关闭预测式返回预览，防手势缩小与卡片形变叠播；
+             FLAG_SECURE 由全局 ScreenSecurityGuard 自动接管。 -->
+        <activity
+            android:name=".ui.detail.ItemDetailActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:theme="@style/Theme.Vaultix" />
+        <activity
+            android:name=".ui.qr.CodeFullscreenActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:theme="@style/Theme.Vaultix" />
+        <!-- 荣耀通透控件（液态玻璃）体验场与风险检测安全自检页：非导出，不碰主库锁栈 -->
+        <activity
+            android:name=".ui.honorpreview.HonorTranslucentPreviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Vaultix" />
+        <activity
+            android:name=".ui.honorpreview.HonorSecuritySelfCheckActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Vaultix" />
+
+        <!-- 路线 S1 隔离只读厂商无缝动画验证页（无真实密码数据，不导出、不进最近任务） -->
+        <activity
+            android:name=".ui.motionpreview.SharedViewPreviewActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Vaultix" />
+        <activity
+            android:name=".ui.motionpreview.SharedViewDetailPreviewActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Vaultix.SharedViewPreview" />
 
         <activity
             android:name=".MainActivity"

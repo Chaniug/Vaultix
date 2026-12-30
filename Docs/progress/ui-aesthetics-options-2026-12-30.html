@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix 高级感与动效升级方案对比 + SharedView 选型（2026-12-30）</title>
+<style>
+  :root {
+    --bg: #f7f6fa; --card: #fff; --ink: #1d1b20; --ink-2: #49454f; --ink-3: #79747e;
+    --line: #e6e1ec; --primary: #6750a4; --primary-strong: #4f378b; --soft: #efeaf8;
+    --hero: #f2edfb; --danger: #d92d20; --d-soft: #fef1f0; --ok: #1e7e4c; --o-soft: #e7f5ec;
+    --amber: #b54708; --a-soft: #fef4e5; --radius: 20px;
+    --shadow: 0 2px 6px rgba(30,20,60,.04), 0 14px 34px rgba(30,20,60,.06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 24px 80px; background: radial-gradient(circle at 10% 0, #efe8fc 0, transparent 34%), var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; line-height: 1.5; }
+  .wrap { max-width: 1340px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--primary); }
+  h1 { margin: 6px 0 10px; font-size: 29px; }
+  .lead { color: var(--ink-2); font-size: 14.5px; max-width: 980px; margin: 0 0 18px; }
+  .ok-banner { background: var(--o-soft); border: 1px solid rgba(30,126,76,.2); color: #14532d; border-radius: 14px; padding: 12px 16px; font-size: 13.5px; margin-bottom: 22px; }
+  h2 { font-size: 20px; margin: 32px 0 6px; }
+  .sub { color: var(--ink-2); font-size: 13.5px; margin: 0 0 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 1080px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+  .card.selected { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(103,80,164,.13), var(--shadow); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .tag-red { background: var(--d-soft); color: var(--danger); } .tag-ok { background: var(--o-soft); color: var(--ok); }
+  .tag-p { background: var(--soft); color: var(--primary-strong); } .tag-a { background: var(--a-soft); color: var(--amber); }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; font-weight: 700; font-size: 17px; }
+
+  .phone { width: 350px; margin: 0 auto; background: #fbfaff; border: 7px solid #25232a; border-radius: 34px; overflow: hidden; font-size: 12px; }
+  .sbar { height: 24px; display: flex; justify-content: space-between; padding: 0 18px; align-items: center; font-size: 10px; font-weight: 600; color: var(--ink-2); }
+  .tbar { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 19px; font-weight: 600; }
+  .pbody { padding: 0 14px 18px; }
+
+  /* Old Bastion boxes */
+  .obox { background: #f5f3f9; border: 1px solid #d8d4df; border-radius: 16px; margin-bottom: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .av { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: #fff; flex: none; }
+  .ot { font-size: 13px; font-weight: 600; } .os { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+
+  /* Modern inset grouped */
+  .ig-card { background: #f2eff8; border-radius: 22px; overflow: hidden; border: 1px solid rgba(103,80,164,.06); }
+  .ig-row { display: flex; align-items: center; gap: 13px; padding: 11px 14px; position: relative; background: transparent; }
+  .ig-row + .ig-row::before { content: ""; position: absolute; top: 0; left: 61px; right: 0; height: 1px; background: rgba(121,116,126,.18); }
+  .ig-row.sel { background: #e5def7; }
+  .fav { width: 34px; height: 34px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: #fff; flex: none; }
+
+  .dlg { margin-top: 16px; background: #f4f1f8; border-radius: 22px; padding: 16px; }
+  .dbtns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn-out { border: 1px solid #b8b2c4; border-radius: 999px; padding: 7px 14px; font-size: 11.5px; font-weight: 500; background: transparent; color: var(--ink-2); }
+  .btn-txt { border: 0; background: transparent; padding: 7px 10px; font-size: 11.5px; color: var(--primary); font-weight: 500; }
+  .btn-fill { border: 0; background: var(--primary); color: #fff; border-radius: 999px; padding: 8px 16px; font-size: 11.5px; font-weight: 600; }
+  .btn-tonal { border: 0; background: #e5def7; color: var(--primary-strong); border-radius: 999px; padding: 7px 14px; font-size: 11.5px; font-weight: 600; }
+
+  .notes { margin-top: 14px; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+  .notes b { color: var(--ink); }
+
+  /* Motion lanes */
+  .lane { background: #f4f1f8; border-radius: 14px; height: 150px; position: relative; overflow: hidden; margin: 10px 0; }
+  .mini-card { position: absolute; left: 14px; top: 18px; width: 80px; height: 52px; border-radius: 10px; background: #fff; border: 1px solid #cfc7e2; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--primary-strong); }
+  .mini-full { position: absolute; right: 14px; top: 18px; width: 160px; height: 112px; border-radius: 14px; background: #e5def7; border: 1.5px solid var(--primary); display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 600; color: var(--primary-strong); text-align: center; }
+  .arrow-lbl { position: absolute; left: 105px; top: 34px; width: 65px; text-align: center; font-size: 10px; color: var(--danger); font-weight: 700; }
+
+  .pkg-item { border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; cursor: pointer; background: #fff; transition: all .15s; }
+  .pkg-item:hover { border-color: #b9abd8; }
+  .pkg-item.active { border-color: var(--primary); background: #faf8ff; }
+  .pkg-top { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14.5px; }
+  .pkg-item input { width: 17px; height: 17px; accent-color: var(--primary); }
+  .pkg-body { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; padding-left: 27px; }
+
+  .radio-card { border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; background: #fff; }
+  .radio-card.selected { border-color: var(--primary); background: #faf8ff; box-shadow: 0 0 0 3px rgba(103,80,164,.1); }
+  .radio-top { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+  .radio-top input { accent-color: var(--primary); width: 16px; height: 16px; }
+  .radio-body { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; padding-left: 24px; }
+
+  .cta { margin-top: 24px; background: linear-gradient(135deg, #f1ebfd, #fff); border: 1.5px solid rgba(103,80,164,.28); border-radius: 20px; padding: 20px 22px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .cmd { flex: 1; min-width: 280px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; font-family: inherit; line-height: 1.6; }
+  .copy { background: var(--primary); color: #fff; border: 0; border-radius: 12px; padding: 13px 24px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  code { background: #efeaf8; padding: 1px 5px; border-radius: 5px; font-size: 11.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Vaultix Aesthetics & Motion · 2026-12-30</div>
+  <h1>高级感、动效升级与厂商「无缝过渡动画」选型</h1>
+  <p class="lead">按你「不受参考库（Bastion）旧规格限制，按现在更先进的架构与工具更新」的授权排查绘制。当年禁横滑是因为旧 Compose 下横滑掉帧、浅色拼接缝难受——下面所有方案都<strong>不走廉价横滑、不走改测量尺寸的 SizeTransform</strong>。</p>
+  <div class="ok-banner"><b>前置进度：方案 B 已经装在你手机上了！</b>（方案 B 网格对齐、首页安全姿态横幅、D1 选库卡与统计卡分离、D1 行尾 ★+⋮、开关反转意图、更新弹窗精简、锁定去解锁入口，detekt 与 1086 个全量单测已全绿）。手机当前已切到「设置」页，拿起手机就能看。本地代码尚未推送，等你验收这批审美升级方向后可一起推。</div>
+
+  <h2>一、最影响「高级感」的两处画面：密码列表与弹窗按钮</h2>
+  <p class="sub">左：当前 <code>EntryCard</code> 给每条密码都套 1dp 描边卡（200 个线框盒子）；弹窗里「关闭」也是描边按钮，跟主按钮一样重。右：升级后的 Inset Grouped 分组底板与标准 M3 主次按钮。</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="head">现状（Bastion 补丁痕迹） <span class="tag tag-red">视觉噪音多</span></div>
+      <div class="phone">
+        <div class="sbar"><span>18:10</span><span>●●● 5G ▰</span></div>
+        <div class="tbar"><span>密码</span><span style="font-size:16px; color:var(--ink-2)">🔍 ⋮</span></div>
+        <div class="pbody">
+          <div class="obox"><div class="av" style="background:#e06d3b">1</div><div style="flex:1"><div class="ot">12315.cn</div><div class="os">www.12315.cn</div></div><span style="color:var(--ink-3)">⋮</span></div>
+          <div class="obox"><div class="av" style="background:#2d7ef7">G</div><div style="flex:1"><div class="ot">Google 账号</div><div class="os">accounts.google.com</div></div><span style="color:var(--ink-3)">⋮</span></div>
+          <div class="obox"><div class="av" style="background:#12a36c">Q</div><div style="flex:1"><div class="ot">QQ 邮箱</div><div class="os">mail.qq.com</div></div><span style="color:var(--ink-3)">⋮</span></div>
+          <div class="obox"><div class="av" style="background:#333">H</div><div style="flex:1"><div class="ot">GitHub</div><div class="os">github.com</div></div><span style="color:var(--ink-3)">⋮</span></div>
+          <div class="obox" style="margin-bottom:0"><div class="av" style="background:#7c4dff">V</div><div style="flex:1"><div class="ot">Vaultix 社区</div><div class="os">forum.example.com</div></div><span style="color:var(--ink-3)">⋮</span></div>
+
+          <div class="dlg">
+            <div style="font-size:13.5px; font-weight:600">发现新版本 v0.17.0</div>
+            <div style="font-size:11px; color:var(--ink-3); margin-top:4px">当前版本 0.17.0</div>
+            <div class="dbtns">
+              <span class="btn-out">关闭</span>
+              <span class="btn-out">核对校验和</span>
+              <span class="btn-out">前往下载</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <b>问题：</b>① 每行独立 <code>Card</code> 带 1dp 描边 + 默认阴影 + 对比度仅 1.049 的底色（源码注释自己写「边界几乎全靠描边」），一屏像一排表单输入框；<br>
+        ② <code>DialogCloseButton</code> 是 <code>OutlinedButton</code>，主按钮也是描边，三颗按钮分不出主次。
+      </div>
+    </div>
+
+    <div class="card" style="border-color:var(--primary)">
+      <div class="head">升级后（iOS 密码风分组 + M3 主次层级） <span class="tag tag-ok">干净通透</span></div>
+      <div class="phone">
+        <div class="sbar"><span>18:10</span><span>●●● 5G ▰</span></div>
+        <div class="tbar"><span>密码</span><span style="font-size:16px; color:var(--ink-2)">🔍 ⋮</span></div>
+        <div class="pbody">
+          <div class="ig-card">
+            <div class="ig-row"><div class="fav" style="background:#e06d3b">1</div><div style="flex:1"><div class="ot">12315.cn</div><div class="os">www.12315.cn</div></div></div>
+            <div class="ig-row"><div class="fav" style="background:#2d7ef7">G</div><div style="flex:1"><div class="ot">Google 账号</div><div class="os">accounts.google.com</div></div></div>
+            <div class="ig-row sel"><div class="fav" style="background:#12a36c">Q</div><div style="flex:1"><div class="ot">QQ 邮箱</div><div class="os">mail.qq.com</div></div><span style="color:var(--primary); font-weight:700; font-size:13px">✓</span></div>
+            <div class="ig-row"><div class="fav" style="background:#333">H</div><div style="flex:1"><div class="ot">GitHub</div><div class="os">github.com</div></div></div>
+            <div class="ig-row"><div class="fav" style="background:#7c4dff">V</div><div style="flex:1"><div class="ot">Vaultix 社区</div><div class="os">forum.example.com</div></div></div>
+            <div class="ig-row"><div class="fav" style="background:#00897b">A</div><div style="flex:1"><div class="ot">Apple ID</div><div class="os">appleid.apple.com</div></div></div>
+            <div class="ig-row"><div class="fav" style="background:#ef5350">N</div><div style="flex:1"><div class="ot">NetEase Mail</div><div class="os">mail.163.com</div></div></div>
+          </div>
+
+          <div class="dlg">
+            <div style="font-size:13.5px; font-weight:600">发现新版本 v0.17.0</div>
+            <div style="font-size:11px; color:var(--ink-3); margin-top:4px">当前版本 0.17.0</div>
+            <div class="dbtns">
+              <span class="btn-txt">关闭</span>
+              <span class="btn-txt">核对校验</span>
+              <span class="btn-fill">前往下载</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <b>升级点：</b>① 一组一张 22dp 圆角底板、无描边无阴影、行间细线缩进对齐文字，一屏多看 2~3 条且视线不被灰框切碎（你截图里这行绿色选中态是多选底色，沿用现有高亮逻辑）；<br>
+        ② 「前往下载」用唯一一颗实心主按钮，「核对/关闭」退为无框文字；你当年 #282 的「单选即生效」单钮对话框改用淡色实心胶囊（<code>FilledTonalButton</code>），既不像裸文字、又没线框老气。
+      </div>
+    </div>
+  </div>
+
+  <h2>二、动效空间感：「卡片怎么进入全屏」三种模型对比</h2>
+  <p class="sub">你现在所有条目详情页（<code>ItemRoute</code>）继承的是 Tab 切换的「140ms、alpha 0.95~1.0」近硬切；库卡还要先原地播 240ms 小剧场再跳。升级不再走当年难受的「整屏横滑错位」。</p>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="head">现状：近硬切 / 原地小剧场 <span class="tag tag-red">无层级感</span></div>
+      <div class="lane">
+        <div class="mini-card">条目卡片</div>
+        <div class="arrow-lbl">点下等 240ms<br>再 140ms 微闪</div>
+        <div class="mini-full" style="opacity:.9">新页面<br>突然出现</div>
+      </div>
+      <div class="notes">页面之间没有「谁属于谁」的空间关系，点详情跟切底部 Tab 的动画一模一样；白色大底上用横滑又会触发你 12-23 反馈过的「闪一下往右挪」。</div>
+    </div>
+    <div class="card" style="border-color:var(--primary)">
+      <div class="head">模型 S2：Compose 容器变换 <span class="tag tag-p">全品牌一致</span></div>
+      <div class="lane">
+        <div class="mini-card" style="transform:scale(.82); transform-origin:left top; opacity:.5">原列表微缩</div>
+        <div class="arrow-lbl" style="color:var(--ok)">按下即动 0ms<br>连续展开无接缝</div>
+        <div class="mini-full">卡片原位放大展开<br>背景微缩景深 0.95</div>
+      </div>
+      <div class="notes">用 Compose 官方共享元素 <code>SharedTransitionLayout</code>（纯 GPU 变换，不改测量），详情仍在同一 <code>MainActivity</code> 的 <code>NavHost</code> 里，<b>锁库清栈安全模型零破坏</b>；缺点是走 App 动画曲线而非 ROM 窗口引擎。</div>
+    </div>
+    <div class="card" style="border-color:var(--primary)">
+      <div class="head">模型 S1/S3：厂商 SharedView <span class="tag tag-a">ROM 原生执行</span></div>
+      <div class="lane">
+        <div class="mini-card">源 View / Bitmap</div>
+        <div class="arrow-lbl" style="color:var(--ok)">系统窗口层接管<br>弹簧曲线·可打断</div>
+        <div class="mini-full" style="background:#6750a4; color:#fff">厂商一镜到底展开<br>缩回原 View 实时位置</div>
+      </div>
+      <div class="notes">金标联盟 SharedView Kit：ROM 负责跑弹簧物理动画（<code>startActivity(ActivityOptions)</code>）。<b>前提：必须发生跨 Activity 跳转</b>，且官方 Nexus 目前是 HTTP 内测仓（密码 App 不能引 HTTP + 动态版本）。</div>
+    </div>
+  </div>
+
+  <h2>三、厂商 SharedView Kit 关键事实卡（已在你荣耀手机系统里查到引擎）</h2>
+  <div class="card" style="font-size:13px; color:var(--ink-2); line-height:1.7">
+    <b>正式定义：</b>金标联盟（ITGSA）<b>SharedView Kit「一镜到底 / 无缝动画」</b>，由 <b>荣耀、OPPO、vivo、小米</b> 四家于 2026-07-30 系统侧上线、2026-10 正式对外发布。<br>
+    <b>你手机实测：</b>系统为 <b>MagicOS 11.0 / Android 17</b>，且 <code>/system/framework/framework-magic.jar</code> 中已确认包含 <code>com/androidex/animation/sharedview</code> 运行时执行类——<b>你的 ROM 已经内置了执行引擎</b>（App 能否调起以运行时 <code>ViewAnimationManager.isViewAnimationSupported() &gt; 0</code> 为准）。<br>
+    <b>SDK 入口与调用：</b>桥接 AAR 仅 <b>12 KB</b>（实现全在 ROM，几乎零内存负担）。包名 <code>com.itgsa.animation.sharedview</code>；启动前调 <code>ViewAnimationManager.makeViewAnimationOptions(view 或 bitmap, config.toBundle(), listener)</code> 拿 <code>ActivityOptions</code> 传给 <code>startActivity</code>；返回 <code>finish()</code> <b>之前</b>调 <code>overrideViewAnimationTransition(this, bundle)</code> 刷新落点。<br>
+    <b>开关怎么做不假：</b>默认关闭；开启时读 <code>isViewAnimationSupported()</code>，返回 0 就把开关置灰并显示「当前设备未声明支持厂商无缝动画」，绝不做开了没反应的假开关。分屏、浮窗、平行视窗自动回退普通过渡。
+  </div>
+
+  <h2>四、勾选你想要的升级项，一键复制拍板口令</h2>
+  <div class="grid-2">
+    <div>
+      <div class="pkg-item active" data-pkg="E1" onclick="togglePkg(this)">
+        <div class="pkg-top"><input type="checkbox" checked onclick="event.stopPropagation(); togglePkg(this.parentElement)"> 包 E1 · 弹窗主次与统一弹簧动效令牌（强烈推荐先做）</div>
+        <div class="pkg-body">主按钮主次分明（新增 DialogPrimaryButton 实心/主色封装；普通关闭改 TextButton；#282 单选单按钮对话框改淡色 FilledTonalButton 并同步测试判据）；用 M3 自带 <code>MotionScheme</code>（defaultSpatialSpec / defaultEffectsSpec 等 6 令牌）替换手写 tween(90/120/200/360) 与 8 种 spring，空间运动与透明度分轨。风险低，1 天内可见。</div>
+      </div>
+      <div class="pkg-item active" data-pkg="E2" onclick="togglePkg(this)">
+        <div class="pkg-top"><input type="checkbox" checked onclick="event.stopPropagation(); togglePkg(this.parentElement)"> 包 E2 · 密码列表 Inset Grouped 去线框化（视觉变化最大）</div>
+        <div class="pkg-body">把「每条密码一张 1dp 描边 Card」改成「分组一张圆角底板 + 组内细分割线」，跟刚装上的方案 B 设置页语言统一；保留长按多选高亮、左滑手势与折叠组展开，去掉折叠组的不对称小纸壳装饰。风险低-中，不动数据与手势判定。</div>
+      </div>
+      <div class="pkg-item" data-pkg="E3" onclick="togglePkg(this)">
+        <div class="pkg-top"><input type="checkbox" onclick="event.stopPropagation(); togglePkg(this.parentElement)"> 附带优化 · 去掉库卡 240ms 原地前置小剧场，局部折叠加平滑过渡</div>
+        <div class="pkg-body">库卡 240ms 只发生在「密码库列表页点库卡」，且现有代码在房钥匙在手（houseKeyReady=true）时本就跳过前摇；本项把未就绪时的原地表演也去掉，按下即响应。<br><strong>不影响密码列表左上角「KDBX ⌄」</strong>：那个点开的是快捷筛选面板（QuickFilterPanel），它已有 200ms 展开动画，且与下方列表让位有同曲线逐帧同步契约（防压第一条密码），<strong>面板与让位曲线保持不动</strong>。局部 animateContentSize 只用于详情页「更多字段」等纯内容折叠；标题右侧小箭头可选把「硬切图标」改成 200ms 平滑旋转。</div>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size:13.5px; font-weight:700; margin-bottom:8px">厂商 SharedView「一镜到底无缝动画」怎么接：</div>
+      <div class="radio-card selected" data-sv="S1" onclick="pickSv(this)">
+        <div class="radio-top"><input type="radio" name="sv" checked onclick="event.stopPropagation(); pickSv(this.parentElement)"> 路线 S1（我推荐先跑）· 试验田开关，先摸真机原生手感</div>
+        <div class="radio-body">本地固定版 <code>sharedview-kit-1.0.0.5.aar</code>（SHA-256 钉死，绝不用 HTTP + 动态仓）；在外观设置加「系统无缝动画」开关（默认关，实时检测 ROM 支持）；只在<b>指定安全入口</b>（如密码库总览的库详情预览或独立预览页）走 <code>startActivity(ActivityOptions)</code> 跨 Activity 一镜到底，不碰主条目详情锁栈。1~2 天装机你就能亲手摸荣耀原生效果。</div>
+      </div>
+      <div class="radio-card" data-sv="S2" onclick="pickSv(this)">
+        <div class="radio-top"><input type="radio" name="sv" onclick="event.stopPropagation(); pickSv(this.parentElement)"> 路线 S2 · Compose 容器变换进主详情（全机型一致，不用厂商 ROM 引擎）</div>
+        <div class="radio-body">不加厂商依赖，用 Compose <code>SharedTransitionLayout</code> 把点密码条目卡片 → 详情做成原地放大展开 + 列表微缩景深，受同一开关控制；完全留在单 Activity <code>NavHost</code> 里，锁库清栈零风险。需真机录帧验证 GPU 变换流畅度。</div>
+      </div>
+      <div class="radio-card" data-sv="S3" onclick="pickSv(this)">
+        <div class="radio-top"><input type="radio" name="sv" onclick="event.stopPropagation(); pickSv(this.parentElement)"> 路线 S3 · 拆独立 ItemDetailActivity 全量接厂商一镜到底（大改任务栈）</div>
+        <div class="radio-body">能最大范围吃到 ROM 动画，但要新建详情 Activity 并重新加固任务栈、锁库广播清栈与返回恢复——风险最高，建议只在 S1 摸完觉得惊艳非凡后再做。</div>
+      </div>
+      <div class="radio-card" data-sv="NONE" onclick="pickSv(this)">
+        <div class="radio-top"><input type="radio" name="sv" onclick="event.stopPropagation(); pickSv(this.parentElement)"> 暂不接 SharedView，先把基础视觉与动效（左边勾的项）做好</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cta">
+    <div class="cmd" id="cmdOut"></div>
+    <button class="copy" onclick="copyCmd()" id="copyBtn">复制拍板口令</button>
+  </div>
+</div>
+
+<script>
+  let svChoice = 'S1';
+  function togglePkg(el) {
+    const cb = el.querySelector('input[type=checkbox]');
+    if (event && event.type === 'click' && event.target.tagName !== 'INPUT') cb.checked = !cb.checked;
+    el.classList.toggle('active', cb.checked);
+    renderCmd();
+  }
+  function pickSv(el) {
+    svChoice = el.getAttribute('data-sv');
+    document.querySelectorAll('.radio-card').forEach(c => {
+      c.classList.toggle('selected', c === el);
+      c.querySelector('input[type=radio]').checked = (c === el);
+    });
+    renderCmd();
+  }
+  function renderCmd() {
+    const pkgs = [];
+    document.querySelectorAll('.pkg-item.active').forEach(el => pkgs.push(el.getAttribute('data-pkg')));
+    let s = '按 2026-12-30 高级感与动效方案执行：';
+    s += pkgs.length ? '基础视觉动效做「' + pkgs.join(' + ') + '」' : '基础视觉动效暂不改动';
+    if (svChoice === 'S1') s += '；SharedView 走路线 S1（本地钉版本 AAR 固定 SHA-256、绝不引 HTTP + 动态仓，加默认关闭的开关接 isViewAnimationSupported 真实检测，先只在隔离的安全只读场景验证 ROM 原生一镜到底，不动主详情 NavHost 锁栈）';
+    else if (svChoice === 'S2') s += '；转场走路线 S2（Compose SharedTransitionLayout 容器变换进主详情、去 240ms 前置小剧场、不改 SizeTransform 测量、默认关开关控制，不破单 Activity 锁栈）';
+    else if (svChoice === 'S3') s += '；SharedView 走路线 S3（拆独立 ItemDetailActivity 全量接 ROM 一镜到底，先提交完整安全任务栈与锁库清栈设计评审再动工）';
+    else s += '；SharedView 暂不接';
+    s += '。门禁照旧分开跑 detekt 与全量单测，增量打包装机后我自己看。';
+    document.getElementById('cmdOut').textContent = s;
+  }
+  function copyCmd() {
+    navigator.clipboard.writeText(document.getElementById('cmdOut').textContent).then(() => {
+      document.getElementById('copyBtn').textContent = '已复制，粘回对话即可';
+      setTimeout(() => document.getElementById('copyBtn').textContent = '复制拍板口令', 2000);
+    });
+  }
+  renderCmd();
+</script>
+</body>
+</html>

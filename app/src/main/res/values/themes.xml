@@ -14,6 +14,16 @@
         <item name="android:windowBackground">@color/window_background</item>
     </style>
 
+    <!-- SharedView 隔离预览详情页：半透明窗口让 ROM 卡片形变层在首帧不被系统不透明 windowBackground 挡住。
+         仅限无敏感模拟数据的预览详情 Activity 使用，普通页面继续用 Theme.Vaultix 防切后台透视。 -->
+    <style name="Theme.Vaultix.SharedViewPreview" parent="Theme.Vaultix">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
     <!-- 自动填充认证回灌用：窗口透明（背景由 Compose 自己画遮罩），不做转场动画 -->
     <style name="Theme.Vaultix.Transparent" parent="Theme.Vaultix">
         <item name="android:windowIsTranslucent">true</item>

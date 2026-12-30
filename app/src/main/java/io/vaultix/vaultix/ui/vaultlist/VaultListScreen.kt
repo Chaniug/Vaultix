@@ -2,9 +2,6 @@ package io.vaultix.vaultix.ui.vaultlist
 
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +41,6 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -117,27 +113,6 @@ import io.vaultix.vaultix.ui.theme.Spacing
  * 由滚动位置驱动（nestedScroll），非定时器。
  */
 /**
- * 切库前置动画时长（ms）。
- *
- * 240ms 取自 M3E「与点击相连的动作 ≤300ms」的区间中部：短到不拖沓，
- * 又足够让「徽章放大 + 色条亮满 + 其它卡退场」三件事被看见。
- * ⚠️ 别为了「更有仪式感」加到 400ms 以上 —— 那会把切库变成等待。
- */
-private const val SWITCH_PRELUDE_MS = 240L
-
-/**
- * 切库动画的数值常量。
- *
- * ⚠️ 必须提成常量：detekt `MagicNumber` 的 `ignoreNamedArgument` 只放行命名参数，
- *    `if (switching) 1.2f else 1f` 里的 `1.2f` 是裸字面量，会被判为魔法数
- *    （上一批 `repeat(4)` 就是这么红的）。
- */
-private const val SWITCH_BADGE_SCALE = 1.2f
-/** 静止态不画上沿色条：三条常亮色线读作「未完成进度条」，只在切库时亮满表达「数据流入」。 */
-private const val BAR_ALPHA_IDLE = 0f
-private const val CARD_DIMMED_ALPHA = 0.42f
-
-/**
  * 库卡装饰参数（2026-11-09 23:32 用户「库列表缺少装饰、比较单调」）。
  *
  * 装饰只用 **Material 图标 + 同一套 tonal 颜色**，不引数据、不引位图：
@@ -151,7 +126,7 @@ private const val CARD_DIMMED_ALPHA = 0.42f
  *
  * ⚠️ [WATERMARK_SIZE] **不能超过卡片的自然高度**：水印和内容同在一个 `Box` 里，
  *    `Box` 按最大的子元素测量 ⇒ 水印一旦比内容高，卡片会被它**撑高**。
- *    无同步状态行时卡片自然高度约 79dp（色条 3 + 上下内边距 28 + 徽章 48），
+ *    无同步状态行时卡片自然高度约 79dp（上下内边距 32 + 徽章 48），
  *    所以取 84dp：既比 48dp 徽章明显大一档，又只在有状态行时才可能略微撑高。
  *
  * ⚠️ [CARD_TINT_ALPHA] 的取值有个**物理下限**：M3 的 `*Container` 色本身明度就很高
@@ -164,6 +139,8 @@ private const val CARD_DIMMED_ALPHA = 0.42f
  * ⚠️ 深色下另用 [CARD_TINT_ALPHA_DARK]：暗底上 22% 的 container 会把整张卡染成
  *    明显的彩色块（2026-12-26 用户截图：动态取色下本地库卡片泛粉褐），故压到 10%。
  */
+/** 静止态隐藏上沿色条（alpha = 0；库卡 240ms 前摇已按包 E3 移除，不再做色条点亮表演）。 */
+private const val BAR_ALPHA_IDLE = 0f
 private const val CARD_TINT_ALPHA = 0.22f
 private const val CARD_TINT_ALPHA_DARK = 0.10f
 
@@ -205,53 +182,6 @@ private const val ADD_ROW_DASH_ON = 6f
 private const val ADD_ROW_DASH_OFF = 5f
 private const val ADD_ROW_STROKE_WIDTH_DP = 1f
 
-/**
- * 切库状态 + 「E 数据流」前置动画（P4-b，2026-11-09）。
- *
- * 点库卡后先让这张卡播 240ms 前置动画（徽章放大 + 上沿色条亮满 + 其它卡退场），
- * 再由这里的 `LaunchedEffect` 调 [onOpen] 导航。
- *
- * ⚠️ 只做**前置**动画，不做跨 NavHost 的共享元素：那需要 alpha 的
- *    `SharedTransitionLayout`（8.8 §6① 不允许），且本项目返回转场翻过车
- *    （`SizeTransform` 关成瞬时那条）。
- * ⚠️ 抽成独立函数是为了不把 `if` / `?.let` 加进 [VaultListScreen] 的圈复杂度
- *    —— 它本来就管着「加载中 / 真的没有 / 有库」三支，上限 14。
- * ⚠️ `remember` 而非 `rememberSaveable`：进程被杀后切换要么已完成、要么从未发生，
- *    没有值得恢复的中间态。
- *
- * @return 当前正在切入的库 id；null = 没有切换在进行。
- */
-@Composable
-private fun rememberSwitchingVault(
-    vaults: List<VaultSummary>?,
-    onOpen: (VaultSummary) -> Unit,
-    skipPrelude: Boolean,
-): MutableState<String?> {
-    val switching = remember { mutableStateOf<String?>(null) }
-    // 240ms 延迟期间列表 / 回调都可能更新（同步刷新、库被移除），读最新值而不是启动时快照。
-    val latestVaults by rememberUpdatedState(vaults)
-    val latestOnOpen by rememberUpdatedState(onOpen)
-    LaunchedEffect(switching.value, skipPrelude) {
-        val id = switching.value ?: return@LaunchedEffect
-        // 房钥匙在手时直接原地切库回主界面，跳过 240ms 卡片入场前摇。
-        if (!skipPrelude) delay(SWITCH_PRELUDE_MS)
-        val target = latestVaults?.firstOrNull { it.id == id }
-        if (target != null) {
-            latestOnOpen(target)
-        } else {
-            // ⚠️ 库在 240ms 前置动画期间消失时**必须复位**：否则 switching 永远非空，
-            //    `startVaultSwitch` 会忽略之后所有点击 —— 表现就是点了库卡住不动。
-            switching.value = null
-        }
-    }
-    return switching
-}
-
-/** 开始切换：已有切换在进行时忽略后续点击（防连点触发多次导航）。 */
-private fun startVaultSwitch(state: MutableState<String?>, vaultId: String) {
-    if (state.value == null) state.value = vaultId
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultListScreen(
@@ -261,7 +191,6 @@ fun VaultListScreen(
     onOpenVault: (VaultSummary) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: VaultListViewModel = hiltViewModel(),
-    skipSwitchPrelude: Boolean = false,
 ) {
     // ⚠️ 可空：`null` = 库列表查询还没返回（**不是**"没有库"）。见 [VaultListViewModel.vaults]。
     val vaults by viewModel.vaults.collectAsStateWithLifecycle()
@@ -274,13 +203,7 @@ fun VaultListScreen(
     var vaultToRemove by remember { mutableStateOf<VaultSummary?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    // 切库状态与 240ms 前置动画：抽成独立 composable（[rememberSwitchingVault]），
-    // 避免主函数圈复杂度越界 —— 它本来就管着「加载中 / 真的没有 / 有库」三支。
-    val switchingVault = rememberSwitchingVault(
-        vaults = vaults,
-        onOpen = onOpenVault,
-        skipPrelude = skipSwitchPrelude,
-    )
+
 
     /**
      * ★ 待用户拍板的冲突（null = 不显示对话框）。
@@ -389,8 +312,7 @@ fun VaultListScreen(
                                 VaultRow(
                                     vault = vault,
                                     syncStatus = syncStatuses[vault.id],
-                                    switchingId = switchingVault.value,
-                                    onStartSwitch = { startVaultSwitch(switchingVault, it) },
+                                    onOpen = onOpenVault,
                                     onRemove = { vaultToRemove = vault },
                                     onSync = { viewModel.syncKdbxVault(vault.id) },
                                     syncEnabled = vault.syncStatus != null,
@@ -686,37 +608,13 @@ private fun VaultCard(
     onRemove: () -> Unit,
     /** 「立即同步」；null = 这个库没有网盘来源 ⇒ 菜单里不显示该项。 */
     onSyncNow: (() -> Unit)? = null,
-    /** 正在切入这个库：播「数据流」前置动画（P4-b，2026-11-09 用户选 E 方案）。 */
-    switching: Boolean = false,
-    /** 别的库正在切入 ⇒ 这张退场让位。 */
-    dimmed: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val badgeScale by animateFloatAsState(
-        targetValue = if (switching) SWITCH_BADGE_SCALE else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "vaultBadgeScale",
-    )
-    val barAlpha by animateFloatAsState(
-        targetValue = if (switching) 1f else BAR_ALPHA_IDLE,
-        animationSpec = tween(durationMillis = 220),
-        label = "vaultBarAlpha",
-    )
-    val cardAlpha by animateFloatAsState(
-        targetValue = if (dimmed) CARD_DIMMED_ALPHA else 1f,
-        animationSpec = tween(durationMillis = 160),
-        label = "vaultCardAlpha",
-    )
     // 库身份（图标 / 强调色 / 容器色 / 形状）：卡片的色调底、右侧水印与徽章**同源**。
     val identity = vaultIdentityOf(vault)
     Card(
-        onClick = { if (!switching && !dimmed) onClick() },
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { alpha = cardAlpha },
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             // 容器色 = 主题的 surfaceContainerLow 上叠一层**该库类型**的 container 色。
             // 三张卡因此不是三块同色灰板，而是「蓝 / 绿 / 紫」三档极浅的色块；
@@ -746,33 +644,16 @@ private fun VaultCard(
                     .graphicsLayer { alpha = WATERMARK_ALPHA },
             )
             Column {
-                // 上沿色条：切换时从 40% 亮到 100%，读作「数据正在灌进这个库」。
-                // ⚠️ 色条统一用 primary，不按库类型分色 —— 它表达的是「正在切换」，
-                //    按类型分色会让同一张卡出现两个颜色信号（8.4：一个元素说一件事）。
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .background(scheme.primary.copy(alpha = barAlpha)),
-                )
                 Row(
                     modifier = Modifier.padding(
                         start = Spacing.lg,
-                        top = Spacing.md,
+                        top = Spacing.lg,
                         bottom = Spacing.lg,
                         end = Spacing.xs,
                     ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // 库身份徽章（P4-a）：动效的 hero。缩放只作用于徽章，不动整张卡。
-                    Box(
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = badgeScale
-                            scaleY = badgeScale
-                        },
-                    ) {
-                        VaultIdentityBadge(vault = vault)
-                    }
+                    VaultIdentityBadge(vault = vault)
                     Spacer(Modifier.width(Spacing.md))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = vault.name, style = MaterialTheme.typography.titleMedium)
@@ -894,8 +775,7 @@ private fun AddVaultInlineRow(onClick: () -> Unit) {
 private fun VaultRow(
     vault: VaultSummary,
     syncStatus: VaultSyncStatus?,
-    switchingId: String?,
-    onStartSwitch: (String) -> Unit,
+    onOpen: (VaultSummary) -> Unit,
     onRemove: (VaultSummary) -> Unit,
     onSync: () -> Unit,
     syncEnabled: Boolean,
@@ -903,9 +783,7 @@ private fun VaultRow(
     VaultCard(
         vault = vault,
         syncStatus = syncStatus,
-        switching = vault.id == switchingId,
-        dimmed = switchingId != null && vault.id != switchingId,
-        onClick = { onStartSwitch(vault.id) },
+        onClick = { onOpen(vault) },
         onRemove = { onRemove(vault) },
         // ⚠️ 只在"该库确实是网盘库"时给同步入口。给 Bitwarden / 本地 SAF 库也画一个
         //    「立即同步」是错的方向：前者走自己的同步链、后者根本没有远端。

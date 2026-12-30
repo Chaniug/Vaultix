@@ -87,6 +87,7 @@ import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.common.PRIMARY_ACTION_HEIGHT
 import io.vaultix.vaultix.ui.common.readAllBytes
 import io.vaultix.vaultix.ui.common.writeBytes
+import io.vaultix.vaultix.ui.common.DialogTextButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -248,7 +249,7 @@ fun ImportExportScreen(
                 )
             },
             dismissButton = {
-                DialogOutlinedActionButton(
+                DialogTextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = { showExportConfirm = false },
                 )
@@ -585,7 +586,7 @@ private fun ImportSection(
                 )
             },
             dismissButton = {
-                DialogOutlinedActionButton(
+                DialogTextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = { showApplyConfirm = false },
                 )

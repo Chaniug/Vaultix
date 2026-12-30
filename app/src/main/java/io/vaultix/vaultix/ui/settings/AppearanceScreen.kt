@@ -39,6 +39,15 @@ import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.ThemeMode
 import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
 import io.vaultix.vaultix.ui.theme.supportsDynamicColor
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.Shield
+import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
+import io.vaultix.vaultix.ui.motionpreview.SharedViewPreviewActivity
+import io.vaultix.vaultix.ui.honorpreview.HonorSecuritySelfCheckActivity
+import io.vaultix.vaultix.ui.honorpreview.HonorTranslucentPreviewActivity
+import io.vaultix.vaultix.ui.honorpreview.TranslucentBridge
 
 /**
  * 外观设计二级页（2026-12-23 用户反馈「设置有点冗余」）。
@@ -46,7 +55,9 @@ import io.vaultix.vaultix.ui.theme.supportsDynamicColor
  * 原先设置首页「外观与自定义」组把 6 行外观项平铺出来（主题模式 / 主题色 / 动态取色 /
  * 纯黑背景 / 液态玻璃 / 条目显示），与「密码库与安全」那种「首页只放入口、细节进二级页」
  * 的信息架构不一致，也把首页拉得很长。现在首页只保留一行「外观设计」入口，
- * 本页按「主题 / 背景与材质 / 条目列表」三段收纳，偏好键与即选即生效语义完全不变。
+ * 本页按「主题 / 背景与材质 / 条目列表 / 过渡动画 / 荣耀原生能力」收纳，偏好键与即选即生效语义不变。
+ * 「荣耀原生能力」组（2026-12-30）：通透控件 Kit 原生液态玻璃体验场（默认关闭，按官方 `TransparencyFeatureConfig`
+ * 检测真实支持，不支持时整行禁用并说明）、Risk Detect Kit 设备与触控安全自检（只读本地计算，无需开关）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -204,6 +215,104 @@ private fun DisplaySection(
         )
     }
 
+    SharedViewTransitionSection(viewModel = viewModel)
+    HonorCapabilitySection()
+}
+
+/**
+ * 「荣耀原生能力」组（2026-12-30）：
+ * - 荣耀原生液态玻璃体验：按 `TransparencyFeatureConfig.isSupportTransparencyMaterial` 真实判定支持，
+ *   不支持时整行禁用并给出原因；支持时展示官方返回的当前机器档位与系统材质；
+ * - 设备与触控安全自检：Risk Detect Kit 纯本地接口（设备健康 / 前序风险来源 / 触控真伪采样），直接入口。
+ */
+@Composable
+private fun HonorCapabilitySection() {
+    val context = LocalContext.current
+    val glassSupported = remember { TranslucentBridge.isSupported(context) }
+    val glassSubtitle = if (glassSupported) {
+        stringResource(
+            R.string.honor_glass_entry_desc_fmt,
+            stringResource(TranslucentBridge.levelLabelRes(TranslucentBridge.materialLevel(context))),
+            stringResource(TranslucentBridge.materialLabelRes(TranslucentBridge.currentMaterial(context))),
+        )
+    } else {
+        stringResource(R.string.honor_glass_entry_unsupported)
+    }
+
+    SettingsGroupTitle(stringResource(R.string.honor_capability_section))
+    SettingsGroupCard {
+        SettingsRow(
+            icon = { Icon(Icons.Filled.BlurOn, contentDescription = null) },
+            title = stringResource(R.string.honor_glass_entry_title),
+            subtitle = glassSubtitle,
+            enabled = glassSupported,
+            onClick = {
+                context.startActivity(
+                    android.content.Intent(context, HonorTranslucentPreviewActivity::class.java),
+                )
+            },
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = { Icon(Icons.Filled.Shield, contentDescription = null) },
+            title = stringResource(R.string.honor_self_check_entry_title),
+            subtitle = stringResource(R.string.honor_self_check_entry_desc),
+            onClick = {
+                context.startActivity(
+                    android.content.Intent(context, HonorSecuritySelfCheckActivity::class.java),
+                )
+            },
+        )
+    }
+}
+
+/**
+ * 「过渡动画」组（2026-12-30 路线 S1，ITGSA SharedView Kit）：
+ * - 「无缝过渡动画」**默认关闭**；开启判据接 `ViewAnimationManager.isViewAnimationSupported()` 真实检测，
+ *   不支持时**整行 + 开关双 enabled 禁用**并显示原因（与上方液态玻璃 / 动态取色同一纪律，绝不做假开关）；
+ * - 开关打开后出现「预览无缝过渡效果」入口，进入**独立 Activity 的模拟卡片只读试验田**
+ *   （不碰主详情 NavHost 与锁栈、不显示任何真实密码）。
+ */
+@Composable
+private fun SharedViewTransitionSection(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val sharedViewEnabled by viewModel.sharedViewTransition.collectAsStateWithLifecycle()
+    val supported = remember { SharedViewBridge.isSupported() }
+    val shownChecked: Boolean? = if (supported) sharedViewEnabled else false
+
+    SettingsGroupTitle(stringResource(R.string.appearance_section_motion))
+    SettingsGroupCard {
+        SettingsRow(
+            icon = { Icon(Icons.Filled.Animation, contentDescription = null) },
+            title = stringResource(R.string.setting_shared_view_transition),
+            subtitle = when {
+                !supported -> stringResource(R.string.setting_shared_view_unsupported)
+                sharedViewEnabled == null -> null
+                else -> stringResource(R.string.setting_shared_view_transition_desc)
+            },
+            enabled = supported,
+            trailing = {
+                SettingsSwitch(
+                    value = shownChecked,
+                    onCheckedChange = viewModel::setSharedViewTransition,
+                    enabled = supported,
+                )
+            },
+        )
+        if (supported && sharedViewEnabled == true) {
+            SettingsDivider()
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Slideshow, contentDescription = null) },
+                title = stringResource(R.string.setting_shared_view_preview_entry),
+                subtitle = stringResource(R.string.setting_shared_view_preview_entry_desc),
+                onClick = {
+                    context.startActivity(
+                        android.content.Intent(context, SharedViewPreviewActivity::class.java),
+                    )
+                },
+            )
+        }
+    }
 }
 
 /**

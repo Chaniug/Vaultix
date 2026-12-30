@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.Spacing
+import io.vaultix.vaultix.ui.common.DialogTextButton
 
 /**
  * 回收站自动清理档位（对齐 Bastion TrashSettingsSheet）：0 = 从不，其余 = 保留 N 天。
@@ -89,7 +90,7 @@ fun TrashAutoDeleteDialog(
             )
         },
         dismissButton = {
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
             )

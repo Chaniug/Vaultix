@@ -1,6 +1,10 @@
 # Built application files
 *.apk
 *.aar
+# 例外：ITGSA SharedView Kit 本地钉版桥接 AAR（仅 12KB，固定 SHA-256，替代官方 HTTP 动态仓）
+!app/libs/sharedview-kit-1.0.0.5.aar
+# 例外：荣耀通透控件 Kit 本地钉版 AAR（固定 SHA-256，本地集成，不入外部动态仓）
+!app/libs/hnvisualeffect-11.0.0.134.aar
 *.ap_
 *.aab
 

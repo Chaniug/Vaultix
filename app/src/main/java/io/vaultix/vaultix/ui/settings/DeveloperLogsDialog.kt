@@ -23,7 +23,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.vaultix.vaultix.BuildConfig
 import io.vaultix.vaultix.R
-import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
+import io.vaultix.vaultix.ui.common.DialogFilledActionButton
+import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.theme.Spacing
 import java.io.File
 import java.text.SimpleDateFormat
@@ -169,21 +169,17 @@ fun DeveloperLogsDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        // ★ 2026-11-10：三个按钮走共用组件（#284 订正：规格单点真源；
-        //   旧「intrinsic 缩进撑宽 / 逐字竖排」归因已被反编译证伪）。
-        //   同时去掉那个 `Row(Arrangement.spacedBy)` —— M3 的 AlertDialogFlowRow 自带
-        //   8dp 主轴间距，再套一层只会让这一组按钮的间距与别处不一致。
+        // 2026-12-30 包 E1：主次拉开 —— 「导出并分享」是主行动走实心主按钮，
+        // 清空 / 刷新 / 关闭退为无框 TextButton（规格仍单点在 DialogActionButtons）。
         confirmButton = {
-            DialogOutlinedActionButton(
+            DialogFilledActionButton(
                 text = stringResource(R.string.developer_logs_export),
                 onClick = { scope.launch { shareLogs(context, buildExportText(context, entries)) } },
                 enabled = entries.isNotEmpty(),
             )
         },
         dismissButton = {
-            // ★ 清空（2026-09-21 用户要求）：先尽力把系统缓冲也清掉，再把时间下界推到"现在"
-            //   ⇒ 之后刷新只看到新日志，便于"复现一次、只看这一次"。
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.developer_logs_clear),
                 onClick = {
                     scope.launch {
@@ -192,11 +188,11 @@ fun DeveloperLogsDialog(onDismiss: () -> Unit) {
                     }
                 },
             )
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.developer_logs_refresh),
                 onClick = { refreshTick++ },
             )
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.action_close),
                 onClick = onDismiss,
             )
@@ -204,8 +200,13 @@ fun DeveloperLogsDialog(onDismiss: () -> Unit) {
     )
 }
 
-/** 一条日志（时间戳 + 可读文本 + 级别）。 */
-private data class LogEntry(val timestamp: Double, val text: String, val level: Char)
+/** 一条日志（时间戳 + 独立 TAG + 可读文本 + 级别）。 */
+private data class LogEntry(
+    val timestamp: Double,
+    val tag: String,
+    val text: String,
+    val level: Char,
+)
 
 /**
  * 抓一份 logcat 快照，只保留 [since] 之后的条目。
@@ -217,18 +218,40 @@ private data class LogEntry(val timestamp: Double, val text: String, val level: 
  */
 private fun captureLogcat(since: Double): List<LogEntry> = runCatching {
     val process = ProcessBuilder(
-        "logcat", "-d", "-t", LOGCAT_MAX_LINES.toString(), "-v", "epoch",
+        "logcat", "-d", "-t", LOGCAT_MAX_LINES.toString(), "-v", "epoch", "-b", "main",
     ).redirectErrorStream(true).start()
     val raw = process.inputStream.bufferedReader().use { it.readLines() }
     process.waitFor()
-    raw.asSequence()
+    val kept = raw.asSequence()
         .mapNotNull(::parseEntry)
         .filter { it.timestamp > since }
-        // ★ 先判定再脱敏：只给"确定要显示"的行付正则的成本。
-        .filter { LogScrubber.shouldKeep(it.text, it.level) }
+        // ★ 先按独立 TAG 判定归属再脱敏：只给"确定要显示"的行付正则成本。
+        .filter { LogScrubber.shouldKeep(it.tag, it.text, it.level) }
         .map { it.copy(text = LogScrubber.scrub(it.text)) }
         .toList()
+    collapseRepeats(kept)
 }.getOrElse { emptyList() }
+
+/**
+ * 相邻同 TAG 同正文的连续重复行折叠为一条，尾部附 `[xN]`。
+ * 保留首次出现的时间戳（排查「什么时候开始刷」看第一行即可）。
+ */
+private fun collapseRepeats(entries: List<LogEntry>): List<LogEntry> {
+    val out = mutableListOf<Pair<LogEntry, Int>>()
+    for (entry in entries) {
+        val last = out.lastOrNull()
+        if (last != null && last.first.tag == entry.tag &&
+            last.first.text.substringAfter("  ") == entry.text.substringAfter("  ")
+        ) {
+            out[out.lastIndex] = last.first to (last.second + 1)
+        } else {
+            out += entry to 1
+        }
+    }
+    return out.map { (entry, count) ->
+        if (count > 1) entry.copy(text = "${entry.text}  [x$count]") else entry
+    }
+}
 
 /**
  * 尽力清空系统日志缓冲。
@@ -246,18 +269,17 @@ private fun tryClearLogcatBuffer() {
 
 /**
  * 解析 `-v epoch` 的一行：`<epoch>.<ms>  PID  TID  L  TAG: msg`
- * （`limit = 6` ⇒ [0]=epoch、[1]=pid、[2]=tid、[3]=级别、[4]=tag、[5]=msg）。
- *
- * 显示时把 epoch 换成 `HH:mm:ss.SSS`：epoch 对人不可读，而秒级时间在排查"刚才那一下"时
- * 恰恰是最关键的定位信息。
+ * （`limit = 6` ⇒ [0]=epoch、[1]=pid、[2]=tid、[3]=级别、[4]=tag:、[5]=msg）。
  */
 private fun parseEntry(line: String): LogEntry? {
     val parts = line.trim().split(WHITESPACE, limit = LOGCAT_FIELD_LIMIT)
+    if (parts.size < LOGCAT_FIELD_LIMIT) return null
     val epoch = parts.getOrNull(0)?.toDoubleOrNull() ?: return null
     val level = parts.getOrNull(3)?.firstOrNull()?.takeIf { it in "VDIWEF" } ?: ' '
+    val tag = parts.getOrNull(4)?.removeSuffix(":").orEmpty()
     val clock = CLOCK_FORMAT.format(Date((epoch * 1000).toLong()))
     val rest = parts.drop(4).joinToString(" ")
-    return LogEntry(epoch, "$clock  $rest", level)
+    return LogEntry(epoch, tag, "$clock  $rest", level)
 }
 
 private val WHITESPACE = Regex("\\s+")

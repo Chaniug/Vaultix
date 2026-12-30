@@ -146,7 +146,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -178,6 +177,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import io.vaultix.vaultix.ui.common.motionSpatialFast
+import io.vaultix.vaultix.ui.common.motionSpatialSizeDefault
+import io.vaultix.vaultix.ui.qr.CodeFullscreenActivity
 
 /**
  * 详情页一次性事件 → 用户文案（Deleted 由调用方导航，返回 null）。
@@ -1092,13 +1097,16 @@ fun ItemDetailScreen(
  * 更"有形状"，又不至于像 28dp 那样在窄屏上吃掉内容宽度。
  */
 @Composable
-private fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
+private fun DetailCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
         shape = DETAIL_CARD_SHAPE,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         // 2026-09-16：与列表的 [EntryCard] 用**同一道细描边**。
         // 两者本就是"同一种东西"（一个承载条目、一个承载分区），规格不一致时
         // 从列表点进详情会有明显的"换了一套"的割裂感。
@@ -1258,10 +1266,16 @@ private fun WifiSection(
     onCopyPassword: () -> Unit,
 ) {
     val meta = WifiEntry.metaOf(item)
-    var shareOpen by remember { mutableStateOf(false) }
+    val wifiShareText = remember(item) { wifiShareTextOf(item) }
+    val codeLaunch = rememberCodeLaunch(
+        itemId = item.id,
+        codeKind = CodeFullscreenActivity.KIND_WIFI,
+        content = wifiShareText,
+        format = "QR_CODE",
+    )
     Column {
         SectionTitle(text = stringResource(R.string.section_wifi), icon = Icons.Filled.Wifi)
-        DetailCard {
+        DetailCard(modifier = codeLaunch.cardModifier) {
             // SSID = 条目标题，顶栏已显示；这里再列一行是为了可复制。
             DetailFieldRow(
                 label = stringResource(R.string.item_field_wifi_ssid),
@@ -1331,7 +1345,7 @@ private fun WifiSection(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
             TextButton(
-                onClick = { shareOpen = true },
+                onClick = codeLaunch.onShow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(
@@ -1344,28 +1358,14 @@ private fun WifiSection(
             }
         }
     }
-    if (shareOpen) {
-        val auth = meta?.auth.orEmpty()
-        val credentials = WifiQrCredentials(
-            ssid = item.title,
-            password = item.password,
-            authType = runCatching { WifiAuthType.valueOf(auth) }
-                .getOrDefault(WifiAuthType.NONE),
-            authTypeRaw = meta?.raw.orEmpty(),
-            hidden = meta?.hidden == true,
+    if (codeLaunch.dialogOpen && wifiShareText != null) {
+        CodeShareDialog(
+            title = stringResource(R.string.wifi_share_title),
+            hint = stringResource(R.string.wifi_share_hint),
+            content = wifiShareText,
+            formatName = "QR_CODE",
+            onDismiss = codeLaunch.closeDialog,
         )
-        val shareText = WifiQrParser.encode(credentials)
-        if (shareText != null) {
-            CodeShareDialog(
-                title = stringResource(R.string.wifi_share_title),
-                hint = stringResource(R.string.wifi_share_hint),
-                content = shareText,
-                formatName = "QR_CODE",
-                onDismiss = { shareOpen = false },
-            )
-        } else {
-            shareOpen = false
-        }
     }
 }
 
@@ -1381,10 +1381,15 @@ private fun BarcodeSection(
 ) {
     val meta = BarcodeEntry.metaOf(item)
     val format = meta?.format ?: BarcodeEntry.DEFAULT_FORMAT
-    var shareOpen by remember { mutableStateOf(false) }
+    val codeLaunch = rememberCodeLaunch(
+        itemId = item.id,
+        codeKind = CodeFullscreenActivity.KIND_BARCODE,
+        content = item.password,
+        format = format,
+    )
     Column {
         SectionTitle(text = stringResource(R.string.section_barcode), icon = Icons.Filled.QrCode2)
-        DetailCard {
+        DetailCard(modifier = codeLaunch.cardModifier) {
             DetailFieldRow(
                 label = stringResource(R.string.item_field_barcode_format),
                 value = barcodeFormatLabelRes(format)?.let { stringResource(it) } ?: format,
@@ -1405,7 +1410,7 @@ private fun BarcodeSection(
                 modifier = Modifier.padding(start = Spacing.lg),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
-            TextButton(onClick = { shareOpen = true }, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = codeLaunch.onShow, modifier = Modifier.fillMaxWidth()) {
                 Icon(
                     imageVector = Icons.Filled.QrCode,
                     contentDescription = null,
@@ -1416,13 +1421,13 @@ private fun BarcodeSection(
             }
         }
     }
-    if (shareOpen) {
+    if (codeLaunch.dialogOpen) {
         CodeShareDialog(
             title = stringResource(R.string.barcode_share_title),
             hint = stringResource(R.string.barcode_share_hint),
             content = item.password,
             formatName = format,
-            onDismiss = { shareOpen = false },
+            onDismiss = codeLaunch.closeDialog,
         )
     }
 }
@@ -1668,7 +1673,12 @@ private fun UrisSection(item: VaultItem, onCopyUri: (String) -> Unit) {
     Column {
         SectionTitle(text = stringResource(R.string.section_uris), icon = Icons.Filled.Language)
         DetailCard {
-            Column {
+            Column(
+                modifier = Modifier.animateContentSize(
+                    animationSpec = motionSpatialSizeDefault(),
+                    alignment = Alignment.TopCenter,
+                ),
+            ) {
                 visible.forEachIndexed { index, v ->
                     if (index > 0) {
                         HorizontalDivider(
@@ -1878,21 +1888,36 @@ private fun UriExpandRow(hidden: Int, expanded: Boolean, onToggle: () -> Unit) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
-        Icon(
-            imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-        )
+        DetailExpandChevron(expanded = expanded, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
 /**
+ * 详情页局部展开/收起共用的平滑箭头（2026-12-30 包 E3）：
+ * 固定使用 [Icons.Filled.ExpandMore]，展开时旋转 180°，走 M3 `MotionScheme` 快速空间弹簧。
+ */
+@Composable
+private fun DetailExpandChevron(
+    expanded: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = motionSpatialFast(),
+        label = "detail_chevron_rotation",
+    )
+    Icon(
+        imageVector = Icons.Filled.ExpandMore,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = modifier.graphicsLayer { rotationZ = rotation },
+    )
+}
+
+/**
  * 单个网址行：显示原始网址，[canOpen] 为真时多一个"在浏览器打开"。
- *
- * ⚠️ 2026-11-09：应用（`androidapp://`）**不再走这里**，已移到 [AppsSection]。
- *    此前本行同时承担"网址"与"应用"两种形态（应用显示「应用」标签 + 包名），
- *    结果是同一张卡里两种行长得差不多、只有一个 12sp 小标签区分 —— 用户会看错。
- *    现在本行只剩网址与非网址 URI 两种，形态单一。
  */
 @Composable
 private fun UriRow(kind: UriKind, canOpen: Boolean, onCopy: () -> Unit, onOpen: () -> Unit) {
@@ -2335,7 +2360,14 @@ private fun PasswordHistorySection(
     Column {
         SectionTitle(text = stringResource(R.string.section_password_history), icon = Icons.Filled.History)
         DetailCard {
-            Column(modifier = Modifier.padding(vertical = Spacing.sm)) {
+            Column(
+                modifier = Modifier
+                    .padding(vertical = Spacing.sm)
+                    .animateContentSize(
+                        animationSpec = motionSpatialSizeDefault(),
+                        alignment = Alignment.TopCenter,
+                    ),
+            ) {
                 val shown = if (expanded) entries else entries.take(PASSWORD_HISTORY_PREVIEW_COUNT)
                 shown.forEachIndexed { index, entry ->
                     if (index > 0) {
@@ -2453,7 +2485,12 @@ private fun AttachmentsSection(
         }
     }
 
-    Column {
+    Column(
+        modifier = Modifier.animateContentSize(
+            animationSpec = motionSpatialSizeDefault(),
+            alignment = Alignment.TopCenter,
+        ),
+    ) {
         AttachmentHeaderRow(
             expanded = expanded,
             count = attachments.size,
@@ -2585,13 +2622,13 @@ private fun AttachmentHeaderRow(expanded: Boolean, count: Int, onToggle: () -> U
             )
         }
         Spacer(Modifier.weight(1f))
-        Icon(
-            imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+        DetailExpandChevron(
+            expanded = expanded,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(UiSize.InlineIcon),
             contentDescription = stringResource(
                 if (expanded) R.string.attachment_collapse else R.string.attachment_expand,
             ),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(UiSize.InlineIcon),
         )
     }
 }

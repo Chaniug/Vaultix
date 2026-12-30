@@ -92,6 +92,9 @@ class VaultixPreferences @Inject constructor(
          */
         val DEV_RELAX_SCREEN_LOCK = booleanPreferencesKey("dev_relax_screen_lock_v2")
 
+        /** 厂商无缝过渡动画（ITGSA SharedView）开关，**默认 false 关闭**。 */
+        val SHARED_VIEW_TRANSITION_ENABLED = booleanPreferencesKey("shared_view_transition_enabled")
+
         val DEFAULT_VAULT_ID = stringPreferencesKey("default_vault_id")
 
         /**
@@ -307,6 +310,24 @@ class VaultixPreferences @Inject constructor(
             //    但本键只影响"下次锁不锁"，不需要调用方等它落盘。
             //    debug 下设置页会立刻用 Flow 的下一帧回显，观感上仍是即时的。
             writeScope.launch { dataStore.edit { it[DEV_RELAX_SCREEN_LOCK] = value } }
+        }
+
+    /**
+     * 厂商无缝过渡动画（ITGSA SharedView「一镜到底」）开关，**默认 `false` 关闭**（2026-12-30 路线 S1）。
+     *
+     * 与 [devRelaxScreenLock] 同理用「只读属性 + 带 JvmName 的写属性」避开 `TooManyFunctions` 名额。
+     * 本偏好只是「用户意愿」；设备是否真支持由 `ViewAnimationManager.isViewAnimationSupported()` 在 UI/运行期判定。
+     */
+    val sharedViewTransitionEnabled: Flow<Boolean> =
+        safeData.map { it[SHARED_VIEW_TRANSITION_ENABLED] ?: false }
+
+    /** [sharedViewTransitionEnabled] 的写口；用法 `prefs.writeSharedViewTransitionEnabled = true`。 */
+    @set:JvmName("setSharedViewTransitionEnabled")
+    @Suppress("unused")
+    var writeSharedViewTransitionEnabled: Boolean
+        get() = error("write-only，只用于写")
+        set(value) {
+            writeScope.launch { dataStore.edit { it[SHARED_VIEW_TRANSITION_ENABLED] = value } }
         }
 
     /**

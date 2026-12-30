@@ -92,6 +92,8 @@ import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.UiSize
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 import kotlinx.coroutines.launch
+import io.vaultix.vaultix.ui.common.DialogTextButton
+import androidx.compose.ui.graphics.Shape
 
 /** 左侧滑开后露出的删除动作区宽度（也是滑开后的停靠位）。 */
 private val ACTION_WIDTH = 96.dp
@@ -142,6 +144,8 @@ fun PressAndSwipeToDelete(
     onDelete: () -> Unit,
     selectable: Boolean,
     modifier: Modifier = Modifier,
+    /** 行外框圆角（默认 16dp Panel；分组共享底板的首/中/末行由调用方传入对应圆角）。 */
+    shape: Shape = VaultixCorner.Panel,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -179,7 +183,7 @@ fun PressAndSwipeToDelete(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(VaultixCorner.Panel),
+            .clip(shape),
     ) {
         // ★ 2026-11-01：删除动作区**只在真的滑开时**才组合（此前是常驻 + `alpha = 0`）。
         //
@@ -285,7 +289,7 @@ private fun DeleteConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             )
         },
         dismissButton = {
-            DialogOutlinedActionButton(
+            DialogTextButton(
                 text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
             )

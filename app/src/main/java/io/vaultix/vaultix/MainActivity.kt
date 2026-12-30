@@ -97,6 +97,8 @@ class MainActivity : FragmentActivity() {
             // 顶部模糊独立开关：默认开（首帧与真值一致，不闪实色），API < 31 在主壳内回退。
             val topBarBlur by glassPreferences.topBarBlur
                 .collectAsStateWithLifecycle(initialValue = isLiquidGlassBlurSupported())
+            val sharedViewTransition by preferences.sharedViewTransitionEnabled
+                .collectAsStateWithLifecycle(initialValue = false)
             val screenSecure by preferences.screenSecurity
                 .collectAsStateWithLifecycle(initialValue = true)
 
@@ -121,6 +123,7 @@ class MainActivity : FragmentActivity() {
                 VaultixApp(
                     liquidGlassDock = liquidGlassDock,
                     topBarBlur = topBarBlur,
+                    sharedViewTransition = sharedViewTransition,
                     externalKdbxUri = externalUri,
                     // ★ 消费即清：否则用户从添加页返回、或导航到别处之后再返回，
                     //   这条 URI 会**反复**把人拽回添加页（一个自己打不开的循环）。

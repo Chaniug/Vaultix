@@ -62,7 +62,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.ui.common.LocalScrollTopTick
 import io.vaultix.vaultix.ui.common.ScrollToTopEffect
 import io.vaultix.vaultix.ui.glass.vaultixHazeSourceFromLocal
-import com.mikepenz.markdown.m3.Markdown
 import io.vaultix.vaultix.BuildConfig
 import io.vaultix.vaultix.isDevBuild
 import io.vaultix.vaultix.R
@@ -77,6 +76,8 @@ import io.vaultix.vaultix.ui.common.TopBarState
 import io.vaultix.vaultix.ui.common.rememberScrollCollapseFraction
 import io.vaultix.vaultix.ui.common.TrashAutoDeleteDialog
 import io.vaultix.vaultix.ui.common.trashAutoDeleteLabel
+import io.vaultix.vaultix.ui.common.DialogFilledActionButton
+import io.vaultix.vaultix.ui.common.DialogTextButton
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.theme.ThemeMode
 import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
@@ -87,17 +88,20 @@ import io.vaultix.vaultix.ui.theme.VaultixCorner
 import io.vaultix.vaultix.ui.theme.supportsDynamicColor
 import io.vaultix.vaultix.util.SystemSettingsIntents
 import io.vaultix.vaultix.util.UpdateCheckResult
+import io.vaultix.vaultix.util.extractConciseReleaseNotes
 import io.vaultix.vaultix.util.UpdateChecker
 
 /**
- * 设置页。**4 组**（原 7 组，2026-09-16 再并为 4 组），自上而下：
+ * 设置页结构（2026-12-30 方案 B 校订），自上而下：
  *
- * | 组 | 内容 |
+ * - 顶部：**紧凑安全姿态横幅** [SettingsStatusHeroCard]（当前库与解锁态 · 锁超时档位 · 自动填充状态，附「锁与安全」快捷胶囊）；
+ *
+ * | 分组/卡 | 内容 |
  * |---|---|
- * | 密码库与安全 | 密码库管理 · 锁与安全 · 自动填充 · 权限管理 |
- * | 外观与自定义 | 主题模式 · 动态取色 · 纯黑背景 · 液态玻璃底栏 · 条目显示选项 |
+ * | 密码库与安全（组） | 密码库管理 · 锁与安全 · 自动填充设置 · 权限管理（4 个入口行） |
+ * | 外观设计（单卡，无组标题） | 进入「外观设计」二级页（主题/取色/材质/条目显示 2026-12-23 起收在该页） |
  * | 数据 | 导入与导出 · 回收站清理 |
- * | 关于 | 版本与更新 · 关于 Vaultix ·（**仅 debug**）日志 · 保持不锁 |
+ * | 关于 | 版本与更新 · 关于 Vaultix ·（**仅 debug**）日志等 |
  *
  * ★ 2026-12-23 用户拍板（第七轮）：**「防截屏」「备注默认遮罩」「剪贴板自动清除」三行下沉进
  *   「锁与安全」页**的独立「隐私」组。首页本组只剩四个入口，三条隐私开关集中到「锁与安全」
@@ -239,6 +243,11 @@ fun SettingsScreen(
             // 后者会把滚动视口整体下压 ⇒ 内容永远画不到顶栏区域，收起顶栏后
             // 顶栏下方留一条死区（「不沉浸」）；Spacer 会随内容一起滚走。
             Spacer(modifier = Modifier.height(barPadding))
+            // ---- 顶部安全姿态摘要横幅（2026-12-30 方案 B：与二级页紫雾摘要卡语言统一）----
+            SettingsStatusHeroCard(
+                viewModel = viewModel,
+                onOpenUnlockMethod = onOpenUnlockMethod,
+            )
             // ---- 密码库与安全（活跃库 = 全局单一真源，详见 VaultUnlockSection 的 KDoc）----
             // 本组现在是**入口区**：库管理 / 锁与安全 / 自动填充 / 权限。
             // 2026-12-23 第七轮：防截屏 / 备注默认遮罩 / 剪贴板自动清除 已下沉进「锁与安全」页。
@@ -256,8 +265,7 @@ fun SettingsScreen(
                 onOpenPermissions = onOpenPermissions,
             )
 
-            // ---- 外观与自定义（2026-12-23：外观项收进「外观设计」二级页，首页只留入口）----
-            SettingsGroupTitle(stringResource(R.string.group_appearance))
+            // ---- 外观设计（2026-12-30 方案 B：单卡组不再挂与行名近义重复的组标题，独立一张卡）----
             SettingsGroupCard {
                 SettingsRow(
                     icon = { Icon(Icons.Filled.Palette, contentDescription = null) },
@@ -480,7 +488,7 @@ private fun UpdateCheckDialog(
             if (updated != null) {
                 // ★ 2026-11-10：动作按钮统一走共用组件（#284 订正：规格单点真源；
                 //   旧「intrinsic 缩进撑宽 / 逐字竖排」归因已被反编译证伪）。
-                DialogOutlinedActionButton(
+                DialogFilledActionButton(
                     text = stringResource(R.string.update_check_go),
                     onClick = {
                         // ⚠️ 镜像开关已移出对话框（见本函数 KDoc）：点击那一刻才读**当前**偏好，
@@ -501,62 +509,38 @@ private fun UpdateCheckDialog(
         //   安装包，等于什么都没验。
         //   ⚠️ 只在"确实有更新"时给：没有可下载的东西就没有可核对的东西。
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                val checksumsUrl = updated?.checksumsUrl
-                if (checksumsUrl != null) {
-                    DialogOutlinedActionButton(
-                        text = stringResource(R.string.update_check_verify),
-                        onClick = { onOpenRelease(checksumsUrl) },
-                    )
-                }
-                DialogCloseButton(onClick = onDismiss)
+            // 2026-12-30 包 E1：去掉外层 Row（AlertDialogFlowRow 自带 8dp 间距），
+            // 「核对校验和」与「关闭」统一无框文字，把视觉焦点让给唯一实心「前往下载」。
+            val checksumsUrl = updated?.checksumsUrl
+            if (checksumsUrl != null) {
+                DialogTextButton(
+                    text = stringResource(R.string.update_check_verify),
+                    onClick = { onOpenRelease(checksumsUrl) },
+                )
             }
+            DialogCloseButton(onClick = onDismiss)
         },
     )
 }
 
 /**
- * 更新日志渲染区。
+ * 更新日志精简渲染区（2026-12-30 方案 B 修订）。
  *
- * ## 为什么是一个自绘容器而不是裸 [Markdown]
+ * ## 为什么从 Markdown 渲染改为精简纯文本
  *
- * 两件事必须由外层容器负责，Markdown 渲染器本身不提供：
- * 1. **限高**：日志长度不可控（GitHub 上有人写一整篇），必须给一个上界，
- *    否则对话框会被撑到屏幕外。用 `heightIn(max = …)` 让短日志自然收缩。
- * 2. **视觉边界**：日志是"引用来的内容"，与 App 自己的文案不是一回事。给它一层
- *    `surfaceContainerHighest` 底色 + 圆角，用户一眼就知道"这块是 GitHub 上的原文"。
+ * `release.yml` 的正式版正文含元信息 GFM 表格（`|---|`）、SHA-256 代码块与 `gh attestation` 命令行。
+ * 在窄 `AlertDialog` 里直出整份 Markdown，表格被挤碎、代码块横向溢出，真正的更新内容被挤到下方。
+ * 现在先经纯函数 [extractConciseReleaseNotes] 提取「更新内容」段（无该段时滤掉表格与代码块）并去 Markdown 符号，
+ * 再用纯 `Text` 阅读友好的行距展示；完整原文仍可由「前往下载」（发布页）在浏览器里查看。
  *
- * ## ⚠️ 这里**必须自带** `verticalScroll`（与上一版相反，2026-09-28 改回）
- *
- * 本块现在位于 `AlertDialog` 的 `text` 槽里，而**该槽自身不滚动**。
- * 于是外壳按内容收缩、日志超长则由**本块自己**滚 —— 这正是"卡片大小"的由来：
- * 短日志（两行）时整块只有两行高，长日志时到 [UPDATE_NOTES_MAX_HEIGHT] 封顶后内部滚。
- *
- * ⚠️ 上一版我曾**去掉**这里的 `verticalScroll`，理由是"外层已经在滚、同方向嵌套会崩"。
- * 那个顾虑本身没错，但外层滚动是**我自己加的**（当时用了 `DialogSurface` 且让其正文滚动）
- * —— 是自造约束，不是 `AlertDialog` 的限制。改用 `AlertDialog` 后外层不再滚，
- * 内层滚动既安全又必需。（教训：把"我这么做所以不能那样"写成了"那个控件不能这样"。）
- *
- * ## 为什么正文直接用 `Markdown(content)` 而不传自定义 colors/typography
- *
- * `-m3` 版本的 `Markdown` 默认样式已经吃 `MaterialTheme`（颜色 / 字体全走主题），
- * 传自定义值反而要在两处之间来回对账（主题改了忘改这里 → 观感漂移）。
- * **能用默认就用默认**，只有确实需要压字号时再引入 `markdownTypography`。
- *
- * ## `notes` 为空时的兜底
- *
- * 有更新但 Release 没写正文（CI 自动生成的预览版常见）→ 显示一句
- * [R.string.update_check_notes_empty]，而不是留一块空白（空白会被读成"渲染坏了"）。
+ * 容器保留：限高 `heightIn(max = …)`、背景色阶 `surfaceContainerHighest`、自带 `verticalScroll`。
  */
 @Composable
 private fun UpdateNotesBox(notes: String?) {
-    val hasNotes = !notes.isNullOrBlank()
+    val concise = extractConciseReleaseNotes(notes)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            // ⚠️ 不加 horizontal padding：外层 `AlertDialog` 的 text 槽已有自己的内边距，
-            //    再叠一个 Spacing.xl 会把日志区挤得比正文窄一截（观感像缩进错了）。
-            //    这个 padding 是上一版配 `DialogSurface` 时加的，随外壳更换一并去掉。
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 shape = VaultixCorner.Small,
@@ -567,12 +551,13 @@ private fun UpdateNotesBox(notes: String?) {
             .verticalScroll(rememberScrollState())
             .padding(Spacing.md),
     ) {
-        if (hasNotes) {
-            // ⚠️ **必须显式传 `modifier`**：库的默认值是 `Modifier.fillMaxSize()`，
-            //    在上面的 `heightIn(max)` 约束下它会撑满到上界 —— 结果是
-            //    两行日志也占一整块底色，看起来像"渲染出一大块空白"。
-            //    传 `fillMaxWidth()` 让它按内容高度收缩，`heightIn(max)` 只在上界兜底。
-            Markdown(content = notes.orEmpty(), modifier = Modifier.fillMaxWidth())
+        if (concise != null) {
+            Text(
+                text = concise,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             Text(
                 text = stringResource(R.string.update_check_notes_empty),

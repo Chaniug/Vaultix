@@ -601,6 +601,21 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { glassPreferences.setTopBarBlur(enabled) }
     }
 
+    /** 厂商无缝过渡动画开关（三态：null = 未读出；默认 false 关闭，2026-12-30 路线 S1）。 */
+    val sharedViewTransition: StateFlow<Boolean?> =
+        preferences.sharedViewTransitionEnabled
+            .map<Boolean, Boolean?> { it }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = null,
+            )
+
+    /** 写厂商无缝过渡动画开关（写口为非 suspend 属性 setter，内部应用级 scope 落盘）。 */
+    fun setSharedViewTransition(enabled: Boolean) {
+        preferences.writeSharedViewTransitionEnabled = enabled
+    }
+
     /** 回收站自动清理档位（天；0 = 不自动清空）。 */
     fun setTrashAutoDeleteDays(days: Int) {
         viewModelScope.launch { preferences.setTrashAutoDeleteDays(days) }

@@ -3,8 +3,8 @@
  * Copyright (C) 2026 Vaultix contributors
  *
  * Vaultix is free software: you can redistribute it and/or modify it under the terms of the
- * GNU General Public License as published by the Free Software Foundation, either version 3
- * of the License, or (at your option) any later version.
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version.
  */
 package io.vaultix.vaultix.ui.settings
 
@@ -14,11 +14,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * [LogScrubber]（#206）。
+ * [LogScrubber]（#206 + 2026-12-30 刷屏降噪重构）。
  *
- * 覆盖两件事，都是**不报错但会漏**的那类：
- * - [LogScrubber.scrub]：四类敏感形态必须被遮掉（屏幕显示此前走的是原文）；
- * - [LogScrubber.shouldKeep]：`E/F` 兜底**不得**架空白名单（旧的 `|| level in "EF"` 就是洞）。
+ * 覆盖两件事：
+ * - [LogScrubber.scrub]：四类敏感形态必须被遮掉（屏幕显示也走脱敏）；
+ * - [LogScrubber.shouldKeep]：**只按独立 TAG 判定归属**，挡住系统框架 `AutofillManager`
+ *   调试刷屏与 ROM SDK 借路径混入的伪自家错误。
  */
 class LogScrubberTest {
 
@@ -54,7 +55,6 @@ class LogScrubberTest {
 
     @Test
     fun scrub_keepsOrdinaryTextUntouched() {
-        // 反向用例：脱敏不能"顺手把有用信息也吃掉"，否则排查时一片 <redacted>。
         val line = "12:00:00.001  VaultixAutofill: fill ok items=3"
         assertEquals(line, LogScrubber.scrub(line))
     }
@@ -62,42 +62,64 @@ class LogScrubberTest {
     // ---- shouldKeep -------------------------------------------------------
 
     @Test
-    fun shouldKeep_keepsWhitelistedTagRegardlessOfLevel() {
-        assertTrue(LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 D Vaultix: ping", 'D'))
-        assertTrue(LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 I CredMan: query", 'I'))
+    fun shouldKeep_keepsOwnVaultixTagsAtDebugLevel() {
+        assertTrue(LogScrubber.shouldKeep("VaultixAutofill", "VaultixAutofill: fill ok", 'D'))
+        assertTrue(LogScrubber.shouldKeep("VaultixDoorLock", "VaultixDoorLock: 开库完成", 'D'))
+        assertTrue(LogScrubber.shouldKeep("VaultixStartup", "VaultixStartup: appPhases", 'I'))
     }
 
     @Test
-    fun shouldKeep_dropsNonWhitelistedNoise() {
-        // ★ 白名单存在的唯一理由：挡噪声。普通级别必须挡住。
-        assertFalse(LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 D afehal: something", 'D'))
-        assertFalse(LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 W WifiEnhance: x", 'W'))
-    }
-
-    @Test
-    fun shouldKeep_errorLevelWithoutSelfHintIsAlsoDropped() {
-        // ★★ 本文件的**核心**用例：旧的 `|| level in "EF"` 会让任何 E/F 级噪声长驱直入，
-        //   白名单在错误级别上完全失效（Honor 机型实测几十秒淹没有效记录）。
-        //   修法是兜底必须**同时**要求"属于本应用"。
+    fun shouldKeep_dropsSystemFrameworkAutofillDebugSpam() {
+        // ★ 2026-12-30 真机取证：这两类系统框架 TAG 在 App 进程内以 D 级刷屏（占样本 60%）。
         assertFalse(
-            "E 级但不含 vaultix 的噪声必须被挡住",
-            LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 E afehal: fail", 'E'),
+            LogScrubber.shouldKeep(
+                "AutofillManager",
+                "AutofillManager: requestHideFillUi(null): anchor = null",
+                'D',
+            ),
         )
         assertFalse(
-            "F 级同理",
-            LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 F SomeSdk: fatal", 'F'),
+            LogScrubber.shouldKeep(
+                "AutofillClientController",
+                "AutofillClientController: onActivityResumed()",
+                'I',
+            ),
+        )
+        // 即使系统框架升到 W 级（非崩溃、非自家），也不应淹没自家诊断列表。
+        assertFalse(
+            LogScrubber.shouldKeep("AutofillManager", "AutofillManager: slow response", 'W'),
         )
     }
 
     @Test
-    fun shouldKeep_errorLevelOfOwnProcessIsKept() {
-        // 自家崩溃不该因为 TAG 不在白名单里被丢掉（包名/进程名都含 vaultix）。
+    fun shouldKeep_romSdkCannotSmuggleInViaVaultixFilePath() {
+        // ★ 旧洞：正文里带 `/data/user/0/io.vaultix.vaultix/...` 路径命中 SELF_HINT 被放行。
+        val awareMsg =
+            "AwareLog: AtomicFileUtils: readFileLines file not exist: " +
+                "AtomicFile[/data/user/0/io.vaultix.vaultix/files/hw_cached_resid.list]"
+        assertFalse(LogScrubber.shouldKeep("AwareLog", awareMsg, 'E'))
+        assertFalse(
+            LogScrubber.shouldKeep(
+                "GamesAware",
+                "GamesAware: CheckInSupportList: 'io.vaultix.vaultix' is not a game.",
+                'W',
+            ),
+        )
+        assertFalse(LogScrubber.shouldKeep("afehal", "afehal: something", 'D'))
+        assertFalse(LogScrubber.shouldKeep("SomeSdk", "SomeSdk: fatal error", 'E'))
+    }
+
+    @Test
+    fun shouldKeep_keepsCrashAndExactLowFrequencyWhitelist() {
         assertTrue(
-            LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 E io.vaultix.vaultix: boom", 'E'),
+            LogScrubber.shouldKeep("AndroidRuntime", "AndroidRuntime: FATAL EXCEPTION: main", 'E'),
         )
         assertTrue(
-            // 刻意全小写：不落在白名单的 `Vaultix`（大小写敏感）上，走的是兜底那一条。
-            LogScrubber.shouldKeep("01-01 00:00:00.000 1 1 F vaultix.internal: fatal", 'F'),
+            LogScrubber.shouldKeep("CredMan", "CredMan: getCredential returned", 'I'),
+        )
+        assertTrue(
+            "自家进程名小写 TAG 的错误兜底仍保留",
+            LogScrubber.shouldKeep("vaultix.vaultix", "vaultix.vaultix: open file error", 'E'),
         )
     }
 }
