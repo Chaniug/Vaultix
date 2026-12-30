@@ -370,3 +370,8 @@
 
 # Risk Detect Kit（magic-android jar）：内部经系统服务/反射通信，保持类与方法名
 -keep class com.hihonor.android.security.riskdetect.** { *; }
+
+# Translucent Kit 裸 AAR 不含拆分模块 R 类（hncurvatureround.R$integer / hnfeattransparency.R$styleable），
+# 库内分支引用在 ROM 完整组件下解析；按 R8 missing_rules.txt 官方建议显式声明避免 release 构建误报中断。
+-dontwarn com.hihonor.uikit.hncurvatureround.R$integer
+-dontwarn com.hihonor.uikit.hnfeattransparency.R$styleable
