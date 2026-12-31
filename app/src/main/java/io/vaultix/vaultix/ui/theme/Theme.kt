@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
@@ -143,13 +144,17 @@ fun VaultixTheme(
     } else {
         base
     }
-    MaterialTheme(
-        colorScheme = colorScheme,
-        shapes = VaultixShapes,
-        // 字阶是本项目**自己**的一份（中文适配），不是 M3 默认值 —— 见 [VaultixTypography]
-        // 的 KDoc。这里不传的话会静默退回拉丁文那套，表现为"中文正文偏挤、字距漏风"，
-        // 而且没有任何编译或门禁会报错。
-        typography = VaultixTypography,
-        content = content,
-    )
+    // rememberWallpaperSeed(enabled = dynamicColor) 在关闭 / 低版本时已返回 null，
+    // 这里直接下发即可，不必再加分支（VaultixTheme 贴着 CyclomaticComplexMethod 上限）。
+    CompositionLocalProvider(LocalWallpaperSeed provides wallpaperSeed) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            shapes = VaultixShapes,
+            // 字阶是本项目**自己**的一份（中文适配），不是 M3 默认值 —— 见 [VaultixTypography]
+            // 的 KDoc。这里不传的话会静默退回拉丁文那套，表现为"中文正文偏挤、字距漏风"，
+            // 而且没有任何编译或门禁会报错。
+            typography = VaultixTypography,
+            content = content,
+        )
+    }
 }

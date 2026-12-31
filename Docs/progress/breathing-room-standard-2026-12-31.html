@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix · 页面呼吸感标准（间距 × 卡尺寸 × 圆角）2026-12-31</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--red-soft:#FBEFEC;--green:#257A52;--green-soft:#EAF5EF;--blue:#2C5D8F;--blue-soft:#ECF3FA;--gray:#F2F0EA}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 60px}
+  .wrap{max-width:1100px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:28px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 26px;max-width:880px}
+  h2{font-size:19px;margin:34px 0 12px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:4px;height:20px;background:var(--red);border-radius:2px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.g{background:var(--green-soft);color:var(--green)}.tag.b{background:var(--blue-soft);color:var(--blue)}.tag.r{background:var(--red-soft);color:var(--red)}.tag.n{background:var(--gray);color:var(--muted)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:13px;margin-bottom:16px}
+  th,td{padding:10px 12px;border-bottom:1px solid #F0ECE3;text-align:left;vertical-align:top}
+  th{background:#F4F1EA;font-weight:700}
+  tr:last-child td{border-bottom:none}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:var(--gray);padding:1px 5px;border-radius:4px}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .box h3{margin:0 0 4px;font-size:15px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 14px;min-height:36px}
+  .phone{width:100%;max-width:230px;height:410px;margin:0 auto;border:7px solid #26282C;border-radius:30px;position:relative;overflow:hidden;background:#F4F4F1}
+  .sysbar{position:absolute;top:0;left:0;right:0;height:22px;background:#E8E8EA;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:9px;color:#3A3D43;font-weight:700}
+  .topbar{position:absolute;top:26px;left:10px;right:10px;height:36px;border-radius:18px;background:rgba(255,255,255,.75);border:1px solid #E6E6E2;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:10px;color:#2A2D33}
+  .list{position:absolute;top:72px;left:10px;right:10px;bottom:20px;display:flex;flex-direction:column}
+  .item{background:#F9F9F7;border:1px solid #E2E2DD;display:flex;align-items:center;gap:10px;padding:0 12px}
+  .av{width:34px;height:34px;border-radius:50%;background:#2F6B9E;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .tx b{font-size:10px;display:block;color:#1E2024}.tx span{font-size:8px;color:#6B7078}
+  .dock{position:absolute;left:10px;right:10px;bottom:20px;height:46px;border-radius:23px;background:rgba(255,255,255,.75);border:1px solid #E6E6E2;display:flex;align-items:center;justify-content:space-around;font-size:9px;color:#23262B}
+  .sysnav{position:absolute;bottom:0;left:0;right:0;height:18px;background:#E4E4E6}
+  .note{margin-top:12px;font-size:12px;color:#33363B}
+  .callout{background:var(--red-soft);border:1px solid #EBCBC4;border-radius:16px;padding:16px 20px;font-size:13px;margin:16px 0}
+  .ask{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:16px;padding:18px 22px;margin-top:20px}
+  .ask ol{margin:8px 0 0;padding-left:20px;font-size:14px}
+  .ask li{margin:7px 0}
+  footer{margin-top:28px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+  @media(max-width:860px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">VAULTIX · 呼吸感标尺 · 2026-12-31</div>
+  <h1>页面呼吸感：间距 × 卡片大小 × 圆角</h1>
+  <p class="lead">8dp 不是拍脑袋：它是 Material 3 的基准单位 <code>space100</code>，也是 Android 交互元素之间的最小推荐距离。但呼吸感不能只看间距——把三要素一起量，才能解释为什么「缝有了，还是觉得闷」。</p>
+
+  <h2>一、优秀项目与规范的真实取值</h2>
+  <table>
+    <thead><tr><th>来源</th><th>卡片 / 行间距</th><th>卡片内边距 / 行高</th><th>圆角</th><th>关键原则</th></tr></thead>
+    <tbody>
+      <tr><td><b>Material 3 官方</b></td><td>基准 <code>space100 = 8dp</code>；主标尺 8 的倍数，嵌套单位 2/4/6/10dp；交互目标间 ≥8dp</td><td>标准列表项 56dp（单行）/ 72dp（带头像双行）</td><td>0/4/8/<b>12</b>/<b>16</b>/<b>20</b>/28/32/48/Full</td><td>信息密集组件慎用大圆角；嵌套圆角满足 <code>外圆角 − 内边距 = 内圆角</code></td></tr>
+      <tr><td><b>Apple insetGrouped</b></td><td>组内 0（共享底板），组间约 20–35pt</td><td>默认行高 44pt</td><td>10pt（iOS 13–25）→ 26pt（iOS 26 Liquid Glass）</td><td>分组靠成组底板与组间留白，不靠行间缝</td></tr>
+      <tr><td><b>Bastion</b>（本仓参考源码）</td><td>列表 <code>spacedBy(8.dp)</code> / <code>12.dp</code></td><td>带头像列表项标尺 72dp</td><td><code>Shape.medium = 12dp</code> / <code>large = 16dp</code>，卡片 12/16dp</td><td>Vaultix 的 8dp 标尺和 12/16 圆角档位正是从这套体系继承</td></tr>
+      <tr><td><b>Bitwarden Design System</b></td><td>行内 8px、核心节奏 16px、分区 24px</td><td>vault item <code>12px 16px</code>；移动端触控 ≥44px</td><td>控件 6px（扁平行，不是圆角卡）</td><td>列表密而可点，靠 16px 节奏与细分割线分层</td></tr>
+      <tr><td><b>Vaultix 当前</b></td><td>散卡 <b>8dp</b>；组间 20dp；分组内 0dp</td><td>散卡垂直 <b>16dp</b> ⇒ 行高 <b>77dp</b>；分组垂直 12dp ⇒ 行高 <b>69dp</b></td><td>散卡 <b>16dp</b>；分组底板 <b>22dp</b></td><td>见下方三处不统一</td></tr>
+    </tbody>
+  </table>
+  <p class="note">结论：<b>8dp 完全符合主流标准</b>（M3 基准、Bastion、Bitwarden 行内都用 8），不需要为了「更标准」改间距数值；真正影响观感的是下面三个几何失配。</p>
+
+  <h2>二、三要素排查：当前三处失配</h2>
+  <table>
+    <thead><tr><th>要素</th><th>当前值</th><th>问题</th><th>建议</th></tr></thead>
+    <tbody>
+      <tr><td><b>① 卡内留白 vs 卡间距</b></td><td>卡内垂直 16dp &gt; 卡间距 8dp（2:1）</td><td>卡片内部的空白比卡片之间的缝还大一倍 ⇒「卡里空、卡间挤」，呼吸感发闷</td><td>散卡垂直内边距降到 <b>12dp</b>（<code>GROUP_ROW_VERTICAL_PADDING</code> 同值），与分组行同高 <b>69dp</b>；8dp 缝配 12dp 内边距，比例 1:1.5 更透气</td></tr>
+      <tr><td><b>② 散卡 / 分组行高不一致</b></td><td>散卡 77dp vs 分组行 69dp</td><td>切换分组方式时整页行高跳 8dp，视觉节奏会晃一下</td><td>随①统一到 <b>69dp</b>（与 M3 72dp 双行标准接近），切换分组不再跳高</td></tr>
+      <tr><td><b>③ 圆角两套且 22dp 脱标</b></td><td>散卡 16dp（<code>VaultixCorner.Panel</code>）；分组底板 22dp</td><td>22dp 不在 M3 shape scale、不在项目 12/16/50% 三档、也不在 Bastion 的 12/16；同一列表两套圆角。M3 明确警示信息密集卡片慎用大圆角</td><td>推荐<b>统一 16dp</b>（<code>VaultixCorner.Panel</code>）；若想保留 E2 苹果分段特征，折中取 <b>20dp</b>（M3 <code>Large increased</code>），但仍是两套</td></tr>
+    </tbody>
+  </table>
+  <div class="callout"><b>关于「呼吸感」的核心判据：</b>不是缝越大越好，而是「<b>卡内留白、卡间缝、组间留白</b>」形成稳定的三级节奏。当前建议口径：<code>卡内 12dp → 卡间 8dp（或 12dp）→ 组间 20dp</code>，全部落在 M3 <code>space100</code> 标尺与项目 <code>Spacing</code> 常量上。</div>
+
+  <h2>三、三档可视化对比（不分组）</h2>
+  <div class="cards">
+    <div class="box">
+      <h3>现状 <span class="tag r">卡内 &gt; 卡间</span></h3>
+      <p class="cap">缝 8dp / 卡内垂直 16dp / 行高 77dp / 圆角 16dp。卡内比卡间更空，呼吸感发闷。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="list" style="gap:8px">
+          <div class="item" style="height:77px;border-radius:16px"><div class="av">讯</div><div class="tx"><b>讯飞开放平台</b><span>17607119680</span></div></div>
+          <div class="item" style="height:77px;border-radius:16px"><div class="av">银</div><div class="tx"><b>银河证券</b><span>210600068431</span></div></div>
+          <div class="item" style="height:77px;border-radius:16px"><div class="av">印</div><div class="tx"><b>印象笔记</b><span>chaniug@vip.qq.com</span></div></div>
+          <div class="item" style="height:77px;border-radius:16px"><div class="av">油</div><div class="tx"><b>油猴</b><span>valkjin@outlook.com</span></div></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>A · 均衡呼吸 <span class="tag g">推荐</span></h3>
+      <p class="cap">缝 12dp / 卡内垂直 12dp / 行高 69dp / 圆角统一 16dp。三级节奏 12→12→20，切换分组不跳高。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="list" style="gap:12px">
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">讯</div><div class="tx"><b>讯飞开放平台</b><span>17607119680</span></div></div>
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">银</div><div class="tx"><b>银河证券</b><span>210600068431</span></div></div>
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">印</div><div class="tx"><b>印象笔记</b><span>chaniug@vip.qq.com</span></div></div>
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">油</div><div class="tx"><b>油猴</b><span>valkjin@outlook.com</span></div></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>B · 紧凑透气 <span class="tag b">一屏多看</span></h3>
+      <p class="cap">缝 8dp（不变）/ 卡内垂直 12dp / 行高 69dp / 圆角统一 16dp。只修卡内与圆角，密度几乎不变。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="list" style="gap:8px">
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">讯</div><div class="tx"><b>讯飞开放平台</b><span>17607119680</span></div></div>
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">银</div><div class="tx"><b>银河证券</b><span>210600068431</span></div></div>
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">印</div><div class="tx"><b>印象笔记</b><span>chaniug@vip.qq.com</span></div></div>
+          <div class="item" style="height:69px;border-radius:16px"><div class="av">油</div><div class="tx"><b>油猴</b><span>valkjin@outlook.com</span></div></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>四、给后续 UI 改动的「呼吸感标尺」</h2>
+  <table>
+    <thead><tr><th>层级</th><th>取值</th><th>常量 / 依据</th></tr></thead>
+    <tbody>
+      <tr><td>页面左右边距</td><td>16dp</td><td><code>Spacing.lg</code>，M3 标准边距（不动）</td></tr>
+      <tr><td>卡内垂直内边距</td><td>12dp</td><td><code>Spacing.md</code>，与 <code>GROUP_ROW_VERTICAL_PADDING</code> 同源</td></tr>
+      <tr><td>卡内水平内边距</td><td>16dp</td><td><code>Spacing.lg</code>，与副标题起始对齐（不动）</td></tr>
+      <tr><td>散卡间距</td><td>8dp 或 12dp</td><td><code>Spacing.sm</code> / <code>Spacing.md</code>，M3 space100 基准</td></tr>
+      <tr><td>组间间距</td><td>20dp</td><td><code>GROUP_SECTION_GAP</code>，M3 space250</td></tr>
+      <tr><td>卡片 / 底板圆角</td><td>统一 16dp</td><td><code>VaultixCorner.Panel</code>（M3 Large）；分组底板可选 20dp 折中</td></tr>
+      <tr><td>嵌套圆角</td><td>外圆角 − 内边距</td><td>M3 optical roundness：16dp 卡内 4dp 内嵌 ⇒ 12dp（<code>VaultixCorner.Small</code>）</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ask">
+    <b>待拍板</b>
+    <ol>
+      <li><b>缝选 12dp（A）还是保持 8dp（B）？</b>两者都把卡内垂直内边距收到 12dp、行高统一到 69dp；区别只是「卡片之间更松」还是「一屏多看」。</li>
+      <li><b>分组底板圆角收 16dp（与散卡统一）还是 20dp（M3 标尺内、保留分段感）？</b>建议统一 16dp，后续改圆角只需要改 <code>VaultixCorner.Panel</code> 一处。</li>
+      <li><b>要不要把这套标尺写进 <code>.ai/conventions/8.4</code>？</b>方便后续改卡片大小、圆角时有据可依，不再靠手感试。</li>
+    </ol>
+  </div>
+
+  <footer>规范来源：Material Design 3（Spacing tokens / Shape corner-radius scale）、Apple UIKit insetGrouped 实测口径、本仓 <code>reference/bastion</code> 的 <code>Shape.kt</code> 与列表实现、Bitwarden Design System；本地参数取自 <code>Spacing.kt</code>、<code>VaultixCorner.kt</code>、<code>EntryCard.kt</code>、<code>ItemsScreen.kt</code>。方案阶段未改代码。</footer>
+</div>
+</body>
+</html>

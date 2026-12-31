@@ -49,8 +49,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -59,21 +61,49 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.glass.HONOR_DIALOG_CORNER
+import io.vaultix.vaultix.ui.glass.HONOR_DIALOG_MAX_HEIGHT
+import io.vaultix.vaultix.ui.glass.HONOR_DIALOG_WIDTH_RATIO
+import io.vaultix.vaultix.ui.glass.HonorGlassDialogPopup
+import io.vaultix.vaultix.ui.glass.LocalHonorGlassEnabled
+import io.vaultix.vaultix.ui.glass.isHonorGlassRuntimeSupported
 import io.vaultix.vaultix.ui.theme.Spacing
 
-/** 对话框面板圆角（对齐 `AppPickerDialog` 的 28dp）。 */
-private val DIALOG_CORNER = 28.dp
+/**
+ * 对话框是否已经由荣耀琉璃外壳提供底板（`VaultixAlertDialog` 的玻璃分支 Provide true）。
+ * 为 true 时 [DialogSurface] 只画内容 Column，不重复画不透明 Surface 盖住玻璃。
+ */
+private val LocalDialogSurfaceGlass = staticCompositionLocalOf { false }
 
-/** 对话框宽度占屏比（留出左右呼吸，但不像 `AlertDialog` 那样压到 7 成）。 */
-private const val DIALOG_WIDTH_RATIO = 0.92f
-
-/** 面板高度上界；短内容由 [wrapContentHeight] 自然收缩，长内容由内部滚动区接管。 */
-private val DIALOG_MAX_HEIGHT = 520.dp
+/**
+ * 全仓库弹窗统一入口：荣耀玻璃档且设备支持时走跨窗通透 Popup，
+ * 其余情况（磨砂 / App 液态 / 非荣耀设备）完全保持原 `BasicAlertDialog` 形态。
+ * 调用方继续写 `DialogSurface { ... }`，无需感知材质分支。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VaultixAlertDialog(
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    if (LocalHonorGlassEnabled.current && isHonorGlassRuntimeSupported(context)) {
+        HonorGlassDialogPopup(onDismissRequest = onDismissRequest) {
+            CompositionLocalProvider(LocalDialogSurfaceGlass provides true) {
+                content()
+            }
+        }
+    } else {
+        BasicAlertDialog(onDismissRequest = onDismissRequest, content = content)
+    }
+}
 
 /**
  * 对话框外壳：圆角面板 + **自适应高度**。
@@ -88,15 +118,7 @@ private val DIALOG_MAX_HEIGHT = 520.dp
  */
 @Composable
 fun DialogSurface(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth(DIALOG_WIDTH_RATIO)
-            .wrapContentHeight()
-            .heightIn(max = DIALOG_MAX_HEIGHT),
-        shape = RoundedCornerShape(DIALOG_CORNER),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 6.dp,
-    ) {
+    val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -104,6 +126,21 @@ fun DialogSurface(content: @Composable ColumnScope.() -> Unit) {
                 .padding(vertical = Spacing.lg),
             content = content,
         )
+    }
+    if (LocalDialogSurfaceGlass.current) {
+        body()
+    } else {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(HONOR_DIALOG_WIDTH_RATIO)
+                .wrapContentHeight()
+                .heightIn(max = HONOR_DIALOG_MAX_HEIGHT),
+            shape = RoundedCornerShape(HONOR_DIALOG_CORNER),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+        ) {
+            body()
+        }
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.vaultix.vaultix.ui.theme.LocalWallpaperSeed
 
 /**
  * **装饰性液态玻璃**材质（2026-12-25 抽公共，用户：「玻璃的材质和效果需要和底栏的液态玻璃类似，
@@ -57,9 +58,10 @@ fun Modifier.glassDecoDisc(
     sheenScale: Float = 1f,
 ): Modifier {
     val dark = isDarkSurface(MaterialTheme.colorScheme.surface)
+    val highlight = glassHighlightColor(LocalWallpaperSeed.current)
     val tint = Color.White.copy(alpha = if (dark) DECO_FILL_DARK else DECO_FILL_LIGHT)
-    val rim = Color.White.copy(alpha = (if (dark) DECO_RIM_DARK else DECO_RIM_LIGHT) * sheenScale)
-    val edge = Color.White.copy(alpha = if (dark) DECO_EDGE_DARK else DECO_EDGE_LIGHT)
+    val rim = highlight.copy(alpha = (if (dark) DECO_RIM_DARK else DECO_RIM_LIGHT) * sheenScale)
+    val edge = highlight.copy(alpha = if (dark) DECO_EDGE_DARK else DECO_EDGE_LIGHT)
     return drawBehind {
         // 1) 中性白薄 tint（同底栏 Haze Glass：不用主题冷灰，否则小盘发灰）
         drawCircle(color = tint)
@@ -96,9 +98,10 @@ fun Modifier.glassDecoPill(
     alphaScale: Float = 1f,
 ): Modifier {
     val dark = isDarkSurface(MaterialTheme.colorScheme.surface)
+    val highlight = glassHighlightColor(LocalWallpaperSeed.current)
     val tint = Color.White.copy(alpha = (if (dark) DECO_FILL_DARK else DECO_FILL_LIGHT) * alphaScale)
-    val rim = Color.White.copy(alpha = (if (dark) DECO_RIM_DARK else DECO_RIM_LIGHT) * alphaScale)
-    val edge = Color.White.copy(alpha = if (dark) DECO_EDGE_DARK else DECO_EDGE_LIGHT)
+    val rim = highlight.copy(alpha = (if (dark) DECO_RIM_DARK else DECO_RIM_LIGHT) * alphaScale)
+    val edge = highlight.copy(alpha = if (dark) DECO_EDGE_DARK else DECO_EDGE_LIGHT)
     return drawBehind {
         val outline = shape.createOutline(size, layoutDirection, this)
         // 1) 中性白薄 tint

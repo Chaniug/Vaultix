@@ -15,8 +15,20 @@
 package io.vaultix.vaultix.ui.onboarding
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +44,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,10 +55,26 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /**
@@ -95,6 +125,25 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == PAGES.lastIndex
 
+    // 2026-12-31 动态化（方案 B）· 首帧入场：插画先淡入放大，文字晚 80ms 上浮淡入。
+    // 只播一次（后续翻页由视差负责），所以用全局 0→1 的 intro 值；intro 恒为 1 后不再影响任何页。
+    var introStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { introStarted = true }
+    val intro by animateFloatAsState(
+        targetValue = if (introStarted) 1f else 0f,
+        animationSpec = tween(durationMillis = ONBOARDING_ENTER_MS, easing = FastOutSlowInEasing),
+        label = "onboarding-intro",
+    )
+    val textIntro by animateFloatAsState(
+        targetValue = if (introStarted) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = ONBOARDING_ENTER_MS,
+            delayMillis = ONBOARDING_TEXT_DELAY_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "onboarding-intro-text",
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -124,7 +173,13 @@ fun OnboardingScreen(
             // 每页内容自己可滚动：2.0x 字体下标题会折到 3 行，固定版式必然被裁。
             verticalAlignment = Alignment.CenterVertically,
         ) { index ->
-            OnboardingPage(page = PAGES[index])
+            OnboardingPage(
+                page = PAGES[index],
+                pageIndex = index,
+                pagerState = pagerState,
+                intro = intro,
+                textIntro = textIntro,
+            )
         }
 
         OnboardingIndicator(
@@ -162,7 +217,11 @@ fun OnboardingScreen(
             Spacer(Modifier.height(Spacing.sm))
         }
 
-        Button(
+        OnboardingPrimaryButton(
+            label = stringResource(
+                // 最后一页不写「下一步」：它已经是终点，写"下一步"会让人等第四个页面。
+                if (isLastPage) R.string.onboarding_start else R.string.action_next,
+            ),
             onClick = {
                 if (isLastPage) {
                     onFinished()
@@ -174,14 +233,75 @@ fun OnboardingScreen(
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.xl)
                 .height(UiSize.TouchTarget + Spacing.md),
-        ) {
-            Text(
-                stringResource(
-                    // 最后一页不写「下一步」：它已经是终点，写"下一步"会让人等第四个页面。
-                    if (isLastPage) R.string.onboarding_start else R.string.action_next,
-                ),
-            )
-        }
+        )
+    }
+}
+
+/**
+ * 引导页主按钮（2026-12-31 方案 B）：按压缩放 + 每周期一道柔和斜向高光。
+ *
+ * ⚠️ 高光只在 `drawWithContent` 的绘制期读相位（`phase.value`）⇒ 每帧重绘按钮区域，
+ * 不触发整页重组；系统关闭动画（animator scale = 0）时无限动画自动停住，高光不出现。
+ */
+@Composable
+private fun OnboardingPrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) BUTTON_PRESS_SCALE else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        label = "onboarding-button-press",
+    )
+    val glow = rememberInfiniteTransition(label = "onboarding-button-glow").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = BUTTON_GLOW_CYCLE_MS, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "onboarding-button-glow-phase",
+    )
+    Button(
+        onClick = onClick,
+        interactionSource = interaction,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .onboardingButtonGlow(glow),
+    ) {
+        Text(label)
+    }
+}
+
+/** 按钮上的斜向高光：沿胶囊裁剪，从左侧扫到右侧（一个周期恰好扫完一轮，首尾无跳变）。 */
+private fun Modifier.onboardingButtonGlow(phase: State<Float>): Modifier = drawWithContent {
+    drawContent()
+    val center = size.width * (phase.value * GLOW_TRAVEL - GLOW_START_OFFSET)
+    val halfBand = size.width * GLOW_BAND_RATIO
+    val capsule = Path().apply {
+        addRoundRect(
+            RoundRect(
+                rect = Rect(Offset.Zero, size),
+                cornerRadius = CornerRadius(size.height / HALF_FLOAT, size.height / HALF_FLOAT),
+            ),
+        )
+    }
+    clipPath(capsule) {
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = GLOW_ALPHA), Color.Transparent),
+                start = Offset(center - halfBand, 0f),
+                end = Offset(center + halfBand, size.height),
+            ),
+            topLeft = Offset(center - halfBand, 0f),
+            size = Size(halfBand * HALF_FLOAT, size.height),
+        )
     }
 }
 
@@ -192,7 +312,13 @@ fun OnboardingScreen(
  * "观感廉价"的头号来源（8.4），而且翻页时会看出文字块的基准线在跳。
  */
 @Composable
-private fun OnboardingPage(page: OnboardingPageSpec) {
+private fun OnboardingPage(
+    page: OnboardingPageSpec,
+    pageIndex: Int,
+    pagerState: PagerState,
+    intro: Float,
+    textIntro: Float,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -201,24 +327,48 @@ private fun OnboardingPage(page: OnboardingPageSpec) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        OnboardingArtworkImage(artwork = page.artwork)
+        OnboardingArtworkImage(
+            artwork = page.artwork,
+            modifier = Modifier.graphicsLayer {
+                // 2026-12-31 方案 B：插画层视差。`pageOffset` ∈ -1..1 是本页相对视口的位置；
+                // 读取发生在 graphicsLayer 绘制阶段 ⇒ 翻页时只更新本层变换，不重组页面。
+                val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
+                    .coerceIn(-1f, 1f)
+                val distance = abs(pageOffset)
+                translationX = -pageOffset * size.width * PARALLAX_FACTOR
+                val scale = (1f - PARALLAX_SCALE_DROP * distance) *
+                    (INTRO_SCALE_FLOOR + (1f - INTRO_SCALE_FLOOR) * intro)
+                scaleX = scale
+                scaleY = scale
+                alpha = intro * (1f - PARALLAX_ALPHA_DROP * distance)
+            },
+        )
         Spacer(Modifier.height(Spacing.xl))
-        Text(
-            text = stringResource(page.titleRes),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            // ⚠️ 不设 maxLines：2.0x 下中文标题可能折到 4 行，截断等于把话说不完。
-        )
-        Spacer(Modifier.height(Spacing.md))
-        Text(
-            text = stringResource(page.bodyRes),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            // 正文宽度上限 320dp：平板 / 折叠屏展开时一行拉满 600dp 会读不下去。
-            modifier = Modifier.widthIn(max = PAGE_TEXT_MAX_WIDTH),
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                // 首帧入场：文字比插画晚 80ms 上浮淡入；翻页时 textIntro 恒为 1，不再参与。
+                alpha = textIntro
+                translationY = (1f - textIntro) * INTRO_TEXT_SHIFT.toPx()
+            },
+        ) {
+            Text(
+                text = stringResource(page.titleRes),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                // ⚠️ 不设 maxLines：2.0x 下中文标题可能折到 4 行，截断等于把话说不完。
+            )
+            Spacer(Modifier.height(Spacing.md))
+            Text(
+                text = stringResource(page.bodyRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                // 正文宽度上限 320dp：平板 / 折叠屏展开时一行拉满 600dp 会读不下去。
+                modifier = Modifier.widthIn(max = PAGE_TEXT_MAX_WIDTH),
+            )
+        }
     }
 }
 
@@ -245,6 +395,8 @@ private fun OnboardingIndicator(count: Int, current: Int, modifier: Modifier = M
             val selected = index == current
             val width by animateDpAsState(
                 targetValue = if (selected) INDICATOR_ACTIVE_WIDTH else INDICATOR_DOT,
+                // 2026-12-31 方案 B：指示器胶囊改 spring（轻微回弹），翻页时跟着手指「弹」到位。
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
                 label = "indicatorWidth",
             )
             val color by animateColorAsState(
@@ -310,3 +462,31 @@ private val INDICATOR_ACTIVE_WIDTH = 24.dp
 
 /** 相邻两点的间隙（实际留白是它的一半，因为每点两侧各加一半）。 */
 private val INDICATOR_GAP = Spacing.sm
+
+// ---------------------------------------------------------------------------
+// 2026-12-31 方案 B · 跟手动态化
+// ---------------------------------------------------------------------------
+
+/** 首帧入场时长（插画与文字共用；文字延后 [ONBOARDING_TEXT_DELAY_MS] 形成错峰）。 */
+private const val ONBOARDING_ENTER_MS = 420
+private const val ONBOARDING_TEXT_DELAY_MS = 80
+
+/** 插画入场起始缩放（0.94 → 1）与文字起始下移量。 */
+private const val INTRO_SCALE_FLOOR = 0.94f
+private val INTRO_TEXT_SHIFT = 10.dp
+
+/** 视差：插画相对页面反向平移的比例、缩放衰减、透明度衰减（只作用在插画层）。 */
+private const val PARALLAX_FACTOR = 0.22f
+private const val PARALLAX_SCALE_DROP = 0.14f
+private const val PARALLAX_ALPHA_DROP = 0.55f
+
+/** 主按钮：按压弹性缩放、高光循环（周期 + 扫动行程 + 起始偏移 + 光带半宽比例 + 峰值 alpha）。 */
+private const val BUTTON_PRESS_SCALE = 0.96f
+private const val BUTTON_GLOW_CYCLE_MS = 3200
+private const val GLOW_TRAVEL = 1.55f
+private const val GLOW_START_OFFSET = 0.35f
+private const val GLOW_BAND_RATIO = 0.22f
+private const val GLOW_ALPHA = 0.2f
+
+/** 几何里的「取一半」（与 `dp/2` 同义，避免散落字面量）。 */
+private const val HALF_FLOAT = 2f

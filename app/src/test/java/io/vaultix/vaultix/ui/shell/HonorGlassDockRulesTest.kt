@@ -75,6 +75,17 @@ class HonorGlassDockRulesTest {
     }
 
     @Test
+    fun `荣耀透镜放大行与玻璃壳同宿主树且同帧读位置`() {
+        val surface = read("app/src/main/java/io/vaultix/vaultix/ui/shell/HonorGlassDockSurface.kt")
+        assertTrue("禁止再建独立 ComposeView（其重组晚于宿主 offset = 慢一槽）",
+            !surface.contains("ComposeView") && !surface.contains("setContent"))
+        assertTrue("玻璃壳与放大行必须在同一宿主帧读 lens.x",
+            surface.contains("geometry.lensRect(lens.x.floatValue, density)"))
+        assertTrue("放大行必须 clip 到透镜胶囊并以 rect.center 缩放",
+            surface.contains("clipPath(lensCapsulePath(") && surface.contains("pivot = rect.center"))
+    }
+
+    @Test
     fun `磨砂只在两液态全关显现且两液态写入互斥`() {
         val prefs = read("core/datastore/src/main/java/io/vaultix/datastore/GlassPreferences.kt")
         val liquidOffHonor =
@@ -96,8 +107,9 @@ class HonorGlassDockRulesTest {
         assertTrue("荣耀菜单弹窗组件内部必须走 HonorGlassDropdownPopup", honorMenu.contains("HonorGlassDropdownPopup("))
 
         val widgets = read("app/src/main/java/io/vaultix/vaultix/ui/glass/HonorGlassWidgets.kt")
-        assertTrue("弹窗外壳必须用 Surface(contentColor = onSurface) 补齐 LocalContentColor",
-            widgets.contains("contentColor = cs.onSurface"))
+        assertTrue("弹窗外壳必须用 Surface(contentColor = ...) 补齐 LocalContentColor，且默认回落 onSurface",
+            widgets.contains("contentColor = foreground") &&
+                widgets.contains("val foreground = if (invert) cs.inverseOnSurface else cs.onSurface"))
 
         val rawItems = sourceFile("app/src/main/java/io/vaultix/vaultix/ui/items/ItemsScreen.kt").readText()
         val nameIdx = rawItems.indexOf("text = card.name,")

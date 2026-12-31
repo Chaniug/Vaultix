@@ -16,6 +16,7 @@ import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,6 +87,14 @@ object WallpaperColorSource {
         VaultixLog.w(TAG) { "read wallpaper colors failed: ${it.javaClass.simpleName}" }
     }.getOrNull()
 }
+
+/**
+ * 当前壁纸主色 ARGB 的 CompositionLocal（U5，2026-12-31）。
+ *
+ * 由 [VaultixTheme] 在**动态取色开启**时下发，关闭时恒 `null`（玻璃高光退回纯白）。
+ * 这样装饰玻璃无需自己读 `WallpaperManager`，也不会在固定色板档里被壁纸色污染。
+ */
+val LocalWallpaperSeed = compositionLocalOf<Int?> { null }
 
 /**
  * 动态取色开启且系统支持时订阅壁纸主色，否则返回 `null` 且不注册监听。

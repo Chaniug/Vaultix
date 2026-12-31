@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Upgrade
-import androidx.compose.material3.BasicAlertDialog
+import io.vaultix.vaultix.ui.common.VaultixAlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -499,7 +499,7 @@ internal fun QuickUnlockHost(controller: QuickUnlockController) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PinChangeDoneDialog(controller: QuickUnlockController) {
-    BasicAlertDialog(onDismissRequest = controller::dismiss) {
+    VaultixAlertDialog(onDismissRequest = controller::dismiss) {
         DialogSurface {
             DialogHeader(title = stringResource(R.string.pin_change))
             DialogSectionTitle(
@@ -537,7 +537,7 @@ private fun PinChangeDoneDialog(controller: QuickUnlockController) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PinForgotConfirmDialog(controller: QuickUnlockController) {
-    BasicAlertDialog(onDismissRequest = controller::dismiss) {
+    VaultixAlertDialog(onDismissRequest = controller::dismiss) {
         DialogSurface {
             DialogHeader(title = stringResource(R.string.pin_forgot))
             DialogSectionTitle(title = stringResource(R.string.pin_forgot_body))
@@ -571,7 +571,7 @@ private fun PinEntryDialog(
     //   却有完整的 [PinForgotConfirmDialog]。⇒ 两条入口补齐同一道闸门。
     var showDisableConfirm by remember { mutableStateOf(false) }
     if (showDisableConfirm) {
-        BasicAlertDialog(onDismissRequest = { showDisableConfirm = false }) {
+        VaultixAlertDialog(onDismissRequest = { showDisableConfirm = false }) {
             DialogSurface {
                 DialogHeader(title = stringResource(R.string.pin_disable_confirm_title))
                 DialogSectionTitle(title = stringResource(R.string.pin_disable_confirm_body))
@@ -589,7 +589,7 @@ private fun PinEntryDialog(
             }
         }
     }
-    BasicAlertDialog(onDismissRequest = controller::dismiss) {
+    VaultixAlertDialog(onDismissRequest = controller::dismiss) {
         DialogSurface {
             DialogHeader(title = stringResource(headerRes))
             DialogSectionTitle(
@@ -685,7 +685,7 @@ private fun KdbxPasswordDialog(
     state: QuickUnlockController.Dialog.KdbxPassword,
     controller: QuickUnlockController,
 ) {
-    BasicAlertDialog(onDismissRequest = controller::dismiss) {
+    VaultixAlertDialog(onDismissRequest = controller::dismiss) {
         DialogSurface {
             DialogHeader(title = state.vaultName)
             DialogSectionTitle(
@@ -730,7 +730,7 @@ private fun KdbxPasswordDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AuthenticatingDialog() {
-    BasicAlertDialog(onDismissRequest = {}) {
+    VaultixAlertDialog(onDismissRequest = {}) {
         DialogSurface {
             DialogHeader(title = stringResource(R.string.quick_unlock_enroll_title))
             DialogSectionTitle(
@@ -765,7 +765,7 @@ private fun ReportDialog(
     state: QuickUnlockController.Dialog.Report,
     controller: QuickUnlockController,
 ) {
-    BasicAlertDialog(onDismissRequest = controller::dismiss) {
+    VaultixAlertDialog(onDismissRequest = controller::dismiss) {
         DialogSurface {
             DialogHeader(title = stringResource(R.string.quick_unlock_report_title))
 

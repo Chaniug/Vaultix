@@ -9,6 +9,9 @@
 package io.vaultix.vaultix.ui.glass
 
 import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
@@ -20,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +55,7 @@ import com.hihonor.uikit.transparency.api.HnMaterialType
 import com.hihonor.uikit.transparency.api.HnSceneType
 import com.hihonor.uikit.transparency.api.HnVisualEffectLayout
 import com.hihonor.uikit.transparency.api.HnWidgetSize
+import com.hihonor.uikit.transparency.api.IColorChangedReceiver
 import io.vaultix.common.logging.VaultixLog
 import io.vaultix.vaultix.ui.honorpreview.TranslucentBridge
 
@@ -90,6 +95,7 @@ internal fun applyHonorStaticGlass(
     widgetSize: HnWidgetSize,
     scene: HnSceneType,
     forceLiquid: Boolean = true,
+    colorChangedReceiver: IColorChangedReceiver? = null,
 ): Boolean {
     val r = radiusPx.coerceAtLeast(1)
     return runCatching {
@@ -99,6 +105,7 @@ internal fun applyHonorStaticGlass(
             setSceneType(scene)
             if (forceLiquid) setMaterialType(HnMaterialType.LIQUID_GLASS)
             setInteractive(false)
+            if (colorChangedReceiver != null) addColorChangedReceiver(colorChangedReceiver)
         }
         glass.setVisualEffect(effect)
         glass.setRadius(r)
@@ -112,6 +119,36 @@ internal fun applyHonorStaticGlass(
 internal fun releaseHonorGlass(glass: HnVisualEffectLayout) {
     runCatching { glass.setVisualEffect(null) }.getOrDefault(Unit)
 }
+
+/** 官方玻璃明暗信号（null = 尚未回调，沿用当前主题基调）。 */
+@Composable
+internal fun rememberHonorGlassDarkSignal(): MutableState<Boolean?> =
+    remember { mutableStateOf(null) }
+
+/**
+ * 把 `IColorChangedReceiver` 的回调切回主线程并只写状态（同值不重组）。
+ * 回调可能来自系统 Binder 线程，直接写 Compose State 会引发跨线程快照竞争。
+ */
+internal fun honorGlassColorReceiver(
+    darkSignal: MutableState<Boolean?>,
+): IColorChangedReceiver {
+    val mainHandler = Handler(Looper.getMainLooper())
+    return object : IColorChangedReceiver {
+        override fun colorChanged(type: Int, fraction: Float, isDarkMode: Boolean, bundle: Bundle?) {
+            mainHandler.post {
+                if (darkSignal.value != isDarkMode) darkSignal.value = isDarkMode
+            }
+        }
+    }
+}
+
+/**
+ * 仅当系统报告的玻璃明暗与当前主题明暗**相反**时才反转玻璃基调。
+ * 同明暗时不反转，避免深色主题 + 暗背景下玻璃突然变浅的突兀感；
+ * 信号未到（null）时保持原主题基调。纯函数，便于 JVM 单测。
+ */
+internal fun shouldInvertHonorGlassTone(themeDark: Boolean, glassDarkSignal: Boolean?): Boolean =
+    glassDarkSignal != null && glassDarkSignal != themeDark
 
 @Composable
 private fun rememberHonorOwners(): HonorViewOwners {
@@ -144,7 +181,7 @@ private fun createGlassComposeChild(
 }
 
 @Composable
-private fun HonorGlassWindowPanel(
+internal fun HonorGlassWindowPanel(
     modifier: Modifier,
     cornerRadius: Dp,
     widgetSize: HnWidgetSize,
@@ -152,6 +189,7 @@ private fun HonorGlassWindowPanel(
     darkVeilAlpha: Float,
     lightVeilAlpha: Float,
     rimMargin: Dp = HONOR_GLASS_RIM_MARGIN,
+    darkSignal: MutableState<Boolean?>? = null,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -182,11 +220,19 @@ private fun HonorGlassWindowPanel(
                 radiusPx = radiusPx,
                 widgetSize = widgetSize,
                 scene = scene,
+                colorChangedReceiver = darkSignal?.let(::honorGlassColorReceiver),
             )
             createGlassComposeChild(glass, owners, rimMarginPx) {
                 val cs = colorsState.value
-                val dark = isDarkSurface(cs.surface)
-                val veil = cs.surfaceContainerHigh.copy(alpha = if (dark) darkVeilAlpha else lightVeilAlpha)
+                val themeDark = isDarkSurface(cs.surface)
+                val invert = shouldInvertHonorGlassTone(themeDark, darkSignal?.value)
+                val veilColor = if (invert) cs.inverseSurface else cs.surfaceContainerHigh
+                val veilAlpha = if (invert) {
+                    if (themeDark) lightVeilAlpha else darkVeilAlpha
+                } else {
+                    if (themeDark) darkVeilAlpha else lightVeilAlpha
+                }
+                val foreground = if (invert) cs.inverseOnSurface else cs.onSurface
                 MaterialTheme(
                     colorScheme = cs,
                     typography = typographyState.value,
@@ -200,8 +246,8 @@ private fun HonorGlassWindowPanel(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(cornerRadius),
-                            color = veil,
-                            contentColor = cs.onSurface,
+                            color = veilColor.copy(alpha = veilAlpha),
+                            contentColor = foreground,
                             tonalElevation = 0.dp,
                             shadowElevation = 0.dp,
                         ) {
@@ -246,7 +292,7 @@ private object HonorBottomPositionProvider : PopupPositionProvider {
     ): IntOffset = IntOffset(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
 }
 
-private val HONOR_POPUP_PROPERTIES = PopupProperties(
+internal val HONOR_POPUP_PROPERTIES = PopupProperties(
     focusable = true,
     dismissOnBackPress = true,
     dismissOnClickOutside = true,
@@ -287,6 +333,7 @@ fun HonorGlassDropdownPopup(
             scene = HnSceneType.IMMERSIVE,
             darkVeilAlpha = 0.76f,
             lightVeilAlpha = 0.86f,
+            darkSignal = rememberHonorGlassDarkSignal(),
             content = content,
         )
     }
@@ -321,6 +368,7 @@ fun HonorGlassBottomSheetPopup(
             darkVeilAlpha = 0.62f,
             lightVeilAlpha = 0.72f,
             rimMargin = 0.dp,
+            darkSignal = rememberHonorGlassDarkSignal(),
             content = content,
         )
     }

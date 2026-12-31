@@ -17,7 +17,9 @@ class DebugOnlyToolsGuardTest {
 
     private fun src(rel: String): String {
         val base = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
-        return File(base, "java/io/vaultix/vaultix/$rel").readText()
+        // 本地 Windows 检出为 CRLF，CI(LF) 为 LF；统一规范化后再做精确片段断言，
+        // 否则同一份源码在两边得出相反结论（与业务无关的环境假红）。
+        return File(base, "java/io/vaultix/vaultix/$rel").readText().replace("\r\n", "\n")
     }
 
     @Test

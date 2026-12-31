@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix · ⋮ 菜单底部按钮做法对比（2026-12-31）</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--green:#257A52;--green-soft:#EAF5EF;--pink:#F8DFE2;--pink-ink:#7B2E3A}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 60px}
+  .wrap{max-width:960px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:27px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 26px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.g{background:var(--green-soft);color:var(--green)}.tag.r{background:var(--red-soft);color:var(--red)}.tag.n{background:#F2F0EA;color:var(--muted)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .box h3{margin:0 0 4px;font-size:16px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 16px;min-height:48px}
+  .stage{background:#EDEBE5;border-radius:18px;padding:18px 12px;display:flex;justify-content:center}
+  .panel{width:100%;max-width:255px;background:#FCFBF8;border-radius:16px;padding:8px}
+  .nav{height:44px;display:flex;align-items:center;gap:12px;padding:0 12px;font-size:12px;color:#26282C}
+  .nav .ic{font-size:14px;width:18px;text-align:center;color:#4A4D53}
+  .div{height:.5px;background:#E3E1DA;margin:0 10px 8px}
+  /* 现状：三个胖圆饼 */
+  .old{display:flex;gap:8px}
+  .old .cell{border-radius:50%;background:#ECEBE6;height:56px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .old .cell.focus{background:var(--pink);color:var(--pink-ink)}
+  .old .ci{font-size:15px}.old .cl{font-size:10px;white-space:nowrap}
+  /* 做法 1：图标 + 外部小标签 */
+  .bare{display:flex;gap:8px;align-items:flex-start}
+  .bare .cell{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .bare .round{width:40px;height:40px;border-radius:50%;background:#EFEEE9;display:flex;align-items:center;justify-content:center;font-size:16px;color:#26282C}
+  .bare .round.focus{background:#E7E4F2;color:#4A3C7A}
+  .bare .cl{font-size:10px;color:#4A4D53;white-space:nowrap}
+  /* 做法 2：通栏分段条（推荐） */
+  .seg{height:52px;border-radius:16px;background:#F0EFEA;border:1px solid #E5E3DC;display:flex;align-items:stretch;overflow:hidden}
+  .seg .cell{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;color:#26282C}
+  .seg .cell + .cell::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:#DDDBD4}
+  .seg .cell.focus{background:#E7E4F2;color:#4A3C7A}
+  .seg .cell.focus::before{display:none}
+  .seg .ci{font-size:15px}.seg .cl{font-size:10px;white-space:nowrap}
+  .note{margin-top:14px;font-size:12px;color:#33363B}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:13px;margin-top:22px}
+  th,td{padding:10px 12px;border-bottom:1px solid #F0ECE3;text-align:left;vertical-align:top}th{background:#F4F1EA}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#F2F0EA;padding:1px 5px;border-radius:4px}
+  .ask{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:16px;padding:16px 20px;margin-top:20px;font-size:14px}
+  footer{margin-top:24px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+  @media(max-width:780px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">VAULTIX · 只谈按钮 · 2026-12-31</div>
+  <h1>底部三连按钮：三种做法</h1>
+  <p class="lead">症结只有一个：把「菜单里的三个动作」做成了「三个独立胖圆饼」——那是桌面快捷方式的形态，不是菜单按钮。换形态即可，不用动上面的身份带和导航行。</p>
+
+  <div class="cards">
+    <div class="box">
+      <h3>现状 <span class="tag r">胖圆饼</span></h3>
+      <p class="cap">50% 圆角 + 56dp 高 + 三格独立底，82×56dp 接近圆形；中间粉红与徽标撞色。</p>
+      <div class="stage"><div class="panel">
+        <div class="nav"><span class="ic">🗑</span>回收站</div>
+        <div class="nav"><span class="ic">📁</span>文件夹管理</div>
+        <div class="div"></div>
+        <div class="old"><div class="cell"><span class="ci">🔄</span><span class="cl">同步</span></div><div class="cell focus"><span class="ci">⇄</span><span class="cl">切换密码库</span></div><div class="cell"><span class="ci">🔒</span><span class="cl">锁定密码库</span></div></div>
+      </div></div>
+      <p class="note">三个圆饼各自成块，视觉又重又碎。</p>
+    </div>
+
+    <div class="box">
+      <h3>做法 1 · 图标钮 + 下方标签 <span class="tag n">最轻</span></h3>
+      <p class="cap">去掉大胶囊底，只留三枚 40dp 圆形图标钮（与顶栏玻璃珠同源），文字落到容器外。</p>
+      <div class="stage"><div class="panel">
+        <div class="nav"><span class="ic">🗑</span>回收站</div>
+        <div class="nav"><span class="ic">📁</span>文件夹管理</div>
+        <div class="div"></div>
+        <div class="bare">
+          <div class="cell"><div class="round">🔄</div><span class="cl">同步</span></div>
+          <div class="cell"><div class="round focus">⇄</div><span class="cl">切换密码库</span></div>
+          <div class="cell"><div class="round">🔒</div><span class="cl">锁定密码库</span></div>
+        </div>
+      </div></div>
+      <p class="note">重量降最多，标签不受 82dp 容器宽度限制。</p>
+    </div>
+
+    <div class="box">
+      <h3>做法 2 · 通栏分段条 <span class="tag g">推荐</span></h3>
+      <p class="cap">三格合成一条 16dp 圆角、52dp 高的整条，细竖线分隔，焦点格用低饱和中性；同屏只留徽标一处粉红。</p>
+      <div class="stage"><div class="panel">
+        <div class="nav"><span class="ic">🗑</span>回收站</div>
+        <div class="nav"><span class="ic">📁</span>文件夹管理</div>
+        <div class="div"></div>
+        <div class="seg">
+          <div class="cell"><span class="ci">🔄</span><span class="cl">同步</span></div>
+          <div class="cell focus"><span class="ci">⇄</span><span class="cl">切换密码库</span></div>
+          <div class="cell"><span class="ci">🔒</span><span class="cl">锁定密码库</span></div>
+        </div>
+      </div></div>
+      <p class="note">一条整体消除「三个圆饼」的碎感，语义上都是「对当前库做的操作」。</p>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>做法</th><th>按钮规格</th><th>需要改什么</th><th>观感</th></tr></thead>
+    <tbody>
+      <tr><td>现状</td><td>50% 圆角 / 56dp / 三块独立底 / <code>primaryContainer</code> 焦点</td><td>—</td><td>重、碎、双粉红</td></tr>
+      <tr><td>做法 1 · 图标钮 + 外标签</td><td>40dp 圆钮 / 标签 11sp 在容器外 / 焦点走低饱和</td><td>改 <code>MenuActionCell</code> 布局；保留玻璃档 <code>glassDecoPill</code> 同源</td><td>最轻，但「标签悬空」需真机确认扫读感</td></tr>
+      <tr><td><b>做法 2 · 通栏分段条（推荐）</b></td><td>整条 16dp 圆角 / 52dp 高 / 1px 竖线分隔 / 焦点 <code>secondaryContainer</code></td><td>改 <code>MenuActionBar</code> 容器 + <code>MenuActionCell</code> 去独立底；菜单宽 280dp、文案全不动</td><td>一眼成组、不抢身份带，最像 M3 的动作组</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ask"><b>建议</b>：按<b>做法 2</b> 改一版；若真机觉得通栏仍偏重，再退到做法 1（只需把三格底板去掉）。你定一个我就施工。</div>
+  <footer>依据：<code>ItemsScreen.kt</code> 的 <code>MenuActionBar</code> / <code>MenuActionCell</code>（<code>VaultixCorner.Pill</code>、<code>MENU_ACTION_CELL_HEIGHT = 56.dp</code>、<code>primaryContainer</code>）与 <code>VaultixCorner</code>。方案阶段未改代码。</footer>
+</div>
+</body>
+</html>

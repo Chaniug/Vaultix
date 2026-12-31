@@ -215,7 +215,12 @@ private fun OwnerTile(
                 .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
             verticalArrangement = Arrangement.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // 2026-12-31：▾ 用 weight(1f) 推到每格右缘，三格第一行共用一条对齐轴
+            // （原先紧跟 caption，随「类型 / 保存到 / 文件夹」字长左右浮动）。
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -229,7 +234,7 @@ private fun OwnerTile(
                     color = muted,
                     maxLines = 1,
                 )
-                Spacer(Modifier.width(OWNER_TILE_CHEVRON_GAP))
+                Spacer(Modifier.weight(1f))
                 Icon(
                     imageVector = Icons.Filled.ExpandMore,
                     contentDescription = null,
@@ -254,10 +259,8 @@ private val OWNER_TILE_MIN_HEIGHT = 56.dp
 /** 第一行字段名前的图标：比主图标小一档，给第二行的值让出宽度。 */
 private val OWNER_TILE_CAPTION_ICON = 14.dp
 
-/** 字段名后的下拉箭头：只作"可点开"的暗示，不占第二行的宽度。 */
+/** 字段名后的下拉箭头：右对齐到格子右缘，只作"可点开"的暗示，不占第二行宽度。 */
 private val OWNER_TILE_CHEVRON = 12.dp
-
-private val OWNER_TILE_CHEVRON_GAP = 2.dp
 
 /**
  * 库格上的文案；返回 null = **不显示这格**（单库 / 编辑态没有可选意义）。

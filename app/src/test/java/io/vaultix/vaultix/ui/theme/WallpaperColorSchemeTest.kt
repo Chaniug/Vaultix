@@ -58,6 +58,34 @@ class WallpaperColorSchemeTest {
     }
 
     @Test
+    fun `surface家族保持中性基底不随壁纸染色`() {
+        // 2026-12-31：只染强调色，避免整屏条目卡连成带色大块与系统边框打架。
+        listOf(false, true).forEach { dark ->
+            val base = colorSchemeOf(VaultixAccentPalette.BLUE, dark = dark)
+            val blue = wallpaperColorScheme(blueSeed, dark = dark)
+            val red = wallpaperColorScheme(redSeed, dark = dark)
+            val neutralRoles = listOf(
+                blue.background to base.background,
+                blue.surface to base.surface,
+                blue.surfaceVariant to base.surfaceVariant,
+                blue.surfaceContainerLowest to base.surfaceContainerLowest,
+                blue.surfaceContainerLow to base.surfaceContainerLow,
+                blue.surfaceContainer to base.surfaceContainer,
+                blue.surfaceContainerHigh to base.surfaceContainerHigh,
+                blue.surfaceContainerHighest to base.surfaceContainerHighest,
+                blue.surfaceTint to base.surfaceTint,
+                blue.outline to base.outline,
+                blue.outlineVariant to base.outlineVariant,
+            )
+            neutralRoles.forEach { (actual, expected) ->
+                assertWithMessage("dark=$dark, expected=$expected").that(actual).isEqualTo(expected)
+            }
+            assertWithMessage("dark=$dark 两种壁纸应得到同一中性 surface")
+                .that(blue.surfaceContainer).isEqualTo(red.surfaceContainer)
+        }
+    }
+
+    @Test
     fun `错误色保持品牌红不随壁纸漂移`() {
         val blue = wallpaperColorScheme(blueSeed, dark = false)
         val red = wallpaperColorScheme(redSeed, dark = false)

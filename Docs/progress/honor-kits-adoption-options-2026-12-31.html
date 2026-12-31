@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>荣耀开放能力 · Vaultix 取舍方案（2026-12-31）</title>
+<style>
+  :root{
+    --bg:#FAF8F3; --card:#FFFFFF; --ink:#1A1B1E; --muted:#5B5F66;
+    --line:#E6E2D8; --red:#B03A2E; --red-soft:#FBEFEC;
+    --green:#257A52; --green-soft:#EAF5EF; --blue:#2C5D8F; --blue-soft:#ECF3FA;
+    --gray-soft:#F2F0EA; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.65;padding:32px 20px 64px}
+  .wrap{max-width:1080px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);
+    border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:14px}
+  h1{font-size:30px;line-height:1.25;margin:0 0 10px;letter-spacing:-.02em}
+  .lead{color:var(--muted);font-size:15px;margin:0 0 26px;max-width:820px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:30px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+  .stat .n{font-size:30px;font-weight:800;line-height:1}
+  .stat .t{font-size:13px;color:var(--muted);margin-top:8px}
+  .stat.a .n{color:var(--green)} .stat.b .n{color:var(--blue)} .stat.c .n{color:var(--muted)}
+  h2{font-size:19px;margin:34px 0 14px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:4px;height:20px;background:var(--red);border-radius:2px}
+  .sub{font-size:13px;color:var(--muted);margin:-6px 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px 24px;margin-bottom:14px}
+  .card.pilot{border-left:4px solid var(--green)}
+  .card.ref{border-left:4px solid var(--blue)}
+  .card h3{margin:0 0 6px;font-size:17px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;
+    vertical-align:middle;margin-left:8px}
+  .tag.g{background:var(--green-soft);color:var(--green)}
+  .tag.b{background:var(--blue-soft);color:var(--blue)}
+  .tag.r{background:var(--red-soft);color:var(--red)}
+  .tag.n{background:var(--gray-soft);color:var(--muted)}
+  .kv{display:grid;grid-template-columns:92px 1fr;gap:8px 14px;margin-top:14px;font-size:14px}
+  .kv dt{color:var(--muted);font-weight:600}
+  .kv dd{margin:0}
+  .why{background:var(--gray-soft);border-radius:10px;padding:12px 14px;margin-top:14px;font-size:13px;color:#33363B}
+  .why strong{color:var(--ink)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);
+    border-radius:var(--radius);overflow:hidden;font-size:13px}
+  thead th{background:#F4F1EA;text-align:left;padding:11px 12px;font-weight:700;
+    border-bottom:1px solid var(--line);white-space:nowrap}
+  tbody td{padding:11px 12px;border-bottom:1px solid #F0ECE3;vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  .nm{font-weight:650;white-space:nowrap}
+  .small{color:var(--muted);font-size:12px}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;
+    background:var(--gray-soft);padding:1px 5px;border-radius:4px}
+  .ask{background:var(--red-soft);border:1px solid #EBCBC4;border-radius:var(--radius);padding:18px 22px}
+  .ask ol{margin:8px 0 0;padding-left:20px}
+  .ask li{margin:7px 0}
+  footer{margin-top:30px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+  @media(max-width:720px){.stats{grid-template-columns:1fr}.kv{grid-template-columns:1fr;gap:2px}
+    table{display:block;overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">VAULTIX · 能力取舍评估 · 2026-12-31</div>
+  <h1>荣耀开放能力：还有什么值得移进 Vaultix？</h1>
+  <p class="lead">判据不是「能不能接」，而是三条硬杠：<strong>是否补上现有方案的真实短板</strong>、<strong>是否保住「本地优先 / 零 AppId / 零云端 / 零明文凭据外泄」</strong>、<strong>是否避免重演 #310/#311 的原生 View 回归</strong>。方案阶段不动代码。</p>
+
+  <div class="stats">
+    <div class="stat a"><div class="n">1</div><div class="t">可选试点移入（本地 AAR，零审批零云端）</div></div>
+    <div class="stat b"><div class="n">2</div><div class="t">借鉴规范 / 已接能力纵深（不加新 SDK）</div></div>
+    <div class="stat c"><div class="n">11</div><div class="t">明确不接（含定稿已否决 + 本轮新增否决）</div></div>
+  </div>
+
+  <h2>A · 唯一值得考虑新移入的 SDK</h2>
+  <p class="sub">满足「本地钉版 AAR + 免 AppId + 免云端 + 不采集个人信息」全部条件，且不是重复造轮子。</p>
+
+  <div class="card pilot">
+    <h3>锁屏小组件 <span class="tag g">可试点 · 待拍板</span></h3>
+    <div class="kv">
+      <dt>官方形态</dt><dd><code>LockScreen Widget Kit</code> 11.0.0.109，本地 <code>hnlockscreenwidget-*.aar</code>，自带 SHA-256 可钉进 <code>HonorKitsIntegrityTest</code>；官方隐私声明明确「基本功能不收集个人信息」，模板接口无初始化调用，无 AppId / 无云端 / 无审批。</dd>
+      <dt>正向价值</dt><dd>Vaultix 的定位是「快速解锁房子化」，但目前入口只有桌面图标与 Quick Settings 磁贴。锁屏常驻一个<strong>无敏感信息的快捷入口</strong>，能把「解锁 → 找条目」缩短到一步，对齐快速解锁主线。</dd>
+      <dt>安全边界</dt><dd><strong>只做跳转入口，绝不在锁屏渲染 TOTP / 密码 / 条目名 / 库名。</strong>点击后拉起主界面走既有门锁流程；与 <code>FLAG_SECURE</code> 策略不冲突（小组件本身零明文）。</dd>
+      <dt>代价</dt><dd>+1 个本地 AAR、隐私声明补 1 条 SDK 披露、需要真机验证锁屏添加/点击/移除与低版本降级（与现有三 Kit 一样 <code>runCatching</code> 兜底）。<strong>取舍点：</strong>锁屏常驻会向旁人暴露「这台手机装了密码管理器」这一事实。</dd>
+      <dt>验收</dt><dd>荣耀 BKQ-AN00 锁屏添加成功；点击直达解锁页不闪明文；非荣耀机/低版本不崩溃；AAR 哈希单测通过。</dd>
+    </div>
+    <div class="why"><strong>为什么其余「新 SDK」都出局：</strong>账号服务需人工审批 + OAuth 服务端；推送仅企业开发者 + 云端；一碰传 / 接续 / 全局收藏要跨设备传明文凭据或接 PC 管家鉴权；Identity / HTEE / Vision / Scheduling 已在定稿否决。逐条见下方矩阵。</div>
+  </div>
+
+  <h2>B · 不接新 SDK，但值得借鉴 / 放大</h2>
+
+  <div class="card ref">
+    <h3>金标联盟「权限合规审核 + 系统 Picker」对照自查 <span class="tag b">借鉴 · 低成本高收益</span></h3>
+    <div class="kv">
+      <dt>规范要点</dt><dd>ITGSA 四家（荣耀 / OPPO / vivo / 小米）统一 13 项敏感权限审核标准，<strong>一家提交四家共用</strong>；2026-02-06 新上架、2026-05-06 存量更新全面执行，逾期对权限获取做降效（禁弹窗 / 引导拒绝 / 禁用）。系统 Picker 可在 Android 16+ 免权限访问照片、文件、联系人、剪贴板等。</dd>
+      <dt>对 Vaultix</dt><dd>当前 Manifest 仅申请 <code>CAMERA</code>（扫 <code>otpauth://</code>）、<code>POST_NOTIFICATIONS</code>（接力复制通知）、<code>ACCESS_THREAT_DETECTION</code>（normal 级）。<strong>三项都不在整改的 13 项里，且不读剪贴板、不申请 <code>QUERY_ALL_PACKAGES</code>。</strong>因此不是「要接 Picker」，而是把「最小必要 + 仅前台触发 + Picker 优先」写成发版前自查项 / CI 门禁，保护已攒下的合规优势。</dd>
+      <dt>不要做</dt><dd>不要为了「用上新 Picker」去加剪贴板读取或文件读取功能；Vaultix 只<strong>写</strong>剪贴板、KDBX 走 SAF，本就不该读，加了反而是负收益。</dd>
+    </div>
+  </div>
+
+  <div class="card ref">
+    <h3>已接三块的纵深收尾 <span class="tag b">放大既有投入</span></h3>
+    <div class="kv">
+      <dt>SharedView 跨四厂商</dt><dd>已接的 <code>sharedview-kit-1.0.0.5.aar</code> 是金标联盟 ITGSA 标准，一份代码在荣耀 / OPPO / vivo / 小米四家都生效，是三块里唯一「跨品牌红利」最大的。目前 <code>sharedViewTransition</code> 默认 <code>false</code>；若你在真机上试过且手感满意，可考虑在外观页把它从 dev 预览提为正式可见开关（仍默认关，不改预测式返回全局关闭）。<strong>零新增依赖。</strong></dd>
+      <dt>隐私声明补齐</dt><dd>定稿 §7 已提示上架荣耀商店需按模板列出「Translucent Component Kit」「风险检测服务」；若试点锁屏小组件，再补第三行。这是文档动作，不是代码动作。</dd>
+      <dt>不要扩</dt><dd>不要把荣耀玻璃扩到顶栏三圆钮或 <code>decorView</code> 覆盖层（#310/#311 已 5+ 轮证伪）；不要扩 <code>AccessibilityControl.enableControl()</code>（误伤视障）。</dd>
+    </div>
+  </div>
+
+  <h2>C · 完整筛选矩阵</h2>
+  <p class="sub">「已有定稿否决」保持原判，本轮不翻案；标 ★ 为本轮新增判断。</p>
+  <table>
+    <thead>
+      <tr><th>候选能力</th><th>价值判断</th><th>代价 / 门槛</th><th>结论</th><th>依据</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="nm">锁屏小组件<br><span class="small">LockScreen Widget Kit</span></td>
+        <td>锁屏一步直达快速解锁；无敏感信息展示</td>
+        <td>1 个本地 AAR + 隐私声明 1 条 + 真机验证；锁屏暴露「装了密码库」</td>
+        <td><span class="tag g">可选试点</span></td>
+        <td class="small">官方文档：本地 AAR、不收集个人信息、模板接口无初始化、无 AppId</td>
+      </tr>
+      <tr>
+        <td class="nm">金标联盟权限合规<br>与系统 Picker ★</td>
+        <td>保住四厂合规优势，免权限降效风险</td>
+        <td>无需新 SDK；仅发版自查 / CI 门禁</td>
+        <td><span class="tag b">借鉴</span></td>
+        <td class="small">Manifest 三权限均不在 13 项整改内；2026-05-06 存量更新节点</td>
+      </tr>
+      <tr>
+        <td class="nm">SharedView 跨四厂<br>纵深 ★</td>
+        <td>已接能力里唯一跨 OPPO/vivo/小米 复用；放大手感收益</td>
+        <td>零新增依赖；仅开关可见性与真机验证</td>
+        <td><span class="tag b">放大</span></td>
+        <td class="small">ITGSA 标准，金标联盟 2026-10 发布；当前开关默认 false</td>
+      </tr>
+      <tr>
+        <td class="nm">反诈检测 / 应用身份证明<br><span class="small">FraudDetect ★</span></td>
+        <td>看似「同 JAR 免费加餐」，实为陷阱</td>
+        <td><code>FraudDetect(AuthRequest)</code> 需 appId + nonce + <code>mcs-services.json</code> + 云端业务证书签名；打破免 AppId / 零云端红线，且对解锁决策价值弱</td>
+        <td><span class="tag r">不接</span></td>
+        <td class="small">官方 reference/fraud-detect 与 Risk-Detect-demo；RiskDetect §7 红线</td>
+      </tr>
+      <tr>
+        <td class="nm">账号服务（Honor ID）★</td>
+        <td>无正向价值：本地优先密码库无账号体系</td>
+        <td>人工审批 3 工作日 + OAuth 服务端 + 云端 token</td>
+        <td><span class="tag n">不接</span></td>
+        <td class="small">官方标注「账号服务（需审批）」</td>
+      </tr>
+      <tr>
+        <td class="nm">推送服务（HONOR Push）★</td>
+        <td>无正向价值；密码库不应推送凭据类通知</td>
+        <td>仅企业开发者 + IAM / push-api 云端</td>
+        <td><span class="tag n">不接</span></td>
+        <td class="small">官方社区 2026-09 明确不支持个人开发者</td>
+      </tr>
+      <tr>
+        <td class="nm">一碰传 / 应用接续 / 全局收藏 ★</td>
+        <td>跨设备明文凭据分享 = 安全负分；已有二维码分享（<code>FLAG_SECURE</code>）</td>
+        <td>AppId / 云端鉴权 / PC 管家 / NFC；MagicOS 11+</td>
+        <td><span class="tag r">不接</span></td>
+        <td class="small">OneTap / Handover / 全局收藏官方文档</td>
+      </tr>
+      <tr>
+        <td class="nm">通透控件扩到更多组件 ★</td>
+        <td>收益递减，回归风险高</td>
+        <td>易重演坐标/触摸双轨、透字重影、死区</td>
+        <td><span class="tag r">不扩</span></td>
+        <td class="small">定稿 §3 归属矩阵；#310 / #311</td>
+      </tr>
+      <tr>
+        <td class="nm">多窗口 / 折叠屏 / 一步窗口 ★</td>
+        <td>当前主力 BKQ-AN00 直板机无收益</td>
+        <td>MagicOS 10+，需折叠屏 / 平板真机</td>
+        <td><span class="tag n">不接</span></td>
+        <td class="small">官方适配指导；无对应设备</td>
+      </tr>
+      <tr>
+        <td class="nm">诊断服务 / 应用资源调度 ★</td>
+        <td>冷启动 14ms、前台 PSS 118MB 已达标</td>
+        <td>诊断上报与零遥测定位冲突</td>
+        <td><span class="tag n">不接</span></td>
+        <td class="small">v0.17.0 真机实测；零云端约定</td>
+      </tr>
+      <tr>
+        <td class="nm">Identity Kit（人脸）</td>
+        <td>2D 弱人脸不安全；3D 已由 <code>BiometricPrompt(BIOMETRIC_STRONG)</code> 门控 Keystore 密钥</td>
+        <td><code>mcs-services.json</code> + 签名指纹</td>
+        <td><span class="tag r">已否决</span></td>
+        <td class="small">定稿 §7 不接清单</td>
+      </tr>
+      <tr>
+        <td class="nm">HTEE Kit / Vision 码识别 / Scheduling Kit</td>
+        <td>现有 CameraX + ZXing 零 GMS 够用；无 TEE TA 需求</td>
+        <td>协议签署 + native TA / 后台审批 + <code>mcs-services.json</code> / 企业审批</td>
+        <td><span class="tag r">已否决</span></td>
+        <td class="small">定稿 §7 不接清单</td>
+      </tr>
+      <tr>
+        <td class="nm">AccessibilityControl.enableControl</td>
+        <td>限制非白名单无障碍服务，误伤视障与辅助工具；仅前台生效</td>
+        <td>白名单上限 200；MagicOS 9+</td>
+        <td><span class="tag r">红线</span></td>
+        <td class="small">定稿 §7；<code>HonorRiskBridge</code> 注释</td>
+      </tr>
+      <tr>
+        <td class="nm">开发者身份验证 ADV</td>
+        <td>非代码能力</td>
+        <td>包名 + 签名侧载备案，由用户自行在荣耀官网操作</td>
+        <td><span class="tag n">不属代码</span></td>
+        <td class="small">定稿 §7 不接清单</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>D · 待你拍板</h2>
+  <div class="ask">
+    <ol>
+      <li><strong>锁屏小组件要不要试点？</strong>只在锁屏放无敏感信息的「打开 Vaultix」入口，你能否接受锁屏常驻暴露「装了密码管理器」？</li>
+      <li><strong>SharedView 无缝过渡要不要提为正式可见开关？</strong>它是已接能力里唯一跨四厂商复用的，你真机试过手感吗？建议仍默认关。</li>
+      <li><strong>权限合规自查要不要做成发版门禁？</strong>零代码功能改动，只把「不申请 13 项整改权限 / Picker 优先」固化进检查表。</li>
+    </ol>
+  </div>
+
+  <footer>
+    证据来源：荣耀开发者服务平台开放能力目录与各 Kit 文档（2026-12-31 核对）、金标联盟 ITGSA《权限使用及申请标准》；本地 <code>.ai/decisions/荣耀原生Kit与液态玻璃接入-定稿.md</code>、<code>app/build.gradle.kts</code>、<code>AndroidManifest.xml</code>、<code>HonorRiskBridge.kt</code>、<code>.ai/README.md</code>。
+  </footer>
+
+</div>
+</body>
+</html>

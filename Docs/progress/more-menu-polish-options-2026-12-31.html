@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix · ⋮ 菜单按钮与排版优化方案（2026-12-31）</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--red-soft:#FBEFEC;--green:#257A52;--green-soft:#EAF5EF;--blue:#2C5D8F;--blue-soft:#ECF3FA;--gray:#F2F0EA;--pink:#F8DFE2;--pink-ink:#7B2E3A}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 60px}
+  .wrap{max-width:1120px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:28px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 26px;max-width:900px}
+  h2{font-size:19px;margin:34px 0 12px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:4px;height:20px;background:var(--red);border-radius:2px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.g{background:var(--green-soft);color:var(--green)}.tag.b{background:var(--blue-soft);color:var(--blue)}.tag.r{background:var(--red-soft);color:var(--red)}.tag.n{background:var(--gray);color:var(--muted)}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .box h3{margin:0 0 4px;font-size:15px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 12px;min-height:54px}
+  .stage{background:#EDEBE5;border-radius:20px;padding:14px 10px;display:flex;justify-content:center}
+  .menu{width:100%;max-width:240px;background:#F7F6F2;border-radius:18px;overflow:hidden;box-shadow:0 8px 26px rgba(30,30,40,.12)}
+  .head{background:#ECEAE4;padding:12px 12px 10px;display:flex;gap:10px;align-items:flex-start}
+  .badge{width:40px;height:40px;border-radius:50%;background:var(--pink);color:var(--pink-ink);display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+  .badge.neutral{background:#E2E0D9;color:#4C4F55}
+  .hi{display:flex;align-items:baseline;gap:6px}
+  .hi b{font-size:13px;color:#1E2024}.hi span{font-size:10px;color:#6B7078}
+  .path{font-size:9px;color:#6B7078;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .status{font-size:9px;color:#257A52;margin-top:4px;display:flex;align-items:center;gap:4px}
+  .status .dot{width:6px;height:6px;border-radius:50%;background:#257A52;display:inline-block}
+  .ago{font-size:9px;color:#7A7E85;margin-top:3px}
+  .status.merged{color:#257A52;margin-top:5px}
+  .status.merged span.ago{display:inline;color:#7A7E85;margin-left:2px}
+  .gap{height:8px}
+  .body{background:#FCFBF8;padding:4px 0 8px}
+  .nav{height:46px;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:12px;color:#26282C}
+  .nav .ic{font-size:14px;width:18px;text-align:center;color:#4A4D53}
+  .div{height:1px;background:#DEDCD5;margin:0 12px}
+  .div.thin{height:.5px;background:#E3E1DA}
+  .bar{display:flex;gap:8px;padding:8px 8px 4px;justify-content:space-between}
+  .cell{border-radius:50%;background:#ECEBE6;color:#26282C;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;flex:1}
+  .cell .ci{font-size:15px}.cell .cl{font-size:10px;white-space:nowrap}
+  .cell.focus{background:var(--pink);color:var(--pink-ink)}
+  .cell.flat{border-radius:16px;height:52px;background:#EFEEE9}
+  .cell.flat.focus{background:#E7E4F2;color:#4A3C7A}
+  .rowcells{display:flex;flex-direction:column;gap:2px;padding:4px 8px 2px}
+  .rcell{height:44px;border-radius:12px;display:flex;align-items:center;gap:12px;padding:0 14px;font-size:12px;color:#26282C}
+  .rcell .ci{font-size:14px;width:18px;text-align:center}
+  .rcell.focus{color:var(--pink-ink);font-weight:600}
+  .hcells{display:flex;gap:6px;padding:8px}
+  .hcell{flex:1;height:40px;border-radius:20px;background:#EFEEE9;display:flex;align-items:center;justify-content:center;gap:5px;font-size:10px;color:#26282C;white-space:nowrap}
+  .hcell.focus{background:#E7E4F2;color:#4A3C7A}
+  .note{margin-top:12px;font-size:12px;color:#33363B}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:13px;margin-top:16px}
+  th,td{padding:10px 12px;border-bottom:1px solid #F0ECE3;text-align:left;vertical-align:top}th{background:#F4F1EA}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:var(--gray);padding:1px 5px;border-radius:4px}
+  .ask{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:16px;padding:18px 22px;margin-top:20px}
+  .ask ol{margin:8px 0 0;padding-left:20px;font-size:14px}.ask li{margin:7px 0}
+  footer{margin-top:26px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+  @media(max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">VAULTIX · ⋮ 菜单按钮与排版 · 2026-12-31</div>
+  <h1>这个菜单需要优化：按钮太重、两处粉红、身份带偏碎</h1>
+  <p class="lead">对照真机截图与 <code>ItemsScreen.kt</code> 的代码，问题不在信息缺失，而在<b>视觉权重分配</b>：次要的三个动作按钮比上面的库身份和导航行还抢眼。</p>
+
+  <h2>一、三处诊断（有代码依据）</h2>
+  <table>
+    <thead><tr><th>问题</th><th>代码位置与取值</th><th>为什么不好看</th></tr></thead>
+    <tbody>
+      <tr><td><b>① 底部三格是「胖圆饼」</b></td><td><code>MenuActionCell</code>：<code>VaultixCorner.Pill</code>(50%) + <code>heightIn(min=56.dp)</code>，三格等宽约 82dp</td><td>82×56dp 的 50% 圆角接近圆形，视觉重量压过上方所有导航行；「切换密码库」5 字在 82dp 内竖排已贴边</td></tr>
+      <tr><td><b>② 同屏两处粉红焦点</b></td><td><code>MenuVaultBadge</code> 用 <code>primaryContainer</code>（身份），中间 <code>MenuActionCell</code> 也用 <code>primaryContainer</code>（动作）</td><td>身份与动作抢同一个强调色；代码 KDoc 本意是「徽标表达身份、不是可点」，但和下方粉红按钮撞色后反而像两个可点焦点</td></tr>
+      <tr><td><b>③ 身份带信息碎、重心偏左</b></td><td><code>MenuVaultHeader</code>：状态行 + 「上次同步 21 小时前」分两行，均为 <code>labelSmall</code>；<code>GROUP_BORDER_WIDTH = 1.dp</code> 分割线</td><td>「已同步」和「21 小时前」是同一件事的两半，拆两行后右侧大片空白；1dp 分割线比条目卡统一的 0.5dp 更重</td></tr>
+    </tbody>
+  </table>
+
+  <h2>二、四档可视化对比</h2>
+  <div class="cards">
+    <div class="box">
+      <h3>现状 <span class="tag r">按钮压过内容</span></h3>
+      <p class="cap">胖圆饼 + 双粉红 + 状态与时间分两行 + 1dp 线。</p>
+      <div class="stage"><div class="menu">
+        <div class="head"><div class="badge">🔒</div><div style="flex:1;min-width:0">
+          <div class="hi"><b>valk.kdbx</b><span>217 个条目</span></div>
+          <div class="path">OneDrive · Ke...ass/valk.kdbx</div>
+          <div class="status"><i class="dot"></i>已同步</div>
+          <div class="ago">上次同步 21 小时前</div>
+        </div></div>
+        <div class="gap"></div>
+        <div class="body">
+          <div class="nav"><span class="ic">🗑</span>回收站</div>
+          <div class="nav"><span class="ic">📁</span>文件夹管理</div>
+          <div class="div"></div>
+          <div class="bar"><div class="cell"><span class="ci">🔄</span><span class="cl">同步</span></div><div class="cell focus"><span class="ci">⇄</span><span class="cl">切换密码库</span></div><div class="cell"><span class="ci">🔒</span><span class="cl">锁定密码库</span></div></div>
+        </div>
+      </div></div>
+      <p class="note">底部圆饼最抢眼，两处粉红打架。</p>
+    </div>
+
+    <div class="box">
+      <h3>A · 轻量精修 <span class="tag g">推荐</span></h3>
+      <p class="cap">三格改 16dp 圆角扁胶囊、高 52dp；焦点改中性紫灰避开徽标粉红；状态与时间合一；分割线 0.5dp。</p>
+      <div class="stage"><div class="menu">
+        <div class="head"><div class="badge">🔒</div><div style="flex:1;min-width:0">
+          <div class="hi"><b>valk.kdbx</b><span>217 个条目</span></div>
+          <div class="path">OneDrive · Ke...ass/valk.kdbx</div>
+          <div class="status merged"><i class="dot"></i>已同步<span class="ago">· 21 小时前</span></div>
+        </div></div>
+        <div class="gap"></div>
+        <div class="body">
+          <div class="nav"><span class="ic">🗑</span>回收站</div>
+          <div class="nav"><span class="ic">📁</span>文件夹管理</div>
+          <div class="div thin"></div>
+          <div class="bar"><div class="cell flat"><span class="ci">🔄</span><span class="cl">同步</span></div><div class="cell flat focus"><span class="ci">⇄</span><span class="cl">切换密码库</span></div><div class="cell flat"><span class="ci">🔒</span><span class="cl">锁定密码库</span></div></div>
+        </div>
+      </div></div>
+      <p class="note">信息少一行、按钮降重，唯一粉红留给身份徽标。</p>
+    </div>
+
+    <div class="box">
+      <h3>B · 横排紧凑 <span class="tag b">更扁更省高</span></h3>
+      <p class="cap">三格改成「图标 + 文字」横排胶囊（高 40dp）；需要菜单宽 280→300dp 或文案缩为「切库」。</p>
+      <div class="stage"><div class="menu">
+        <div class="head"><div class="badge">🔒</div><div style="flex:1;min-width:0">
+          <div class="hi"><b>valk.kdbx</b><span>217 个条目</span></div>
+          <div class="path">OneDrive · Ke...ass/valk.kdbx</div>
+          <div class="status merged"><i class="dot"></i>已同步<span class="ago">· 21 小时前</span></div>
+        </div></div>
+        <div class="gap"></div>
+        <div class="body">
+          <div class="nav"><span class="ic">🗑</span>回收站</div>
+          <div class="nav"><span class="ic">📁</span>文件夹管理</div>
+          <div class="div thin"></div>
+          <div class="hcells"><div class="hcell">🔄 同步</div><div class="hcell focus">⇄ 切库</div><div class="hcell">🔒 锁定</div></div>
+        </div>
+      </div></div>
+      <p class="note">菜单整体最矮，但「切换密码库」要缩短文案。</p>
+    </div>
+
+    <div class="box">
+      <h3>C · 标准菜单行 <span class="tag n">最统一</span></h3>
+      <p class="cap">三格改三条与「回收站 / 文件夹管理」同族的动作行；视觉最安静，但菜单多约 96dp 高。</p>
+      <div class="stage"><div class="menu">
+        <div class="head"><div class="badge">🔒</div><div style="flex:1;min-width:0">
+          <div class="hi"><b>valk.kdbx</b><span>217 个条目</span></div>
+          <div class="path">OneDrive · Ke...ass/valk.kdbx</div>
+          <div class="status merged"><i class="dot"></i>已同步<span class="ago">· 21 小时前</span></div>
+        </div></div>
+        <div class="gap"></div>
+        <div class="body">
+          <div class="nav"><span class="ic">🗑</span>回收站</div>
+          <div class="nav"><span class="ic">📁</span>文件夹管理</div>
+          <div class="div thin"></div>
+          <div class="rowcells"><div class="rcell"><span class="ci">🔄</span>同步</div><div class="rcell focus"><span class="ci">⇄</span>切换密码库</div><div class="rcell"><span class="ci">🔒</span>锁定密码库</div></div>
+        </div>
+      </div></div>
+      <p class="note">最 M3、最少装饰，但失去三连按钮的快捷感。</p>
+    </div>
+  </div>
+
+  <h2>三、排版细节清单（随方案一起落地）</h2>
+  <table>
+    <thead><tr><th>项</th><th>现状</th><th>建议</th><th>依据</th></tr></thead>
+    <tbody>
+      <tr><td>身份带状态 + 时间</td><td>两行 <code>labelSmall</code></td><td>合并一行「● 已同步 · 21 小时前」，省 16dp</td><td>同一语义（远端对齐状态）不拆两段</td></tr>
+      <tr><td>动作三格圆角 / 高度</td><td>50% / 56dp（胖圆饼）</td><td>16dp（<code>VaultixCorner.Panel</code>）/ 52dp</td><td>与全项目面板圆角同源，脱离「快捷方式」观感</td></tr>
+      <tr><td>动作焦点色</td><td><code>primaryContainer</code>（与徽标撞色）</td><td><code>secondaryContainer</code> 或低饱和中性底</td><td>全屏只留一处 <code>primaryContainer</code> 给身份徽标</td></tr>
+      <tr><td>段间分割线</td><td><code>GROUP_BORDER_WIDTH = 1.dp</code></td><td>0.5dp（<code>GROUP_DIVIDER_THICKNESS</code>）</td><td>与条目卡描边、行底细线统一口径</td></tr>
+      <tr><td>菜单宽度</td><td>280dp 固定</td><td>保持不变（方案 A / C）</td><td>切库不跳变，2026-10-04 已真机验证；仅方案 B 需加宽</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ask">
+    <b>待拍板</b>
+    <ol>
+      <li><b>选 A / B / C 哪一档？</b>推荐 <b>A</b>：改动集中、不碰菜单宽度与交互语义，一次解决圆饼、双粉红、信息碎三件事。</li>
+      <li><b>中间「切换密码库」的焦点色</b>：改低饱和中性（与徽标错开），还是保留粉红但把徽标改中性？二者只能留一处粉红。</li>
+      <li><b>导航两行与动作条之间</b>：保持 1 条细线（现状），还是再加 4dp 呼吸缝？</li>
+    </ol>
+  </div>
+
+  <footer>依据：<code>ItemsScreen.kt</code> 的 <code>ItemsMoreMenu</code> / <code>MenuVaultHeader</code> / <code>MenuVaultBadge</code> / <code>MenuActionBar</code> / <code>MenuActionCell</code>、<code>MENU_PANEL_WIDTH</code>、<code>GROUP_BORDER_WIDTH</code>、<code>VaultixCorner</code>、<code>ItemsMoreMenuGroupingTest</code>。方案阶段未改代码。</footer>
+</div>
+</body>
+</html>

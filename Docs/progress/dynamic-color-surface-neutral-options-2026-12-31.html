@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>动态取色 · 内容层中性化对比（2026-12-31）</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--green:#257A52;--blue:#2C5D8F}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 56px}
+  .wrap{max-width:900px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:27px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 26px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .box h3{margin:0 0 4px;font-size:16px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 14px}
+  .phone{width:100%;max-width:260px;height:430px;margin:0 auto;border:7px solid #26282C;border-radius:30px;position:relative;overflow:hidden;background:#E8EEF7}
+  .sysbar{position:absolute;top:0;left:0;right:0;height:24px;background:#E4E4E6;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:9px;color:#3A3D43;font-weight:700}
+  .sysnav{position:absolute;bottom:0;left:0;right:0;height:18px;background:#DCDCDF}
+  .topbar{position:absolute;top:28px;left:10px;right:10px;height:38px;border-radius:19px;background:rgba(255,255,255,.62);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:10px;color:#2A2D33}
+  .list{position:absolute;top:76px;left:10px;right:10px;bottom:24px;display:flex;flex-direction:column;gap:8px}
+  .item{height:52px;border-radius:16px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}
+  .item b{font-size:10px;color:#1E2024}.item span{font-size:8px;color:#5B5F66}
+  .tinted{background:#DFE9F8;border:1px solid #CDDCF3}
+  .neutral{background:#F7F7F5;border:1px solid #E6E6E2}
+  .dock{position:absolute;left:10px;right:10px;bottom:24px;height:48px;border-radius:24px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:space-around;font-size:9px;color:#23262B}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FBEFEC;color:var(--red)}
+  .tag.ok{background:#EAF5EF;color:var(--green)}
+  .note{margin-top:14px;font-size:13px}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#F2F0EA;padding:1px 5px;border-radius:4px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:13px;margin-top:24px}
+  th,td{padding:10px 12px;border-bottom:1px solid #F0ECE3;text-align:left;vertical-align:top}
+  th{background:#F4F1EA}
+  footer{margin-top:24px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+  @media(max-width:680px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">VAULTIX · 动态取色观感排查 · 2026-12-31</div>
+  <h1>「条目一片带色」到底从哪来</h1>
+  <p class="lead">不是卡片间距，也不是壁纸色太浓，而是色板生成时把 <code>surface</code> 家族一起染了壁纸色相。系统状态栏 / 导航栏 / 屏幕物理边缘不会跟着变，于是大面积带色卡片与中性边框形成色差，久看疲劳。</p>
+
+  <div class="row">
+    <div class="box">
+      <h3>现状 <span class="tag">全部 surface 随壁纸染色</span></h3>
+      <p class="cap"><code>WallpaperColorScheme</code> 用 <code>n1 = SchemeTonalSpot.neutralPalette</code>（带壁纸色相、非纯灰）生成 13 个 surface 角色；条目卡用 <code>surfaceContainer</code>，每张都是一块浅蓝 / 浅黄面。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="list">
+          <div class="item tinted"><b>GitHub</b><span>工作账号</span></div>
+          <div class="item tinted"><b>gmail.com</b><span>个人邮箱</span></div>
+          <div class="item tinted"><b>Cloudflare</b><span>域名管理</span></div>
+          <div class="item tinted"><b>阿里云</b><span>控制台</span></div>
+          <div class="item tinted"><b>Bitwarden</b><span>同步账号</span></div>
+          <div class="item tinted"><b>GitLab</b><span>代码仓库</span></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+      <p class="note">带色卡连成整片，与上方灰色状态栏、下方灰色导航条、屏幕边缘形成明显色差。</p>
+    </div>
+
+    <div class="box">
+      <h3>推荐：强调色跟随，surface 中性 <span class="tag ok">治本 · 零 UI 改动</span></h3>
+      <p class="cap">只让 <code>primary / secondary / tertiary</code> 及其容器与 Fixed 家族跟随壁纸；<code>background / surface / surfaceContainer* / outline</code> 全部沿用固定色板的中性基底 —— 与项目既有「只换强调色」约定一致。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="list">
+          <div class="item neutral"><b>GitHub</b><span>工作账号</span></div>
+          <div class="item neutral"><b>gmail.com</b><span>个人邮箱</span></div>
+          <div class="item neutral"><b>Cloudflare</b><span>域名管理</span></div>
+          <div class="item neutral"><b>阿里云</b><span>控制台</span></div>
+          <div class="item neutral"><b>Bitwarden</b><span>同步账号</span></div>
+          <div class="item neutral"><b>GitLab</b><span>代码仓库</span></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+      <p class="note">换壁纸时按钮、图标、选中态、玻璃高光（U5）仍跟着变色；大面积底板保持中性，不再与系统边框打架。</p>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>方案</th><th>改哪一层</th><th>效果</th><th>代价</th></tr></thead>
+    <tbody>
+      <tr><td><b>A · 只染强调色（推荐）</b></td><td><code>wallpaperColorScheme</code>：surface / background / outline 沿用 <code>base</code> 中性基底</td><td>彻底消除大面积色偏；动态感集中在按钮、图标、选中态与玻璃高光</td><td>只改 1 个函数 + 补 1 条单测；不动任何 UI 组件</td></tr>
+      <tr><td>B · 中性灰阶 tone 表</td><td>用 <code>Hct.withChroma(0)</code> 重新生成 surface 明度阶梯</td><td>视觉与 A 几乎等价（TonalSpot tone 值本就固定）</td><td>多引入一层色度归零转换，无额外收益</td></tr>
+      <tr><td>C · 只加回 8dp 间距</td><td><code>GROUP_ITEM_GAP</code></td><td>治标：色块被缝切开，但每张卡依然带壁纸色</td><td>不解决眼疲劳，且会偏离 E2 苹果分段观感</td></tr>
+    </tbody>
+  </table>
+
+  <footer>依据：<code>ui/theme/WallpaperColorScheme.kt</code>（<code>n1 = scheme.neutralPalette</code>）、<code>ui/items/ItemsScreen.kt</code> E2 底板行、<code>VaultixAccentPaletteTest</code>「只换强调色」既有约定。方案阶段未改代码。</footer>
+</div>
+</body>
+</html>

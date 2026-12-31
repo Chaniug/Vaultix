@@ -100,8 +100,12 @@ class ItemsRowStyleTest {
             ) {
                 add("没有「无点缀 ⇒ 不画胶囊」的早退")
             }
-            listOf("CloudSyncIcon(", "VaultSourceCloudIcon(", "CapabilityIcon(").forEach { call ->
+            listOf("CloudSyncIcon(", "CapabilityIcon(").forEach { call ->
                 if (!body.contains(call)) add("共享组件 $call 被换掉了（详情页会跟着变）")
+            }
+            // 2026-12-31 方案 1：库级云归顶部 VaultStatusRow，一屏一次，不再每行重复。
+            if (!functionBody(itemsSource(), "VaultStatusRow").contains("VaultSourceCloudIcon(")) {
+                add("库级云 VaultSourceCloudIcon 未归位到 VaultStatusRow")
             }
             listOf("fontSize", "fontWeight", "animate", "derivedStateOf", "Brush.", "graphicsLayer")
                 .forEach { token ->
@@ -176,6 +180,10 @@ class ItemsRowStyleTest {
      * 组与组之间仍由 [GROUP_SECTION_GAP] 拉开（组间 > 组内）。
      *
      * #285 的「分组头无背景 section header」由规则 3 继续钉住，不因底板化而回退。
+     *
+     * ⚠️ 2026-12-31 分态收紧：E2 只适用于 [grouped = true]。不分组在数据层仍是一个
+     *    含全部条目的大组，零间距会让整屏连成一条带色大板、呼吸感全无 ⇒ 不分组恢复
+     *    独立散卡（[UNGROUPED_ITEM_GAP] = 8dp + 0.5dp 描边 + 独立圆角 + 无分割线）。
      */
     @Test
     fun `分组底板组内零间距共享圆角且有缩进分割线`() {
@@ -200,18 +208,29 @@ class ItemsRowStyleTest {
             if (!list.contains("firstItemId")) add("组内首条没识别（首行上圆角无法判断）")
             if (!list.contains("lastItemId")) add("组内末条没识别（末行下圆角与末行无分割线无法判断）")
             if (!list.contains("groupItemShape(")) add("没调用 groupItemShape 给行分配位置圆角")
-            if (!list.contains("showBottomDivider = !isLastInGroup")) {
-                add("没按「非末行才画分割线」传 showBottomDivider")
+            if (!list.contains("showBottomDivider = grouped && !isLastInGroup")) {
+                add("没按「分组态非末行才画分割线」传 showBottomDivider")
             }
             addAll(insetGroupRowStyleViolations(source))
         }
         assertTrue("分组底板规范：\n" + missing.joinToString("\n"), missing.isEmpty())
     }
 
+    /** 不分组必须保留独立散卡呼吸缝（2026-12-31 用户真机反馈「呼吸感没有了」）。 */
+    @Test
+    fun `不分组模式恢复独立散卡间距与描边`() {
+        val list = functionBody(itemsSource(), "ItemsList")
+        assertTrue("不分组间距 UNGROUPED_ITEM_GAP 必须 > 0", constDp("UNGROUPED_ITEM_GAP") > 0f)
+        assertTrue("ItemsList 必须按 grouped 分态使用 UNGROUPED_ITEM_GAP",
+            list.contains("UNGROUPED_ITEM_GAP"))
+        assertTrue("ItemRow 必须按 grouped 分态决定描边",
+            functionBody(itemsSource(), "ItemRow").contains("showBorder = !grouped"))
+    }
+
     /** ItemRow 内部去描边与分割线判据（拆出为守 detekt 圈复杂度 ≤14）。 */
     private fun insetGroupRowStyleViolations(source: String): List<String> = buildList {
         val rowBody = functionBody(source, "ItemRow")
-        if (!rowBody.contains("showBorder = false")) add("ItemRow 仍在画独立卡片描边")
+        if (!rowBody.contains("showBorder = !grouped")) add("ItemRow 没按 grouped 分态决定描边")
         if (!rowBody.contains("HorizontalDivider(")) add("ItemRow 缺行底缩进分割线 HorizontalDivider")
     }
 
@@ -223,6 +242,11 @@ class ItemsRowStyleTest {
      * #282 只动「怎么画」：`ItemRowSubtitle` 的三种 `displayMode` 分支、
      * `hasRowTrailing` 的四项判据都属于 #278 之后钉过的逻辑，不许在美化里被顺手合并
      * （例如只判 `cloud != null` ⇒ 收藏 / TOTP 条目会行尾空白却仍画胶囊，或反之）。
+     *
+     * ⚠️ 2026-12-31 语义归位：仅把第一项从 `cloud != null` 收紧为
+     *    `cloud == ItemCloudBadge.PENDING`（库级云移入 VaultStatusRow、SYNCED 静默），
+     *    其余三项与 `ItemRowSubtitle` 分支一字不动；`cloudSyncBadgeOrNull` 纯函数与
+     *    `CloudSyncBadgeTest` 全部保留，语义判据没有合并。
      *
      * ⚠️ 云状态三态与分组逻辑的运行时行为另有 `CloudSyncBadgeTest` /
      *    `ItemsGroupingSiteTest`，本条不重复钉，避免两处规则漂移。
@@ -238,7 +262,7 @@ class ItemsRowStyleTest {
         val subtitle = functionBody(source, "ItemRowSubtitle")
         val missing = buildList {
             listOf(
-                "cloud != null",
+                "cloud == ItemCloudBadge.PENDING",
                 "item.favorite",
                 "item.totp.isNullOrBlank()",
                 "fido2Credentials",

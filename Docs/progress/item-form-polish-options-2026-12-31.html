@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix · 新建条目界面精修方案（2026-12-31）</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--red-soft:#FBEFEC;--green:#257A52;--green-soft:#EAF5EF;--blue:#2C5D8F;--blue-soft:#ECF3FA;--gray:#F2F0EA;--pink:#F8DFE2;--pink-ink:#7B2E3A;--form:#F1F3F8;--field:#E8EAF0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 60px}
+  .wrap{max-width:1120px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:28px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 24px;max-width:940px}
+  h2{font-size:19px;margin:32px 0 12px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:4px;height:20px;background:var(--red);border-radius:2px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.g{background:var(--green-soft);color:var(--green)}.tag.b{background:var(--blue-soft);color:var(--blue)}.tag.r{background:var(--red-soft);color:var(--red)}.tag.n{background:var(--gray);color:var(--muted)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .box h3{margin:0 0 4px;font-size:15px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 14px}
+  .stage{background:#EDEBE5;border-radius:20px;padding:14px;display:flex;justify-content:center}
+  .phone{width:100%;max-width:300px;background:#FDFCF9;border-radius:18px;padding:10px 14px 14px;box-shadow:0 8px 26px rgba(30,30,40,.10);position:relative}
+  .statusbar{font-size:9px;color:#666;display:flex;justify-content:space-between;margin-bottom:8px}
+  .title{font-size:17px;font-weight:700;margin-bottom:12px}
+  .namelabel{font-size:10px;color:var(--red);font-weight:600;margin-bottom:2px}
+  .nameRow{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+  .nameph{font-size:21px;color:#8A8B90;line-height:1.3}
+  .star{font-size:17px;color:#9A9DA4}
+  .tiles{display:flex;gap:6px;margin:12px 0 14px}
+  .tile{flex:1;background:var(--form);border-radius:10px;padding:7px 7px 8px;min-height:52px}
+  .tile.t{background:#E4E9FA}
+  .tile .capline{font-size:8px;color:#686C73;display:flex;align-items:center;gap:3px;white-space:nowrap}
+  .tile .capline .arw{margin-left:auto;font-size:9px}
+  .tile .val{font-size:10px;font-weight:600;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+  .tile.t .val{color:#2C5D8F}
+  .tile.fixed .capline .arw{margin-left:2px}
+  .card{background:var(--form);border-radius:16px;padding:12px}
+  .seclabel{font-size:11px;font-weight:700;color:var(--red);display:flex;align-items:center;gap:5px;margin-bottom:8px}
+  .field{background:#F8F9FC;border:1px solid #C8CBD4;border-radius:12px;height:46px;display:flex;align-items:center;gap:9px;padding:0 10px;margin-bottom:10px}
+  .fi{width:24px;height:24px;border-radius:7px;background:var(--pink);color:var(--pink-ink);display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .ftext{font-size:11px;color:#454850;flex:1}
+  .ticon{font-size:13px;color:#40434A;margin-left:4px}
+  .emph{background:#F6F0EE;border-radius:10px;padding:5px}
+  .emph .field{margin-bottom:0}
+  .sublabel{font-size:10px;font-weight:700;color:var(--red);margin:12px 0 6px;display:flex;align-items:center;gap:5px}
+  .uriActions{display:flex;gap:4px;margin-bottom:2px}
+  .uriActions .ua{flex:1;font-size:10px;color:var(--red);display:flex;align-items:center;justify-content:center;gap:4px;height:28px}
+  .uriActions.ends{justify-content:space-between}
+  .uriActions.ends .ua{flex:none;padding:0 4px}
+  .uriActions.ends .ua:first-child{justify-content:flex-start}
+  .uriActions.ends .ua:last-child{justify-content:flex-end}
+  .totpRow{display:flex;align-items:center;gap:6px}
+  .totpRow .field{flex:1;margin-bottom:0}
+  .totpRow .scan{width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#40434A;flex:none}
+  .field.withScan .scanInside{font-size:13px;color:#40434A;margin-left:2px}
+  .actionbar{position:absolute;left:14px;right:14px;bottom:10px;background:#F7F6F2;border:1px solid #E2E0D9;border-radius:999px;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 16px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+  .cancel{font-size:11px;color:#2B2D32}
+  .save{background:var(--red);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:9px 20px}
+  .hot{outline:2px solid var(--red);outline-offset:2px;border-radius:8px}
+  .hot.g{outline-color:var(--green)}
+  .callout{background:var(--red-soft);border-left:3px solid var(--red);border-radius:0 10px 10px 0;padding:12px 14px;font-size:13px;margin:14px 0}
+  .callout b{color:var(--red)}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#F5F2EB;font-size:12px;color:var(--muted)}
+  tr:last-child td{border-bottom:0}
+  code{background:#F1EFE9;padding:1px 5px;border-radius:4px;font-size:11px;color:#7B2E3A}
+  .locked{background:var(--gray);border-radius:12px;padding:14px 16px;font-size:13px;color:#464A52}
+  .locked li{margin:6px 0}
+  .ref{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="eyebrow">VAULTIX · UI POLISH · 2026-12-31</span>
+  <h1>新建条目界面：三处真正值得精修的细节</h1>
+  <p class="lead">先取证再动手。这张表单经九~十二月多轮真机返工，<b>配色、卡片底色、字号、间距阶梯、底栏形态几乎全部有历史拍板与实测依据</b>。所以本方案不碰任何已定稿项，只挑三处「没有被钉死、且截图里肉眼可见」的排版与对齐缺口。</p>
+
+  <div class="callout"><b>先说结论：</b>最扎眼的不是颜色，是<b>三条对齐轴没对齐</b>——归属条的下拉箭头、2FA 输入框的右缘、网址区两个动作的分布。它们共同造成「零件感」，改完不减信息、不改语义，也不推翻任何旧决策。</div>
+
+  <h2>手机界面示意：现状 vs 精修</h2>
+  <div class="grid">
+    <div class="box">
+      <h3>现状 <span class="tag n">截图复刻</span></h3>
+      <p class="cap">三处高亮：箭头随文案长短浮动 · 两个网址动作各占半行居中 · 2FA 扫码按钮在框外导致右缘短一截</p>
+      <div class="stage"><div class="phone">
+        <div class="statusbar"><span>18:48</span><span>5G ▰ 50</span></div>
+        <div class="title">新建条目</div>
+        <div class="namelabel">名称*</div>
+        <div class="nameRow"><div class="nameph">条目名称，例如 GitHub</div><div class="star">☆</div></div>
+        <div class="tiles">
+          <div class="tile t"><div class="capline">🔗 类型 <span class="arw hot">▾</span></div><div class="val">登录</div></div>
+          <div class="tile"><div class="capline">💾 保存到 <span class="arw hot">▾</span></div><div class="val">valk.kdbx</div></div>
+          <div class="tile"><div class="capline">📁 文件夹 <span class="arw hot">▾</span></div><div class="val">无文件夹</div></div>
+        </div>
+        <div class="card">
+          <div class="seclabel">👤 登录信息</div>
+          <div class="field"><div class="fi">👤</div><div class="ftext">用户名</div></div>
+          <div class="emph"><div class="field"><div class="fi">🔑</div><div class="ftext">密码</div><span class="ticon">👁 ◫</span></div></div>
+          <div class="sublabel">🌐 网址</div>
+          <div class="uriActions hot"><div class="ua">＋ 添加网址</div><div class="ua">🤖 关联应用</div></div>
+          <div class="sublabel">⏱ 2FA</div>
+          <div class="totpRow hot"><div class="field"><div class="fi">⏱</div><div class="ftext">2FA</div></div><div class="scan">▦</div></div>
+        </div>
+        <div class="actionbar"><span class="cancel">取消</span><span class="save">保存</span></div>
+      </div></div>
+    </div>
+
+    <div class="box">
+      <h3>精修版 <span class="tag g">推荐 · 三处增量</span></h3>
+      <p class="cap">绿框：箭头统一右缘 · 网址动作两端对齐 · 扫码收进 trailingIcon，三框右缘齐平</p>
+      <div class="stage"><div class="phone">
+        <div class="statusbar"><span>18:48</span><span>5G ▰ 50</span></div>
+        <div class="title">新建条目</div>
+        <div class="namelabel">名称*</div>
+        <div class="nameRow"><div class="nameph">条目名称，例如 GitHub</div><div class="star">☆</div></div>
+        <div class="tiles">
+          <div class="tile t"><div class="capline">🔗 类型 <span class="arw hot g">▾</span></div><div class="val">登录</div></div>
+          <div class="tile"><div class="capline">💾 保存到 <span class="arw hot g">▾</span></div><div class="val">valk.kdbx</div></div>
+          <div class="tile"><div class="capline">📁 文件夹 <span class="arw hot g">▾</span></div><div class="val">无文件夹</div></div>
+        </div>
+        <div class="card">
+          <div class="seclabel">👤 登录信息</div>
+          <div class="field"><div class="fi">👤</div><div class="ftext">用户名</div></div>
+          <div class="emph"><div class="field"><div class="fi">🔑</div><div class="ftext">密码</div><span class="ticon">👁 ◫</span></div></div>
+          <div class="sublabel">🌐 网址</div>
+          <div class="uriActions ends hot g"><div class="ua">＋ 添加网址</div><div class="ua">🤖 关联应用</div></div>
+          <div class="sublabel">⏱ 2FA</div>
+          <div class="totpRow hot g"><div class="field withScan"><div class="fi">⏱</div><div class="ftext">2FA</div><span class="scanInside">▦</span></div></div>
+        </div>
+        <div class="actionbar"><span class="cancel">取消</span><span class="save">保存</span></div>
+      </div></div>
+    </div>
+  </div>
+
+  <h2>逐项依据与代价</h2>
+  <table>
+    <tr><th style="width:28px">#</th><th style="width:170px">改什么</th><th>代码位置与现状</th><th>收益 / 代价</th></tr>
+    <tr><td><span class="tag r">P1</span></td><td><b>2FA 扫码进 trailingIcon</b></td><td><code>LoginFields</code> 里 2FA 的扫码 <code>IconButton</code> 在 <code>Row</code> 中外挂，输入框 <code>Modifier.weight(1f)</code> ⇒ 比上面用户名/密码框短约 48dp，右缘不齐；密码的眼睛/骰子却在框内 <code>trailingIcon</code></td><td>三个输入框右缘统一；与密码框的 trailing 语言一致。不改扫码回调与语义，<code>Row</code> 简化掉</td></tr>
+    <tr><td><span class="tag r">P2</span></td><td><b>归属条 ▾ 箭头右对齐</b></td><td><code>OwnerTile</code> 第一行：caption 后 <code>Spacer(2.dp)</code> + <code>ExpandMore</code>，箭头紧跟文案 ⇒ 随「类型 / 保存到 / 文件夹」字长左右浮动</td><td>三格第一行都形成「左标签 · 右箭头」的同一条轴。加一个 <code>Spacer(Modifier.weight(1f))</code>；不动等宽三格、不动两行结构</td></tr>
+    <tr><td><span class="tag r">P3</span></td><td><b>网址两动作两端对齐</b></td><td><code>UriListEditor</code> 底部两个 <code>TextButton(Modifier.weight(1f))</code>，内容各自居中 ⇒ 落在 1/4 与 3/4 处，中间空档大、两边不贴边</td><td>改 <code>Arrangement.SpaceBetween</code> + 去 <code>weight</code>：左贴边「+ 添加网址」、右贴边「关联应用」，与标题形成左轴。不降色、不改文案</td></tr>
+  </table>
+
+  <h2>已拍板、本轮刻意不动的部分</h2>
+  <div class="locked">
+    <ul>
+      <li><b>名称大字号无框 + <code>outline</code> 浅占位</b> —— 11-09 两轮 + 12-20 实机反馈「提示太深像已填好」定稿，<code>ItemFormLayoutRulesTest</code> 钉住。</li>
+      <li><b>分区标题图标与文字统一 <code>primary</code></b> —— 11-09 明确禁止改回 tertiary「加点活力」；截图的红棕色是主题色/动态取色，不是 bug。</li>
+      <li><b>输入框粉底 <code>FieldIcon(primaryContainer)</code></b> —— 12-24 刚从 tertiaryContainer 改到与主题蓝/红统一，且 8.4 禁同色叠 alpha。</li>
+      <li><b>密码框 <code>EmphasisBlock(tertiaryContainer.copy(0.10f))</code>、卡片 <code>surfaceContainerHighest</code></b> —— 11-07 两轮 + 09-20 对比度实测（1.232）撑着。</li>
+      <li><b>满宽常驻底栏、filled「保存」按钮、实测 insets 让位</b> —— 七轮返工 + 10-04 / 09-20 拍板，滚动隐藏与渐变保护层均已被否。</li>
+      <li><b>归属条等宽三格「说明 + 值」</b> —— 12-19 / 12-20 从滚动 chip 改来，<code>ItemFormLayoutRulesTest</code> 钉住，本轮只调第一行箭头对齐。</li>
+    </ul>
+  </div>
+  <p class="ref">方案阶段未动任何代码；三项改动均不触碰 <code>detekt</code> 复杂度上限附近的 <code>ItemFormBody</code>（只改 <code>LoginFields</code> / <code>OwnerTile</code> / <code>UriListEditor</code>）。</p>
+</div>
+</body>
+</html>

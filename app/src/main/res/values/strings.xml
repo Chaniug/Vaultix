@@ -465,6 +465,9 @@
             开发者两行并入「关于」卡，不再有独立组标题。不要因为"以前在"就加回来。 -->
     <string name="developer_logs_entry">查看与导出日志</string>
     <string name="developer_logs_entry_desc">排查问题时给开发者看（仅 debug 构建可见）</string>
+    <!-- 2026-12-31：首次启动引导改为 dev 调试入口预览（仅 debug 构建可见，release 不展示） -->
+    <string name="developer_onboarding_entry">首次启动引导（预览）</string>
+    <string name="developer_onboarding_entry_desc">调试引导 3 页界面；正式版不展示（仅 debug 构建可见）</string>
     <string name="developer_logs_title">开发者日志</string>
     <string name="developer_logs_filter_all">全部</string>
     <string name="developer_logs_filter_error">错误</string>

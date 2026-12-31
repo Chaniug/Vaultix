@@ -16,60 +16,46 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.savedstate.compose.LocalSavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.hihonor.uikit.transparency.api.HnSceneType
 import com.hihonor.uikit.transparency.api.HnVisualEffectLayout
 import com.hihonor.uikit.transparency.api.HnWidgetSize
 import io.vaultix.vaultix.ui.glass.GlassBubbleInkDark
 import io.vaultix.vaultix.ui.glass.GlassBubbleInkLight
+import io.vaultix.vaultix.ui.glass.glassHighlightColor
 import io.vaultix.vaultix.ui.glass.LiquidGlassSource
 import io.vaultix.vaultix.ui.glass.applyHonorStaticGlass
 import io.vaultix.vaultix.ui.glass.isDarkSurface
 import io.vaultix.vaultix.ui.glass.isHonorGlassRuntimeSupported
 import io.vaultix.vaultix.ui.glass.releaseHonorGlass
+import io.vaultix.vaultix.ui.theme.LocalWallpaperSeed
 import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.UiSize
 import kotlin.math.roundToInt
@@ -82,9 +68,12 @@ import kotlin.math.roundToInt
  * 1. **L1 常驻荣耀底槽**（`HnVisualEffectLayout`，`isInteractive = false`）：纹丝不动、无离屏缩放缓冲。
  * 2. **常态图标视觉层**：复用原 `DockRow` 画常态图标/选中 pill/`+` 珠，`clearAndSetSemantics` 清掉语义，
  *    回调留空 —— 它只负责画，不承接点击；透镜盖上来时由透镜自身高不透明琉璃底直接盖住底层图标。
- * 3. **L3 荣耀小透镜胶囊**（`HnVisualEffectLayout` 静态材质外壳 + 内部矢量放大行）：
- *    - 尺寸恒为 [Spec.lensWidth] × [Spec.lensHeight]，位置只在 `Modifier.offset` 放置阶段读 `lens.x`；
- *    - 放大行用 `drawWithContent` + `scale(pivot = 画布中心)` 矢量绘制（不缩放玻璃容器、不拉伸位图，清晰不发虚）；
+ * 3. **L3 荣耀小透镜胶囊**（`HnVisualEffectLayout` 静态材质外壳 + 宿主树矢量放大行）：
+ *    - 玻璃壳尺寸恒为 [Spec.lensWidth] × [Spec.lensHeight]，位置只在 `Modifier.offset` 放置阶段读 `lens.x`；
+ *    - 放大行、veil 与高光同在宿主 Compose 树，`drawWithContent` 绘制期读 `lens.x`，
+ *      与玻璃壳同帧（绝不再放进 `AndroidView.factory` 的独立 `ComposeView`，否则独立 Composition
+ *      重组晚一拍 ⇒ 拖到卡包还显示「+」/到设置还显示「卡包」）；
+ *    - `clipPath` 到透镜胶囊 + `scale(pivot = rect.center)` 矢量放大（不缩放玻璃容器、不拉伸位图）；
  *    - **放在顶层透明触摸层之下 ⇒ 它无论移动到哪里、是否淡出隐形，都绝不可能挡住任何按钮点击**
  *      （Compose 的 `AndroidView` 参与自身命中测试，若放在可点击 Compose 之上，即使 alpha=0 也会留下点击死区）。
  * 4. **顶层透明触摸与语义层**（纯 Compose `DockRow`，`alpha(0)`）：所有 `clickable`、行级 `pointerInput`、
@@ -253,120 +242,72 @@ private fun androidx.compose.foundation.layout.BoxScope.HonorLensLayer(
         DockGeometry(containerWidth = fullWidth, spec = Spec)
     }
     val rowWidthDp = (fullWidth - Spec.rowPaddingX * 2).coerceAtLeast(1.dp)
-    val rowWidthState = remember { mutableStateOf(rowWidthDp) }
-    val colors = MaterialTheme.colorScheme
-    val colorsState = remember { mutableStateOf(colors) }
-    SideEffect {
-        rowWidthState.value = rowWidthDp
-        colorsState.value = colors
-    }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val vmStoreOwner = LocalViewModelStoreOwner.current
-    val savedStateOwner = LocalSavedStateRegistryOwner.current
+    val cs = MaterialTheme.colorScheme
+    val dark = isDarkSurface(cs.surface)
+    val veilColor = cs.surfaceContainerHigh.copy(alpha = if (dark) 0.94f else 0.95f)
+    val highlight = glassHighlightColor(LocalWallpaperSeed.current)
     val contentScale = Spec.lensContentScale
 
     Box(
         modifier = Modifier
             .matchParentSize()
             .padding(horizontal = Spec.rowPaddingX)
+            .graphicsLayer { this.alpha = alpha }
             .clearAndSetSemantics {},
     ) {
+        // ① 荣耀玻璃壳：只在 offset 放置阶段读 lens.x，随宿主同帧平移。
         AndroidView(
             modifier = Modifier
                 .offset {
                     val rect = geometry.lensRect(lens.x.floatValue, density)
                     IntOffset(rect.left.roundToInt(), rect.top.roundToInt())
                 }
-                .graphicsLayer { this.alpha = alpha }
                 .size(Spec.lensWidth, Spec.lensHeight)
                 .clearAndSetSemantics {},
             factory = { ctx ->
-                val wrapper = createTouchThroughGlass(
-                    context = ctx,
-                    radiusPx = lensRadiusPx,
-                    widgetSize = HnWidgetSize.SMALL,
-                    scene = HnSceneType.IMMERSIVE,
-                )
-                val glass = wrapper.getChildAt(0) as HnVisualEffectLayout
-                val compose = ComposeView(ctx).apply {
-                    setBackgroundColor(AndroidColor.TRANSPARENT)
-                    setViewTreeLifecycleOwner(lifecycleOwner)
-                    setViewTreeViewModelStoreOwner(vmStoreOwner)
-                    setViewTreeSavedStateRegistryOwner(savedStateOwner)
-                    setContent {
-                        val cs = colorsState.value
-                        val dark = isDarkSurface(cs.surface)
-                        val rw = rowWidthState.value
-                        val rwPx = with(density) { rw.toPx() }.roundToInt()
-                        val barPx = with(density) { DockBarHeight.toPx() }.roundToInt()
-                        val lensWpx = with(density) { Spec.lensWidth.toPx() }
-                        val lensHpx = with(density) { Spec.lensHeight.toPx() }
-                        val veilColor = cs.surfaceContainerHigh.copy(alpha = if (dark) 0.94f else 0.95f)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(veilColor),
-                        ) {
-                            // place 把透镜左上对齐画布 (0,0)，再 scale(pivot = 画布中心) ⇒ rect.center 严格落在透镜中心。
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .layout { measurable, constraints ->
-                                        val w = constraints.maxWidth
-                                        val h = constraints.maxHeight
-                                        val placeable = measurable.measure(Constraints.fixed(rwPx, barPx))
-                                        layout(w, h) {
-                                            val rect = geometry.lensRect(lens.x.floatValue, density)
-                                            placeable.place((-rect.left).roundToInt(), (-rect.top).roundToInt())
-                                        }
-                                    }
-                                    .drawWithContent {
-                                        withTransform({
-                                            scale(
-                                                scaleX = contentScale,
-                                                scaleY = contentScale,
-                                                pivot = Offset(lensWpx / 2f, lensHpx / 2f),
-                                            )
-                                        }) {
-                                            this@drawWithContent.drawContent()
-                                        }
-                                    },
-                            ) {
-                                DockLensTabsRow(
-                                    tabs = tabs,
-                                    tint = cs.primary,
-                                    addTint = if (dark) GlassBubbleInkDark else GlassBubbleInkLight,
-                                    rowWidth = rw,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .drawBehind {
-                                        val r = size.height / 2f
-                                        drawRoundRect(
-                                            color = Color.White.copy(alpha = if (dark) 0.38f else 0.65f),
-                                            cornerRadius = CornerRadius(r, r),
-                                            style = Stroke(width = 1.dp.toPx()),
-                                        )
-                                    },
-                            )
-                        }
-                    }
-                }
-                glass.addView(
-                    compose,
-                    FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    ),
-                )
-                wrapper
+                createTouchThroughGlass(ctx, lensRadiusPx, HnWidgetSize.SMALL, HnSceneType.IMMERSIVE)
             },
             onRelease = { wrapper -> releaseTouchThroughGlass(wrapper) },
         )
+
+        // ② 放大行与琉璃 veil：必须与 ① 同在宿主 Compose 树、绘制期读 lens.x。
+        //    2026-12-31 真机「慢一槽」根因：旧版把放大行塞进 AndroidView.factory 里的
+        //    独立 ComposeView，其独立 Composition 的重组晚于宿主 offset ⇒ 玻璃壳已在
+        //    卡包/设置，内容却停在「+」/「卡包」；App 自研档同树绘制无此问题。
+        //    这里与 DockLens 同构：clipPath 到透镜胶囊 + 以 rect.center 为锚点矢量放大。
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawWithContent {
+                    val rect = geometry.lensRect(lens.x.floatValue, density)
+                    clipPath(lensCapsulePath(rect, Spec.lensCornerPercent)) {
+                        drawRect(color = veilColor, topLeft = rect.topLeft, size = rect.size)
+                        withTransform({
+                            scale(
+                                scaleX = contentScale,
+                                scaleY = contentScale,
+                                pivot = rect.center,
+                            )
+                        }) {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawRoundRect(
+                            color = highlight.copy(alpha = if (dark) 0.38f else 0.65f),
+                            topLeft = rect.topLeft,
+                            size = rect.size,
+                            cornerRadius = CornerRadius(rect.height * Spec.lensCornerPercent),
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    }
+                },
+        ) {
+            DockLensTabsRow(
+                tabs = tabs,
+                tint = cs.primary,
+                addTint = if (dark) GlassBubbleInkDark else GlassBubbleInkLight,
+                rowWidth = rowWidthDp,
+            )
+        }
     }
 }
 
