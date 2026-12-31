@@ -21,6 +21,7 @@ import io.vaultix.vaultix.R
 import io.vaultix.vaultix.ui.theme.ThemeMode
 import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
 import io.vaultix.vaultix.ui.theme.VaultixTheme
+import io.vaultix.vaultix.ui.theme.rememberWallpaperSeed
 import kotlin.math.roundToInt
 
 /**
@@ -319,6 +320,7 @@ internal fun MotionPreviewTheme(
         .collectAsStateWithLifecycle(initialValue = VaultixPreferencesDefaults.ACCENT_PALETTE)
     val dynamicColor by preferences.dynamicColor
         .collectAsStateWithLifecycle(initialValue = false)
+    val wallpaperSeed by rememberWallpaperSeed(enabled = dynamicColor)
     val oledPureBlack by preferences.oledPureBlack
         .collectAsStateWithLifecycle(initialValue = false)
     VaultixTheme(
@@ -326,6 +328,7 @@ internal fun MotionPreviewTheme(
         accentPalette = VaultixAccentPalette.from(accentPalette),
         dynamicColor = dynamicColor,
         oledPureBlack = oledPureBlack,
+        wallpaperSeed = wallpaperSeed,
         content = content,
     )
 }

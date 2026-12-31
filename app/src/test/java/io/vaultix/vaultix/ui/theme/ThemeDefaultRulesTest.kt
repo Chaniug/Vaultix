@@ -125,7 +125,8 @@ class ThemeDefaultRulesTest {
     @Test
     fun `低版本禁用动态取色开关并给出说明`() {
         val components = appSource("ui/settings/SettingsComponents.kt")
-        val display = functionBody(appSource("ui/settings/AppearanceScreen.kt"), "DisplaySection")
+        val screen = appSource("ui/settings/AppearanceScreen.kt")
+        val display = functionBody(screen, "DisplaySection")
         val switch = functionBody(components, "SettingsSwitch")
         // ⚠️ `enabled: Boolean = true` 是**参数声明**，在签名里、不在函数体里：
         //    functionBody() 从 `{` 起，捞不到它（#283 AddActionSheetStyleTest 的 `dark`
@@ -137,7 +138,9 @@ class ThemeDefaultRulesTest {
             if (enabledWiring < 2) {
                 add("SettingsRow 与 SettingsSwitch 都要接 enabled，实际只有 $enabledWiring 处")
             }
-            if (!display.contains("R.string.setting_dynamic_color_unsupported")) {
+            // ⚠️ 2026-12-31 副标题抽到 dynamicColorSubtitle（DisplaySection 圈复杂度压回 14 内），
+            //    说明文案仍在同一文件、只在低版本分支使用；检查范围从函数体放宽到整文件。
+            if (!screen.contains("R.string.setting_dynamic_color_unsupported")) {
                 add("低版本没换说明文案（用户不知道为什么拨不动）")
             }
             if (!switchSignature.contains("enabled: Boolean = true")) {
@@ -183,6 +186,37 @@ class ThemeDefaultRulesTest {
             if (!theme.contains("applyPureBlack(base)")) add("VaultixTheme 没调用 applyPureBlack")
         }
         assertTrue("OLED 纯黑 surface 家族：\n" + missing.joinToString("\n"), missing.isEmpty())
+    }
+
+    // ------------------------------------------------------------------ 规则 5
+
+    /**
+     * **动态取色优先使用壁纸直读 seed，取不到才回退系统 ThemeOverlay 动态色。**
+     *
+     * 2026-12-31：荣耀主题会把系统 seed 钉成主题色，每天换壁纸不变色。三处主题入口
+     * （主界面、独立 Activity、预览页）必须都把 `wallpaperSeed` 传给 [VaultixTheme]，
+     * 否则同一开关在主页跟壁纸、在全屏亮码页跟主题，两档观感割裂。
+     */
+    @Test
+    fun `动态取色优先使用壁纸seed且三处主题入口接线`() {
+        val theme = appSource("ui/theme/Theme.kt")
+        val missing = buildList {
+            if (!theme.contains("wallpaperSeed: Int? = null")) add("VaultixTheme 缺 wallpaperSeed 参数")
+            if (!theme.contains("wallpaperSeed != null -> wallpaperColorScheme(")) {
+                add("动态取色分支没优先用壁纸 seed")
+            }
+            if (!theme.contains("dynamicLightColorScheme(context)")) add("壁纸色不可用时没回退系统动态色")
+            listOf(
+                "MainActivity.kt",
+                "ui/theme/StandaloneActivityTheme.kt",
+                "ui/motionpreview/SharedViewBridge.kt",
+            ).forEach { path ->
+                if (!appSource(path).contains("wallpaperSeed = wallpaperSeed")) {
+                    add("$path 没把壁纸 seed 传给 VaultixTheme")
+                }
+            }
+        }
+        assertTrue("壁纸取色接线：\n" + missing.joinToString("\n"), missing.isEmpty())
     }
 
     // ----------------------------------------------------------------- helpers

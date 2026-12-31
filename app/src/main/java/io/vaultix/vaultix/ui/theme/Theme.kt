@@ -93,12 +93,14 @@ enum class ThemeMode {
  * - [themeMode]：跟随系统 / 强制浅色 / 强制深色（设置页「外观 → 主题模式」，
  *   VaultixPreferences.themeMode）；
  * - [accentPalette]：固定色板下的强调色档位（4 档预设，默认蓝）；
- * - [dynamicColor]：Material You 动态取色（Android 12+；低版本回退固定色板）。
+ * - [dynamicColor]：动态取色（Android 12+；低版本回退固定色板）。
  *   ⚠️ #285 默认改为 **false**：用户反馈「默认的浅色配色有点不符合标准」。
  *   根因是 `VaultixPreferences.dynamicColor` 旧默认 `true` ⇒ 首次启动直接吃
  *   **壁纸派生色**，把 [VaultixBrandColor] 里两轮调过（去紫 / 降饱和 / WCAG 实测）
  *   的品牌浅色板整个绕过，还让「动态取色开/关」两档的 fixed 角色色系跳变。
  *   详见 [VaultixBrandColor] 文件头 §五。动态取色仍可在设置里主动开启。
+ *   ⚠️ 2026-12-31：开启后优先用 [wallpaperSeed]（由 [WallpaperColorSource] 从壁纸直读，
+ *   不受荣耀主题色覆盖）生成 M3 色板；拿不到壁纸主色时回退系统 `dynamicXxxColorScheme`。
  * - [oledPureBlack]：深色模式下**整套** surface 家族压到纯黑灰阶（#285：不再只改
  *   background / surface 两个角色），对动态取色与固定色板同样生效。
  */
@@ -113,6 +115,8 @@ fun VaultixTheme(
     accentPalette: VaultixAccentPalette = VaultixAccentPalette.BLUE,
     dynamicColor: Boolean = false,
     oledPureBlack: Boolean = false,
+    /** 壁纸主色 ARGB（动态取色的首选 seed）；`null` = 壁纸色不可用，回退系统动态色。 */
+    wallpaperSeed: Int? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -126,7 +130,11 @@ fun VaultixTheme(
         // 末尾的显式 SDK_INT 判断是给 lint NewApi 看的（supportsDynamicColor() 已含同一门槛，
         // 且 ThemeDefaultRulesTest 要求保留 "dynamicColor && supportsDynamicColor()" 原串）。
         dynamicColor && supportsDynamicColor() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            when {
+                wallpaperSeed != null -> wallpaperColorScheme(wallpaperSeed, dark = darkTheme)
+                darkTheme -> dynamicDarkColorScheme(context)
+                else -> dynamicLightColorScheme(context)
+            }
         darkTheme -> colorSchemeOf(accentPalette, dark = true)
         else -> colorSchemeOf(accentPalette, dark = false)
     }

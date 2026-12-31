@@ -92,7 +92,11 @@ internal fun AppearanceStyleHeroCard(
             }
         }
 
-        AppearancePreviewSample(palette = palette, dark = previewDark)
+        AppearancePreviewSample(
+            palette = palette,
+            dark = previewDark,
+            dynamic = dynamicColor == true,
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -105,7 +109,13 @@ internal fun AppearanceStyleHeroCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = stringResource(AppearanceStyleLogic.paletteNameRes(palette)),
+                text = stringResource(
+                    if (dynamicColor == true) {
+                        R.string.setting_dynamic_color
+                    } else {
+                        AppearanceStyleLogic.paletteNameRes(palette)
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
@@ -168,8 +178,13 @@ private fun PaletteSwatch(
 }
 
 @Composable
-private fun AppearancePreviewSample(palette: VaultixAccentPalette, dark: Boolean) {
-    val cs = colorSchemeOf(palette, dark = dark)
+private fun AppearancePreviewSample(
+    palette: VaultixAccentPalette,
+    dark: Boolean,
+    /** 动态取色开启时直接预览真实生效主题，避免拨动开关小样机纹丝不动的误导。 */
+    dynamic: Boolean = false,
+) {
+    val cs = if (dynamic) MaterialTheme.colorScheme else colorSchemeOf(palette, dark = dark)
     Surface(
         shape = RoundedCornerShape(InnerCorner),
         color = cs.background,

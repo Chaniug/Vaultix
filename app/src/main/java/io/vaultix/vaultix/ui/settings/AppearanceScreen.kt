@@ -43,6 +43,7 @@ import io.vaultix.vaultix.ui.theme.Spacing
 import io.vaultix.vaultix.ui.theme.ThemeMode
 import io.vaultix.vaultix.ui.theme.VaultixCorner
 import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
+import io.vaultix.vaultix.ui.theme.rememberWallpaperSeed
 import io.vaultix.vaultix.ui.theme.supportsDynamicColor
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Slideshow
@@ -53,6 +54,8 @@ import io.vaultix.vaultix.ui.motionpreview.SharedViewPreviewActivity
 import io.vaultix.vaultix.ui.honorpreview.HonorSecuritySelfCheckActivity
 import io.vaultix.vaultix.ui.honorpreview.HonorTranslucentPreviewActivity
 import io.vaultix.vaultix.ui.honorpreview.TranslucentBridge
+
+private const val ARGB_RGB_MASK = 0x00FFFFFF
 
 /**
  * 外观设计二级页（2026-12-23 用户反馈「设置有点冗余」）。
@@ -114,6 +117,9 @@ private fun DisplaySection(
     //   点了没反应（Theme.kt 的门控会让偏好写进去却完全没有视觉效果）。版本判据与
     //   取色分支共用 [supportsDynamicColor] 单一真源，别在这里另写一遍 SDK_INT 比较。
     val dynamicColorSupported = remember { supportsDynamicColor() }
+    // 动态取色开启时显示当前生效的壁纸主色，便于区分「App 没生效」与「系统给的就是这个色」。
+    val wallpaperSeed by rememberWallpaperSeed(enabled = dynamicColor == true)
+    val seed = wallpaperSeed
     var showDisplayOptions by rememberSaveable { mutableStateOf(false) }
 
     SettingsGroupTitle(stringResource(R.string.appearance_section_theme))
@@ -138,12 +144,10 @@ private fun DisplaySection(
             title = stringResource(R.string.setting_dynamic_color),
             // #285：低版本换成「为什么不可用」的说明，而不是照抄一句"跟随系统主题色"
             // —— 那样用户拨不动开关时只会以为开关坏了。
-            subtitle = stringResource(
-                if (dynamicColorSupported) {
-                    R.string.setting_dynamic_color_desc
-                } else {
-                    R.string.setting_dynamic_color_unsupported
-                },
+            subtitle = dynamicColorSubtitle(
+                supported = dynamicColorSupported,
+                enabled = dynamicColor == true,
+                seed = seed,
             ),
             enabled = dynamicColorSupported,
             trailing = {
@@ -259,6 +263,29 @@ private fun DisplaySection(
     if (isDevBuild) {
         HonorCapabilitySection()
     }
+}
+
+/**
+ * 动态取色行副标题（2026-12-31 抽出：`DisplaySection` 圈复杂度触顶 detekt 14）。
+ *
+ * 三态语义：
+ * - 低版本不支持 → 禁用说明（不静默降级）；
+ * - 已开启且读到壁纸主色 → 显示当前生效的壁纸主色值（区分「App 没生效」与「系统给的就是这个色」）；
+ * - 已开启但壁纸色不可用 → 说明已回退系统主题色。
+ */
+@Composable
+private fun dynamicColorSubtitle(
+    supported: Boolean,
+    enabled: Boolean,
+    seed: Int?,
+): String = when {
+    !supported -> stringResource(R.string.setting_dynamic_color_unsupported)
+    enabled && seed != null -> stringResource(
+        R.string.setting_dynamic_color_wallpaper_fmt,
+        "#%06X".format(java.util.Locale.US, seed and ARGB_RGB_MASK),
+    )
+    enabled -> stringResource(R.string.setting_dynamic_color_fallback)
+    else -> stringResource(R.string.setting_dynamic_color_desc)
 }
 
 /**

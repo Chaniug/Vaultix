@@ -21,6 +21,7 @@ import io.vaultix.vaultix.ui.theme.ScreenSecurityEffect
 import io.vaultix.vaultix.ui.theme.ThemeMode
 import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
 import io.vaultix.vaultix.ui.theme.VaultixTheme
+import io.vaultix.vaultix.ui.theme.rememberWallpaperSeed
 import javax.inject.Inject
 
 /**
@@ -81,6 +82,8 @@ class MainActivity : FragmentActivity() {
             //    壁纸派生色、第二帧才回品牌浅色板（闪一下色）。理由见 VaultixBrandColor §五。
             val dynamicColor by preferences.dynamicColor
                 .collectAsStateWithLifecycle(initialValue = false)
+            // 动态取色开启时直读壁纸主色（绕开荣耀主题色 overlay），换壁纸实时重组主题。
+            val wallpaperSeed by rememberWallpaperSeed(enabled = dynamicColor)
             // 主题色档位：与 themeMode 同一取向，组合顶层收一次再注入主题。
             // 首帧占位值必须与 VaultixPreferencesDefaults.ACCENT_PALETTE 一致（默认蓝）。
             val accentPalette by preferences.accentPalette
@@ -108,6 +111,7 @@ class MainActivity : FragmentActivity() {
                 accentPalette = VaultixAccentPalette.from(accentPalette),
                 dynamicColor = dynamicColor,
                 oledPureBlack = oledPureBlack,
+                wallpaperSeed = wallpaperSeed,
             ) {
                 ScreenSecurityEffect(enabled = screenSecure)
                 // AutofillActivity（MODE_UNLOCK 解锁桥）拉起本页时：解锁完成即 finish 返回原 App，

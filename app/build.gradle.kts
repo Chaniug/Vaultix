@@ -334,6 +334,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
+    // 壁纸直接取色：纯 HCT 调色板算法，不传递任何 Compose 依赖（见 libs.versions.toml）
+    implementation(libs.material.color.utilities)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
