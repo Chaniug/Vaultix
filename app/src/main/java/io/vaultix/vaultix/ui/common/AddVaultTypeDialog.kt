@@ -42,7 +42,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,7 +121,7 @@ fun AddVaultTypeDialog(
     onAddCloudKdbx: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    BasicAlertDialog(onDismissRequest = onDismiss) {
+    VaultixAlertDialog(onDismissRequest = onDismiss) {
         DialogSurface {
             DialogHeader(title = stringResource(R.string.vault_add_fab))
 

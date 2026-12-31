@@ -14,10 +14,17 @@
  */
 package io.vaultix.vaultix.ui.onboarding
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +38,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * 引导页的三张插画（**代码画的矢量图**，2026-10-24）。
@@ -77,17 +87,30 @@ internal fun OnboardingArtworkImage(artwork: OnboardingArtwork, modifier: Modifi
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     val muted = MaterialTheme.colorScheme.surfaceVariant
 
+    // 2026-12-31 动态化（方案 B）：整张画布共享一条 0..1 循环相位。
+    // 只在 Canvas 的 draw lambda 里读 State ⇒ 每帧只重绘插画区域（168dp 方框），不重组页面。
+    val phase = rememberInfiniteTransition(label = "onboarding-artwork").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = ARTWORK_CYCLE_MS, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "onboarding-artwork-phase",
+    )
+
     Canvas(modifier = modifier.size(ARTWORK_BOX)) {
         val stroke = size.minDimension * STROKE_RATIO
+        val t = phase.value
         // 三页共用一层柔和光晕底（2026-12-12 审美整改 A）：让插画从「线框图」
         // 变成有厚度的柔光图形。光晕用 primary 派生、随主题走，不引入固定色值。
-        drawArtworkAura(primary)
+        drawArtworkAura(primary, t)
         when (artwork) {
-            OnboardingArtwork.Vault -> drawVault(primary, container, onContainer, stroke)
+            OnboardingArtwork.Vault -> drawVault(primary, container, onContainer, stroke, t)
             OnboardingArtwork.TwoVaults ->
-                drawTwoVaults(primary, container, onContainer, muted, stroke)
+                drawTwoVaults(primary, container, onContainer, muted, stroke, t)
 
-            OnboardingArtwork.Autofill -> drawAutofill(primary, container, onContainer, stroke)
+            OnboardingArtwork.Autofill -> drawAutofill(primary, container, onContainer, stroke, t)
         }
     }
 }
@@ -98,15 +121,20 @@ internal fun OnboardingArtworkImage(artwork: OnboardingArtwork, modifier: Modifi
  * 两层：① 中心径向渐变（primary 低 alpha → 全透明）撑出光晕；
  * ② 两枚小装饰点，让画面不是死板的居中对称。全部从 [primary] 派生 alpha，
  * 深浅色 / 动态取色下都成立，且不含文字与固定色值（沿用文件头「不用图片」的纪律）。
+ *
+ * 2026-12-31：光晕随 [t] 呼吸、两枚装饰点反相漂浮（[t] ∈ 0..1 首尾无缝循环）。
  */
-private fun DrawScope.drawArtworkAura(primary: Color) {
+private fun DrawScope.drawArtworkAura(primary: Color, t: Float) {
+    val cycle = TWO_PI * t
+    val breath = HALF + HALF * sin(cycle)
     val cx = size.width / HALF
     val cy = size.height * AURA_CENTER_Y_RATIO
-    val auraRadius = size.minDimension * AURA_RADIUS_RATIO
+    val auraRadius = size.minDimension * AURA_RADIUS_RATIO *
+        (AURA_BREATH_MIN_RADIUS + AURA_BREATH_RADIUS_GAIN * breath)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                primary.copy(alpha = AURA_CENTER_ALPHA),
+                primary.copy(alpha = AURA_CENTER_ALPHA * (AURA_BREATH_MIN_ALPHA + AURA_BREATH_ALPHA_GAIN * breath)),
                 primary.copy(alpha = AURA_EDGE_ALPHA),
             ),
             center = Offset(cx, cy),
@@ -116,15 +144,22 @@ private fun DrawScope.drawArtworkAura(primary: Color) {
         center = Offset(cx, cy),
     )
     val dotRadius = size.minDimension * AURA_DOT_RADIUS_RATIO
+    val drift = size.minDimension * AURA_DOT_DRIFT_RATIO
     drawCircle(
         color = primary.copy(alpha = AURA_DOT_ALPHA),
         radius = dotRadius,
-        center = Offset(size.width * AURA_DOT1_X, size.height * AURA_DOT1_Y),
+        center = Offset(
+            size.width * AURA_DOT1_X + sin(cycle) * drift,
+            size.height * AURA_DOT1_Y + cos(cycle) * drift,
+        ),
     )
     drawCircle(
         color = primary.copy(alpha = AURA_DOT_ALPHA * AURA_DOT2_ALPHA_SCALE),
         radius = dotRadius * AURA_DOT2_RADIUS_SCALE,
-        center = Offset(size.width * AURA_DOT2_X, size.height * AURA_DOT2_Y),
+        center = Offset(
+            size.width * AURA_DOT2_X - sin(cycle) * drift,
+            size.height * AURA_DOT2_Y - cos(cycle) * drift,
+        ),
     )
 }
 
@@ -140,6 +175,7 @@ private fun DrawScope.drawVault(
     container: Color,
     onContainer: Color,
     stroke: Float,
+    t: Float,
 ) {
     val side = size.minDimension * BODY_RATIO
     val left = (size.width - side) / HALF
@@ -186,10 +222,20 @@ private fun DrawScope.drawVault(
 
     // 锁孔：上圆下短柄。太小会糊，半径按盾宽的 LOCK_HOLE_RATIO 起。
     val holeCenterY = sy + shieldHeight * LOCK_HOLE_Y_RATIO
+    val holeCenter = Offset(cx, holeCenterY)
+    val holeRadius = shieldWidth * LOCK_HOLE_RATIO
+    // 2026-12-31 方案 B：锁孔外扩一圈脉冲（每周期两次）—— 像"正在验证"的呼吸提示。
+    val pulse = (t * LOCK_PULSE_CYCLES) % 1f
+    drawCircle(
+        color = primary.copy(alpha = (1f - pulse) * LOCK_PULSE_ALPHA),
+        radius = holeRadius * (1f + LOCK_PULSE_RADIUS_GAIN * pulse),
+        center = holeCenter,
+        style = Stroke(width = stroke * LOCK_PULSE_STROKE_SCALE),
+    )
     drawCircle(
         color = primary,
-        radius = shieldWidth * LOCK_HOLE_RATIO,
-        center = Offset(cx, holeCenterY),
+        radius = holeRadius,
+        center = holeCenter,
     )
     drawLine(
         color = primary,
@@ -214,12 +260,17 @@ private fun DrawScope.drawTwoVaults(
     onContainer: Color,
     muted: Color,
     stroke: Float,
+    t: Float,
 ) {
     val side = size.minDimension * BODY_RATIO
     val gap = side * CARD_GAP_RATIO
     val left = (size.width - (side * HALF + gap)) / HALF
     val rightLeft = left + leftOfRightCard(side, gap)
     val top = (size.height - side) / HALF
+    // 2026-12-31 方案 B：两卡反相轻摆（±2.5% 卡宽），暗示"并列、彼此呼应"而不偏袒任一库。
+    val sway = sin(TWO_PI * t) * side * CARD_SWAY_RATIO
+    val leftTop = top + sway
+    val rightTop = top - sway
     val radius = CornerRadius(side * PLATE_CORNER_RATIO, side * PLATE_CORNER_RATIO)
 
     // 两块底板：一块 primaryContainer，一块 surfaceVariant（2026-12-12 同改玻璃质感）。
@@ -232,7 +283,7 @@ private fun DrawScope.drawTwoVaults(
                 container.copy(alpha = GLASS_BOTTOM_ALPHA),
             ),
         ),
-        topLeft = Offset(left, top),
+        topLeft = Offset(left, leftTop),
         size = Size(side, side),
         cornerRadius = radius,
     )
@@ -243,20 +294,20 @@ private fun DrawScope.drawTwoVaults(
                 muted.copy(alpha = GLASS_BOTTOM_ALPHA),
             ),
         ),
-        topLeft = Offset(rightLeft, top),
+        topLeft = Offset(rightLeft, rightTop),
         size = Size(side, side),
         cornerRadius = radius,
     )
     drawRoundRect(
         color = primary.copy(alpha = GLASS_EDGE_ALPHA),
-        topLeft = Offset(left, top),
+        topLeft = Offset(left, leftTop),
         size = Size(side, side),
         cornerRadius = radius,
         style = Stroke(width = stroke * GLASS_EDGE_STROKE_SCALE),
     )
     drawRoundRect(
         color = primary.copy(alpha = GLASS_EDGE_ALPHA),
-        topLeft = Offset(rightLeft, top),
+        topLeft = Offset(rightLeft, rightTop),
         size = Size(side, side),
         cornerRadius = radius,
         style = Stroke(width = stroke * GLASS_EDGE_STROKE_SCALE),
@@ -268,8 +319,8 @@ private fun DrawScope.drawTwoVaults(
     LIST_LINES.forEach { (y, w) ->
         drawLine(
             color = onContainer,
-            start = Offset(lineX, top + side * y),
-            end = Offset(lineX + lineW * w, top + side * y),
+            start = Offset(lineX, leftTop + side * y),
+            end = Offset(lineX + lineW * w, leftTop + side * y),
             strokeWidth = stroke,
             cap = StrokeCap.Round,
         )
@@ -278,15 +329,21 @@ private fun DrawScope.drawTwoVaults(
     // 右：文件装订边（一条竖脊 + 上下两条横边）。颜色用 `onContainer` ——
     // 底板是 surfaceVariant，两者对比度够（深色下也成立）。
     val spineX = rightLeft + side * SPINE_X_RATIO
-    val spineTop = top + side * SPINE_TOP_RATIO
-    val spineBottom = top + side * SPINE_BOTTOM_RATIO
+    val spineTop = rightTop + side * SPINE_TOP_RATIO
+    val spineBottom = rightTop + side * SPINE_BOTTOM_RATIO
     val spineRight = rightLeft + side * SPINE_RIGHT_RATIO
     drawLine(onContainer, Offset(spineX, spineTop), Offset(spineX, spineBottom), stroke, StrokeCap.Round)
     drawLine(onContainer, Offset(spineX, spineTop), Offset(spineRight, spineTop), stroke, StrokeCap.Round)
     drawLine(onContainer, Offset(spineX, spineBottom), Offset(spineRight, spineBottom), stroke, StrokeCap.Round)
 
     // 中缝虚线：不是流程箭头，只是"两个入口并列"的呼吸线。
-    val dash = PathEffect.dashPathEffect(floatArrayOf(stroke * DASH_ON_SCALE, stroke * DASH_OFF_SCALE))
+    // 2026-12-31 方案 B：相位随 [t] 连线流动（一个周期恰好走完「实段 + 虚段」⇒ 首尾无缝）。
+    val dashOn = stroke * DASH_ON_SCALE
+    val dashOff = stroke * DASH_OFF_SCALE
+    val dash = PathEffect.dashPathEffect(
+        intervals = floatArrayOf(dashOn, dashOff),
+        phase = -t * (dashOn + dashOff),
+    )
     val seamX = left + side + gap / HALF
     drawLine(
         color = primary,
@@ -312,6 +369,7 @@ private fun DrawScope.drawAutofill(
     container: Color,
     onContainer: Color,
     stroke: Float,
+    t: Float,
 ) {
     val side = size.minDimension * BODY_RATIO
     val left = (size.width - side) / HALF
@@ -367,11 +425,14 @@ private fun DrawScope.drawAutofill(
         top + pageH * FINGERPRINT_Y_RATIO,
     )
     val baseR = side * FINGERPRINT_RADIUS_RATIO
-    FINGERPRINT_RINGS.forEach { scale ->
+    FINGERPRINT_RINGS.forEachIndexed { ring, scale ->
         // 半径越大扫过的角度越小，避免三圈等距显得像靶心。
         val sweepAngle = FINGERPRINT_BASE_SWEEP + FINGERPRINT_SWEEP_PER_RING * scale
+        // 2026-12-31 方案 B：三环按相位错开明暗（周期 1，首尾无缝）—— 像指纹在「扫描」。
+        val wave = HALF + HALF * sin(TWO_PI * (t - ring * FINGERPRINT_RING_PHASE_SHIFT))
+        val alpha = FINGERPRINT_MIN_ALPHA + (1f - FINGERPRINT_MIN_ALPHA) * wave
         drawArc(
-            color = primary,
+            color = primary.copy(alpha = alpha),
             startAngle = FINGERPRINT_START_ANGLE,
             sweepAngle = sweepAngle,
             useCenter = false,
@@ -497,3 +558,37 @@ private const val GLASS_BOTTOM_ALPHA = 0.72f
 /** 玻璃底板描边：alpha 与线宽系数（比主描边细一档，只勾边界不抢主体）。 */
 private const val GLASS_EDGE_ALPHA = 0.45f
 private const val GLASS_EDGE_STROKE_SCALE = 0.6f
+
+// ---------------------------------------------------------------------------
+// 2026-12-31 动态化 · 方案 B（微动效）
+// 所有效果都只依赖一次 0..1 循环相位（首尾无缝），三种信号互相错开：
+// 光晕呼吸 / 锁孔脉冲 / 虚线流动 / 卡片反相轻摆 / 指纹错峰明暗。
+// ---------------------------------------------------------------------------
+
+/** 一个循环周期（毫秒）。1.8s 是「有呼吸感但不催」的节奏。 */
+private const val ARTWORK_CYCLE_MS = 1800
+
+/** 完整的 2π；用 `PI * 2` 派生而非写死小数，避免手写 6.28 被误当系数。 */
+private val TWO_PI: Float = (PI * 2).toFloat()
+
+/** 光晕呼吸：半径与中心 alpha 的波动区间（最低值 → 最低值 + 增益）。 */
+private const val AURA_BREATH_MIN_RADIUS = 0.93f
+private const val AURA_BREATH_RADIUS_GAIN = 0.07f
+private const val AURA_BREATH_MIN_ALPHA = 0.72f
+private const val AURA_BREATH_ALPHA_GAIN = 0.28f
+
+/** 两枚装饰点的漂移幅度（占画布短边比例）。 */
+private const val AURA_DOT_DRIFT_RATIO = 0.025f
+
+/** 第 1 页锁孔脉冲：每周期扩散次数、终点半径倍数、起始 alpha、描边粗细系数。 */
+private const val LOCK_PULSE_CYCLES = 2f
+private const val LOCK_PULSE_RADIUS_GAIN = 1.15f
+private const val LOCK_PULSE_ALPHA = 0.5f
+private const val LOCK_PULSE_STROKE_SCALE = 0.75f
+
+/** 第 2 页两卡反相轻摆的幅度（占卡宽比例，±2.5%）。 */
+private const val CARD_SWAY_RATIO = 0.025f
+
+/** 第 3 页指纹扫描：每环最低 alpha 与相邻环的相位错开量（占周期比例）。 */
+private const val FINGERPRINT_MIN_ALPHA = 0.26f
+private const val FINGERPRINT_RING_PHASE_SHIFT = 0.16f

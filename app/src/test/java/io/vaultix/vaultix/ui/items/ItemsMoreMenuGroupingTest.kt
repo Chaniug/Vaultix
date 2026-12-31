@@ -208,29 +208,33 @@ class ItemsMoreMenuGroupingTest {
             "三连条里必须有且只有一格 highlighted = true（切换库的视觉焦点）",
             Regex("""highlighted\s*=\s*true""").findAll(actionBar).count() == 1,
         )
-        // 2026-12-20 用户反馈「切换密码库的按钮有点不好看」：原灰色胶囊轨道里的
-        // 淡蓝高亮格像 tab 选中态 ⇒ 去掉整条 surfaceContainer 轨道，三格独立直立。
+        // 2026-12-20 曾否决「灰色胶囊轨道 + 淡蓝高亮格像 tab 选中态」，改为三枚独立胖圆饼；
+        // 2026-12-31 用户看做法 2 示意后明确拍板**通栏分段条**反转：整条 16dp 圆角 +
+        // 0.5dp 细边 + 1px 竖线分隔 + secondaryContainer 低饱和焦点，视觉语言是「分段动作组」
+        // 而非 tab 选中态。故放开 surfaceContainer 整条底，改钉竖线分隔与焦点色。
         assertTrue(
-            "操作条不得再画整条 surfaceContainer 灰色轨道（12-20 被否的形态）",
-            !actionBar.contains("surfaceContainer"),
+            "通栏分段条必须用竖线分隔各格（不回到无分隔的 tab 轨道）",
+            actionBar.contains("showStartDivider = true") &&
+                bodyOf("MenuActionCell").contains("drawRect("),
         )
         assertTrue(
-            "三格之间要有 spacedBy 间隙（独立按钮而非一条轨道里的格子）",
-            actionBar.contains("Arrangement.spacedBy("),
+            "通栏分段条整条必须走 surfaceContainer 或玻璃材质",
+            actionBar.contains("surfaceContainer") || actionBar.contains("glassDecoPill("),
         )
     }
 
     @Test
-    fun `切换库主按钮用 primaryContainer 底配 onPrimaryContainer 字色`() {
-        // 2026-12-20：tonal 主按钮口径（M3 FilledTonal）——不再用 primary 在当前底上凑对比度。
+    fun `切换库主按钮用 secondaryContainer 底配 onSecondaryContainer 字色`() {
+        // 2026-12-31 做法 2：焦点改 secondaryContainer，把 primaryContainer 留给身份带徽标，
+        // 避免同屏两处粉红抢焦点；仍是 M3 FilledTonal 口径。
         val cell = bodyOf("MenuActionCell")
         assertTrue(
-            "高亮格底色必须是 primaryContainer",
-            cell.contains("MaterialTheme.colorScheme.primaryContainer"),
+            "高亮格底色必须是 secondaryContainer",
+            cell.contains("scheme.secondaryContainer"),
         )
         assertTrue(
-            "高亮格图标/文字必须是 onPrimaryContainer",
-            cell.contains("onPrimaryContainer"),
+            "高亮格图标/文字必须是 onSecondaryContainer",
+            cell.contains("scheme.onSecondaryContainer"),
         )
     }
 

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -110,6 +111,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
@@ -265,7 +267,9 @@ private val GROUP_ROW_VERTICAL_PADDING = Spacing.md
  *
  * 同时把分组头的独立卡底去掉（见 [GroupHeader] 的 #285 段）：M3 的 section header
  * 是**无背景**的小标题，有背景有圆角的是卡片 —— 两张同形状的卡并排正是割裂感的来源。
- * ⚠️ 非分组模式仍用 [ITEM_CARD_GAP]，行为不变。
+ * ⚠️ 2026-12-31 更正：上表仅适用于 [grouped = true] 的分段列表。不分组模式在 E2 里被
+ *    误当成「一个包含全部条目的超大组」，零间距拼成贯穿全屏的大色板 ⇒ 现恢复独立散卡
+ *    （[UNGROUPED_ITEM_GAP] = 8dp + 独立圆角 + 0.5dp 描边，底色中性）。
  */
 private val GROUP_SECTION_GAP = 20.dp
 
@@ -278,6 +282,12 @@ private val GROUP_ITEM_GAP = 0.dp
 
 /** 分组头与首条之间的额外间距（头自身还有 `Spacing.xs` 的下内边距）。 */
 private val GROUP_HEADER_GAP = UiSize.HairGap
+
+/**
+ * 不分组模式的条目间距：**8dp**（2026-12-31，恢复 E2 之前的独立散卡呼吸感）。
+ * 刻意不叫 `ITEM_CARD_GAP`：E2 的规则测试禁止该旧名，避免两套间距真源混淆。
+ */
+private val UNGROUPED_ITEM_GAP = Spacing.sm
 
 /** 分组折叠/展开的箭头动画时长（对齐 Bastion 的 200ms 补间）。 */
 private const val GROUP_ANIM_MS = 200
@@ -356,7 +366,12 @@ private const val QUICK_FILTER_CHIP_SLIDE_PX = 8f
  * 用户扫列表时第一眼应该落在条目上，不是落在"我在哪个库"。
  */
 @Composable
-private fun VaultStatusRow(card: VaultCardInfo, modifier: Modifier = Modifier) {
+private fun VaultStatusRow(
+    card: VaultCardInfo,
+    modifier: Modifier = Modifier,
+    /** 库级云（[ItemCloudBadge.CLOUD_VAULT]）归属此处：一屏只画一次，不再每行重复。 */
+    cloud: ItemCloudBadge? = null,
+) {
     // ★ 2026-10-01（施工单 L1）：**两行**。
     //   一行放不下"长来源 + 角标 + 条目数"三样 —— 用户原话是"右边的密码库名称 +
     //   路径条目放一起，一行很长"。挤在一行时，唯一的解法是**牺牲某一项的宽度**
@@ -383,6 +398,12 @@ private fun VaultStatusRow(card: VaultCardInfo, modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             )
+            // 2026-12-31 语义归位：KDBX 网盘库的「库在云上」是库级常量，
+            // 从每条行尾移到这里，一屏只画一次；本地 KDBX 依旧不画（cloud = null）。
+            if (cloud == ItemCloudBadge.CLOUD_VAULT) {
+                Spacer(Modifier.width(Spacing.xs))
+                VaultSourceCloudIcon()
+            }
         }
         if (card.syncBadge != null || card.countText != null) {
             Row(
@@ -2309,36 +2330,49 @@ private class MenuNavItem(
 )
 
 /**
- * 菜单底部三连动作组（2026-12-30 审美重制）：
- * `[同步] [切换密码库] [锁定]` 三格等宽独立胶囊，单库时中间格整格消失退化为两格。
+ * 菜单底部三连动作组（2026-12-31 做法 2 · 通栏分段条）：
+ * `[同步] | [切换密码库] | [锁定]` 合成一条 16dp 圆角、52dp 高的整条，1px 竖线分隔。
  *
- * ## 本轮改了什么（同时守住 12-25 玻璃材质契约与 12-20 禁整条轨道契约）
- * - **两侧继续复用公共玻璃装饰材质 `glassDecoPill`**（玻璃菜单下与顶栏圆钮、底栏同源，不自绘灰底）；
- *   但把玻璃浓度从 `alphaScale = 0.85` 调清透到 [MENU_ACTION_GLASS_ALPHA]，告别「一坨死黑椭圆」；
- * - **间距从 4dp 拉大到 8dp**，三格高度统一 [MENU_ACTION_CELL_HEIGHT]，不再挤成三块贴贴的药饼；
- * - 两侧文字提升到 `onSurface`（不再灰暗），中间「切换密码库」保留唯一 `primaryContainer` tonal 焦点；
- * - 非玻璃菜单下两侧也给统一轻色胶囊底，避免「一格有色两格透明」的不平衡。
+ * ## 为什么从「三个独立胖圆饼」改成通栏分段条
+ * - 旧版每格 50% 圆角 + 56dp 高，在 280dp 面板里三等宽约 82dp ⇒ 近似圆形，
+ *   视觉重量压过上方身份带与导航行，且「切换密码库」五字贴边；
+ * - 三个动作都是「对当前库做的操作」，合成一条即消除碎感，也更符合 M3 的动作组语义；
+ * - 中间焦点改 `secondaryContainer`（错开 `MenuVaultBadge` 的 `primaryContainer`
+ *   粉红），全屏只留一处粉红强调；菜单宽 280dp 与文案全部不变。
+ * - 玻璃档整条复用公共材质 `glassDecoPill(shape = VaultixCorner.Panel, ...)`，
+ *   与顶栏圆钮、底栏同源，不自绘灰底。
  */
 @Composable
 internal fun MenuActionBar(
     onSync: () -> Unit,
     onSwitchVault: (() -> Unit)?,
     onLock: () -> Unit,
-    /** 玻璃菜单版：两侧动作胶囊走玻璃材质。 */
+    /** 玻璃菜单版：整条动作组走公共玻璃装饰材质。 */
     glass: Boolean = false,
 ) {
+    val coat = if (glass) {
+        Modifier.glassDecoPill(shape = VaultixCorner.Panel, alphaScale = MENU_ACTION_GLASS_ALPHA)
+    } else {
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            .padding(horizontal = Spacing.sm, vertical = Spacing.sm)
+            .height(MENU_ACTION_BAR_HEIGHT)
+            .clip(VaultixCorner.Panel)
+            .then(coat)
+            .border(
+                width = GROUP_DIVIDER_THICKNESS,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = MENU_ACTION_DIVIDER_ALPHA),
+                shape = VaultixCorner.Panel,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MenuActionCell(
             icon = Icons.Filled.Sync,
             label = stringResource(R.string.items_sync),
             onClick = onSync,
-            glass = glass,
             modifier = Modifier.weight(1f),
         )
         if (onSwitchVault != null) {
@@ -2347,6 +2381,7 @@ internal fun MenuActionBar(
                 label = stringResource(R.string.items_switch_vault),
                 onClick = onSwitchVault,
                 highlighted = true,
+                showStartDivider = true,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -2354,17 +2389,17 @@ internal fun MenuActionBar(
             icon = Icons.Filled.Lock,
             label = stringResource(R.string.items_lock),
             onClick = onLock,
-            glass = glass,
+            showStartDivider = true,
             modifier = Modifier.weight(1f),
         )
     }
 }
 
 /**
- * 操作条里的一格：统一胶囊形 + 上图下文。
+ * 通栏分段条里的一格：无独立胶囊底，上图下文；非首格左侧画一条 1px 竖线。
  *
- * [highlighted] = true 时用 `primaryContainer` / `onPrimaryContainer` tonal 焦点色；
- * false 时在玻璃菜单用清透 `glassDecoPill`、非玻璃菜单用统一轻色底。
+ * [highlighted] = true 时用 `secondaryContainer` / `onSecondaryContainer` 低饱和焦点色，
+ * 把 `primaryContainer` 留给身份带徽标，避免同屏两处粉红抢焦点。
  */
 @Composable
 private fun MenuActionCell(
@@ -2373,36 +2408,29 @@ private fun MenuActionCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
-    glass: Boolean = false,
+    showStartDivider: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val container = if (highlighted) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        scheme.onSurface.copy(alpha = MENU_ACTION_MUTED_BG_ALPHA)
-    }
-    val tint = if (highlighted) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        scheme.onSurface
-    }
-    // 玻璃分支保留 glassDecoPill 公共材质（GlassIconButtonRulesTest 钉住玻璃按钮同源）；
-    // 圆角 PILL 与高度收紧，浓度降到 0.55 让底色透出来不发闷。
-    val glassCoat = if (glass && !highlighted) {
-        Modifier.glassDecoPill(shape = VaultixCorner.Pill, alphaScale = MENU_ACTION_GLASS_ALPHA)
-    } else {
-        Modifier
-    }
-    val baseCoat = if (highlighted || !glass) Modifier.background(container) else Modifier
+    val tint = if (highlighted) scheme.onSecondaryContainer else scheme.onSurface
+    val focusBackground = if (highlighted) scheme.secondaryContainer else Color.Transparent
+    val dividerColor = scheme.outlineVariant.copy(alpha = MENU_ACTION_DIVIDER_ALPHA)
     Column(
         modifier = modifier
-            .clip(VaultixCorner.Pill)
-            .then(glassCoat)
-            .then(baseCoat)
+            .fillMaxHeight()
+            .background(focusBackground)
+            .drawBehind {
+                if (showStartDivider) {
+                    val inset = MENU_ACTION_DIVIDER_INSET.toPx()
+                    drawRect(
+                        color = dividerColor,
+                        topLeft = Offset(0f, inset),
+                        size = Size(GROUP_DIVIDER_THICKNESS.toPx(), size.height - inset * 2f),
+                    )
+                }
+            }
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
-            .heightIn(min = MENU_ACTION_CELL_HEIGHT)
-            .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
+            .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -2453,10 +2481,11 @@ private val MENU_VAULT_BADGE_ICON_SIZE = 22.dp
 /** 同步状态行左侧的小圆点（比正文小一档，读起来像标点而不是图标）。 */
 private val SYNC_LINE_DOT_SIZE = 8.dp
 
-/** 三连操作条每格的最小高度（图标 20dp + 间隙 4dp + 文字约 16dp + 上下留白）。 */
-private val MENU_ACTION_CELL_HEIGHT = 56.dp
-private const val MENU_ACTION_MUTED_BG_ALPHA = 0.07f
+/** 通栏分段动作条总高（图标 20dp + 间隙 6dp + 文字约 16dp + 上下留白）。 */
+private val MENU_ACTION_BAR_HEIGHT = 52.dp
 private const val MENU_ACTION_GLASS_ALPHA = 0.55f
+private const val MENU_ACTION_DIVIDER_ALPHA = 0.5f
+private val MENU_ACTION_DIVIDER_INSET = 10.dp
 
 /** 同步告警条的底色透明度（淡底承载文字，不与白卡抢视觉权重）。 */
 private const val MENU_SYNC_ACTION_BG_ALPHA = 0.12f
@@ -2805,12 +2834,15 @@ private fun itemsTitle(vaultName: String, filterLabel: String?): TopBarTitle =
  * Inset Grouped 底板的位置圆角（包 E2）：首行上圆角 22dp、末行下圆角 22dp、
  * 中间行直角（与相邻行无缝拼接），单条组四角全圆角。
  */
-private fun groupItemShape(isFirst: Boolean, isLast: Boolean): Shape = when {
-    isFirst && isLast -> RoundedCornerShape(GROUP_CARD_CORNER)
-    isFirst -> RoundedCornerShape(topStart = GROUP_CARD_CORNER, topEnd = GROUP_CARD_CORNER)
-    isLast -> RoundedCornerShape(bottomStart = GROUP_CARD_CORNER, bottomEnd = GROUP_CARD_CORNER)
-    else -> RoundedCornerShape(0.dp)
-}
+private fun groupItemShape(grouped: Boolean, isFirst: Boolean, isLast: Boolean): Shape =
+    if (!grouped) {
+        VaultixCorner.Panel
+    } else when {
+        isFirst && isLast -> RoundedCornerShape(GROUP_CARD_CORNER)
+        isFirst -> RoundedCornerShape(topStart = GROUP_CARD_CORNER, topEnd = GROUP_CARD_CORNER)
+        isLast -> RoundedCornerShape(bottomStart = GROUP_CARD_CORNER, bottomEnd = GROUP_CARD_CORNER)
+        else -> RoundedCornerShape(0.dp)
+    }
 
 @Composable
 private fun ItemsList(
@@ -2850,6 +2882,9 @@ private fun ItemsList(
      */
     vaultCard: VaultCardInfo? = null,
 ) {
+    // 库级云只由 vaultKind + vaultOrigin 决定，与条目级 pending_ops 无关；
+    // 一屏算一次交给 VaultStatusRow，不再每行重复画同一朵云。
+    val vaultCloud = cloudSyncBadgeOrNull(vaultKind = vaultKind, vaultOrigin = vaultOrigin, syncedInVault = null)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -2876,7 +2911,7 @@ private fun ItemsList(
         if (vaultCard != null) {
             item(key = "vault-status", contentType = ItemsContentType.HEADER) {
                 Box(modifier = Modifier.padding(bottom = Spacing.sm)) {
-                    VaultStatusRow(card = vaultCard)
+                    VaultStatusRow(card = vaultCard, cloud = vaultCloud)
                 }
             }
         }
@@ -2913,16 +2948,20 @@ private fun ItemsList(
                 val firstItemId = group.items.firstOrNull()?.id
                 val lastItemId = group.items.lastOrNull()?.id
                 items(group.items, key = { it.id }, contentType = { ItemsContentType.ITEM }) { item ->
-                    // 包 E2（Inset Grouped）：组内行与行零间距拼成一张圆角底板，
-                    // 首行贴分组头（GROUP_HEADER_GAP），组间距由 GroupHeader 顶部给。
+                    // 2026-12-31：分组模式保持 E2 Inset Grouped（组内 0dp 拼底板）；
+                    // 不分组恢复独立散卡（8dp 呼吸缝 + 独立圆角 + 描边），避免全屏连成大色板。
                     val isFirstInGroup = item.id == firstItemId
                     val isLastInGroup = item.id == lastItemId
                     val topGap = when {
+                        !grouped -> UNGROUPED_ITEM_GAP
                         !isFirstInGroup -> GROUP_ITEM_GAP
-                        grouped -> GROUP_HEADER_GAP
-                        else -> if (vaultCard != null) Spacing.sm else 0.dp
+                        else -> GROUP_HEADER_GAP
                     }
-                    val rowShape = groupItemShape(isFirst = isFirstInGroup, isLast = isLastInGroup)
+                    val rowShape = groupItemShape(
+                        grouped = grouped,
+                        isFirst = isFirstInGroup,
+                        isLast = isLastInGroup,
+                    )
                     Box(modifier = Modifier.padding(top = topGap)) {
                         // 「长按选中 → 左滑 → 松手过半 → 二次确认」删除
                         // （软删除进回收站，见 ItemsViewModel.deleteItem）。
@@ -2943,22 +2982,22 @@ private fun ItemsList(
                                 showIcon = showIcon,
                                 isSelectionMode = selectedIds.isNotEmpty(),
                                 isSelected = item.id in selectedIds,
+                                // 2026-12-31 语义归位：行尾只留条目级异常 PENDING（待推送）；
+                                // 库级 CLOUD_VAULT 已归顶部 VaultStatusRow，SYNCED 静默
+                                // （与验证码页 `if (!synced) CloudSyncIcon(synced = false)` 对齐）。
                                 // 缺省 true：新建刚可见、还没入队的那一瞬间不该闪一下「未同步」。
-                                // KDBX 的「在不在云上」由 origin 判，见 [cloudSyncBadgeOrNull]。
                                 cloud = cloudSyncBadgeOrNull(
                                     vaultKind = vaultKind,
                                     // ★ 必须用**调用方传进来的 `vaultOrigin`**，不能图省事复用
                                     //   `serverOrigin`（favicon 用的那个）。
-                                    //   两者此刻恰好同源（都来自 `state.vault?.origin`），但语义不同：
-                                    //   favicon 那条一旦为别的库换算法（例如按条目定位站点），
-                                    //   徽章就会跟着漂 —— 而"库在哪"只有一个真源。
                                     vaultOrigin = vaultOrigin,
                                     syncedInVault = syncStates[item.id],
-                                ),
+                                ).takeIf { it == ItemCloudBadge.PENDING },
                                 onToggleSelect = { onToggleSelect(item) },
                                 onClick = { onOpenItem(item) },
                                 rowShape = rowShape,
-                                showBottomDivider = !isLastInGroup,
+                                showBottomDivider = grouped && !isLastInGroup,
+                                grouped = grouped,
                             )
                         }
                     }
@@ -3474,6 +3513,8 @@ private fun ItemRow(
     rowShape: Shape = RoundedCornerShape(GROUP_CARD_CORNER),
     /** 是否在本行底部叠一条缩进细分割线（组内非末行 = true，末行 = false）。 */
     showBottomDivider: Boolean = false,
+    /** true = E2 分段底板行；false = 不分组独立散卡（8dp 缝 + 描边 + 中性低档底）。 */
+    grouped: Boolean = true,
 ) {
     // 卡片外框规格见 [EntryCard]（对齐 Bastion PasswordEntryCard：M3 默认 Card 底色/高度 +
     // 12dp 圆角 + 16dp 内边距 + 标题 SemiBold + 6dp 行距）。
@@ -3500,11 +3541,15 @@ private fun ItemRow(
             onLongClick = if (isSelectionMode) null else onToggleSelect,
             selected = isSelected,
             shape = rowShape,
-            showBorder = false,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            showBorder = !grouped,
+            containerColor = if (grouped) {
+                MaterialTheme.colorScheme.surfaceContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
             contentPadding = PaddingValues(
                 horizontal = Spacing.lg,
-                vertical = GROUP_ROW_VERTICAL_PADDING,
+                vertical = if (grouped) GROUP_ROW_VERTICAL_PADDING else Spacing.lg,
             ),
         ) {
             Row(
@@ -3703,7 +3748,7 @@ private fun ItemRowSubtitle(item: VaultItem, displayMode: ItemsCardDisplayMode) 
  * 「什么时候画容器」与「画什么」分开，也方便门禁扫源码钉住早退。
  */
 private fun hasRowTrailing(item: VaultItem, cloud: ItemCloudBadge?): Boolean =
-    cloud != null ||
+    cloud == ItemCloudBadge.PENDING ||
         item.favorite ||
         !item.totp.isNullOrBlank() ||
         item.fido2Credentials.isNotEmpty()
@@ -3729,6 +3774,16 @@ private fun hasRowTrailing(item: VaultItem, cloud: ItemCloudBadge?): Boolean =
  * ⚠️ `CapabilityIcon` / `CloudSyncIcon` / `VaultSourceCloudIcon` 都是**共享组件**
  *    （详情页、库列表也在用），本轮只在列表这一层包容器，不改它们本身。
  * ⚠️ 没有点缀时靠 [hasRowTrailing] 早退，绝不画空胶囊。
+ *
+ * ## 2026-12-31 语义归位（方案 1）
+ *
+ * 库级云 `CLOUD_VAULT`（KDBX 网盘库）在云库里每条都一样，重复 128 次没有信息量 ⇒
+ * 移到顶部 [VaultStatusRow] 一屏只画一次；正常 `SYNCED` 静默（与验证码页
+ * `if (!synced) CloudSyncIcon(synced = false)` 一致）；行尾**只留差异信息**：
+ * 能力图标（TOTP → 通行密钥 → 收藏）与条目级异常 `PENDING`。
+ * 胶囊底色由 `surfaceContainerHigh` 降到 `surfaceContainer`（只比散卡高一档），
+ * 顺序改为「能力优先、异常最后」。胶囊宽度按实际图标数收紧、统一右对齐，
+ * 不强行固定槽位（固定槽会让只有一枚星标的条目右侧多一块空底）。
  */
 @Composable
 private fun ItemRowTrailing(
@@ -3750,37 +3805,16 @@ private fun ItemRowTrailing(
     Row(
         modifier = Modifier
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = CircleShape,
             )
             .padding(horizontal = UiSize.TightGap, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 行尾那朵云：**地点**与**状态**仍是两件事，只是 #282 起统一了「已上云」的形状。
-        //
-        // ⚠️ 四轮演进的收敛点，别再退回任何一轮：
-        //    ① 无条件画 `CloudSyncIcon(true)` ⇒ 本地 KDBX 也挂「已同步」（#263）；
-        //    ② 「KDBX 一律不画」 ⇒ OneDrive 库与本地库长得一样（#266）；
-        //    ③ 裸云（地点）/ 对勾云（状态）分开 ⇒ 用户觉得两朵云不一致（#282 本轮反馈）。
-        //    正解：判据继续问**两个问题**（库在云上吗 / 这条推上去了吗），
-        //    但「已上云」的两种答案共用带勾云；本地库依旧不画。
-        when (cloud) {
-            ItemCloudBadge.SYNCED -> CloudSyncIcon(synced = true)
-            ItemCloudBadge.PENDING -> CloudSyncIcon(synced = false)
-            ItemCloudBadge.CLOUD_VAULT -> VaultSourceCloudIcon()
-            null -> Unit
-        }
-        // 收藏星标（对齐 Bitwarden：收藏条目在行尾点一颗星，
-        // 不必进详情也能一眼把常用项从整库里挑出来）。
-        if (item.favorite) {
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = stringResource(R.string.item_favorite),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(Spacing.lg),
-            )
-        }
+        // 2026-12-31 语义归位（方案 1）：能力优先、异常最后。
+        // 库级云 CLOUD_VAULT 已移到顶部 VaultStatusRow（一屏一次），
+        // 正常 SYNCED 静默（与验证码页一致），这里只可能出现条目级异常 PENDING。
         if (!item.totp.isNullOrBlank()) {
             CapabilityIcon(
                 icon = Icons.Filled.Timer,
@@ -3794,6 +3828,19 @@ private fun ItemRowTrailing(
                 tint = capabilityTint(Capability.PASSKEY),
                 contentDescription = stringResource(R.string.items_filter_passkey),
             )
+        }
+        // 收藏星标（对齐 Bitwarden：收藏条目在行尾点一颗星，
+        // 不必进详情也能一眼把常用项从整库里挑出来）。
+        if (item.favorite) {
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = stringResource(R.string.item_favorite),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(Spacing.lg),
+            )
+        }
+        if (cloud == ItemCloudBadge.PENDING) {
+            CloudSyncIcon(synced = false)
         }
     }
 }

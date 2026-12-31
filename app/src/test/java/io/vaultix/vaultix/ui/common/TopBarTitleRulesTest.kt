@@ -124,7 +124,7 @@ class TopBarTitleRulesTest {
         val statusRow = functionBody(items, "VaultStatusRow")
         val missing = buildList {
             if (!items.contains("vaultCardInfoOf(")) add("列表状态行的库信息源被删了")
-            if (!items.contains("VaultStatusRow(card = vaultCard)")) add("列表状态行没渲染")
+            if (!items.contains("VaultStatusRow(card = vaultCard, cloud = vaultCloud)")) add("列表状态行没渲染")
             if (statusRow.contains("vaultTopBarTitle(") ||
                 statusRow.contains("vault_title_kdbx")
             ) {

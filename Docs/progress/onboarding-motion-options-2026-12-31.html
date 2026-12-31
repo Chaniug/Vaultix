@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix · 首次引导页动态化方案（2026-12-31）</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--red-soft:#FBEFEC;--green:#257A52;--green-soft:#EAF5EF;--blue:#2C5D8F;--blue-soft:#ECF3FA;--gray:#F2F0EA;--primary:#8C3A45;--primary-soft:#F3E4E6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 60px}
+  .wrap{max-width:1180px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:28px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 26px;max-width:940px}
+  h2{font-size:19px;margin:34px 0 14px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:4px;height:20px;background:var(--red);border-radius:2px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.g{background:var(--green-soft);color:var(--green)}.tag.b{background:var(--blue-soft);color:var(--blue)}.tag.r{background:var(--red-soft);color:var(--red)}.tag.n{background:var(--gray);color:var(--muted)}
+  .diag{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:8px}
+  .diag .d{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13px}
+  .diag .d b{display:block;font-size:14px;margin-bottom:4px}
+  .diag .d span{color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .box h3{margin:0 0 2px;font-size:15px;display:flex;align-items:center;gap:6px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 12px;min-height:38px}
+  .stage{background:#EDEBE5;border-radius:18px;padding:12px 8px;display:flex;justify-content:center}
+  .phone{width:100%;max-width:230px;background:#FDFCF9;border-radius:16px;padding:8px 10px 12px;position:relative;overflow:hidden;border:1px solid #E4E2DB}
+  .skip{font-size:9px;color:var(--muted);text-align:right;margin-bottom:2px}
+  .art{height:128px;display:flex;align-items:center;justify-content:center;position:relative}
+  .glow{position:absolute;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,rgba(140,58,69,.22),rgba(140,58,69,0) 70%)}
+  .dot{position:absolute;width:5px;height:5px;border-radius:50%;background:rgba(140,58,69,.42)}
+  .dot.a{top:16px;right:22px}.dot.b{bottom:14px;left:24px;width:7px;height:7px;opacity:.28}
+  .plate{width:74px;height:74px;border-radius:12px;background:linear-gradient(180deg,rgba(243,228,230,.94),rgba(243,228,230,.66));border:1.5px solid rgba(140,58,69,.42);position:relative;z-index:2;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .plate svg{display:block}
+  .title{font-size:14px;font-weight:700;text-align:center;margin-top:8px}
+  .body{font-size:9.5px;color:#6B6F76;text-align:center;line-height:1.55;margin:4px 2px 8px;min-height:30px}
+  .dots{display:flex;justify-content:center;gap:4px;margin-bottom:8px}
+  .dots i{width:6px;height:6px;border-radius:99px;background:#D9D6CE;display:block;transition:.35s}
+  .dots i.on{width:18px;background:var(--primary)}
+  .btn{height:30px;border-radius:99px;background:var(--primary);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .btn::after{content:"";position:absolute;left:-60%;top:0;bottom:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent)}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  @keyframes breathe{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.18);opacity:1}}
+  @keyframes dot1{0%,100%{transform:translate(0,0)}50%{transform:translate(-4px,6px)}}
+  @keyframes dot2{0%,100%{transform:translate(0,0)}50%{transform:translate(5px,-5px)}}
+  @keyframes pulse{0%{transform:scale(.55);opacity:.85}80%,100%{transform:scale(1.7);opacity:0}}
+  @keyframes dashmove{to{stroke-dashoffset:-24}}
+  @keyframes scan{0%,100%{opacity:.25}50%{opacity:1}}
+  @keyframes shimmer{0%,55%{left:-60%}100%{left:130%}}
+  @keyframes slidep{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-100%)}66%,94%{transform:translateX(-200%)}100%{transform:translateX(0)}}
+  @keyframes press{0%,86%,100%{transform:scale(1)}92%{transform:scale(.95)}}
+  @keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(10px,-8px)}}
+  @keyframes tilt{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+  /* A: 视差 + 入场 + 浮动 */
+  .pA .art{animation:floaty 2.8s ease-in-out infinite}
+  .pA .glow{animation:breathe 3.2s ease-in-out infinite}
+  .pA .dot.a{animation:dot1 3.6s ease-in-out infinite}
+  .pA .dot.b{animation:dot2 4.4s ease-in-out infinite reverse}
+  .pA .title,.pA .body{animation:enter .7s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  /* B: A + 语义微动效 */
+  .pB .art{animation:floaty 2.8s ease-in-out infinite}
+  .pB .glow{animation:breathe 2.4s ease-in-out infinite}
+  .pB .plate{animation:tilt 4s ease-in-out infinite}
+  .pB .ring{transform-origin:center;animation:pulse 2s ease-out infinite}
+  .pB .dash{stroke-dasharray:4 4;animation:dashmove 1.2s linear infinite}
+  .pB .scanring{animation:scan 1.6s ease-in-out infinite}
+  .pB .btn{animation:press 2.6s ease-in-out infinite}
+  .pB .btn::after{animation:shimmer 2.6s ease-in-out infinite}
+  /* C: 玻璃浮层 + 光斑漂移 + shimmer */
+  .pC .art::before{content:"";position:absolute;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(140,58,69,.26),transparent 68%);animation:drift 5s ease-in-out infinite}
+  .pC .plate{background:linear-gradient(140deg,rgba(255,255,255,.55),rgba(243,228,230,.35));backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.75);box-shadow:0 10px 22px rgba(140,58,69,.16);animation:floaty 3.4s ease-in-out infinite}
+  .pC .plate::after{content:"";position:absolute;top:-40%;left:-70%;width:50%;height:180%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);transform:rotate(18deg);animation:shimmer 3.2s ease-in-out infinite}
+  .pC .btn::after{animation:shimmer 3s ease-in-out infinite}
+  .pC .btn{box-shadow:0 5px 12px rgba(140,58,69,.28)}
+  /* 自动轮播的演示手机 */
+  .live{display:flex;justify-content:center;margin:6px 0 4px}
+  .live .phone{max-width:250px}
+  .strip{display:flex;width:300%;animation:slidep 9s ease-in-out infinite}
+  .strip .pg{width:33.333%;padding:0 4px;flex:none}
+  .live .dots i:nth-child(1){animation:d1 9s steps(1) infinite}.live .dots i:nth-child(2){animation:d2 9s steps(1) infinite}.live .dots i:nth-child(3){animation:d3 9s steps(1) infinite}
+  @keyframes d1{0%,32%{width:18px;background:var(--primary)}33%,99%,100%{width:6px;background:#D9D6CE}}
+  @keyframes d2{0%,32%{width:6px;background:#D9D6CE}33%,65%{width:18px;background:var(--primary)}66%,100%{width:6px;background:#D9D6CE}}
+  @keyframes d3{0%,65%{width:6px;background:#D9D6CE}66%,99%{width:18px;background:var(--primary)}100%{width:6px;background:#D9D6CE}}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:6px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#F5F2EB;font-size:12px;color:var(--muted)}
+  tr:last-child td{border-bottom:0}
+  code{background:#F1EFE9;padding:1px 5px;border-radius:4px;font-size:11px;color:#7B2E3A}
+  .callout{background:var(--green-soft);border-left:3px solid var(--green);border-radius:0 10px 10px 0;padding:12px 14px;font-size:13px;margin:14px 0}
+  .callout b{color:var(--green)}
+  .note{font-size:12px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="eyebrow">VAULTIX · ONBOARDING MOTION · 2026-12-31</span>
+  <h1>首次引导页：让它「活」起来的动态化方案</h1>
+  <p class="lead">现状是一套 3 页静态矢量插画 + 默认 HorizontalPager 平移。<b>不是画得丑，是整页零动效</b>：没有入场节奏、没有跟手视差、没有循环微动、按钮与指示器几乎没有反馈——所以看起来像 PPT。下面三档都保持「零位图、纯 Compose 矢量、随主题/动态取色走」。</p>
+
+  <div class="diag">
+    <div class="d"><b>① 插画 0 动效</b><span><code>OnboardingArtwork.kt</code> 的 Canvas 每页只画一次，光晕、小点、指纹全部静止。</span></div>
+    <div class="d"><b>② 翻页 0 视差</b><span>只有 Pager 的水平位移；插画/标题/正文同速平移，没有先后层次。</span></div>
+    <div class="d"><b>③ 无入场与反馈</b><span>页面出现是硬切；主按钮无按压/光泽，指示器仅宽度 8→24dp 渐变。</span></div>
+  </div>
+
+  <h2>三档方案（下方动画即动态示意）</h2>
+  <div class="grid">
+    <div class="box">
+      <h3>现状 <span class="tag n">静态</span></h3>
+      <p class="cap">3 页插画静止；翻页只有默认滑动。</p>
+      <div class="stage"><div class="phone">
+        <div class="skip">跳过</div>
+        <div class="art"><div class="glow"></div><div class="dot a"></div><div class="dot b"></div>
+          <div class="plate">
+            <svg width="46" height="46" viewBox="0 0 46 46"><path d="M23 6l12 4v10c0 8-5 13-12 16-7-3-12-8-12-16V10z" fill="none" stroke="#5C2A33" stroke-width="2.2"/><circle cx="23" cy="21" r="3.2" fill="#8C3A45"/><rect x="21.8" y="21" width="2.4" height="8" rx="1.2" fill="#8C3A45"/></svg>
+          </div>
+        </div>
+        <div class="title">你的密码，只属于你</div>
+        <div class="body">本地加密存储，主密码只在你手里，云端也看不到明文。</div>
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <div class="btn">下一步</div>
+      </div></div>
+    </div>
+
+    <div class="box">
+      <h3>方案 A <span class="tag b">灵动视差</span></h3>
+      <p class="cap">最轻：插画浮动 + 视差 + 错峰入场 + 指示器 spring。</p>
+      <div class="stage"><div class="phone pA">
+        <div class="skip">跳过</div>
+        <div class="art"><div class="glow"></div><div class="dot a"></div><div class="dot b"></div>
+          <div class="plate">
+            <svg width="46" height="46" viewBox="0 0 46 46"><path d="M23 6l12 4v10c0 8-5 13-12 16-7-3-12-8-12-16V10z" fill="none" stroke="#5C2A33" stroke-width="2.2"/><circle cx="23" cy="21" r="3.2" fill="#8C3A45"/><rect x="21.8" y="21" width="2.4" height="8" rx="1.2" fill="#8C3A45"/></svg>
+          </div>
+        </div>
+        <div class="title">你的密码，只属于你</div>
+        <div class="body">本地加密存储，主密码只在你手里，云端也看不到明文。</div>
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <div class="btn">下一步</div>
+      </div></div>
+    </div>
+
+    <div class="box">
+      <h3>方案 B <span class="tag g">跟手微动效（推荐）</span></h3>
+      <p class="cap">A + 每页一个语义微动：锁孔脉冲 / 虚线流动 / 指纹扫描；按钮按压弹性 + 按压光泽。</p>
+      <div class="stage"><div class="phone pB">
+        <div class="skip">跳过</div>
+        <div class="art"><div class="glow"></div><div class="dot a"></div><div class="dot b"></div>
+          <div class="plate">
+            <svg width="46" height="46" viewBox="0 0 46 46">
+              <path d="M23 6l12 4v10c0 8-5 13-12 16-7-3-12-8-12-16V10z" fill="none" stroke="#5C2A33" stroke-width="2.2"/>
+              <circle class="ring" cx="23" cy="21" r="3.2" fill="none" stroke="#8C3A45" stroke-width="1.6"/>
+              <circle cx="23" cy="21" r="3.2" fill="#8C3A45"/><rect x="21.8" y="21" width="2.4" height="8" rx="1.2" fill="#8C3A45"/>
+            </svg>
+          </div>
+        </div>
+        <div class="title">你的密码，只属于你</div>
+        <div class="body">本地加密存储，主密码只在你手里，云端也看不到明文。</div>
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <div class="btn">下一步</div>
+      </div></div>
+    </div>
+
+    <div class="box">
+      <h3>方案 C <span class="tag r">玻璃浮层</span></h3>
+      <p class="cap">最重的观感：毛玻璃浮板 + 高光扫过 + 光斑漂移；与液态玻璃同语言但实现成本与风险最高。</p>
+      <div class="stage"><div class="phone pC">
+        <div class="skip">跳过</div>
+        <div class="art"><div class="dot a"></div><div class="dot b"></div>
+          <div class="plate">
+            <svg width="46" height="46" viewBox="0 0 46 46"><path d="M23 6l12 4v10c0 8-5 13-12 16-7-3-12-8-12-16V10z" fill="none" stroke="#5C2A33" stroke-width="2.2"/><circle cx="23" cy="21" r="3.2" fill="#8C3A45"/><rect x="21.8" y="21" width="2.4" height="8" rx="1.2" fill="#8C3A45"/></svg>
+          </div>
+        </div>
+        <div class="title">你的密码，只属于你</div>
+        <div class="body">本地加密存储，主密码只在你手里，云端也看不到明文。</div>
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <div class="btn">下一步</div>
+      </div></div>
+    </div>
+  </div>
+
+  <h2>整页轮播预览（方案 B 的实际节奏）</h2>
+  <div class="live">
+    <div class="phone pB">
+      <div class="skip">跳过</div>
+      <div style="overflow:hidden">
+        <div class="strip">
+          <div class="pg">
+            <div class="art"><div class="glow"></div><div class="plate"><svg width="46" height="46" viewBox="0 0 46 46"><path d="M23 6l12 4v10c0 8-5 13-12 16-7-3-12-8-12-16V10z" fill="none" stroke="#5C2A33" stroke-width="2.2"/><circle cx="23" cy="21" r="3.2" fill="none" stroke="#8C3A45" stroke-width="1.6"/><circle cx="23" cy="21" r="3.2" fill="#8C3A45"/><rect x="21.8" y="21" width="2.4" height="8" rx="1.2" fill="#8C3A45"/></svg></div></div>
+            <div class="title">你的密码，只属于你</div><div class="body">本地加密存储，主密码只在你手里。</div>
+          </div>
+          <div class="pg">
+            <div class="art"><div class="glow"></div>
+              <div style="display:flex;gap:8px;align-items:center;position:relative;z-index:2">
+                <div class="plate" style="width:52px;height:52px"><svg width="32" height="32" viewBox="0 0 32 32"><line x1="7" y1="9" x2="24" y2="9" stroke="#5C2A33" stroke-width="2" stroke-linecap="round"/><line x1="7" y1="16" x2="19" y2="16" stroke="#5C2A33" stroke-width="2" stroke-linecap="round"/><line x1="7" y1="23" x2="22" y2="23" stroke="#5C2A33" stroke-width="2" stroke-linecap="round"/></svg></div>
+                <svg width="10" height="60" viewBox="0 0 10 60"><line class="dash" x1="5" y1="4" x2="5" y2="56" stroke="#8C3A45" stroke-width="1.4"/></svg>
+                <div class="plate" style="width:52px;height:52px"><svg width="32" height="32" viewBox="0 0 32 32"><line x1="10" y1="7" x2="10" y2="25" stroke="#5C2A33" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="7" x2="24" y2="7" stroke="#5C2A33" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="25" x2="24" y2="25" stroke="#5C2A33" stroke-width="2" stroke-linecap="round"/></svg></div>
+              </div>
+            </div>
+            <div class="title">两个库，同样重要</div><div class="body">云端与本地并列，随时都能接。</div>
+          </div>
+          <div class="pg">
+            <div class="art"><div class="glow"></div>
+              <div class="plate" style="width:82px;height:62px">
+                <svg width="56" height="44" viewBox="0 0 56 44">
+                  <rect x="3" y="3" width="50" height="38" rx="7" fill="none" stroke="#5C2A33" stroke-width="1.8"/>
+                  <line x1="11" y1="12" x2="42" y2="12" stroke="#5C2A33" stroke-width="1.6" stroke-linecap="round"/>
+                  <line x1="11" y1="22" x2="30" y2="22" stroke="#5C2A33" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+                  <g class="scanring" stroke="#8C3A45" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M40 26a6 6 0 1 1-8 0"/><path d="M38 27a3.4 3.4 0 1 1-4.6 0"/></g>
+                </svg>
+              </div>
+            </div>
+            <div class="title">浏览器里，替你填</div><div class="body">开启自动填充，登录不再手敲。</div>
+          </div>
+        </div>
+      </div>
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="btn">下一步</div>
+    </div>
+  </div>
+
+  <h2>实现落点与代价</h2>
+  <table>
+    <tr><th style="width:90px">档位</th><th>具体做法</th><th style="width:230px">代码位置</th><th style="width:170px">代价 / 风险</th></tr>
+    <tr>
+      <td><span class="tag b">A</span></td>
+      <td>① 插画 <code>graphicsLayer</code> 随 <code>pagerState.currentPageOffsetFraction</code> 视差（位移 ×0.35、缩放 0.88→1、alpha 0.35→1）；② 光晕 3.2s 呼吸、两枚装饰点 3.6/4.4s 反向漂浮（<code>rememberInfiniteTransition</code>）；③ 首帧入场：插画 0.96→1 弹性 + 文字 <code>fadeIn+slideInVertically(8dp)</code> 错峰 70ms；④ 指示器改 <code>spring</code>。</td>
+      <td><code>OnboardingScreen.kt</code>（pager 传 offset、页面转场、指示器）<br><code>OnboardingArtwork.kt</code>（光晕/小点改参数化）</td>
+      <td>低。仅 graphicsLayer + 无限动画，不重组整页；无新依赖。</td>
+    </tr>
+    <tr>
+      <td><span class="tag g">B</span></td>
+      <td>A + 每页一个语义微动：第 1 页锁孔脉冲涟漪；第 2 页中缝虚线流动 + 两卡反相 ±2° 轻摆；第 3 页指纹三环依次扫描渐亮。按钮加按压缩放 0.95 + 高光扫过。系统关闭动画（<code>animator_duration_scale == 0</code>）时全部退回静态。</td>
+      <td><code>OnboardingArtwork.kt</code>（<code>DrawScope</code> 接收 <code>animProgress</code> / 时间相位，Canvas 内绘制）<br><code>OnboardingScreen.kt</code>（按钮交互态）</td>
+      <td>中低。只重绘 Canvas 区域（每页 168dp 方框），单帧绘制很轻；需把「静态插画」函数签名扩为带相位参数。</td>
+    </tr>
+    <tr>
+      <td><span class="tag r">C</span></td>
+      <td>插画换成毛玻璃浮板 + 高光扫过 + 背景光斑漂移；可选跟手 3D 倾斜（<code>rotationY</code> 随 offset ±6°）。</td>
+      <td><code>OnboardingArtwork.kt</code>（离屏模糊 / RenderEffect）</td>
+      <td>高。minSdk 26 上 API 31 以下模糊走不了 RenderEffect，要么退化成半透明板，要么引离屏离屏层；与项目「谨慎用重度模糊」的既有警觉冲突，不建议。</td>
+    </tr>
+  </table>
+
+  <div class="callout"><b>推荐：方案 B。</b>它把 A 的「视差 + 入场 + 漂浮」与每页一个「和文案同义的微动」合在一起，三页各有一个记忆点（锁孔脉冲 / 虚线流动 / 指纹扫描），但整页仍然是同一套矢量语言、随主题色走、零位图零新依赖。方案 C 的毛玻璃浮板风险最高、视觉最容易「像另一个 App」，不建议放进引导页。</div>
+  <p class="note">方案阶段未改代码。B 档需要把 <code>OnboardingArtworkImage</code> 的内部绘制改为接收一个由无限动画驱动的相位值；<code>OnboardingScreen</code> 的 pager 视差建议只对插画层做（标题/正文保持可读，不做大幅位移）。</p>
+</div>
+</body>
+</html>

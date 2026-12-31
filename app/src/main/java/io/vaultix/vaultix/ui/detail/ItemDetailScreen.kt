@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -606,6 +607,9 @@ private fun DetailHeader(
     val summary = detailSummary(item)
     val heroShape = VaultixCorner.Panel
     val heroPrimary = MaterialTheme.colorScheme.primary
+    val heroGradientStart = MaterialTheme.colorScheme.primaryContainer.copy(alpha = HERO_GRADIENT_ALPHA)
+    val heroOutline = MaterialTheme.colorScheme.outlineVariant
+    val heroOutside = MaterialTheme.colorScheme.background
     val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
 
     Box(
@@ -613,18 +617,18 @@ private fun DetailHeader(
             .fillMaxWidth()
             .clip(heroShape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = HERO_GRADIENT_ALPHA),
-                        Color.Transparent,
-                    ),
-                ),
-            )
             .drawBehind {
+                // 2026-12-31：渐变方向改为右上 → 左下，与右上点阵防伪纹同源。
+                drawRect(
+                    brush = Brush.linearGradient(
+                        start = Offset(size.width, 0f),
+                        end = Offset(0f, size.height),
+                        colors = listOf(heroGradientStart, Color.Transparent),
+                    ),
+                )
                 drawHeroTicketDotMatrix(color = heroPrimary, lightSurface = lightSurface)
             }
-            .border(DETAIL_CARD_BORDER_WIDTH, MaterialTheme.colorScheme.outlineVariant, heroShape)
+            .border(DETAIL_CARD_BORDER_WIDTH, heroOutline, heroShape)
             .padding(Spacing.lg),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -646,7 +650,27 @@ private fun DetailHeader(
                     HeroMetaRow(item = item, syncStatus = syncStatus)
                 }
             }
-            Spacer(Modifier.height(Spacing.md))
+            // 2026-12-31 方案 1：票根撕口把「上半票身（身份）」与「下半票根（快捷动作）」分开。
+            // 画在内容层（票面背景与边框之后）⇒ 缺口用页面背景色盖住边框，视觉上就是真撕口。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(HERO_TEAR_HEIGHT)
+                    .drawBehind {
+                        val cy = size.height / 2f
+                        val notch = HERO_TEAR_NOTCH_RADIUS.toPx()
+                        val dash = HERO_TEAR_DASH.toPx()
+                        drawLine(
+                            color = heroOutline,
+                            start = Offset(notch, cy),
+                            end = Offset(size.width - notch, cy),
+                            strokeWidth = HERO_TEAR_STROKE.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)),
+                        )
+                        drawCircle(color = heroOutside, radius = notch, center = Offset(0f, cy))
+                        drawCircle(color = heroOutside, radius = notch, center = Offset(size.width, cy))
+                    },
+            )
             HeroQuickActions(
                 item = item,
                 onCopyUsername = onCopyUsername,
@@ -799,6 +823,12 @@ private fun HeroActionLabel(text: String) {
 
 private const val HERO_USERNAME_MAX_LINES = 2
 private const val HERO_GRADIENT_ALPHA = 0.55f
+
+/** 票根撕口几何：总高 20dp、左右缺口半径 7dp、虚线 4dp、线宽 0.8dp。 */
+private val HERO_TEAR_HEIGHT = 20.dp
+private val HERO_TEAR_NOTCH_RADIUS = 7.dp
+private val HERO_TEAR_DASH = 4.dp
+private val HERO_TEAR_STROKE = 0.8.dp
 
 /** 票根点阵防伪纹：点距（dp）。 */
 private val HERO_DOT_SPACING = 13.dp

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,11 +17,13 @@ import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.VaultRepository
 import io.vaultix.vaultix.autofill.AutofillIntents
 import io.vaultix.vaultix.ui.VaultixApp
+import io.vaultix.vaultix.ui.glass.LocalHonorGlassEnabled
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.theme.ScreenSecurityEffect
 import io.vaultix.vaultix.ui.theme.ThemeMode
 import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
 import io.vaultix.vaultix.ui.theme.VaultixTheme
+import io.vaultix.vaultix.ui.theme.rememberWallpaperSeed
 import javax.inject.Inject
 
 /**
@@ -81,6 +84,8 @@ class MainActivity : FragmentActivity() {
             //    壁纸派生色、第二帧才回品牌浅色板（闪一下色）。理由见 VaultixBrandColor §五。
             val dynamicColor by preferences.dynamicColor
                 .collectAsStateWithLifecycle(initialValue = false)
+            // 动态取色开启时直读壁纸主色（绕开荣耀主题色 overlay），换壁纸实时重组主题。
+            val wallpaperSeed by rememberWallpaperSeed(enabled = dynamicColor)
             // 主题色档位：与 themeMode 同一取向，组合顶层收一次再注入主题。
             // 首帧占位值必须与 VaultixPreferencesDefaults.ACCENT_PALETTE 一致（默认蓝）。
             val accentPalette by preferences.accentPalette
@@ -108,30 +113,35 @@ class MainActivity : FragmentActivity() {
                 accentPalette = VaultixAccentPalette.from(accentPalette),
                 dynamicColor = dynamicColor,
                 oledPureBlack = oledPureBlack,
+                wallpaperSeed = wallpaperSeed,
             ) {
-                ScreenSecurityEffect(enabled = screenSecure)
-                // AutofillActivity（MODE_UNLOCK 解锁桥）拉起本页时：解锁完成即 finish 返回原 App，
-                // 避免把用户晾在 Vaultix 主界面。普通启动 / 磁贴 / 保存流程不带该 extra，不受影响。
-                val unlockedIds by vaultRepository.observeUnlockedVaultIds()
-                    .collectAsStateWithLifecycle(initialValue = emptySet())
-                val exitAfterUnlockNow by exitAfterUnlock
-                // 两个键都要进 key：标记来自**新 intent**、或"本来是锁定态刚被解开"，
-                // 任一变化都必须收尾（finish 回宿主 App → 那边 onResume 完成回填）。
-                LaunchedEffect(exitAfterUnlockNow, unlockedIds) {
-                    if (exitAfterUnlockNow && unlockedIds.isNotEmpty()) finish()
+                // U1：在组合顶层下发荣耀玻璃档位，让设置页等二级路由的弹窗也走同一套通透材质；
+                // 与 MainShellScreen 内的 Provide 同源（都是 honorGlassOverlay），不改变互斥规则。
+                CompositionLocalProvider(LocalHonorGlassEnabled provides honorGlassOverlay) {
+                    ScreenSecurityEffect(enabled = screenSecure)
+                    // AutofillActivity（MODE_UNLOCK 解锁桥）拉起本页时：解锁完成即 finish 返回原 App，
+                    // 避免把用户晾在 Vaultix 主界面。普通启动 / 磁贴 / 保存流程不带该 extra，不受影响。
+                    val unlockedIds by vaultRepository.observeUnlockedVaultIds()
+                        .collectAsStateWithLifecycle(initialValue = emptySet())
+                    val exitAfterUnlockNow by exitAfterUnlock
+                    // 两个键都要进 key：标记来自**新 intent**、或"本来是锁定态刚被解开"，
+                    // 任一变化都必须收尾（finish 回宿主 App → 那边 onResume 完成回填）。
+                    LaunchedEffect(exitAfterUnlockNow, unlockedIds) {
+                        if (exitAfterUnlockNow && unlockedIds.isNotEmpty()) finish()
+                    }
+                    val externalUri by externalKdbxUri
+                    VaultixApp(
+                        liquidGlassDock = liquidGlassDock,
+                        honorGlassDock = honorGlassOverlay,
+                        topBarBlur = topBarBlur,
+                        sharedViewTransition = sharedViewTransition,
+                        externalKdbxUri = externalUri,
+                        // ★ 消费即清：否则用户从添加页返回、或导航到别处之后再返回，
+                        //   这条 URI 会**反复**把人拽回添加页（一个自己打不开的循环）。
+                        //   清空发生在 NavHost 处理完这次导航之后（见 VaultixApp 的 LaunchedEffect）。
+                        onExternalKdbxConsumed = { externalKdbxUri.value = null },
+                    )
                 }
-                val externalUri by externalKdbxUri
-                VaultixApp(
-                    liquidGlassDock = liquidGlassDock,
-                    honorGlassDock = honorGlassOverlay,
-                    topBarBlur = topBarBlur,
-                    sharedViewTransition = sharedViewTransition,
-                    externalKdbxUri = externalUri,
-                    // ★ 消费即清：否则用户从添加页返回、或导航到别处之后再返回，
-                    //   这条 URI 会**反复**把人拽回添加页（一个自己打不开的循环）。
-                    //   清空发生在 NavHost 处理完这次导航之后（见 VaultixApp 的 LaunchedEffect）。
-                    onExternalKdbxConsumed = { externalKdbxUri.value = null },
-                )
             }
         }
     }

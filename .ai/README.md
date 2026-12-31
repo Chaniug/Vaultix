@@ -2,7 +2,24 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-29 晚 · **v0.17.0 已正式发布（Latest）**：D1 密码库管理页、内存治理与两项时间戳修复、Edge 保存四道闸、KDBX 冷启动相位收敛与 Never 全房间恢复全部上线）
+## 🔄 最新状态（2026-12-31 下午 · 动态取色改为壁纸直读 + WiFi 全屏分享亮度收敛，待 dev 包真机验收）
+
+- **动态取色 B 方案落地**：系统 `dynamicXxxColorScheme(context)` 读 `ThemeOverlay` 的 `system_accent1_*`，荣耀主题会把 seed 钉成主题色（用户实测蓝壁纸仍黄）。新增 `ui/theme/WallpaperColorSource.kt`（`WallpaperManager.getWallpaperColors(FLAG_SYSTEM→FLAG_LOCK)` + `OnColorsChangedListener` 实时跟随换壁纸）与 `ui/theme/WallpaperColorScheme.kt`（`Hct` + `SchemeTonalSpot` 生成完整 M3 色板，error 家族保持品牌红）。`VaultixTheme` 新增 `wallpaperSeed: Int? = null`，动态取色开启时优先壁纸直读、取不到回退系统动态色；**三处默认值 `false` 保持不变**（#285 与单测仍有效）。三处主题入口（MainActivity / StandaloneActivityTheme / MotionPreviewTheme）均已接线。
+- **依赖**：新增 `com.materialkolor:material-color-utilities:2.1.1`（**只引纯算法包**，不引 `material-kolor` 聚合包 —— 后者传递 JetBrains Compose 1.7.3，会重演 #239 硬绑定事故）。
+- **外观页**：预览小样机在动态取色开启时改读真实 `MaterialTheme.colorScheme`（原固定色板导致「点开没反应」错觉）；主题色名称显示「动态取色」；副标题显示当前壁纸主色 `#RRGGBB` 或回退说明。副标题逻辑抽成 `dynamicColorSubtitle`（`DisplaySection` 圈复杂度回到 detekt 14 内，规则 3 文案断言放宽到整文件）。
+- **WiFi 分享亮度**：`CodeFullscreenActivity` 对 `KIND_WIFI` 不再强制 `screenBrightness = 0.95f`（完全跟随系统亮度，仅 `FLAG_SECURE` + 常亮）；条码/二维码仍保持 0.95f。新增 `code_fullscreen_brightness_note_wifi`。
+- **门禁**：全项目 `detekt` 绿；`:app:testFullDebugUnitTest` 全量绿（新增 `WallpaperColorSchemeTest` 4 条 + `ThemeDefaultRulesTest` 规则 5）；孤儿串 112/112 未超。
+- **详档**：[`.ai/SESSION-2026-12-31-wallpaper-color-and-wifi-brightness.md`](./SESSION-2026-12-31-wallpaper-color-and-wifi-brightness.md)。待真机验证：换壁纸实时变色、荣耀主题下不再变黄、WiFi 页亮度不刺眼。
+
+### 前序状态（2026-12-31 凌晨 · **v0.18.0 已正式发布（Latest）**：UI 精修方案 B / E1–E3、荣耀 SharedView 正式路径与 Risk 自检、修复版荣耀原生琉璃三档互斥材质上线）
+
+- **正式版 Latest**：`Vaultix v0.18.0`（tag `v0.18.0` → `rele` merge `31a394d9`，`VERSION=0.18.0` / versionCode `18000`）。`main` 代码 CI（`4bf5c296` run `52794442933`）全绿后，经 GitHub **PR #45** 远端合并触发 `Android Stable Release` run `52797700606` ✅ **success**（01:11 发布）。
+- **Release 核验（GitHub API）**：`gh api .../releases/latest` 确认为 `v0.18.0`（`draft=false`、`prerelease=false`）；资产 `Vaultix-v0.18.0.apk` **8,099,899 B**（API digest `sha256:76360cff…02530`）与 `checksums-sha256.txt`（86 B）齐全，URL `https://github.com/Chaniug/Vaultix/releases/tag/v0.18.0`。本地预检 `assembleFullRelease` 已过、本地包签名 `7e6c8c07…1fd8` 一致（本地包 hash `846ad956…` 因 tag 元数据与签名块与远端不同，属正常）。**未代下未代装官方正式包到手机，由用户自行下载覆盖。**
+- **荣耀方案定论**：用户曾拍板 B 又改拍板「修复版荣耀方案」并真机亲测通过（「好了没问题了」）。主界面定稿：**顶栏三圆钮保持纯 Compose**；**⋮ 菜单与「+」面板走独立透明 `Popup` + `HnVisualEffectLayout`**（跨窗真模糊、`Surface(contentColor=onSurface)` 防库名变黑，`+` 通栏全宽贴屏底）；**底栏四层结构**（L4 顶层 `alpha(0)` 纯 Compose `DockRow` 独占触摸根治 `AndroidView` 隐形死区，L3 小透镜只平移 + 矢量绘制，**按住水平拖动才出透镜**）；磨砂 / App 液态 / 荣耀液态**原子互斥**。SharedView 开关默认关（开走 `ItemDetailActivity` / `CodeFullscreenActivity`，全局预测式返回仍关）；体验场与安全自检仅 `isDevBuild` 可见并带硬守卫。
+- **真源与门禁入口**：[`.ai/SESSION-2026-12-31-honor-glass-fix-and-v0.18.0.md`](./SESSION-2026-12-31-honor-glass-fix-and-v0.18.0.md)（本轮返工与发版）、[`.ai/SESSION-2026-12-30-ui-polish-and-honor-kits.md`](./SESSION-2026-12-30-ui-polish-and-honor-kits.md)（方案 B / E1–E3 / 三 Kit，commit `7025c209`）、[荣耀接入定稿](./decisions/荣耀原生Kit与液态玻璃接入-定稿.md)、发版 SOP [8.14](./conventions/8.14-发版SOP与预检.md)、坑 [#310/#311](./issues/06-界面与交互-part31.md) 与 [#312/#313](./issues/01-构建与环境-part16.md)。
+- **后续候选（未拍板不动工）**：架构审计 6 项长期改进（见 12-30 SESSION §1，报告在 `Docs/progress/arch-audit-*-2026-12-30.md`）、KDBX `3B` 合并与 P2.5 提速（见 `next-steps.md`）。两个 `.miora` 文件继续不动。
+
+### 前序状态（2026-12-29 晚 · v0.17.0 已发布 Latest，已被 v0.18.0 取代）
 
 - **正式版 Latest**：`Vaultix v0.17.0`（tag → `rele` 的 `3bf6642e`，`VERSION=0.17.0` / versionCode `17000`，APK 7,988,226 B），经 GitHub PR #44 远端合并触发 Stable Release run `52543769630` 一次全绿；签名 `7e6c8c07…1fd8` 与 v0.16.0 一致；更新说明 `Docs/release-notes/v0.17.0.md`。**用户明确「我自己去下载即可」，未代下未代装官方包。**
 - **Release 内存与冷启动真机实测正常**：本地同代码同签名 Release 已覆盖装机验证——冷启动约 0.5s 直达列表（不闪解锁页与假空态），前台 PSS 约 118.4 MB（Java 堆 12.1 MB），退后台 2.2s 降至 **80.4 MB**（SwapPss 0.08 MB），90s 驻留存活。此前高占用系 Debug 包 109.6 MB 未压缩 DEX 所致。自动填充候选维持**只搜当前活跃库**（用户拍板，勿擅改）。

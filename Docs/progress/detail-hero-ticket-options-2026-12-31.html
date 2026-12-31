@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix · 详情页「月台票券 HERO」优化方案（2026-12-31）</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--green:#257A52;--green-soft:#EAF5EF;--blue:#2C5D8F;--gray:#F2F0EA}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 60px}
+  .wrap{max-width:1060px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:27px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 26px;max-width:880px}
+  h2{font-size:19px;margin:32px 0 12px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:4px;height:20px;background:var(--red);border-radius:2px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.g{background:var(--green-soft);color:var(--green)}.tag.n{background:var(--gray);color:var(--muted)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .box h3{margin:0 0 4px;font-size:15px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 14px;min-height:50px}
+  .stage{background:#EDEBE5;border-radius:18px;padding:16px 12px;display:flex;justify-content:center}
+  .phone{width:100%;max-width:245px;height:380px;border:7px solid #26282C;border-radius:28px;background:#F4F4F1;position:relative;overflow:hidden}
+  .topbar{position:absolute;top:0;left:0;right:0;height:46px;background:#FAF9F6;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:11px;color:#26282C;font-weight:700}
+  .ticket{position:absolute;top:56px;left:10px;right:10px;border-radius:16px;background:#F9F4F5;border:1px solid #E7DFE1;overflow:hidden;padding:14px}
+  .ticket.glow{background:linear-gradient(225deg,#F6E5E9 0%,#F9F4F5 58%)}
+  .dots{position:absolute;top:0;right:0;width:52%;height:85%;
+    background-image:radial-gradient(circle,rgba(176,58,46,.16) 1.2px,transparent 1.3px);
+    background-size:13px 13px;
+    -webkit-mask-image:linear-gradient(225deg,#000 0%,transparent 78%);
+    mask-image:linear-gradient(225deg,#000 0%,transparent 78%);pointer-events:none}
+  .trow{display:flex;gap:10px;align-items:center;position:relative;z-index:1}
+  .avatar{width:46px;height:46px;border-radius:50%;background:#2F6B9E;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .uname{font-size:13px;font-weight:700;color:#1E2024;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .usum{font-size:9px;color:#6B7078;margin-top:2px}
+  .meta{display:flex;gap:5px;margin-top:6px;align-items:center}
+  .chip{font-size:8px;padding:2px 6px;border-radius:6px;background:#ECEAE5;color:#4A4D53}
+  .chip.dot{background:#E8F2EC;color:#257A52}
+  .tear{position:relative;height:1px;margin:14px -14px;border-top:1px dashed #D8CED1;z-index:2}
+  .tear::before,.tear::after{content:"";position:absolute;top:-7px;width:14px;height:14px;border-radius:50%;background:#EDEBE5}
+  .tear::before{left:-7px}.tear::after{right:-7px}
+  .acts{display:flex;gap:8px;position:relative;z-index:1}
+  .btn{flex:1;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:10px}
+  .btn.out{border:1px solid #D9D2D4;color:#33363B;background:transparent}
+  .btn.fill{background:#2C5D8F;color:#fff}
+  .btn.soft{background:#F0EAEB;color:#4A4D53}
+  .segbar{height:44px;border-radius:12px;background:#F0EAEB;border:1px solid #E4DADD;display:flex;overflow:hidden;position:relative;z-index:1}
+  .segbar .btn{border-radius:0;height:100%;flex:1}
+  .segbar .btn + .btn{border-left:1px solid #DDD2D5}
+  .section{position:absolute;top:265px;left:10px;right:10px;height:70px;border-radius:16px;background:#FAF9F6;border:1px solid #E8E6E0}
+  .note{margin-top:12px;font-size:12px;color:#33363B}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:13px;margin-top:18px}
+  th,td{padding:10px 12px;border-bottom:1px solid #F0ECE3;text-align:left;vertical-align:top}th{background:#F4F1EA}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:var(--gray);padding:1px 5px;border-radius:4px}
+  .ask{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:16px;padding:16px 20px;margin-top:20px;font-size:14px}
+  footer{margin-top:24px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+  @media(max-width:860px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">VAULTIX · 详情 HERO · 2026-12-31</div>
+  <h1>「月台票券」差的那一点意思：缺一张票的符号</h1>
+  <p class="lead">现在这张 HERO 有渐变、有右上角防伪网点、有头像和两枚按钮，但读起来仍像「带网点的普通卡片」——名字叫月台票券，却没有票最标志性的<b>撕口 / 齿孔 / 票根分界</b>。光与纹的方向也不一致。</p>
+
+  <div class="cards">
+    <div class="box">
+      <h3>现状 <span class="tag n">像卡片，不像票</span></h3>
+      <p class="cap">渐变从左上铺、点阵从右上铺，方向打架；身份区与动作区只隔 12dp，没有「票根」分界。</p>
+      <div class="stage"><div class="phone">
+        <div class="topbar"><span>‹ 条目详情</span><span>⋯</span></div>
+        <div class="ticket"><div class="dots"></div>
+          <div class="trow"><div class="avatar">git</div><div style="min-width:0;flex:1">
+            <div class="uname">chaniug@github.com</div>
+            <div class="usum">1 个网址 · 2FA · 1 个通行密钥</div>
+            <div class="meta"><span class="chip">登录</span><span class="chip">⏱ ⚿</span><span class="chip dot">● 已同步</span></div>
+          </div></div>
+          <div style="height:12px"></div>
+          <div class="acts"><div class="btn out">⧉ 复制账号</div><div class="btn fill">⧉ 复制密码</div></div>
+        </div>
+        <div class="section"></div>
+      </div></div>
+      <p class="note">信息齐全，但「票」的识别度弱。</p>
+    </div>
+
+    <div class="box">
+      <h3>方案 1 · 补票根撕口 <span class="tag g">推荐</span></h3>
+      <p class="cap">身份区与动作区之间加虚线撕口 + 左右半圆缺口；渐变方向对齐右上点阵源；纯 <code>drawBehind</code>，零布局与状态改动。</p>
+      <div class="stage"><div class="phone">
+        <div class="topbar"><span>‹ 条目详情</span><span>⋯</span></div>
+        <div class="ticket glow"><div class="dots"></div>
+          <div class="trow"><div class="avatar">git</div><div style="min-width:0;flex:1">
+            <div class="uname">chaniug@github.com</div>
+            <div class="usum">1 个网址 · 2FA · 1 个通行密钥</div>
+            <div class="meta"><span class="chip">登录</span><span class="chip">⏱ ⚿</span><span class="chip dot">● 已同步</span></div>
+          </div></div>
+          <div class="tear"></div>
+          <div class="acts"><div class="btn out">⧉ 复制账号</div><div class="btn fill">⧉ 复制密码</div></div>
+        </div>
+        <div class="section"></div>
+      </div></div>
+      <p class="note">一眼读出「上半票身 / 下半票根」，点阵与光同源。</p>
+    </div>
+
+    <div class="box">
+      <h3>方案 2 · 动作条与菜单统一</h3>
+      <p class="cap">不加齿孔，把两枚复制按钮合成通栏分段条（与刚落地的 ⋮ 菜单做法 2 同语言），并调齐渐变方向。</p>
+      <div class="stage"><div class="phone">
+        <div class="topbar"><span>‹ 条目详情</span><span>⋯</span></div>
+        <div class="ticket glow"><div class="dots"></div>
+          <div class="trow"><div class="avatar">git</div><div style="min-width:0;flex:1">
+            <div class="uname">chaniug@github.com</div>
+            <div class="usum">1 个网址 · 2FA · 1 个通行密钥</div>
+            <div class="meta"><span class="chip">登录</span><span class="chip">⏱ ⚿</span><span class="chip dot">● 已同步</span></div>
+          </div></div>
+          <div style="height:14px"></div>
+          <div class="segbar"><div class="btn soft">⧉ 复制账号</div><div class="btn soft">⧉ 复制密码</div></div>
+        </div>
+        <div class="section"></div>
+      </div></div>
+      <p class="note">全页动作语言统一，但「票」的符号感仍弱。</p>
+    </div>
+  </div>
+
+  <h2>具体改法（方案 1）</h2>
+  <table>
+    <thead><tr><th>项</th><th>现状</th><th>改为</th></tr></thead>
+    <tbody>
+      <tr><td>票根撕口</td><td>无，身份区与动作区只隔 12dp</td><td>两区之间一条 1px 虚线 + 左右各一枚 14dp 半圆缺口（用票面外底色挖出）</td></tr>
+      <tr><td>渐变方向</td><td>默认左上→右下，与右上点阵相反</td><td>右上→左下，与点阵源（`drawHeroTicketDotMatrix`）同向</td></tr>
+      <tr><td>点阵与缺口</td><td>右上角网点</td><td>保持不变，仅让缺口与网点同属「票券印刷」语言</td></tr>
+      <tr><td>两枚复制按钮</td><td>Outlined + Filled，12dp 圆角</td><td>保持不变（票根区动作，不抢身份区）</td></tr>
+      <tr><td>实现代价</td><td>—</td><td>只在 <code>DetailHeader</code> 的 <code>drawBehind</code> 加绘制，零新增状态/动画/位图，不影响折叠展开与 OLED 纯黑</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ask"><b>建议</b>：按<b>方案 1</b> 补票根撕口 + 对齐渐变方向，一次把「月台票券」的识别度补上；若你还想顺带把两枚复制按钮也统一成分段条，可以叠加方案 2。你定一个我就施工。</div>
+  <footer>依据：<code>ui/detail/ItemDetailScreen.kt</code> 的 <code>DetailHeader</code> / <code>drawHeroTicketDotMatrix</code> / <code>HeroQuickActions</code> / <code>HERO_GRADIENT_ALPHA</code>、<code>VaultixCorner</code>。方案阶段未改代码。</footer>
+</div>
+</body>
+</html>

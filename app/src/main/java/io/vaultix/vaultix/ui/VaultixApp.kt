@@ -40,7 +40,6 @@ import io.vaultix.vaultix.ui.folders.FoldersScreen
 import io.vaultix.vaultix.ui.glass.LocalTopBarBlurPreference
 import io.vaultix.vaultix.ui.items.ItemsScreen
 import io.vaultix.vaultix.ui.items.ItemsViewModel
-import io.vaultix.vaultix.ui.onboarding.OnboardingScreen
 import io.vaultix.vaultix.ui.passkeys.PasskeysScreen
 import io.vaultix.vaultix.ui.permissions.PermissionsScreen
 import io.vaultix.vaultix.ui.rootnav.RootNavState
@@ -70,7 +69,6 @@ import io.vaultix.vaultix.ui.trash.TrashScreen
 import io.vaultix.vaultix.ui.unlock.UnlockScreen
 import io.vaultix.vaultix.ui.unlock.UnlockViewModel
 import io.vaultix.vaultix.ui.vaultlist.VaultListScreen
-import io.vaultix.vaultix.util.SystemSettingsIntents
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -131,8 +129,6 @@ fun VaultixApp(
     // Compose 无法直接注入进程级单例，用空壳 ViewModel 做依赖桥（活跃库真源）
     val shellBridge: MainShellViewModel = hiltViewModel()
     val rootNavState by rootNavViewModel.rootNavState.collectAsStateWithLifecycle()
-    // 是否要先看引导（无库 **且** 没看过）。见 `RootNavViewModel.showOnboarding`。
-    val showOnboarding by rootNavViewModel.showOnboarding.collectAsStateWithLifecycle()
     // 首帧是否已经落过路由：落过之后「已解锁」不再重复换栈（换栈会重建主界面、丢失 Tab 位置）。
     var routedOnce by rememberSaveable { mutableStateOf(false) }
     // 记录当前解锁页是不是「根导航因 VaultLocked 主动送进来的」：
@@ -150,9 +146,9 @@ fun VaultixApp(
                 rootLandedOnUnlock = true
             }
             RootNavState.Onboarding -> {
-                if (!routedOnce && showOnboarding) {
-                    navController.navigateToRoot(OnboardingRoute)
-                } else if (navController.currentDestination?.hasRoute<VaultListRoute>() != true) {
+                // 2026-12-31：首次启动引导收归 dev 调试入口（设置 → 关于 → 开发者），
+                // 启动链路一律落品牌空态库列表；release 不再展示引导，等 dev 调试完善后再放开。
+                if (navController.currentDestination?.hasRoute<VaultListRoute>() != true) {
                     navController.navigateToRoot(VaultListRoute)
                 }
                 rootLandedOnUnlock = false
@@ -357,35 +353,6 @@ private fun NavGraphBuilder.vaultEntryGraph(
     sharedViewTransition: Boolean,
 ) {
     composable<SplashRoute> { SplashScreen() }
-    // 首次启动引导（3 页）。两条出口都写 onboarding_seen，然后落品牌空态页。
-    composable<OnboardingRoute> {
-        val appContext = LocalContext.current
-        // ⚠️ 这里取到的是**另一个** `RootNavViewModel` 实例：`hiltViewModel()` 默认按
-        // `NavBackStackEntry` 建，与 `VaultixApp` 顶层那个不是同一个对象。
-        // 这样安全，是因为本类**没有可变状态** —— 两个 Flow 都从 DataStore / 仓库派生，
-        // `finishOnboarding` 只是写 DataStore。写完之后**顶层那个实例**的 `showOnboarding`
-        // 会经由 `onboardingSeen` 变成 `false`，于是下次再落到 `Onboarding` 根状态时
-        // 走的是 `VaultListRoute` 那一支。
-        // （本函数是独立的 `NavGraphBuilder` 扩展，看不见外层 `VaultixApp` 的局部变量，
-        //   所以不能直接把顶层的 VM 传进来。）
-        val onboardingViewModel: RootNavViewModel = hiltViewModel()
-        // 「去开启自动填充」点过没有 —— 读回来驱动第 3 页的确认文案。
-        // 此前这个偏好**只写不读** ⇒ 用户从系统设置回来看到一模一样的界面，会反复点。
-        val fillSetupPrompted by onboardingViewModel.fillSetupPrompted.collectAsStateWithLifecycle()
-        OnboardingScreen(
-            onFinished = {
-                onboardingViewModel.finishOnboarding()
-                navController.navigateToRoot(VaultListRoute)
-            },
-            onOpenAutofillSettings = {
-                // 记下"这一步问过了"再跳系统页；**不结束引导本身** ——
-                // 用户可能只是去看看，回来还应该停在第三页（他可能想再读一遍）。
-                onboardingViewModel.finishOnboarding(fillSetupAsked = true)
-                SystemSettingsIntents.openAutofillSettings(appContext)
-            },
-            fillSetupPrompted = fillSetupPrompted,
-        )
-    }
     // 解锁入口（根导航直达）：无参数版本，内部自动选中第一个已锁定的库。
     composable<UnlockEntryRoute>(
             enterTransition = { EnterTransition.None },

@@ -24,6 +24,7 @@ fun VaultixStandaloneActivityTheme(
         .collectAsStateWithLifecycle(initialValue = VaultixPreferencesDefaults.ACCENT_PALETTE)
     val dynamicColor by preferences.dynamicColor
         .collectAsStateWithLifecycle(initialValue = false)
+    val wallpaperSeed by rememberWallpaperSeed(enabled = dynamicColor)
     val oledPureBlack by preferences.oledPureBlack
         .collectAsStateWithLifecycle(initialValue = false)
     val screenSecure by preferences.screenSecurity
@@ -34,6 +35,7 @@ fun VaultixStandaloneActivityTheme(
         accentPalette = VaultixAccentPalette.from(accentPalette),
         dynamicColor = dynamicColor,
         oledPureBlack = oledPureBlack,
+        wallpaperSeed = wallpaperSeed,
     ) {
         ScreenSecurityEffect(enabled = screenSecure)
         content()

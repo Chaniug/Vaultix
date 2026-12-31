@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -21,8 +22,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import io.vaultix.datastore.GlassPreferences
 import io.vaultix.datastore.VaultixPreferences
 import io.vaultix.domain.VaultRepository
+import io.vaultix.vaultix.ui.glass.LocalTopBarBlurPreference
+import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
 import io.vaultix.vaultix.ui.motionpreview.findActivityOrNull
 import io.vaultix.vaultix.ui.theme.VaultixStandaloneActivityTheme
@@ -55,6 +59,9 @@ class ItemDetailActivity : FragmentActivity() {
     @Inject
     lateinit var vaultRepository: VaultRepository
 
+    @Inject
+    lateinit var glassPreferences: GlassPreferences
+
     private var skipKitExit = false
     private var kitActive = false
     private var cornerRadiusPx = 0f
@@ -74,13 +81,20 @@ class ItemDetailActivity : FragmentActivity() {
 
         enableEdgeToEdge()
         setContent {
+            // 2026-12-31：独立详情 Activity 也要下发顶部模糊偏好 ——
+            // 此前只在 VaultixApp（MainActivity 树）里 provide，独立 Activity 拿到默认 false，
+            // 于是 `rememberSubpageTopBlur().active=false` ⇒ 顶栏实色、下滑时没有顶部模糊。
+            val topBarBlur by glassPreferences.topBarBlur
+                .collectAsStateWithLifecycle(initialValue = isLiquidGlassBlurSupported())
             VaultixStandaloneActivityTheme(preferences = preferences) {
-                ItemDetailStandaloneContent(
-                    vaultId = vaultId,
-                    vaultRepository = vaultRepository,
-                    onVaultLockedOrUnavailable = { finishImmediately() },
-                    onDeleted = { finish() },
-                )
+                CompositionLocalProvider(LocalTopBarBlurPreference provides topBarBlur) {
+                    ItemDetailStandaloneContent(
+                        vaultId = vaultId,
+                        vaultRepository = vaultRepository,
+                        onVaultLockedOrUnavailable = { finishImmediately() },
+                        onDeleted = { finish() },
+                    )
+                }
             }
         }
     }

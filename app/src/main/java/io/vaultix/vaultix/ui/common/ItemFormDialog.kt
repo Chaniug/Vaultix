@@ -1648,23 +1648,25 @@ private fun LoginFields(
     Spacer(Modifier.height(Spacing.lg))
     SectionLabel(text = stringResource(R.string.section_totp), icon = Icons.Filled.Timer)
     Spacer(Modifier.height(Spacing.sm))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = totp,
-            onValueChange = onTotpChange,
-            label = { FormFieldLabel(R.string.section_totp) },
-            leadingIcon = { FieldIcon(Icons.Filled.Timer) },
-            placeholder = { Text(stringResource(R.string.item_totp_hint)) },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onScanTotp) {
-            Icon(
-                Icons.Filled.QrCodeScanner,
-                contentDescription = stringResource(R.string.item_scan_totp),
-            )
-        }
-    }
+    // 2026-12-31：扫码收进 trailingIcon，与密码框的眼睛/生成器同一语言，
+    // 同时让 2FA 框与用户名/密码框右缘齐平（旧版 Row 外挂让本框短约 48dp）。
+    OutlinedTextField(
+        value = totp,
+        onValueChange = onTotpChange,
+        label = { FormFieldLabel(R.string.section_totp) },
+        leadingIcon = { FieldIcon(Icons.Filled.Timer) },
+        trailingIcon = {
+            IconButton(onClick = onScanTotp) {
+                Icon(
+                    Icons.Filled.QrCodeScanner,
+                    contentDescription = stringResource(R.string.item_scan_totp),
+                )
+            }
+        },
+        placeholder = { Text(stringResource(R.string.item_totp_hint)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**
@@ -1995,17 +1997,21 @@ private fun UriListEditor(
             }
             Spacer(Modifier.height(Spacing.sm))
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onAdd, modifier = Modifier.weight(1f)) {
+        // 2026-12-31：两枚动作由「各占半行居中」改为两端对齐，与「网址」小标题共用左轴。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TextButton(onClick = onAdd) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(UiSize.InlineIcon))
-                Spacer(Modifier.width(Spacing.sm))
+                Spacer(Modifier.width(Spacing.xs))
                 Text(stringResource(R.string.item_add_uri))
             }
             // 关联手机 App：等价于 Bitwarden 在网址里填 androidapp://包名，
             // 但用户不该手敲包名——这里给一个应用列表直接选。
-            TextButton(onClick = onPickApp, modifier = Modifier.weight(1f)) {
+            TextButton(onClick = onPickApp) {
                 Icon(Icons.Filled.Android, contentDescription = null, modifier = Modifier.size(UiSize.InlineIcon))
-                Spacer(Modifier.width(Spacing.sm))
+                Spacer(Modifier.width(Spacing.xs))
                 Text(stringResource(R.string.item_add_app))
             }
         }

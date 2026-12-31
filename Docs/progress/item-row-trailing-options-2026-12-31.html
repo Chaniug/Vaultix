@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultix · 条目行尾图标排版方案（2026-12-31）</title>
+<style>
+  :root{--bg:#FAF8F3;--card:#FFF;--ink:#1A1B1E;--muted:#5B5F66;--line:#E6E2D8;--red:#B03A2E;--red-soft:#FBEFEC;--green:#257A52;--green-soft:#EAF5EF;--blue:#2C5D8F;--blue-soft:#ECF3FA;--gray:#F2F0EA}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 20px 60px}
+  .wrap{max-width:1140px;margin:0 auto}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--red);border-left:3px solid var(--red);padding-left:10px;font-weight:700;margin-bottom:12px}
+  h1{font-size:28px;margin:0 0 8px}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 26px;max-width:900px}
+  h2{font-size:19px;margin:34px 0 12px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:4px;height:20px;background:var(--red);border-radius:2px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.g{background:var(--green-soft);color:var(--green)}.tag.b{background:var(--blue-soft);color:var(--blue)}.tag.r{background:var(--red-soft);color:var(--red)}.tag.n{background:var(--gray);color:var(--muted)}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .box h3{margin:0 0 4px;font-size:15px}
+  .box .cap{font-size:12px;color:var(--muted);margin:0 0 12px;min-height:50px}
+  .phone{width:100%;max-width:225px;height:430px;margin:0 auto;border:7px solid #26282C;border-radius:30px;position:relative;overflow:hidden;background:#F4F4F1}
+  .sysbar{position:absolute;top:0;left:0;right:0;height:22px;background:#E8E8EA;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:9px;color:#3A3D43;font-weight:700}
+  .topbar{position:absolute;top:26px;left:10px;right:10px;height:36px;border-radius:18px;background:rgba(255,255,255,.75);border:1px solid #E6E6E2;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:10px;color:#2A2D33}
+  .status{position:absolute;top:70px;left:10px;right:10px;font-size:8px;color:#6B7078;display:flex;justify-content:space-between;align-items:center;padding:0 4px;height:22px}
+  .status .cloud{font-size:10px;color:#2C5D8F}
+  .list{position:absolute;top:96px;left:10px;right:10px;bottom:20px;display:flex;flex-direction:column;gap:8px}
+  .item{height:68px;background:#F9F9F7;border:1px solid #E2E2DD;border-radius:16px;display:flex;align-items:center;gap:9px;padding:0 11px}
+  .av{width:34px;height:34px;border-radius:50%;background:#2F6B9E;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .tx{flex:1;min-width:0}
+  .tx b{font-size:10px;display:block;color:#1E2024;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tx span{font-size:8px;color:#6B7078;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:999px;background:#EAE8E2;flex:none}
+  .pill.soft{background:#F1F0EC;border:1px solid #E4E3DD}
+  .pill.fixed{width:66px;justify-content:flex-end}
+  .ic{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#2C5D8F;background:#DDE8F5}
+  .ic.pass{color:#9B4A76;background:#F3E3EC}
+  .ic.cloud{color:#6B7078;background:#E2E1DC}
+  .ic.star{color:#C4891E;background:#F6EBD2}
+  .ic.pending{color:#B03A2E;background:#F8E2DE}
+  .bare{display:flex;align-items:center;gap:6px;flex:none}
+  .dock{position:absolute;left:10px;right:10px;bottom:20px;height:46px;border-radius:23px;background:rgba(255,255,255,.75);border:1px solid #E6E6E2;display:flex;align-items:center;justify-content:space-around;font-size:9px;color:#23262B}
+  .sysnav{position:absolute;bottom:0;left:0;right:0;height:18px;background:#E4E4E6}
+  .note{margin-top:12px;font-size:12px;color:#33363B}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:13px;margin-top:18px}
+  th,td{padding:10px 12px;border-bottom:1px solid #F0ECE3;text-align:left;vertical-align:top}
+  th{background:#F4F1EA}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:var(--gray);padding:1px 5px;border-radius:4px}
+  .ask{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:16px;padding:18px 22px;margin-top:20px}
+  .ask ol{margin:8px 0 0;padding-left:20px;font-size:14px}.ask li{margin:7px 0}
+  footer{margin-top:26px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+  @media(max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">VAULTIX · 行尾图标排版 · 2026-12-31</div>
+  <h1>云同步 / 验证码 / 通行密钥：放哪里、怎么排</h1>
+  <p class="lead">先看语义：这三类图标不是同一种东西。<b>验证码、通行密钥、收藏</b>回答「这一条有什么能力」，是行级差异信息；<b>云同步</b>回答「这个库/这条在不在云上」，在云库里<b>每一条都一样</b>。把常量信息和差异信息塞进同一个胶囊，正是行尾显得杂的根因。</p>
+
+  <div class="cards">
+    <div class="box">
+      <h3>现状 <span class="tag r">常量 + 能力混排</span></h3>
+      <p class="cap">云排在第一个，云库每条都出现；图标 1~4 枚浮动 ⇒ 胶囊宽 32~94dp、左缘锯齿；<code>surfaceContainerHigh</code> 底偏抢眼。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="status"><span>OneDrive / vault.kdbx · 128 条</span><span class="cloud">☁</span></div>
+        <div class="list">
+          <div class="item"><div class="av">讯</div><div class="tx"><b>讯飞开放平台</b><span>17607119680</span></div><div class="pill"><span class="ic cloud">☁</span><span class="ic">⏱</span><span class="ic pass">⚿</span></div></div>
+          <div class="item"><div class="av">银</div><div class="tx"><b>银河证券</b><span>210600068431</span></div><div class="pill"><span class="ic cloud">☁</span><span class="ic star">★</span></div></div>
+          <div class="item"><div class="av">印</div><div class="tx"><b>印象笔记</b><span>chaniug@vip.qq.com</span></div><div class="pill"><span class="ic cloud">☁</span></div></div>
+          <div class="item"><div class="av">油</div><div class="tx"><b>油猴</b><span>valkjin@outlook.com</span></div><div class="pill"><span class="ic cloud">☁</span><span class="ic">⏱</span></div></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+      <p class="note">几乎每行都有个云，胶囊长度忽长忽短。</p>
+    </div>
+
+    <div class="box">
+      <h3>方案 1 · 语义归位 <span class="tag g">推荐</span></h3>
+      <p class="cap">库级云移入顶部库状态行（一屏一次）；行尾胶囊只留能力图标：TOTP → 通行密钥 → 收藏，固定 3 槽右对齐，降底色。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="status"><span>☁ OneDrive / vault.kdbx</span><span>128 条</span></div>
+        <div class="list">
+          <div class="item"><div class="av">讯</div><div class="tx"><b>讯飞开放平台</b><span>17607119680</span></div><div class="pill soft fixed"><span class="ic">⏱</span><span class="ic pass">⚿</span></div></div>
+          <div class="item"><div class="av">银</div><div class="tx"><b>银河证券</b><span>210600068431</span></div><div class="pill soft fixed"><span class="ic star">★</span></div></div>
+          <div class="item"><div class="av">印</div><div class="tx"><b>印象笔记</b><span>chaniug@vip.qq.com</span></div></div>
+          <div class="item"><div class="av">油</div><div class="tx"><b>油猴</b><span>valkjin@outlook.com</span></div><div class="pill soft fixed"><span class="ic">⏱</span></div></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+      <p class="note">行尾安静很多，只有「有差异」的条目才出现徽标；右缘对齐轴稳定。</p>
+    </div>
+
+    <div class="box">
+      <h3>方案 2 · 低摩擦优化 <span class="tag b">不动语义</span></h3>
+      <p class="cap">保留胶囊与云，但改顺序为「能力优先、云最后」，正常 <code>SYNCED</code> 不画、仅 <code>PENDING</code> 亮出；固定 3 槽 + 降底色。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="status"><span>OneDrive / vault.kdbx · 128 条</span><span class="cloud">☁</span></div>
+        <div class="list">
+          <div class="item"><div class="av">讯</div><div class="tx"><b>讯飞开放平台</b><span>17607119680</span></div><div class="pill soft fixed"><span class="ic">⏱</span><span class="ic pass">⚿</span></div></div>
+          <div class="item"><div class="av">银</div><div class="tx"><b>银河证券</b><span>210600068431</span></div><div class="pill soft fixed"><span class="ic star">★</span></div></div>
+          <div class="item"><div class="av">印</div><div class="tx"><b>印象笔记</b><span>chaniug@vip.qq.com</span></div></div>
+          <div class="item"><div class="av">油</div><div class="tx"><b>油猴</b><span>valkjin@outlook.com</span></div><div class="pill soft fixed"><span class="ic">⏱</span><span class="ic pending">☁</span></div></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+      <p class="note">云仍在行内，但「正常态静默、异常态才亮」，规则测试改动最小。</p>
+    </div>
+
+    <div class="box">
+      <h3>方案 3 · 极简裸图标 <span class="tag n">需反转旧拍板</span></h3>
+      <p class="cap">完全去掉胶囊，16dp 图标裸排右对齐（类似 iOS 邮件右侧旗标）；云归顶部状态行。</p>
+      <div class="phone">
+        <div class="sysbar"><span>9:41</span><span>●●●</span></div>
+        <div class="topbar"><span>🔍 搜索条目</span><span>⋯</span></div>
+        <div class="status"><span>☁ OneDrive / vault.kdbx</span><span>128 条</span></div>
+        <div class="list">
+          <div class="item"><div class="av">讯</div><div class="tx"><b>讯飞开放平台</b><span>17607119680</span></div><div class="bare"><span class="ic">⏱</span><span class="ic pass">⚿</span></div></div>
+          <div class="item"><div class="av">银</div><div class="tx"><b>银河证券</b><span>210600068431</span></div><div class="bare"><span class="ic star">★</span></div></div>
+          <div class="item"><div class="av">印</div><div class="tx"><b>印象笔记</b><span>chaniug@vip.qq.com</span></div></div>
+          <div class="item"><div class="av">油</div><div class="tx"><b>油猴</b><span>valkjin@outlook.com</span></div><div class="bare"><span class="ic">⏱</span></div></div>
+        </div>
+        <div class="dock"><span>条目</span><span>验证码</span><span>+</span><span>卡包</span></div>
+        <div class="sysnav"></div>
+      </div>
+      <p class="note">最轻，但会回到 #282 之前「几枚散点」的观感，需推翻当年已拍板的胶囊规范。</p>
+    </div>
+  </div>
+
+  <h2>放在列表哪个位置？</h2>
+  <table>
+    <thead><tr><th>信息类别</th><th>归属位置</th><th>理由</th></tr></thead>
+    <tbody>
+      <tr><td><b>验证码 / 通行密钥 / 收藏</b></td><td><b>条目行尾右侧</b>（现有大方向不变）</td><td>与左侧站点图标、中间标题副标题构成「左身份 / 中内容 / 右能力」三段式；扫读决策依据就在条目这一行，不能去顶部或详情里找</td></tr>
+      <tr><td><b>云同步（库级：KDBX 网盘库 / Bitwarden 已同步）</b></td><td><b>顶部库状态行 <code>VaultStatusRow</code></b>（方案 1）；或静默不画（方案 2）</td><td>同一库里每条都一样，重复 128 次没有信息量；库状态行已有库来源、同步角标、条目数，是它的语义位置</td></tr>
+      <tr><td><b>待推送 <code>PENDING</code>（条目级异常）</b></td><td>行尾（方案 1/2 均保留）</td><td>这是「这一条还没推上去」的差异信息，必须留在行内且用 error 色跳出，不能沉到库级</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ask">
+    <b>待拍板</b>
+    <ol>
+      <li><b>选哪一档？</b>推荐 <b>方案 1（语义归位）</b>；若不想动云同步的既有判据与 <code>CloudSyncBadgeTest</code>，选 <b>方案 2（低摩擦）</b>。</li>
+      <li><b>胶囊要不要固定 3 槽宽？</b>固定后右缘齐、左缘不再随图标数抖动，代价是普通条目右侧多一块淡底留白（方案 1 里无能力条目直接不画胶囊，可避免这一点）。</li>
+      <li><b>胶囊底色</b>从 <code>surfaceContainerHigh</code> 降到 <code>surfaceContainer</code>（比散卡高 1 档即可），是否接受？</li>
+    </ol>
+  </div>
+
+  <footer>依据：<code>ItemsScreen.kt</code> 的 <code>ItemRowTrailing</code> / <code>hasRowTrailing</code> / <code>cloudSyncBadgeOrNull</code>、<code>CapabilityIcon.kt</code>、<code>ItemsRowStyleTest</code>（「整组一个胶囊底」与四项判据）、<code>CloudSyncBadgeTest</code>。方案阶段未改代码。</footer>
+</div>
+</body>
+</html>

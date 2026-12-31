@@ -121,7 +121,9 @@ class GlassIconButtonRulesTest {
         // 菜单里的分组与按钮必须走公共装饰材质（不再自绘一套）
         val items = src("items/ItemsScreen.kt")
         assertTrue("玻璃菜单分组必须用 glassDecoPill", items.contains("glassDecoPill(shape = VaultixCorner.Panel"))
-        assertTrue("菜单玻璃按钮必须用 glassDecoPill", items.contains("glassDecoPill(shape = VaultixCorner.Pill"))
+        // 2026-12-31 做法 2：底部三连按钮改为通栏分段条，整条走 Panel 玻璃材质。
+        assertTrue("菜单玻璃按钮必须用 glassDecoPill",
+            items.contains("Modifier.glassDecoPill(shape = VaultixCorner.Panel, alphaScale = MENU_ACTION_GLASS_ALPHA)"))
         assertTrue("顶栏圆钮必须用 glassDecoDisc", btn.contains("glassDecoDisc("))
     }
 

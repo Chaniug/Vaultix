@@ -197,6 +197,17 @@ class ItemFormLayoutRulesTest {
     }
 
     @Test
+    fun `表单三处对齐轴统一_2FA扫码在框内且箭头与网址动作对齐`() {
+        // 2026-12-31 精修：三条肉眼可见的对齐缺口，不改配色、不改既有布局契约。
+        assertTrue("2FA 扫码必须收进 trailingIcon，让输入框与用户名/密码右缘齐平",
+            Regex("""trailingIcon\s*=\s*\{\s*IconButton\(onClick = onScanTotp\)""").containsMatchIn(form))
+        assertTrue("网址区两个动作必须两端对齐，不回到各占半行居中",
+            form.contains("horizontalArrangement = Arrangement.SpaceBetween"))
+        assertTrue("归属条 ▾ 箭头必须右对齐到每格右缘",
+            ownerBar.contains("Spacer(Modifier.weight(1f))") && !ownerBar.contains("OWNER_TILE_CHEVRON_GAP"))
+    }
+
+    @Test
     fun `卡包新建也接了保存到库多选`() {
         // 2026-12-19 21:09 实机反馈「卡包界面点击新建卡包，好像都没有选择库的选项」
         // ⇒ CardWalletScreen 的 ItemFormDialog 必须传 saveTargets / currentVaultId。

@@ -149,6 +149,14 @@ zxing = "3.6.0"
 # 选 Sources 模式而非 Backdrop：官方 Pixel 8a 实测 Backdrop CPU P90 高 23–46% 且需 Android 37.2。
 haze = "2.1.0"
 
+# ---- 壁纸取色：纯 HCT / TonalPalette 算法，零 Compose 传递依赖 ----
+# 2026-12-31：系统动态取色读的是 ThemeOverlay 的 system_accent1_*，
+# 荣耀主题会把 seed 钉成主题色 ⇒ 每天换壁纸不变色。App 自己读 WallpaperColors
+# 再用本库按 M3 TonalSpot 生成 ColorScheme，即可与主题色彻底解耦。
+# ⚠️ 刻意只引 material-color-utilities 而不是 material-kolor 聚合包：
+#    后者传递 org.jetbrains.compose.material3:1.7.3，会顶起 foundation 触碰 #239 硬绑定。
+materialColorUtilities = "2.1.1"
+
 # ---- Markdown 渲染（更新日志展示，app 模块）----
 # 用途**只有一个**：设置 →「版本」→ 检查更新对话框里展示 GitHub Release 的
 # `body`（release notes）。GitHub 的 body 是 GFM Markdown（标题 / 列表 / 链接 /
@@ -289,6 +297,9 @@ zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" 
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
 haze-glass = { group = "dev.chrisbanes.haze", name = "haze-glass", version.ref = "haze" }
+
+# ---- 壁纸取色：只引纯调色板算法库（无 Compose 传递依赖，绝不碰 composeBom/material3 硬绑定）----
+material-color-utilities = { group = "com.materialkolor", name = "material-color-utilities", version.ref = "materialColorUtilities" }
 
 # ---- Markdown 渲染：更新日志（core + m3 同版本，见上方 markdownRenderer 说明）----
 markdown-renderer = { group = "com.mikepenz", name = "multiplatform-markdown-renderer", version.ref = "markdownRenderer" }
