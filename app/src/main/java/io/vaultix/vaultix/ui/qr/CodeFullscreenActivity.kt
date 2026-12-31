@@ -59,7 +59,8 @@ import javax.inject.Inject
  *
  * 与旧的居中 `CodeShareDialog` 相比的提升：
  * 1. **码更大、可整屏出示**：不再挤在 192dp 小弹窗里；一维条码按横向矩形比例渲染，不被压成正方形；
- * 2. **自动提亮屏幕 + 防熄屏**：给顾客 / 闸机扫码时更高对比（离开本页立即恢复亮度设置）；
+ * 2. **按场景提亮 + 防熄屏**：商品条码 / 二维码给顾客 / 闸机扫码时自动提亮；
+ *    WiFi 密码分享不强制拉高亮度（暗处不刺眼），离开本页立即恢复亮度设置；
  * 3. **可接荣耀 SharedView 无缝动画**：开关开启且 ROM 支持时，从详情页码卡原位连续放大进入，
  *    返回时缩回原卡片；
  * 4. **安全**：
@@ -94,11 +95,15 @@ class CodeFullscreenActivity : androidx.fragment.app.FragmentActivity() {
         listBgArgb = intent.getIntExtra(EXTRA_LIST_BG_ARGB, 0)
         val kind = intent.getStringExtra(EXTRA_CODE_KIND) ?: KIND_BARCODE
 
-        // 本页独占窗口级防截屏与提亮，生命周期内生效，销毁时仅清理本窗口。
+        // 本页独占窗口级防截屏与常亮，生命周期内生效，销毁时仅清理本窗口。
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.attributes = window.attributes.apply {
-            screenBrightness = CODE_BRIGHTNESS
+        // 2026-12-31：WiFi 密码分享不强制拉高亮度（原 0.95f 在暗处过于刺眼），完全跟随系统亮度；
+        // 商品条码 / 二维码仍维持高亮，保证对着扫码枪 / 闸机时的识别率。
+        if (kind != KIND_WIFI) {
+            window.attributes = window.attributes.apply {
+                screenBrightness = CODE_BRIGHTNESS
+            }
         }
 
         enableEdgeToEdge()
@@ -307,7 +312,13 @@ private fun CodeFullscreenContent(codeKind: String, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            text = stringResource(R.string.code_fullscreen_brightness_note),
+            text = stringResource(
+                if (codeKind == CodeFullscreenActivity.KIND_WIFI) {
+                    R.string.code_fullscreen_brightness_note_wifi
+                } else {
+                    R.string.code_fullscreen_brightness_note
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

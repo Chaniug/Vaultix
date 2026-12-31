@@ -487,7 +487,9 @@
     <string name="setting_screen_security">防截屏</string>
     <string name="setting_screen_security_desc">阻止截屏与最近任务缩略图</string>
     <string name="setting_dynamic_color">动态取色</string>
-    <string name="setting_dynamic_color_desc">跟随系统主题色（Android 12+）</string>
+    <string name="setting_dynamic_color_desc">跟随壁纸取色（不受主题色影响，Android 12+）</string>
+    <string name="setting_dynamic_color_wallpaper_fmt">跟随壁纸取色 · 当前主色 %1$s</string>
+    <string name="setting_dynamic_color_fallback">壁纸色暂不可用，已回退系统主题色</string>
     <!-- #285：低版本静态色板已补齐 fixed 角色，这里如实说明动态取色为何不可用（禁用态副标题）。 -->
     <string name="setting_dynamic_color_unsupported">当前系统版本不支持动态取色（需 Android 12+）</string>
     <string name="setting_theme_mode">主题模式</string>
@@ -2186,6 +2188,7 @@
     <string name="honor_self_check_entry_desc">系统健康环境 · 前序欺诈来源 · 触控真伪测试</string>
     <string name="code_fullscreen_loading_title">出示码</string>
     <string name="code_fullscreen_brightness_note">已为本页自动提升屏幕亮度并开启防截屏，退出后立即恢复</string>
+    <string name="code_fullscreen_brightness_note_wifi">已开启防截屏与常亮，亮度不强制拉高，退出后恢复</string>
     <string name="honor_glass_demo_card_fmt">琉璃色板 #%1$d（上下滑动我）</string>
     <string name="honor_glass_tab_back">返回</string>
     <string name="honor_glass_tab_title">原生液态工具栏</string>

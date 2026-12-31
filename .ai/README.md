@@ -2,7 +2,16 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-31 凌晨 · **v0.18.0 已正式发布（Latest）**：UI 精修方案 B / E1–E3、荣耀 SharedView 正式路径与 Risk 自检、修复版荣耀原生琉璃三档互斥材质上线）
+## 🔄 最新状态（2026-12-31 下午 · 动态取色改为壁纸直读 + WiFi 全屏分享亮度收敛，待 dev 包真机验收）
+
+- **动态取色 B 方案落地**：系统 `dynamicXxxColorScheme(context)` 读 `ThemeOverlay` 的 `system_accent1_*`，荣耀主题会把 seed 钉成主题色（用户实测蓝壁纸仍黄）。新增 `ui/theme/WallpaperColorSource.kt`（`WallpaperManager.getWallpaperColors(FLAG_SYSTEM→FLAG_LOCK)` + `OnColorsChangedListener` 实时跟随换壁纸）与 `ui/theme/WallpaperColorScheme.kt`（`Hct` + `SchemeTonalSpot` 生成完整 M3 色板，error 家族保持品牌红）。`VaultixTheme` 新增 `wallpaperSeed: Int? = null`，动态取色开启时优先壁纸直读、取不到回退系统动态色；**三处默认值 `false` 保持不变**（#285 与单测仍有效）。三处主题入口（MainActivity / StandaloneActivityTheme / MotionPreviewTheme）均已接线。
+- **依赖**：新增 `com.materialkolor:material-color-utilities:2.1.1`（**只引纯算法包**，不引 `material-kolor` 聚合包 —— 后者传递 JetBrains Compose 1.7.3，会重演 #239 硬绑定事故）。
+- **外观页**：预览小样机在动态取色开启时改读真实 `MaterialTheme.colorScheme`（原固定色板导致「点开没反应」错觉）；主题色名称显示「动态取色」；副标题显示当前壁纸主色 `#RRGGBB` 或回退说明。副标题逻辑抽成 `dynamicColorSubtitle`（`DisplaySection` 圈复杂度回到 detekt 14 内，规则 3 文案断言放宽到整文件）。
+- **WiFi 分享亮度**：`CodeFullscreenActivity` 对 `KIND_WIFI` 不再强制 `screenBrightness = 0.95f`（完全跟随系统亮度，仅 `FLAG_SECURE` + 常亮）；条码/二维码仍保持 0.95f。新增 `code_fullscreen_brightness_note_wifi`。
+- **门禁**：全项目 `detekt` 绿；`:app:testFullDebugUnitTest` 全量绿（新增 `WallpaperColorSchemeTest` 4 条 + `ThemeDefaultRulesTest` 规则 5）；孤儿串 112/112 未超。
+- **详档**：[`.ai/SESSION-2026-12-31-wallpaper-color-and-wifi-brightness.md`](./SESSION-2026-12-31-wallpaper-color-and-wifi-brightness.md)。待真机验证：换壁纸实时变色、荣耀主题下不再变黄、WiFi 页亮度不刺眼。
+
+### 前序状态（2026-12-31 凌晨 · **v0.18.0 已正式发布（Latest）**：UI 精修方案 B / E1–E3、荣耀 SharedView 正式路径与 Risk 自检、修复版荣耀原生琉璃三档互斥材质上线）
 
 - **正式版 Latest**：`Vaultix v0.18.0`（tag `v0.18.0` → `rele` merge `31a394d9`，`VERSION=0.18.0` / versionCode `18000`）。`main` 代码 CI（`4bf5c296` run `52794442933`）全绿后，经 GitHub **PR #45** 远端合并触发 `Android Stable Release` run `52797700606` ✅ **success**（01:11 发布）。
 - **Release 核验（GitHub API）**：`gh api .../releases/latest` 确认为 `v0.18.0`（`draft=false`、`prerelease=false`）；资产 `Vaultix-v0.18.0.apk` **8,099,899 B**（API digest `sha256:76360cff…02530`）与 `checksums-sha256.txt`（86 B）齐全，URL `https://github.com/Chaniug/Vaultix/releases/tag/v0.18.0`。本地预检 `assembleFullRelease` 已过、本地包签名 `7e6c8c07…1fd8` 一致（本地包 hash `846ad956…` 因 tag 元数据与签名块与远端不同，属正常）。**未代下未代装官方正式包到手机，由用户自行下载覆盖。**
