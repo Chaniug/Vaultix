@@ -534,22 +534,28 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "Vaultix v${{ steps.meta.outputs.version }}"
           body: |
-            **正式稳定版** · 已开启代码混淆与资源压缩。版本更新请通过「设置 → 检查更新」获取（指向本仓库 Release）。
+            > **Vaultix v${{ steps.meta.outputs.version }} · 正式稳定版**
+            >
+            > 已开启 R8 代码混淆与资源压缩；App 内「设置 → 检查更新」会指向本页。
 
             | 项目 | 值 |
-            |---|---|
-            | 版本 | `${{ steps.meta.outputs.version }}` |
-            | 提交 | [`${{ github.sha }}`](https://github.com/${{ github.repository }}/commit/${{ github.sha }}) |
-            | 构建 | `release`（已混淆） |
-            | 签名 | `${{ steps.apk_meta.outputs.signer_subject }}`<br/>SHA-256 `${{ steps.apk_meta.outputs.signer_fingerprint || '未能读取' }}` |
+            |:---|:---|
+            | 📌 **版本** | `${{ steps.meta.outputs.version }}` |
+            | 🧩 **提交** | [`${{ github.sha }}`](https://github.com/${{ github.repository }}/commit/${{ github.sha }}) |
+            | 🏗️ **构建** | `release` · R8 混淆 + 资源压缩 |
+            | 🔐 **签名** | `${{ steps.apk_meta.outputs.signer_subject }}`<br/>SHA-256 `${{ steps.apk_meta.outputs.signer_fingerprint || '未能读取' }}` |
 
-            **下载**
+            ### ⬇️ 下载
 
             ${{ steps.apk_meta.outputs.apk_list }}
 
-            ## 更新内容
+            ---
+
+            ## ✨ 更新内容
 
             ${{ steps.changelog.outputs.notes }}
+
+            ---
 
             ## 校验和 (SHA-256)
 
