@@ -4,6 +4,11 @@
 
     <!-- 相机：仅用于扫描 TOTP 的 otpauth:// 二维码（不拍照、不上传、不落盘） -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 所有文件访问权限：动态取色直读当前壁纸像素（Android 13+ 封锁了普通应用的
+         WallpaperManager.getDrawable()，仅持本权限可拿到真实壁纸）。由用户在「外观 →
+         直读壁纸像素」主动开启，默认不申请；仅用于读取壁纸计算主色，不扫描、不上传、
+         不修改任何用户文件。敏感权限：Google Play 上架需声明用途并可能受政策限制。 -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- 荣耀风险检测服务（Risk Detect Kit）本地自检所需权限：真机 ROM 声明为 normal 级（安装即授予，
          非 signature 白名单权限）；仅用于只读设备健康/前序来源与主动开启的触控采样，不收集个人信息。 -->
     <uses-permission android:name="com.hihonor.security.permission.ACCESS_THREAT_DETECTION" />

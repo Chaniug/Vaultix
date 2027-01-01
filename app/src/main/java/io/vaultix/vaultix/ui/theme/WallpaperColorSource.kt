@@ -11,15 +11,24 @@ package io.vaultix.vaultix.ui.theme
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.common.logging.VaultixLog
 import kotlinx.coroutines.channels.awaitClose
@@ -32,35 +41,45 @@ import java.util.Locale
 private const val TAG = "WallpaperColorSource"
 private const val RGB_MASK = 0x00FFFFFF
 private const val NO_WALLPAPER_ID = -1
+private const val PIXEL_SAMPLE_MAX_EDGE = 128
+private const val PIXEL_SAMPLE_MIN_EDGE = 1
 
 /**
- * 壁纸主色读取与实时监听（2026-12-31 初版；2027-01-02 按 Android 12 / 17 真机差异加固）。
+ * 壁纸主色读取与实时监听（2026-12-31 初版；2027-01-02 按 Android 12 / 17 真机差异加固 + 像素直读）。
  *
  * ## 与系统动态取色的区别
  *
  * `dynamicDarkColorScheme(context)` 读的是 `ThemeOverlay` 注入的 `system_accent1_*`，
  * 其 seed 由 `Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES` 决定。荣耀主题会覆盖这份
- * seed，导致换壁纸无效。本对象走 `WallpaperManager` 的壁纸颜色通道，与主题 overlay 是两条
- * 独立路径。
+ * seed，导致换壁纸无效。本对象走 `WallpaperManager` 的壁纸通道，与主题 overlay 独立。
  *
- * ## 为什么不能直读壁纸像素（`getDrawable`）
+ * ## 为什么增加「所有文件访问权限」直读像素
  *
- * Android 官方文档：`getDrawable()` 到 Android 12 需要 `READ_EXTERNAL_STORAGE`，Android 13 起
- * 第三方应用只能拿到**默认系统壁纸**，Android 14 起直接抛 `SecurityException`，除非持有
- * `MANAGE_EXTERNAL_STORAGE` / `READ_WALLPAPER_INTERNAL`。本 App 不申请存储/壁纸特权，
- * 因此 `getWallpaperColors()` 是 Android 13+ 唯一公开可用的壁纸色来源。
- * 这也解释了「Android 12 能取色、Android 17 不行」：高版本 ROM 若把 `WallpaperColors`
- * 钉成主题色或换壁纸时不刷新缓存，App 侧拿不到新颜色。
+ * 按 Android 官方文档，`WallpaperManager.getDrawable()` 到 Android 12 需要
+ * `READ_EXTERNAL_STORAGE`，Android 13 起第三方只能拿到**默认系统壁纸**，Android 14 起直接抛
+ * `SecurityException`；仅持有 `MANAGE_EXTERNAL_STORAGE` 才能读取真实壁纸。
+ * `getWallpaperColors()` 虽无权限要求，但其颜色由系统在设置壁纸时计算并持久化，高版本
+ * 荣耀主题下会被钉成固定色（用户实测 Android 12 可跟随、Android 17 一直同色）。
  *
- * 为排除「回调丢失」「只读主屏没读锁屏」两类 App 侧问题，本对象：
- * 1. 监听回调**优先使用回调携带的 [WallpaperColors]**，不重新 IPC 查可能过期的缓存；
- * 2. 主屏 `FLAG_SYSTEM` 与锁屏 `FLAG_LOCK` 都读，主屏为空时用锁屏；
- * 3. 每次取色打印 `getWallpaperId` 与两路颜色到 debug 日志，真机一眼可判定是
- *    「系统没发回调」还是「系统颜色本身被钉死」。
+ * 因此三档取色优先级：
+ * 1. 用户主动授予 `MANAGE_EXTERNAL_STORAGE` → `getDrawable(FLAG_SYSTEM / FLAG_LOCK)` 采样为
+ *    小 Bitmap，再用官方 [WallpaperColors.fromBitmap] 提取主色（真·当前壁纸，换壁纸必变）；
+ * 2. 未授权但 `OnColorsChangedListener` 回调 → 优先用回调携带的 [WallpaperColors]，
+ *    避免重新 IPC 查可能过期的缓存；
+ * 3. 其余情况 → 查询 `getWallpaperColors(FLAG_SYSTEM)`，为空回退 `FLAG_LOCK`；仍为空时
+ *    发射 `null`，由 [VaultixTheme] 回退系统动态色。
  *
- * 取不到时发射 `null`，由 [VaultixTheme] 回退系统动态色，绝不静默失败。
+ * 诊断日志 `VaultixLog.d("WallpaperColorSource")` 打印授权状态、壁纸 ID 与两路颜色，
+ * 真机可一眼判定是「系统颜色钉死」还是「回调 / 权限未到位」。
  */
 object WallpaperColorSource {
+
+    /** 是否已授予「所有文件访问权限」（Android 11+ 才有该特殊权限）。 */
+    fun hasAllFilesAccess(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasAllFilesAccessApi30()
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun hasAllFilesAccessApi30(): Boolean = Environment.isExternalStorageManager()
 
     /** 当前壁纸主色 ARGB；不可用时返回 `null`。 */
     fun currentSeed(context: Context): Int? {
@@ -104,23 +123,55 @@ object WallpaperColorSource {
         val lockId = safeWallpaperId(manager, WallpaperManager.FLAG_LOCK)
         val systemColor = safeColors(manager, WallpaperManager.FLAG_SYSTEM).let(::primaryOf)
         val lockColor = safeColors(manager, WallpaperManager.FLAG_LOCK).let(::primaryOf)
+        val allFiles = hasAllFilesAccess(context)
+        val pixel = if (allFiles) readFromWallpaperPixels(manager) else null
         val callbackSeed = callbackColors?.let(::primaryOf)
-        val fromCallback = callbackSeed != null
-        val seed = callbackSeed ?: pickPrimary(systemColor, lockColor)
-        if (seed != null) {
-            val source = if (fromCallback) "listener($callbackWhich)" else "query"
-            VaultixLog.d(TAG) {
-                "wallpaper seed=#${"%06X".format(Locale.US, seed and RGB_MASK)} " +
-                    "source=$source sysId=$systemId lockId=$lockId " +
-                    "sys=#${hexOrNone(systemColor)} lock=#${hexOrNone(lockColor)}"
-            }
-        } else {
-            VaultixLog.d(TAG) {
-                "wallpaper seed=null sysId=$systemId lockId=$lockId " +
-                    "sys=#${hexOrNone(systemColor)} lock=#${hexOrNone(lockColor)}"
-            }
+        val seed = pixel?.argb ?: callbackSeed ?: pickPrimary(systemColor, lockColor)
+        val source = when {
+            pixel != null -> "pixel(${pixel.flag})"
+            callbackSeed != null -> "listener($callbackWhich)"
+            else -> "query"
+        }
+        VaultixLog.d(TAG) {
+            "wallpaper seed=#${hexOrNone(seed)} source=$source allFiles=$allFiles " +
+                "sysId=$systemId lockId=$lockId sys=#${hexOrNone(systemColor)} lock=#${hexOrNone(lockColor)}"
         }
         return WallpaperSnapshot(seed = seed, systemId = systemId, lockId = lockId)
+    }
+
+    /**
+     * 像素直读主路径：只对壁纸做 128px 采样，再交给系统官方 [WallpaperColors.fromBitmap]
+     * 计算主色；绝不扫描其它文件。失败返回 `null` 交回退链。
+     */
+    @RequiresApi(Build.VERSION_CODES.O_MR1)
+    private fun readFromWallpaperPixels(manager: WallpaperManager): PixelSeed? = runCatching {
+        val (drawable, flag) = wallpaperDrawable(manager) ?: return@runCatching null
+        val bitmap = sampleDrawable(drawable)
+        val colors = WallpaperColors.fromBitmap(bitmap)
+        bitmap.recycle()
+        val argb = primaryOf(colors) ?: return@runCatching null
+        PixelSeed(argb = argb, flag = flag)
+    }.onFailure {
+        VaultixLog.w(TAG) { "read wallpaper pixels failed: ${it.javaClass.simpleName}" }
+    }.getOrNull()
+
+    @RequiresApi(Build.VERSION_CODES.O_MR1)
+    private fun wallpaperDrawable(manager: WallpaperManager): Pair<Drawable, String>? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            manager.getDrawable(WallpaperManager.FLAG_SYSTEM)?.let { return it to "FLAG_SYSTEM" }
+            manager.getDrawable(WallpaperManager.FLAG_LOCK)?.let { return it to "FLAG_LOCK" }
+            return null
+        }
+        return manager.getDrawable()?.let { it to "getDrawable()" }
+    }
+
+    private fun sampleDrawable(drawable: Drawable): Bitmap {
+        val (width, height) = sampleSize(drawable.intrinsicWidth, drawable.intrinsicHeight)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, width, height)
+        drawable.draw(canvas)
+        return bitmap
     }
 
     private fun safeColors(manager: WallpaperManager, which: Int): WallpaperColors? =
@@ -135,6 +186,19 @@ object WallpaperColorSource {
 }
 
 private data class WallpaperSnapshot(val seed: Int?, val systemId: Int, val lockId: Int)
+private data class PixelSeed(val argb: Int, val flag: String)
+
+/** 壁纸像素采样尺寸：最长边 [PIXEL_SAMPLE_MAX_EDGE]，至少 1px（纯函数，可 JVM 单测）。 */
+internal fun sampleSize(width: Int, height: Int): Pair<Int, Int> {
+    val safeWidth = width.coerceAtLeast(PIXEL_SAMPLE_MIN_EDGE)
+    val safeHeight = height.coerceAtLeast(PIXEL_SAMPLE_MIN_EDGE)
+    val longest = maxOf(safeWidth, safeHeight)
+    if (longest <= PIXEL_SAMPLE_MAX_EDGE) return safeWidth to safeHeight
+    val scale = PIXEL_SAMPLE_MAX_EDGE.toDouble() / longest
+    val sampledWidth = maxOf(PIXEL_SAMPLE_MIN_EDGE, (safeWidth * scale).toInt())
+    val sampledHeight = maxOf(PIXEL_SAMPLE_MIN_EDGE, (safeHeight * scale).toInt())
+    return sampledWidth to sampledHeight
+}
 
 @RequiresApi(Build.VERSION_CODES.O_MR1)
 private fun primaryOf(colors: WallpaperColors?): Int? =
@@ -145,6 +209,17 @@ internal fun pickPrimary(systemColor: Int?, lockColor: Int?): Int? = systemColor
 
 private fun hexOrNone(argb: Int?): String =
     if (argb == null) "none" else "%06X".format(Locale.US, argb and RGB_MASK)
+
+/** 观察「所有文件访问权限」授权状态，从系统设置页返回 `ON_RESUME` 即刷新。 */
+@Composable
+fun rememberAllFilesAccess(): Boolean {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(WallpaperColorSource.hasAllFilesAccess(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        granted = WallpaperColorSource.hasAllFilesAccess(context)
+    }
+    return granted
+}
 
 /**
  * 当前壁纸主色 ARGB 的 CompositionLocal（U5，2026-12-31）。
@@ -157,13 +232,16 @@ val LocalWallpaperSeed = compositionLocalOf<Int?> { null }
 /**
  * 动态取色开启且系统支持时订阅壁纸主色，否则返回 `null` 且不注册监听。
  *
+ * `allFilesAccess` 作为组合 key：用户在系统设置页授予 / 撤销「所有文件访问权限」后，
+ * 回到页面即重建取色流并立刻重读像素，无需重启 App。
  * 统一给 [MainActivity]、[VaultixStandaloneActivityTheme]、[MotionPreviewTheme] 使用，
  * 保证主界面与独立 Activity（全屏亮码 / 预览页）的取色口径只有一个真源。
  */
 @Composable
 fun rememberWallpaperSeed(enabled: Boolean): State<Int?> {
     val context = LocalContext.current
-    val flow = remember(context, enabled) {
+    val allFilesAccess = rememberAllFilesAccess()
+    val flow = remember(context, enabled, allFilesAccess) {
         if (enabled && supportsDynamicColor()) {
             WallpaperColorSource.observeSeed(context)
         } else {

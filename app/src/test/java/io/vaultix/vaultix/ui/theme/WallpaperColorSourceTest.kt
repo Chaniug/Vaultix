@@ -31,4 +31,12 @@ class WallpaperColorSourceTest {
     fun `两路都为空时返回null`() {
         assertThat(pickPrimary(null, null)).isNull()
     }
+
+    @Test
+    fun `壁纸像素采样限制最长边且至少一像素`() {
+        assertThat(sampleSize(1080, 2400).first).isAtMost(128)
+        assertThat(sampleSize(1080, 2400).second).isAtMost(128)
+        assertThat(sampleSize(0, -1)).isEqualTo(1 to 1)
+        assertThat(sampleSize(48, 96)).isEqualTo(48 to 96)
+    }
 }

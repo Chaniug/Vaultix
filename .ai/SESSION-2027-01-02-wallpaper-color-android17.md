@@ -41,15 +41,37 @@
    - 若 `sysId` 变了且 `sys=` 也变了、但界面没变色 ⇒ 仍是 App 侧链路问题，继续查 `VaultixTheme` / 组合重组；
    - 若 `sysId` 没变 ⇒ 换壁纸途径未更新系统壁纸（如仅换了主题锁屏杂志），需先确认系统壁纸确实已换。
 
-## 5. 待用户拍板（本轮未擅自动工）
+## 5. 用户拍板 B：申请 `MANAGE_EXTERNAL_STORAGE` 直读真实壁纸像素（已落地）
 
-| 方案 | 做法 | 代价 / 限制 |
-| --- | --- | --- |
-| **A（推荐）** | 保持自动取色，并加「手动从相册选壁纸图取色」兜底：SAF 选图 → 读像素 HCT 提取主色 → 存为自定义 seed 覆盖；副标题显示「手动取色」并给重选入口 | 换壁纸后需手动点一下；无需任何存储权限，SAF 即可 |
-| **B** | 申请 `MANAGE_EXTERNAL_STORAGE`（所有文件访问权限）以 `getDrawable()` 直读真实壁纸 | 密码管理器拿全盘文件访问，隐私成本极高、商店政策受限，**不推荐** |
-| **C** | 接受 Android 13+ 系统边界，高版本动态取色明确标注「系统未提供壁纸色，回退系统主题色」 | 零新增权限/入口，但 Android 17 上「动态取色」不再跟壁纸走 |
+用户在 A/B/C 中明确选择 **B**。落地要点：
 
-## 6. 涉及文件
+1. **`AndroidManifest.xml`** 声明 `android.permission.MANAGE_EXTERNAL_STORAGE`，注释写明「仅读取当前壁纸取色，不扫描/上传/修改任何用户文件；默认不申请，由用户在外观页主动开启；敏感权限，Google Play 上架需声明用途并可能受政策限制」。
+2. **`SystemSettingsIntents.openAllFilesAccessSettings`**：跳 `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`（带 `package:`），ROM 不支持时退 `ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION` / 应用信息页。
+3. **`WallpaperColorSource`** 三档优先级：
+   - 已授权 → `getDrawable(FLAG_SYSTEM → FLAG_LOCK)` 采样为最长边 128px 小 Bitmap → 官方 `WallpaperColors.fromBitmap` 提取主色（`sampleSize` 纯函数可单测）；
+   - 未授权 + 回调 → 优先用回调携带的 `WallpaperColors`；
+   - 其余 → 查询 `getWallpaperColors(FLAG_SYSTEM → FLAG_LOCK)`，仍无则 `null` 回退系统动态色。
+   - `rememberAllFilesAccess()` 用 `LifecycleEventEffect(ON_RESUME)` 观察授权变化，作为 `rememberWallpaperSeed` 的组合 key：从系统设置页返回即重建取色流并重读，无需重启 App。
+4. **外观页**动态取色行下新增「直读壁纸像素」行（仅动态取色开启且 Android 11+ 可见）：已授权显示勾选与真实取色说明，未授权显示权限用途说明并点击跳系统授权页。
+5. **诊断日志** `WallpaperColorSource`：`source=pixel(...)` / `listener(...)` / `query`、`allFiles=true/false`、`sysId/lockId`、两路 `#RRGGBB`。
 
-- `app/src/main/java/io/vaultix/vaultix/ui/theme/WallpaperColorSource.kt`：双屏取色、回调色优先、诊断日志、KDoc 更正（明确否决 `getDrawable` 主路径）。
-- `app/src/test/java/io/vaultix/vaultix/ui/theme/WallpaperColorSourceTest.kt`（新）：`pickPrimary` 3 条单测。
+> 合规提醒：这是敏感权限。荣耀应用市场 / 自发布可走；若后续上 Google Play，需在 Data Safety 与权限声明中说明用途，且可能因政策被要求下放该权限（届时可切回 §5 原 A / C 方案）。
+
+## 6. 真机验收清单（preview dev 包）
+
+1. 装最新 preview 包 → 设置 → 外观 → 打开「动态取色」。
+2. 点「直读壁纸像素」→ 系统「所有文件访问权限」页开启本应用授权 → 返回外观页。
+3. 确认副标题主色立即变为真实壁纸色；日志出现 `source=pixel(FLAG_SYSTEM) allFiles=true`。
+4. 换一张明显不同色的壁纸（主屏 + 锁屏各试一次）→ 回外观页，主色与界面强调色应立即跟随变化，**无需重启**。
+5. `adb logcat -d -s WallpaperColorSource:D | tail -40` 核对 `sysId/lockId` 与 `source=pixel(...)`。
+6. 撤销授权 → 回外观页应回退 `query`/`listener` 与系统主题色，不崩、不残留错误权限态。
+
+## 7. 门禁与涉及文件
+
+- 门禁：全项目 `detekt` 绿；`:app:testFullDebugUnitTest` + `:data:repository:testDebugUnitTest` 全绿；孤儿串 112/112 未超；编译异味检查通过。
+- `app/src/main/AndroidManifest.xml`：声明 `MANAGE_EXTERNAL_STORAGE`。
+- `app/src/main/java/io/vaultix/vaultix/util/SystemSettingsIntents.kt`：新增 `openAllFilesAccessSettings`。
+- `app/src/main/java/io/vaultix/vaultix/ui/theme/WallpaperColorSource.kt`：像素直读 + 三档优先级 + `rememberAllFilesAccess` + 权限态 key。
+- `app/src/main/java/io/vaultix/vaultix/ui/settings/AppearanceScreen.kt`：`WallpaperPixelAccessRow`。
+- `app/src/main/res/values/strings.xml`：3 条新文案。
+- `app/src/test/java/io/vaultix/vaultix/ui/theme/WallpaperColorSourceTest.kt`（新）：`pickPrimary` 3 条 + `sampleSize` 1 条。

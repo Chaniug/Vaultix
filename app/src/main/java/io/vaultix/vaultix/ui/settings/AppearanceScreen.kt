@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurLinear
 import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +51,10 @@ import io.vaultix.vaultix.ui.theme.supportsDynamicColor
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.ui.platform.LocalContext
+import android.os.Build
 import androidx.compose.material.icons.filled.Shield
+import io.vaultix.vaultix.ui.theme.rememberAllFilesAccess
+import io.vaultix.vaultix.util.SystemSettingsIntents
 import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
 import io.vaultix.vaultix.ui.motionpreview.SharedViewPreviewActivity
 import io.vaultix.vaultix.ui.honorpreview.HonorSecuritySelfCheckActivity
@@ -158,6 +164,7 @@ private fun DisplaySection(
                 )
             },
         )
+        WallpaperPixelAccessRow(enabled = dynamicColor == true)
         SettingsDivider()
         SettingsRow(
             icon = { Icon(Icons.Filled.Contrast, contentDescription = null) },
@@ -286,6 +293,38 @@ private fun dynamicColorSubtitle(
     )
     enabled -> stringResource(R.string.setting_dynamic_color_fallback)
     else -> stringResource(R.string.setting_dynamic_color_desc)
+}
+
+/**
+ * 「直读壁纸像素」授权行（2027-01-02，用户拍板 B）。
+ *
+ * Android 13+ 封锁普通应用读取当前壁纸，只有 `MANAGE_EXTERNAL_STORAGE` 能让
+ * [io.vaultix.vaultix.ui.theme.WallpaperColorSource] 按真实壁纸像素取主色 —— 否则高版本
+ * 荣耀主题下 `getWallpaperColors()` 被钉成固定色，换壁纸不变色。
+ * 默认不申请；仅动态取色开启且 Android 11+ 时显示，点击跳系统授权页，
+ * `ON_RESUME` 回来即刷新授权与取色，无需重启 App。
+ */
+@Composable
+private fun WallpaperPixelAccessRow(enabled: Boolean) {
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    val context = LocalContext.current
+    val granted = rememberAllFilesAccess()
+    SettingsDivider()
+    SettingsRow(
+        icon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
+        title = stringResource(R.string.setting_wallpaper_pixel_read),
+        subtitle = stringResource(
+            if (granted) R.string.setting_wallpaper_pixel_granted
+            else R.string.setting_wallpaper_pixel_denied,
+        ),
+        trailing = {
+            Icon(
+                if (granted) Icons.Filled.CheckCircle else Icons.Filled.ChevronRight,
+                contentDescription = null,
+            )
+        },
+        onClick = { SystemSettingsIntents.openAllFilesAccessSettings(context) },
+    )
 }
 
 /**

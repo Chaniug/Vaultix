@@ -2,13 +2,14 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-02 凌晨 · 动态取色 Android 12 可 / Android 17 不跟随：已加固取色链路与诊断日志，待拍板兜底方案）
+## 🔄 最新状态（2027-01-02 凌晨 · 动态取色 Android 17 不跟随：用户拍板 B，已落地「所有文件访问权限」直读壁纸像素）
 
-- **已拉取最新远端**：`main = origin/main = 68ee837f`（v0.20.0 已正式发布 Latest，详见下方前序状态）。
+- **已拉取最新远端**：`main = origin/main = 68ee837f` 起步（v0.20.0 已正式发布 Latest，详见下方前序状态）；本轮提交 `7a9288fc`（取色加固与诊断）→ B 方案提交。
 - **用户反馈**：动态取色设成取壁纸色后一直停在同一个颜色，换壁纸不变；**Android 12 可跟随，Android 17 不行**。
-- **根因（系统边界，非取色分支写反）**：Android 官方文档明确 `WallpaperManager.getDrawable()` 自 Android 13 起对第三方只返回默认壁纸、Android 14+ 必抛 `SecurityException`（除非 `MANAGE_EXTERNAL_STORAGE` / `READ_WALLPAPER_INTERNAL`）；本 App 无存储/壁纸读权限，故 `getWallpaperColors()` 是 Android 13+ 唯一公开来源。Android 12 上系统正常重算 `WallpaperColors`，Android 17 / 荣耀主题下该值可被钉死或缓存不刷新 ⇒ 自动跟随在系统层被封。**已否决「`getDrawable()` 像素直读为主」方案**。
-- **本轮加固（已落代码，未改架构）**：回调优先用携带的 `WallpaperColors` 而非重查缓存；主屏 `FLAG_SYSTEM` + 锁屏 `FLAG_LOCK` 双路读取（`pickPrimary`）；`VaultixLog.d("WallpaperColorSource")` 打印 `sysId/lockId` 与两路 `#RRGGBB` 供真机判定「系统颜色钉死 vs 回调丢失」；新增 `WallpaperColorSourceTest` 3 条，detekt + 全量单测绿。
-- **待用户拍板**：A 手动从相册选壁纸图取色兜底（SAF，无权限，推荐）/ B 申请 `MANAGE_EXTERNAL_STORAGE` 直读真实壁纸（不推荐）/ C 接受系统边界并明确标注回退。详档：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
+- **根因（系统边界，非取色分支写反）**：Android 官方文档明确 `WallpaperManager.getDrawable()` 自 Android 13 起对第三方只返回默认壁纸、Android 14+ 必抛 `SecurityException`，除非持有 `MANAGE_EXTERNAL_STORAGE`；`getWallpaperColors()` 颜色由系统计算并持久化，Android 17 / 荣耀主题下可被钉成固定色（Android 12 正常重算，故两机表现不同）。
+- **用户拍板 B（已落地）**：Manifest 声明 `MANAGE_EXTERNAL_STORAGE`（默认不申请，外观页主动开启，仅读当前壁纸取色、不扫描/上传文件）；`SystemSettingsIntents.openAllFilesAccessSettings` 跳系统授权页；`WallpaperColorSource` 三档优先级 = 已授权像素直读（`getDrawable` → 128px 采样 → 官方 `WallpaperColors.fromBitmap`）> 回调携带色 > 双屏 `getWallpaperColors`；`rememberAllFilesAccess()` 在 `ON_RESUME` 刷新并作为 `rememberWallpaperSeed` 组合 key，授权回来即时生效。外观页新增「直读壁纸像素」行与 3 条文案；`WallpaperColorSource` debug 日志打印 `source/allFiles/sysId/lockId/两路色值`。
+- **门禁**：detekt + `:app:testFullDebugUnitTest` + `:data:repository:testDebugUnitTest` 全绿，孤儿串 112/112 未超，编译异味检查通过。详档与真机验收清单：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
+- **合规提醒**：`MANAGE_EXTERNAL_STORAGE` 属敏感权限；Google Play 上架需声明用途且可能被政策限制，届时可回退 A（手动选图）/ C（接受系统限制）。
 
 ### 前序状态（2027-01-01 晚 · **v0.20.0 已正式发布（Latest）**：KDBX/Bitwarden 同步收尾与竞态补修）
 

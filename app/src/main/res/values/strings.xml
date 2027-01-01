@@ -495,6 +495,10 @@
     <string name="setting_dynamic_color_fallback">壁纸色暂不可用，已回退系统主题色</string>
     <!-- #285：低版本静态色板已补齐 fixed 角色，这里如实说明动态取色为何不可用（禁用态副标题）。 -->
     <string name="setting_dynamic_color_unsupported">当前系统版本不支持动态取色（需 Android 12+）</string>
+    <!-- 2027-01-02：Android 13+ 封锁普通应用读取当前壁纸，用户授权「所有文件访问权限」后才能按真实像素取色。 -->
+    <string name="setting_wallpaper_pixel_read">直读壁纸像素</string>
+    <string name="setting_wallpaper_pixel_granted">已授权 · 换壁纸自动跟随真实主色（仅读取壁纸，不扫描文件）</string>
+    <string name="setting_wallpaper_pixel_denied">Android 13+ 需授予所有文件访问权限才能读取真实壁纸；仅用于取色，不扫描或上传文件</string>
     <string name="setting_theme_mode">主题模式</string>
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_light">浅色</string>
