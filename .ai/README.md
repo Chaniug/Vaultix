@@ -2,7 +2,15 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-01 晚 · **v0.20.0 已正式发布（Latest）**：KDBX/Bitwarden 同步收尾与竞态补修）
+## 🔄 最新状态（2027-01-02 凌晨 · 动态取色 Android 12 可 / Android 17 不跟随：已加固取色链路与诊断日志，待拍板兜底方案）
+
+- **已拉取最新远端**：`main = origin/main = 68ee837f`（v0.20.0 已正式发布 Latest，详见下方前序状态）。
+- **用户反馈**：动态取色设成取壁纸色后一直停在同一个颜色，换壁纸不变；**Android 12 可跟随，Android 17 不行**。
+- **根因（系统边界，非取色分支写反）**：Android 官方文档明确 `WallpaperManager.getDrawable()` 自 Android 13 起对第三方只返回默认壁纸、Android 14+ 必抛 `SecurityException`（除非 `MANAGE_EXTERNAL_STORAGE` / `READ_WALLPAPER_INTERNAL`）；本 App 无存储/壁纸读权限，故 `getWallpaperColors()` 是 Android 13+ 唯一公开来源。Android 12 上系统正常重算 `WallpaperColors`，Android 17 / 荣耀主题下该值可被钉死或缓存不刷新 ⇒ 自动跟随在系统层被封。**已否决「`getDrawable()` 像素直读为主」方案**。
+- **本轮加固（已落代码，未改架构）**：回调优先用携带的 `WallpaperColors` 而非重查缓存；主屏 `FLAG_SYSTEM` + 锁屏 `FLAG_LOCK` 双路读取（`pickPrimary`）；`VaultixLog.d("WallpaperColorSource")` 打印 `sysId/lockId` 与两路 `#RRGGBB` 供真机判定「系统颜色钉死 vs 回调丢失」；新增 `WallpaperColorSourceTest` 3 条，detekt + 全量单测绿。
+- **待用户拍板**：A 手动从相册选壁纸图取色兜底（SAF，无权限，推荐）/ B 申请 `MANAGE_EXTERNAL_STORAGE` 直读真实壁纸（不推荐）/ C 接受系统边界并明确标注回退。详档：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
+
+### 前序状态（2027-01-01 晚 · **v0.20.0 已正式发布（Latest）**：KDBX/Bitwarden 同步收尾与竞态补修）
 
 - **正式版 Latest**：`Vaultix v0.20.0`（tag `v0.20.0` → `rele` merge `9de93688`，PR #47；`main` `2104decb`；正式流水线 run `53145319215` ✅ success）。资产 `Vaultix-v0.20.0.apk`（8,084,343 B）+ `checksums-sha256.txt`，`releases/latest = v0.20.0`。**未代下/代装正式包**，由用户自行下载覆盖。
 - **本轮落地（`00d5df7f`）**：KDBX 后台校验内容指纹对账（重编码同内容不误报「远程有改动」）；移除/退出库收尾（清 keyfile、释放 SAF 授权、`baseSnapshots.clear`、协调器三表 + 上传器空闲锁、WAL 空目录）；`CachedKdbxFileSource` 全写缓存路径 `isVaultAlive` 守卫；`KdbxAutoUploader.forgetVault` 不删在持锁；Bitwarden 设置页移除/退出 `clearVault` + 编排器 per-vault 代次丢弃旧结果；`onScreenOn` 到期直接锁（G2）。同步补单测 4 条（含 `clearVaultDuringInFlightSyncDropsStaleStatus`、库已移除不写缓存 ×2、在途锁不被清）。
