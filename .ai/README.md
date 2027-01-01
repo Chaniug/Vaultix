@@ -2,12 +2,12 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-01 · KDBX「锁屏/解锁/移除/重加」链路排查方案已出，未改代码，待真机实机校验接力）
+## 🔄 最新状态（2027-01-01 晚 · **v0.20.0 已正式发布（Latest）**：KDBX/Bitwarden 同步收尾与竞态补修）
 
-- **本轮只做排查与记录，零代码改动**。用户场景「只有 KDBX 云库 + 同步正常 → 锁屏 → 解锁 → 移除库 → 重新添加」全链路代码审计完成：**无主线程阻塞路径**；找出移除收尾缺口 **F1–F7**（keyfile 记录不清 / SAF 持久授权不释放 / `kdbx_base` 密文基线孤儿 / 协调器与上传器 per-vault 表无清理 / 后台复查可写回缓存 / 在途上传不取消 / WAL 空目录）与两个候选 **G1**（移除后重加网盘库要全量重下 + 无进度反馈，体感卡）、**G2**（锁屏超时后亮屏，0ms 锁定任务可能被 `onAppForegrounded` 撤掉 ⇒ 库没锁）。
-- **方案与真机校验清单**：[`.ai/PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md`](./PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md)——§5 修复分批（A 收尾 / B 防串台 / C 时序加固 / D 体验），**§6 是接力的主任务**：真机步骤表、`run-as` 残留检查命令、logcat TAG 过滤、每条 F/G 的实证判据。实机结果回填 §7 后再施工。
-- **竞品调研存档**（Keyguard v4.0.0/v4.1.0、KeePassDX 4.6.3、Bitwarden 无新版本）：结论「本轮暂不引入、不借鉴」，详见 [`.ai/EVAL-三项目近期更新借鉴-2027-01-01.md`](./EVAL-三项目近期更新借鉴-2027-01-01.md)（含用户拍板 §5）。
-- **仓库现状**：`main = 64198ecf`（本轮文档提交）；**v0.19.0 已于 12-31 19:37 正式发布（Latest）**——`rele` 分支 merge `3bc442ba` 触发 `Android Stable Release` run `52956611723` ✅ success，tag `v0.19.0`、`draft=false`、资产 `Vaultix-v0.19.0.apk`（8,084,347 B）+ `checksums-sha256.txt`，URL `https://github.com/Chaniug/Vaultix/releases/tag/v0.19.0`。12-31 大提交 `f960da68`（UI 精修 / 荣耀弹窗玻璃 U1 / 玻璃文字自适应 U3 / 壁纸色高光 U5 / 透镜同帧修复 / 动态取色 surface 中性化 / 不分组散卡 / 首启引导收归 dev 调试入口）已随 v0.19.0 发布；真机校验可直接装 v0.19.0 正式包（或最新 preview 包，残留检查需 run-as ⇒ 建议 preview/debug 包）。
+- **正式版 Latest**：`Vaultix v0.20.0`（tag `v0.20.0` → `rele` merge `9de93688`，PR #47；`main` `2104decb`；正式流水线 run `53145319215` ✅ success）。资产 `Vaultix-v0.20.0.apk`（8,084,343 B）+ `checksums-sha256.txt`，`releases/latest = v0.20.0`。**未代下/代装正式包**，由用户自行下载覆盖。
+- **本轮落地（`00d5df7f`）**：KDBX 后台校验内容指纹对账（重编码同内容不误报「远程有改动」）；移除/退出库收尾（清 keyfile、释放 SAF 授权、`baseSnapshots.clear`、协调器三表 + 上传器空闲锁、WAL 空目录）；`CachedKdbxFileSource` 全写缓存路径 `isVaultAlive` 守卫；`KdbxAutoUploader.forgetVault` 不删在持锁；Bitwarden 设置页移除/退出 `clearVault` + 编排器 per-vault 代次丢弃旧结果；`onScreenOn` 到期直接锁（G2）。同步补单测 4 条（含 `clearVaultDuringInFlightSyncDropsStaleStatus`、库已移除不写缓存 ×2、在途锁不被清）。
+- **仍未修（未拍板不动）**：KDBX **F6**（同步/上传在途移除并重加同文件 → 旧代次结果写新行，需 orchestrator 全链 generation）；**G1**（重加网盘库全量重下无阶段提示）；Bitwarden 409 冲突只留队无三方合并 UI；本地库→云端仍只有「放到网盘」三步说明页（无真实上传 / 云端新建 KDBX / 已有条目跨库搬迁）。
+- **计划文档**：[`.ai/PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md`](./PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md)（F1–F4/F5/F7/G2 已在本轮落地）；[`EVAL-三项目近期更新借鉴`](./EVAL-三项目近期更新借鉴-2027-01-01.md) 结论「暂不借鉴」。
 
 ### 前序状态（2026-12-31 下午 · 动态取色改为壁纸直读 + WiFi 全屏分享亮度收敛，待 dev 包真机验收）
 
