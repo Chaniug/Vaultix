@@ -400,6 +400,10 @@ class KdbxCloudSyncCoordinator(
             //   ⚠️ 少了这一句：`vaults.remoteVersionToken` 已经是新 eTag，而缓存里还是旧的
             //   ⇒ 每次解锁都判"远端已变"、白下一次整库，并挂一个**假的**「远端有更新」角标。
             onUploaded = { bytes, newVersion -> orchestrator.recordUploaded(origin, bytes, newVersion) },
+            // 2027-01-01（F5）：库行还在才允许后台校验写回缓存（origin == vaultId）。
+            isVaultAlive = { vaultDao.get(origin) != null },
+            // 2027-01-01：后台校验发现「令牌变了但内容没变」时推进令牌，不报远程改动。
+            onReencodedSameContent = { newToken -> orchestrator.markReencodedSameContent(origin, newToken) },
         ).apply {
             onCleanCacheVerified = { cleanBytes -> cleanBaselineAdopter(origin, cleanBytes) }
         }
@@ -414,6 +418,26 @@ class KdbxCloudSyncCoordinator(
             val ok = runCatching { Kdbx.adoptBaselineIfMatches(vaultId, bytes) }.getOrDefault(false)
             VaultixLog.d(BASELINE_LOG_TAG) { "写回基线按远端版本对齐 ok=$ok" }
         }
+
+    /**
+     * 库被移除 / 忘记后清掉它的 per-vault 状态（2027-01-01 排查方案 F3/F4）。
+     *
+     * 清四样：
+     * - `baseSnapshots.clear(vaultId)`：`no_backup/kdbx_base/<hash>.kdbx` 密文基线快照
+     *   （此前只 `save` 从未 `clear`，孤儿文件会残留；将来接三方合并还会读到旧基线）；
+     * - `freshnessHolders` / `safSources` / `remoteSources`：三张按 origin 只增不减的
+     *   进程内表（origin == vaultId）。重加同一文件时复用旧实例会把上次的读摘要/写序号
+     *   带进新库生命周期。
+     *
+     * 幂等：库本来就不存在时全部是无害的删除空操作。`Kdbx.lock` 不清进程级派生密钥缓存
+     * 是**有意的设计**（见 `Kdbx.lock` 的 KDoc，不在这里越权清）。
+     */
+    suspend fun forgetVault(vaultId: String) {
+        freshnessHolders.remove(vaultId)
+        safSources.remove(vaultId)
+        remoteSources.remove(vaultId)
+        runCatching { baseSnapshots.clear(vaultId) }
+    }
 
     /**
      * 跑一次同步。

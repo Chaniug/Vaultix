@@ -101,6 +101,15 @@ class BitwardenSyncOrchestrator {
     private val runtimes = mutableMapOf<String, Runtime>()
     private val status = mutableMapOf<String, VaultSyncStatus>()
 
+    /**
+     * 每库同步代次：`clearVault`（移除/退出库）时 +1。
+     *
+     * 正在跑的 `process` 在入口捕获代次，结算前再比一次：不一致说明库已被移除
+     * （甚至被重加），旧结果**不得**回写 `status` —— 否则移除后界面/重加后的新库
+     * 会看到上一代的同步进度或错误（与 KDBX 的 F6 串台同族）。
+     */
+    private val generations = mutableMapOf<String, Long>()
+
     private val _statusByVault = MutableStateFlow<Map<String, VaultSyncStatus>>(emptyMap())
     val statusByVault: StateFlow<Map<String, VaultSyncStatus>> = _statusByVault.asStateFlow()
 
@@ -115,6 +124,7 @@ class BitwardenSyncOrchestrator {
     fun clearVault(vaultId: String) {
         scope.launch {
             mutex.withLock {
+                generations[vaultId] = (generations[vaultId] ?: 0L) + 1
                 runtimes.remove(vaultId)?.cancel()
                 status.remove(vaultId)
                 publish()
@@ -143,8 +153,10 @@ class BitwardenSyncOrchestrator {
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun process(vaultId: String, trigger: SyncTrigger, force: Boolean) {
+        var generation = 0L
         mutex.withLock {
             val rt = runtimeOf(vaultId)
+            generation = generations[vaultId] ?: 0L
 
             if (force) {
                 rt.delayedJob?.cancel()
@@ -198,22 +210,41 @@ class BitwardenSyncOrchestrator {
             //    （只改内存 map + publish），所以直接调用既安全又一定执行得到。
             // ⚠️ 取消**不是失败**：只清 isRunning，**不**写 lastError（那会把"用户切走了"
             //    误报成"同步失败"，让用户去排查一个根本不存在的问题）。
-            runtimeOf(vaultId).isRunning = false
-            updateStatus(vaultId) { it.copy(isRunning = false) }
+            // 库若已被移除（代次变了），不重建它的 runtime / 状态。
+            clearRunningAfterCancel(vaultId, generation)
             throw error
         } catch (error: Exception) {
             VaultSyncReport.Retryable(error.message ?: "同步失败")
         }
 
-        val replay = mutex.withLock {
-            val rt = runtimeOf(vaultId)
-            rt.isRunning = false
-            settleOutcomeLocked(vaultId, rt, outcome)
-        }
+        val replay = mutex.withLock { settleIfCurrentGeneration(vaultId, generation, outcome) }
 
         if (replay != null) {
             requestSync(vaultId, replay, force = true)
         }
+    }
+
+    /** 取消路径的清理：库仍在（代次未变）才清 isRunning，避免给已删库重建幽灵状态。 */
+    private fun clearRunningAfterCancel(vaultId: String, generation: Long) {
+        if ((generations[vaultId] ?: 0L) == generation) {
+            runtimeOf(vaultId).isRunning = false
+            updateStatus(vaultId) { it.copy(isRunning = false) }
+        }
+    }
+
+    /**
+     * 2027-01-01：库在同步途中被移除/清空（代次变了）⇒ 旧代次结果丢弃，
+     * 不回写状态、不回放合并请求 —— 否则移除后还会冒出一个幽灵状态。
+     */
+    private fun settleIfCurrentGeneration(
+        vaultId: String,
+        generation: Long,
+        outcome: VaultSyncReport,
+    ): SyncTrigger? {
+        if ((generations[vaultId] ?: 0L) != generation) return null
+        val rt = runtimeOf(vaultId)
+        rt.isRunning = false
+        return settleOutcomeLocked(vaultId, rt, outcome)
     }
 
     /**

@@ -77,6 +77,8 @@ class VaultRepositoryBitwardenEnrollTest {
         kdbxSessions = KdbxSessionFlow(),
         kdbxFileSources = KdbxFileSourceResolver { null },
         kdbxFileCache = mockk(relaxed = true),
+        kdbxVaultCleanup = mockk(relaxed = true),
+        kdbxUriPermissionReleaser = mockk(relaxed = true),
     )
 
     private fun bitwardenRow() = VaultEntity(

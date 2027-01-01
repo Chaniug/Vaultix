@@ -88,6 +88,18 @@ class KdbxAutoUploader @Inject constructor(
     private val locks = ConcurrentHashMap<String, Mutex>()
 
     /**
+     * 库被移除后清理该库的串行锁条目（2027-01-01 排查方案 F4）。
+     *
+     * ⚠️ 只清**空闲**的锁：若此刻旧 drain 还持着这把锁（在途上传），删掉它会让
+     * 「移除后立刻重加同一文件」的新 drain 经 `getOrPut` 造出**第二把** Mutex ⇒
+     * 旧代次与新代次并发出两轮上传（叠加 F6 串台）。宁可留下一个空闲 Mutex
+     * （数量 = 历史库数，量级个位数），也不能破坏同库串行。
+     */
+    fun forgetVault(vaultId: String) {
+        locks[vaultId]?.takeIf { !it.isLocked }?.let { locks.remove(vaultId, it) }
+    }
+
+    /**
      * 排一次上传（**立即返回，不等结果**）。
      *
      * @return 发起的 [Job] —— 单测靠 `join()` 等它跑完（没有它，测试只能靠 `sleep` 赌时序）。

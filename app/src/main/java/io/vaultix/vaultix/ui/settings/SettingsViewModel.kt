@@ -93,6 +93,8 @@ class SettingsViewModel @Inject constructor(
      * 「指纹门锁待重装」标记来渲染副标题，那是控制器状态组装的一部分。
      */
     private val unlockRecovery: UnlockRecoveryRepository,
+    /** Bitwarden 同步编排器：逐库「移除 / 退出」后清运行时状态（见 VaultActionsController）。 */
+    private val bitwardenSync: io.vaultix.data.repository.BitwardenSyncOrchestrator,
 ) : ViewModel() {
     data class UiState(
         val clipboardClearMs: Long = 30_000L,
@@ -686,6 +688,7 @@ class SettingsViewModel @Inject constructor(
             vaultRepository = vaultRepository,
             kdbxSyncRepository = kdbxSyncRepository,
             scope = viewModelScope,
+            bitwardenSync = bitwardenSync,
         )
     }
 

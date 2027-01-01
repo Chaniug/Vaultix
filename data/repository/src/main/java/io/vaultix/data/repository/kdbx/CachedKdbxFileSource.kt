@@ -11,6 +11,7 @@
 package io.vaultix.data.repository.kdbx
 
 import io.vaultix.common.logging.VaultixLog
+import io.vaultix.data.kdbx.KdbxContentProbe
 import io.vaultix.data.kdbx.KdbxFileEntry
 import io.vaultix.data.kdbx.KdbxFileSource
 import io.vaultix.data.kdbx.KdbxFileStat
@@ -99,6 +100,24 @@ internal class CachedKdbxFileSource(
      * @param freshHolder 由持有者（协调器）按 cacheKey 提供；默认自建一个（供直接构造用）。
      */
     private val freshHolder: FreshnessHolder = FreshnessHolder(),
+    /**
+     * 库是否仍然存在（2027-01-01 排查方案 F5）。
+     *
+     * 后台校验（[markStalePending]）在 `stat()` 往返之后的写缓存前会调用它；返回 `false`
+     * 时**不再把缓存写回** —— 否则「解锁后立刻移除库」时，在途的 stat 把它已经
+     * `evict` 掉的 `.kdbx` 缓存文件重新写回来（孤儿文件；重加同库时还可能直接命中它）。
+     *
+     * ⚠️ **可空**：单测 / 无库上下文的挂载点不知道 vaultId 时可为 null（按「仍存活」处理）。
+     */
+    private val isVaultAlive: (suspend () -> Boolean)? = null,
+    /**
+     * 后台校验发现「远端令牌变了、但内容指纹与会话相同」（2027-01-01）：
+     * 典型场景是另一端只是打开即保存 / 重编码了同一个库（新 eTag，条目一条没变）。
+     * 此时不应报「远程有改动」，而是回调上层把令牌基线推进到远端当前版本。
+     *
+     * @param newToken 远端当前版本令牌（[remoteToken]）。
+     */
+    private val onReencodedSameContent: (suspend (String?) -> Unit)? = null,
 ) : KdbxFileSource {
 
     // ⚠️ 声明必须**在 read() 之前**：Kotlin 按声明顺序初始化，
@@ -320,7 +339,10 @@ internal class CachedKdbxFileSource(
         val loadFailed = loadNow.isFailure
         // ⚠️ 本地有未上传改动时**绝不回写缓存**：那会用远端旧字节盖掉用户刚编辑的内容。
         //    缓存保持 dirty，直到自动上传成功由 `write()` 写回干净版本。
-        if (!hasLocalEdits && !dirtyNow && !loadFailed) {
+        val canWriteCache = !hasLocalEdits && !dirtyNow && !loadFailed
+        // 2027-01-01（F5 同族）：读远端期间库被移除 ⇒ 不再把它刚 evict 的缓存写回。
+        val aliveNow = isVaultAlive?.invoke() != false
+        if (canWriteCache && aliveNow) {
             runCatching { cache.save(cacheKey, CachedKdbxFile(bytes, token)) }
                 .onSuccess {
                     VaultixLog.d(TAG) {
@@ -359,6 +381,8 @@ internal class CachedKdbxFileSource(
             // 会让它粘住的路径不止"抛异常"：协程被取消（作用域销毁）同样跳过后面的语句，
             // 而取消是**正常事件**，不是错误。⇒ 只有 `finally` 能覆盖全部出口。
             try {
+                // 库已移除：连 stat / 下载都不必做，更不该写回缓存或上报。
+                if (isVaultAlive?.invoke() == false) return@launch
                 val remote = runCatching { delegate.stat() }.getOrNull()
                 val remoteToken = remote?.versionToken
                 val current = runCatching { cache.load(cacheKey) }.getOrNull()
@@ -378,20 +402,35 @@ internal class CachedKdbxFileSource(
                     !isSameVersionToken(remoteToken, current.versionToken) -> {
                         runCatching { delegate.read() }
                             .onSuccess { fresh ->
-                                // ⚠️ 本地有未上传改动时不许换缓存（会静默抹掉用户编辑）；
-                                //    只如实上报"远端变了"，由同步流程去报冲突。
+                                // 在途 stat/下载期间库被移除 ⇒ 不写回已 evict 的缓存，也不上报
+                                // （避免把孤儿缓存复活 + 触发无意义的房间预热）。
+                                if (isVaultAlive?.invoke() == false) return@onSuccess
+                                // 2027-01-01：内容级对账 —— 令牌变了不一定内容变了（另一端只是
+                                // 打开即保存 / 重编码换了 eTag）。指纹与会话一致 ⇒ 不算「远程有改动」。
+                                // 本地有未上传改动时不参与判定（走保守路径，由同步流程报冲突）。
+                                val contentSame = !current.pendingLocalEdits && isSameContent(fresh)
                                 if (!current.pendingLocalEdits) {
                                     runCatching { cache.save(cacheKey, CachedKdbxFile(fresh, remoteToken)) }
                                 }
-                                freshHolder.set(Freshness.STALE)
-                                // ⚠️ 换掉缓存**之后**才上报：先让字节就位，
-                                //   否则 UI 可能在状态已变、缓存还是旧的瞬间点同步而拉到旧内容。
-                                runCatching { onRemoteChanged?.invoke() }
-                                VaultixLog.d(TAG) {
-                                    if (current.pendingLocalEdits) {
-                                        "后台校验：远端已变（${fresh.size}B），缓存含本地改动 ⇒ 保留缓存并上报"
-                                    } else {
-                                        "后台校验：远端已变（${fresh.size}B），已换新缓存；当前会话仍是旧内容"
+                                if (contentSame) {
+                                    // 不置 STALE、不触发 onRemoteChanged（否则解锁就弹一个假的
+                                    // 「远程有改动」角标）；只把令牌基线推进到远端当前版本。
+                                    freshHolder.set(Freshness.VERIFIED)
+                                    runCatching { onReencodedSameContent?.invoke(remoteToken) }
+                                    VaultixLog.d(TAG) {
+                                        "后台校验：令牌变了但内容未变（${fresh.size}B）⇒ 按一致处理并推进令牌"
+                                    }
+                                } else {
+                                    freshHolder.set(Freshness.STALE)
+                                    // ⚠️ 换掉缓存**之后**才上报：先让字节就位，
+                                    //   否则 UI 可能在状态已变、缓存还是旧的瞬间点同步而拉到旧内容。
+                                    runCatching { onRemoteChanged?.invoke() }
+                                    VaultixLog.d(TAG) {
+                                        if (current.pendingLocalEdits) {
+                                            "后台校验：远端已变（${fresh.size}B），缓存含本地改动 ⇒ 保留缓存并上报"
+                                        } else {
+                                            "后台校验：远端已变（${fresh.size}B），已换新缓存；当前会话仍是旧内容"
+                                        }
                                     }
                                 }
                             }
@@ -410,6 +449,18 @@ internal class CachedKdbxFileSource(
             }
         }
     }
+
+    /**
+     * 远端新字节的明文内容指纹是否与当前已解锁会话一致（2027-01-01）。
+     *
+     * 未解锁 / 解不开 / 任何异常一律返回 `false`（保守：按「内容确实变了」处理）。
+     */
+    private suspend fun isSameContent(fresh: ByteArray): Boolean = runCatching {
+        // 先取本地会话指纹：没有已解锁会话时**直接短路**，不去 IO 解码远端字节。
+        val localFp = KdbxContentProbe.currentFingerprintOf(cacheKey) ?: return@runCatching false
+        val remoteFp = KdbxContentProbe.fingerprintOf(cacheKey, fresh) ?: return@runCatching false
+        localFp == remoteFp
+    }.getOrDefault(false)
 
     /**
      * 令牌的诊断标记：**长度 + 短哈希**（够判定"两次是不是同一个"，又不落原文）。
@@ -434,6 +485,8 @@ internal class CachedKdbxFileSource(
         //    在这里把它吞掉就等于把"只创建"的保险丝剪断，
         //    而被装饰的远端来源正是最需要那根保险丝的地方（ISSUES #172）。
         val result = delegate.write(bytes, expectedVersion, force, failIfExists)
+        // 2027-01-01（F5 同族）：上传在途时库被移除 ⇒ 不把缓存放回磁盘、也不再通知上层。
+        if (isVaultAlive?.invoke() == false) return result
         runCatching { cache.save(cacheKey, CachedKdbxFile(bytes, result.versionToken)) }
         // ★ 通知上层：`vaults.remoteVersionToken` 与缓存里的令牌在这一刻**必须**收敛（#233）。
         //   ⚠️ 失败不影响本次写入的结论（already 落盘了），但必须留痕。
@@ -485,6 +538,8 @@ internal class CachedKdbxFileSource(
      */
     fun recordUploaded(bytes: ByteArray, newVersionTag: String?) {
         scope.launch {
+            // 2027-01-01（F5 同族）：上传在途时库被移除 ⇒ 不再把缓存写回复活。
+            if (isVaultAlive?.invoke() == false) return@launch
             runCatching { cache.save(cacheKey, CachedKdbxFile(bytes, newVersionTag)) }
                 .onFailure { error ->
                     VaultixLog.w(TAG) { "上传成功后刷新缓存失败（不影响本次上传）：${error.message}" }

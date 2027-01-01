@@ -111,6 +111,8 @@ class VaultRepositoryRoomUnlockFastPathTest {
             kdbxSessions = KdbxSessionFlow(),
             kdbxFileSources = kdbxFileSources,
             kdbxFileCache = mockk(relaxed = true),
+            kdbxVaultCleanup = mockk(relaxed = true),
+            kdbxUriPermissionReleaser = mockk(relaxed = true),
         )
         coEvery { vaultDao.get(vaultId) } returns VaultEntity(
             id = vaultId,
@@ -173,6 +175,8 @@ class VaultRepositoryRoomUnlockFastPathTest {
             kdbxSessions = KdbxSessionFlow(),
             kdbxFileSources = resolver,
             kdbxFileCache = mockk(relaxed = true),
+            kdbxVaultCleanup = mockk(relaxed = true),
+            kdbxUriPermissionReleaser = mockk(relaxed = true),
         )
 
         val outcome = fresh.unlockVaultFromRoom(vaultId)

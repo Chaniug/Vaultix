@@ -31,4 +31,14 @@ object KdbxContentProbe {
         ).getOrNull() ?: return@withContext null
         KdbxEncoder.contentFingerprint(opened.content)
     }
+
+    /**
+     * 当前已解锁会话的内容指纹（2027-01-01）：与 [fingerprintOf] 同口径。
+     *
+     * 用于「远端令牌变了、但明文内容没变」的对账（另一端只是打开即保存 / 重编码）：
+     * 后台校验拿到远端新字节后，与当前会话指纹相同 ⇒ 按一致处理，不报「远程有改动」。
+     * 未解锁返回 null（调用方保守退回「内容变了」）。
+     */
+    fun currentFingerprintOf(vaultId: String): String? =
+        KdbxSessionStore.get(vaultId)?.let { KdbxEncoder.contentFingerprint(it.content) }
 }

@@ -657,4 +657,54 @@ class CachedKdbxFileSourceTest {
         assertEquals(1, delegate.readCount)
         assertEquals("etag-3", cache.peek(key)?.versionToken)
     }
+
+    // ---- 8. 库已移除：在途校验 / 上传不得把缓存写回复活（2027-01-01，F5 同族）----
+
+    @Test
+    fun `库已移除_后台校验不读也不写缓存且不上报`() = runTest {
+        val cache = FakeCache()
+        cache.save(key, CachedKdbxFile("stale".toByteArray(), "etag-1"))
+        val delegate = source("fresh".toByteArray(), token = "etag-2")
+        var reported = 0
+        val sut = CachedKdbxFileSource(
+            delegate = delegate,
+            cache = cache,
+            cacheKey = key,
+            scope = backgroundScope,
+            onRemoteChanged = { reported++ },
+            isVaultAlive = { false },
+        )
+
+        sut.read()
+        runCurrent()
+
+        assertEquals("库已移除 ⇒ 缓存必须保持原样（不写回新字节）", "stale", String(cache.peek(key)!!.bytes))
+        assertEquals("库已移除 ⇒ 不该上报远端变化", 0, reported)
+        assertEquals("库已移除 ⇒ 连 stat 都不该发", 0, delegate.statCount)
+    }
+
+    @Test
+    fun `库已移除_上传成功不写回缓存也不触发收敛回调`() = runTest {
+        val cache = FakeCache()
+        val delegate = source("old".toByteArray(), token = "etag-1")
+        var uploaded = 0
+        val sut = CachedKdbxFileSource(
+            delegate = delegate,
+            cache = cache,
+            cacheKey = key,
+            scope = backgroundScope,
+            onUploaded = { _, _ -> uploaded++ },
+            isVaultAlive = { false },
+        )
+
+        sut.write(
+            bytes = "new".toByteArray(),
+            expectedVersion = "etag-1",
+            force = false,
+            failIfExists = false,
+        )
+
+        assertNull("库已移除 ⇒ 不得把缓存重新写回磁盘", cache.peek(key))
+        assertEquals("库已移除 ⇒ 不该再通知上层收敛令牌", 0, uploaded)
+    }
 }

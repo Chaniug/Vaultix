@@ -197,7 +197,10 @@ class FileKdbxWalStore(
 
     override suspend fun clearVault(vaultId: String): Unit = withContext(Dispatchers.IO) {
         synchronized(lock) {
-            vaultDir(vaultId).listFiles().orEmpty().forEach { it.delete() }
+            val dir = vaultDir(vaultId)
+            dir.listFiles().orEmpty().forEach { it.delete() }
+            // 2027-01-01（F7）：文件删完后空目录也一并删掉，不留 no_backup/kdbx_wal/<hash>/ 残骸。
+            dir.delete()
         }
     }
 
