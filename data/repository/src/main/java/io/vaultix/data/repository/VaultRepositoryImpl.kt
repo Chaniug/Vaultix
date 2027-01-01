@@ -14,6 +14,8 @@ import io.vaultix.data.repository.kdbx.AdoptBaselineOutcome
 import io.vaultix.data.repository.kdbx.KdbxFileCache
 import io.vaultix.data.repository.kdbx.KdbxFileSourceResolver
 import io.vaultix.data.repository.kdbx.KdbxUnlockGroup
+import io.vaultix.data.repository.kdbx.KdbxUriPermissionReleaser
+import io.vaultix.data.repository.kdbx.KdbxVaultCleanup
 import io.vaultix.data.repository.kdbx.KdbxSyncTransitions
 import io.vaultix.data.repository.kdbx.adoptRemoteBaseline
 import io.vaultix.database.dao.CipherDao
@@ -127,6 +129,14 @@ class VaultRepositoryImpl @Inject constructor(
      * 放在本文件是因为「删库 ⇒ 清它那份本地副本」是仓储的职责边界。
      */
     private val kdbxFileCache: KdbxFileCache,
+    /**
+     * 2027-01-01（F3/F4）：移除 / 忘记一个库时清 KDBX 同步器的 per-vault 状态
+     * （密文基线快照 + 新鲜度表 / SAF 来源表 / 远端来源表 + 自动上传器串行锁）。
+     * 单成一类是因为本类函数数已贴 detekt 上限（见 [localUnlockEnrollment] 的说明）。
+     */
+    private val kdbxVaultCleanup: KdbxVaultCleanup,
+    /** 2027-01-01（F2）：移除 / 忘记一个库时释放它占用的 SAF 持久 URI 授权。 */
+    private val kdbxUriPermissionReleaser: KdbxUriPermissionReleaser,
 ) : VaultRepository {
 
     /**
@@ -260,9 +270,10 @@ class VaultRepositoryImpl @Inject constructor(
                 lastSyncedAt = existing?.lastSyncedAt,
             ),
         )
-        if (!keyFileUri.isNullOrBlank()) {
-            preferences.setKdbxKeyFileUri(sourceUri, keyFileUri)
-        }
+        // 2027-01-01（F1）：无条件写 —— 本次添加没选 keyfile 时也要清掉旧记录
+        // （`setKdbxKeyFileUri(null)` = remove）。否则「曾带 keyfile 的库 → 移除 → 不带 keyfile
+        // 重加同一文件」时仍会拿旧 keyfile 解密，表现为主密码错。
+        runCatching { preferences.setKdbxKeyFileUri(sourceUri, keyFileUri?.takeIf { it.isNotBlank() }) }
         // ★ 只为**从未有过同步状态**的库补一个初始值（2026-11-02 补）。
         //
         // ## 为什么需要（这一列原本一直是 null）
@@ -565,6 +576,12 @@ class VaultRepositoryImpl @Inject constructor(
         // 退出数据库是「彻底忘记」的时机：派生密钥缓存也一并清（#246 第五批）。
         kdbxSessions.bump()
         // 1b) KDBX 的 keyfile 授权记录：属本地凭据，一并清（下次重新选文件）
+        // 2027-01-01（F2–F4）：清之前先收尾 —— 释放该库占用的 SAF 持久授权、
+        // 清密文基线与同步器 per-vault 状态（signOut 也应「忘记这个库」）。
+        val rowBeforeSignOut = runCatching { vaultDao.get(vaultId) }.getOrNull()
+        val keyFileBeforeSignOut = runCatching { preferences.kdbxKeyFileUri(vaultId).first() }.getOrNull()
+        runCatching { kdbxUriPermissionReleaser.release(rowBeforeSignOut?.origin, keyFileBeforeSignOut) }
+        runCatching { kdbxVaultCleanup.forgetVault(vaultId) }
         runCatching { preferences.setKdbxKeyFileUri(vaultId, null) }
         // 2) 该库的房间信封与范围镜像（先清暂存钥匙坯再删房，防补封器在窗口期重封）
         houseKeyStore.pendingMaterials.removeAndWipe(vaultId)
@@ -591,6 +608,14 @@ class VaultRepositoryImpl @Inject constructor(
     }
 
     override suspend fun removeVault(vaultId: String) {
+        // 0) 2027-01-01（F1–F4/F7）移除收尾：先把删除前才拿得到的归属 / keyfile 读出来，
+        //    再释放 SAF 授权、清密文基线与同步器 per-vault 状态，最后清本地 keyfile 记录。
+        //    全部 runCatching 兜底 —— 收尾失败不能阻断「删库」本身。
+        val removedRow = runCatching { vaultDao.get(vaultId) }.getOrNull()
+        val removedKeyFile = runCatching { preferences.kdbxKeyFileUri(vaultId).first() }.getOrNull()
+        runCatching { kdbxUriPermissionReleaser.release(removedRow?.origin, removedKeyFile) }
+        runCatching { kdbxVaultCleanup.forgetVault(vaultId) }
+        runCatching { preferences.setKdbxKeyFileUri(vaultId, null) }
         // 1) 内存会话清零（幂等；随后 keyOf 即 null，UI 观察的 unlocked 状态随之消失）
         runCatching { walStore.clearVault(vaultId) }
         sessions.lock(vaultId)

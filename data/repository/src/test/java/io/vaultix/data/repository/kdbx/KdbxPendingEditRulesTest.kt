@@ -181,8 +181,12 @@ class KdbxPendingEditRulesTest {
             src.contains("val loadNow = runCatching { cache.load(cacheKey) }"),
         )
         assertTrue(
-            "现查结果必须参与回写守卫",
-            src.contains("if (!hasLocalEdits && !dirtyNow && !loadFailed)"),
+            "现查结果必须参与回写守卫（2027-01-01 起再与库存活守卫分开组合）",
+            src.contains("val canWriteCache = !hasLocalEdits && !dirtyNow && !loadFailed"),
+        )
+        assertTrue(
+            "回写守卫必须同时要求「现查干净」与「库仍存活」",
+            src.contains("if (canWriteCache && aliveNow) {"),
         )
         assertFalse(
             "不许退回「只看下载前的 hasLocalEdits」的旧守卫",

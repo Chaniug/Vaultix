@@ -78,6 +78,8 @@ class VaultRepositoryRemoveTest {
             // 本测试的 `vaultDao.get` 未打桩 ⇒ 走「取不到 origin 则静默跳过」分支；
             // 断言它真被清在 `VaultRepositorySignOutTest`（那里给了真的 origin）。
             kdbxFileCache = io.mockk.mockk(relaxed = true),
+            kdbxVaultCleanup = io.mockk.mockk(relaxed = true),
+            kdbxUriPermissionReleaser = io.mockk.mockk(relaxed = true),
         )
         // removeRoomEnvelope 读范围镜像（空集 ⇒ 不会走到 setQuickUnlockScope）。
         io.mockk.every { preferences.quickUnlockScope() } returns flowOf(emptySet())

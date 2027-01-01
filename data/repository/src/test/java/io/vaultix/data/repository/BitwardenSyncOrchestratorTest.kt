@@ -111,6 +111,32 @@ class BitwardenSyncOrchestratorTest {
         coVerify(exactly = 2) { vaultRepository.syncVault(vaultId) }
     }
 
+    /**
+     * 2027-01-01：库在同步途中被「移除 / 退出」⇒ 旧代次结果不得回写状态。
+     * 否则移除后（或重加同一服务器后）界面会冒出一个幽灵的「同步成功 / 失败」态。
+     */
+    @Test
+    fun clearVaultDuringInFlightSyncDropsStaleStatus() = runTest {
+        sessions.unlock(vaultId, SymmetricCryptoKey.random())
+        coEvery { vaultRepository.syncVault(vaultId) } coAnswers {
+            delay(200)
+            VaultSyncReport.Success(3, 1)
+        }
+        val orchestrator = newOrchestrator(backgroundScope)
+
+        orchestrator.requestSync(vaultId, SyncTrigger.MANUAL, force = true)
+        advanceTimeBy(50) // 同步进行中
+        orchestrator.clearVault(vaultId)
+        runCurrent() // 让 clearVault 先落地（代次 +1、状态清空）
+        advanceTimeBy(1_000) // 旧同步跑完
+        runCurrent()
+
+        assertNull(
+            "已清空的库不该被旧代次的同步结果写回状态",
+            orchestrator.statusByVault.value[vaultId],
+        )
+    }
+
     @Test
     fun retryableErrorSchedulesExponentialRetry() = runTest {
         sessions.unlock(vaultId, SymmetricCryptoKey.random())

@@ -505,6 +505,23 @@ class KdbxSyncOrchestrator(
     }
 
     /**
+     * 2027-01-01：后台校验确认「远端令牌变了、但内容指纹与会话相同」时（另一端只是打开即保存 /
+     * 重编码换了 eTag），把令牌基线推进到 [remoteToken] 并回到 [KdbxSyncStatus.IN_SYNC] ——
+     * 不报「远程有改动」。
+     *
+     * ⚠️ 只降级 `IN_SYNC` / `REMOTE_CHANGED` 两种状态：`PENDING_UPLOAD` / `CONFLICT` /
+     *    `SYNCING` 等属于「有本地待办」，绝不能被这条后台路径洗掉（与
+     *    [NON_DOWNGRADABLE_FROM_REMOTE] 同一纪律）。`null`（非同步库）也不动。
+     */
+    suspend fun markReencodedSameContent(vaultId: String, remoteToken: String?) {
+        val current = vaultDao.get(vaultId) ?: return
+        val status = current.syncStatus
+        if (status == KdbxSyncStatus.IN_SYNC.name || status == KdbxSyncStatus.REMOTE_CHANGED.name) {
+            markStatus(vaultId, KdbxSyncStatus.IN_SYNC, remoteToken)
+        }
+    }
+
+    /**
      * **内容对账**：本机内容是不是**已经**等于远端当前那一版？（#185 的第二道防线）
      *
      * ## 为什么不能只看版本令牌

@@ -8,6 +8,7 @@
  */
 package io.vaultix.vaultix.ui.settings
 
+import io.vaultix.data.repository.BitwardenSyncOrchestrator
 import io.vaultix.domain.KdbxSyncReport
 import io.vaultix.domain.KdbxSyncRepository
 import io.vaultix.domain.VaultRepository
@@ -71,6 +72,14 @@ class VaultActionsController(
     private val vaultRepository: VaultRepository,
     private val kdbxSyncRepository: KdbxSyncRepository,
     private val scope: CoroutineScope,
+    /**
+     * Bitwarden 同步编排器：移除 / 退出后清掉该库的运行时状态与退避任务。
+     *
+     * ⚠️ 2027-01-01：此前只有「库列表页移除」调了 `clearVault`；从「密码库管理」页
+     * 移除或退出时不调 ⇒ 已删库的退避任务（最长 15 分钟档）还会继续触发同步、
+     * 重加同一服务器时看到上一代的错误/重试态。收口到本控制器，两条路径一致。
+     */
+    private val bitwardenSync: BitwardenSyncOrchestrator,
 ) {
 
     /** 需要用户拍板的四种情形（一次只会有一种，故用一个可空字段而不是四个布尔）。 */
@@ -247,10 +256,18 @@ class VaultActionsController(
     }
 
     /** 退出：确认后执行（[vault] 只在执行时用于取名字，动作本身按 id 走）。 */
-    fun confirmSignOut(vault: VaultSummary) = run(vault) { vaultRepository.signOut(it); Outcome.SignedOut }
+    fun confirmSignOut(vault: VaultSummary) = run(vault) {
+        vaultRepository.signOut(it)
+        bitwardenSync.clearVault(it)
+        Outcome.SignedOut
+    }
 
     /** 移除：确认后执行。 */
-    fun confirmRemove(vault: VaultSummary) = run(vault) { vaultRepository.removeVault(it); Outcome.Removed }
+    fun confirmRemove(vault: VaultSummary) = run(vault) {
+        vaultRepository.removeVault(it)
+        bitwardenSync.clearVault(it)
+        Outcome.Removed
+    }
 
     /** 冲突拍板：用本机覆盖远端（**唯一**绕过条件检查的写入路径）。 */
     fun resolveUsingLocal(vault: VaultSummary) = run(vault) { resolve(it, local = true) }

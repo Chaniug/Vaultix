@@ -60,6 +60,11 @@ class VaultRepositorySignOutTest {
      */
     private val kdbxFileCache = mockk<io.vaultix.data.repository.kdbx.KdbxFileCache>(relaxed = true)
 
+    /** 2027-01-01：signOut 的 KDBX 收尾清理与 SAF 授权释放（本测试不关心，relaxed 即可）。 */
+    private val kdbxVaultCleanup = mockk<io.vaultix.data.repository.kdbx.KdbxVaultCleanup>(relaxed = true)
+    private val kdbxUriPermissionReleaser =
+        mockk<io.vaultix.data.repository.kdbx.KdbxUriPermissionReleaser>(relaxed = true)
+
     /** 断言「按 `origin` 清缓存」用的假 origin（缓存键就是它）。 */
     private val kdbxOrigin = "webdav:cred-1:https://dav.example.com/valkjin.kdbx"
     private val sessions = VaultSessionManager(KdbxSessionFlow())
@@ -90,6 +95,8 @@ class VaultRepositorySignOutTest {
             kdbxFileSources = kdbxFileSources,
             // 批次 B1（2026-09-30）：远端库文件的本地缓存。本测试断言它被清（见下方用例）。
             kdbxFileCache = kdbxFileCache,
+            kdbxVaultCleanup = kdbxVaultCleanup,
+            kdbxUriPermissionReleaser = kdbxUriPermissionReleaser,
         )
         coEvery { credentials.remove(any()) } returns Unit
         coEvery { credentials.getString(any()) } returns null

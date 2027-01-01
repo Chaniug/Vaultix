@@ -13,6 +13,7 @@ import io.vaultix.model.KdbxCloudSyncStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -397,6 +398,43 @@ class KdbxAutoUploaderTest {
         KdbxAutoUploader(dao, coordinator).enqueue(VAULT_ID).join()
 
         coVerify(exactly = 1) { coordinator.sync(VAULT_ID, true) }
+    }
+
+    /**
+     * 2027-01-01（F4 补丁回归）：`forgetVault` 不能把**正在用**的串行锁清掉。
+     *
+     * 场景：上传途中移除库 → 立刻重加同一文件（id 相同）。若 `forgetVault` 直接
+     * `locks.remove(vaultId)`，新 drain 会 `getOrPut` 造出第二把 Mutex ⇒ 旧代次
+     * 与新代次两次上传并发（叠加 F6 串台）。
+     */
+    @Test
+    fun `移除库时在途上传仍持有串行锁_重加后不得并发`() = runTest {
+        val status = statusOf(KdbxCloudSyncStatus.PENDING_UPLOAD)
+        val dao = daoFor(CLOUD_ORIGIN, status)
+        val running = AtomicInteger(0)
+        val maxConcurrent = AtomicInteger(0)
+        val coordinator = mockk<KdbxCloudSyncCoordinator> {
+            coEvery { hasCachedLocalEdits(any()) } returns false
+            every { hasCloudSource(CLOUD_ORIGIN) } returns true
+            coEvery { sync(VAULT_ID, true) } coAnswers {
+                val now = running.incrementAndGet()
+                maxConcurrent.accumulateAndGet(now) { a, b -> maxOf(a, b) }
+                delay(SYNC_DURATION_MS)
+                running.decrementAndGet()
+                status.set(KdbxCloudSyncStatus.IN_SYNC.name)
+                KdbxSyncResult.Uploaded("v")
+            }
+        }
+        val uploader = KdbxAutoUploader(dao, coordinator)
+
+        val first = launch { uploader.drain(VAULT_ID) }
+        runCurrent() // first 已进入 sync（持锁并卡在 delay）
+        uploader.forgetVault(VAULT_ID) // 上传途中移除库
+        val second = launch { uploader.drain(VAULT_ID) } // 立刻重加同一库
+        first.join()
+        second.join()
+
+        assertEquals("在途上传持有的锁不能被 forgetVault 清掉", 1, maxConcurrent.get())
     }
 
     private fun row(origin: String, status: String?, id: String): VaultEntity = VaultEntity(

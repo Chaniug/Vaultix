@@ -2,7 +2,14 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2026-12-31 下午 · 动态取色改为壁纸直读 + WiFi 全屏分享亮度收敛，待 dev 包真机验收）
+## 🔄 最新状态（2027-01-01 · KDBX「锁屏/解锁/移除/重加」链路排查方案已出，未改代码，待真机实机校验接力）
+
+- **本轮只做排查与记录，零代码改动**。用户场景「只有 KDBX 云库 + 同步正常 → 锁屏 → 解锁 → 移除库 → 重新添加」全链路代码审计完成：**无主线程阻塞路径**；找出移除收尾缺口 **F1–F7**（keyfile 记录不清 / SAF 持久授权不释放 / `kdbx_base` 密文基线孤儿 / 协调器与上传器 per-vault 表无清理 / 后台复查可写回缓存 / 在途上传不取消 / WAL 空目录）与两个候选 **G1**（移除后重加网盘库要全量重下 + 无进度反馈，体感卡）、**G2**（锁屏超时后亮屏，0ms 锁定任务可能被 `onAppForegrounded` 撤掉 ⇒ 库没锁）。
+- **方案与真机校验清单**：[`.ai/PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md`](./PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md)——§5 修复分批（A 收尾 / B 防串台 / C 时序加固 / D 体验），**§6 是接力的主任务**：真机步骤表、`run-as` 残留检查命令、logcat TAG 过滤、每条 F/G 的实证判据。实机结果回填 §7 后再施工。
+- **竞品调研存档**（Keyguard v4.0.0/v4.1.0、KeePassDX 4.6.3、Bitwarden 无新版本）：结论「本轮暂不引入、不借鉴」，详见 [`.ai/EVAL-三项目近期更新借鉴-2027-01-01.md`](./EVAL-三项目近期更新借鉴-2027-01-01.md)（含用户拍板 §5）。
+- **仓库现状**：`main = 64198ecf`（本轮文档提交）；**v0.19.0 已于 12-31 19:37 正式发布（Latest）**——`rele` 分支 merge `3bc442ba` 触发 `Android Stable Release` run `52956611723` ✅ success，tag `v0.19.0`、`draft=false`、资产 `Vaultix-v0.19.0.apk`（8,084,347 B）+ `checksums-sha256.txt`，URL `https://github.com/Chaniug/Vaultix/releases/tag/v0.19.0`。12-31 大提交 `f960da68`（UI 精修 / 荣耀弹窗玻璃 U1 / 玻璃文字自适应 U3 / 壁纸色高光 U5 / 透镜同帧修复 / 动态取色 surface 中性化 / 不分组散卡 / 首启引导收归 dev 调试入口）已随 v0.19.0 发布；真机校验可直接装 v0.19.0 正式包（或最新 preview 包，残留检查需 run-as ⇒ 建议 preview/debug 包）。
+
+### 前序状态（2026-12-31 下午 · 动态取色改为壁纸直读 + WiFi 全屏分享亮度收敛，待 dev 包真机验收）
 
 - **动态取色 B 方案落地**：系统 `dynamicXxxColorScheme(context)` 读 `ThemeOverlay` 的 `system_accent1_*`，荣耀主题会把 seed 钉成主题色（用户实测蓝壁纸仍黄）。新增 `ui/theme/WallpaperColorSource.kt`（`WallpaperManager.getWallpaperColors(FLAG_SYSTEM→FLAG_LOCK)` + `OnColorsChangedListener` 实时跟随换壁纸）与 `ui/theme/WallpaperColorScheme.kt`（`Hct` + `SchemeTonalSpot` 生成完整 M3 色板，error 家族保持品牌红）。`VaultixTheme` 新增 `wallpaperSeed: Int? = null`，动态取色开启时优先壁纸直读、取不到回退系统动态色；**三处默认值 `false` 保持不变**（#285 与单测仍有效）。三处主题入口（MainActivity / StandaloneActivityTheme / MotionPreviewTheme）均已接线。
 - **依赖**：新增 `com.materialkolor:material-color-utilities:2.1.1`（**只引纯算法包**，不引 `material-kolor` 聚合包 —— 后者传递 JetBrains Compose 1.7.3，会重演 #239 硬绑定事故）。

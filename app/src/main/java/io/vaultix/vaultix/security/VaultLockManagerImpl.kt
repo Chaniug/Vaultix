@@ -391,11 +391,23 @@ class VaultLockManagerImpl @Inject constructor(
         val snapshot = synchronized(timerLock) { timerJobMap.toList() }
         if (snapshot.isEmpty()) return
 
+        // 2027-01-01（G2）：已到期的库**直接同步锁**，不再投 `delay(0)` 的 LAZY job。
+        // 那个 job 排在 IO 线程池上（scope 用 ioDispatcher），紧随其后的
+        // onAppForegrounded() 会无条件 cancelAllTimers() —— IO 稍忙就可能把 0ms
+        // 任务撤掉，结果是「超时已过、解锁回到 App 却没锁」。
+        // 到期锁是全屋真锁（setVaultToLocked 会 lockAll + 撤全部定时器），锁一次即可返回。
+        val now = SystemClock.elapsedRealtime()
+        val expired = snapshot.firstOrNull { (_, data) ->
+            (now - data.startTimeMs).coerceAtLeast(0L) >= data.durationMs
+        }
+        if (expired != null) {
+            handleTimeoutAction(expired.first)
+            return
+        }
+
         snapshot.forEach { (vaultId, data) ->
-            val durationSoFarMs =
-                (SystemClock.elapsedRealtime() - data.startTimeMs).coerceAtLeast(0L)
-            val remainingMs = (data.durationMs - durationSoFarMs).coerceIn(0L, data.durationMs)
-            // 剩余 0 → 立即锁；否则按剩余重启定时器。
+            val durationSoFarMs = (now - data.startTimeMs).coerceAtLeast(0L)
+            val remainingMs = (data.durationMs - durationSoFarMs).coerceAtLeast(1L)
             // 注意 handleTimeoutActionWithDelay 内部会先 cancelTimer(vaultId)，
             // 所以这里的旧 job 会被正确取消，不会出现"新旧 job 同时到点锁两次"。
             handleTimeoutActionWithDelay(vaultId = vaultId, delayMs = remainingMs)

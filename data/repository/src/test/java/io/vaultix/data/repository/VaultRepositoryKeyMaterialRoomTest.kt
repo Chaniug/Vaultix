@@ -126,6 +126,8 @@ class VaultRepositoryKeyMaterialRoomTest {
             kdbxSessions = kdbxSessionFlow,
             kdbxFileSources = resolver,
             kdbxFileCache = mockk(relaxed = true),
+            kdbxVaultCleanup = mockk(relaxed = true),
+            kdbxUriPermissionReleaser = mockk(relaxed = true),
         )
     }
 
