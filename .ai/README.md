@@ -4,6 +4,8 @@
 
 ## 🔄 最新状态（2027-01-02 晚 · 图标 φ 重制 / 开发者设置页 / 宣传素材包）
 
+- **v0.21.0 已正式发布（Latest）**：PR #53（main→rele）→ merge `e635ad8e` → `Android Stable Release` run `53297165822` ✅；tag `v0.21.0`，`Vaultix-v0.21.0.apk`（8,134,969 B）+ `checksums-sha256.txt`，`releases/latest = v0.21.0`。发布说明 `Docs/release-notes/v0.21.0.md`；本地 `rele` 已同步 `e635ad8e`（release 包由 GitHub 流水线构建，未本地代装）。
+
 - **图标与 dev 标识**：折纸 V 按 φ 重制（36° 黄金三角、质心 (54,54)、底 `#1A295E` / 背光 `#6B88D0` / 受光 `#FFFFFF`），`generate_launcher_icon.py --write/--check` 全绿；dev 包图标加琥珀 `#FFB74D` `DEV` 吊牌（`app/src/debug/res/drawable/ic_launcher_foreground.xml`，仅 debug/preview）；Splash 换回真折纸 V（`VaultixFoldedV`，明暗自适应）。提交 `88fa66d3` / `e36adadb` / `88ca31a7`。
 - **玻璃与底栏**：装饰玻璃珠（52dp「+」）不再走 `hazeGlass`（`LiquidGlassLayer` Haze 分支收紧 `source != null`，`304ce31e`）；荣耀原生档「+」珠改走原生 `HnVisualEffectLayout`（`HonorNativeGlassBubble`，`d2317e04`）；已有 Haze 2.3 / 生态调研等见上方前序状态。
 - **开发者设置页（仅 dev）**：设置→关于→单行「开发者设置」→ 全屏页，按 环境测试 / 实验室功能（占位）/ 待上线功能 分组（`DeveloperSettingsScreen.kt`，`isDevBuild` 双重门禁，`4696eae8`）。
