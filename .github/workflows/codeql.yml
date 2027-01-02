@@ -75,9 +75,8 @@ jobs:
     #   - 最新 bundle v2.27.7（2026-12-14）依旧拒绝 ⇒ `tools: latest` 也不解决。
     # CodeQL 本来就不是门禁（只产出告警，见文件头），但持续红会淹没
     # Dependabot PR 的真实信号 —— 全部 4 个分支同时红，没人再看得见真红。
-    # ⇒ analyze-kotlin 标记 continue-on-error：失败照常留日志与结论标记，
-    #   但不再把 PR / schedule 判红。**官方支持 2.5 后必须摘掉这一行**。
-    continue-on-error: true
+    # ⇒ 把 continue-on-error 放在**具体的 Build / Analyze 两步**上（job 级只会
+    #   救 run 结论、check 仍红，实测 53274930725）。**官方支持 2.5 后必须摘掉**。
     env:
       # ★ 必须整条禁掉 Gradle build cache —— 注意有两个入口，缺一不可：
       #   ① 命令行 --no-build-cache（Build 步骤已带）；
@@ -138,7 +137,11 @@ jobs:
       #   setup-gradle 会往 GRADLE_USER_HOME/gradle.properties 写 caching=true，
       #   PR / 分支运行照样命中 ⇒ 同一根因第二次出现。故 job env 里也置
       #   `-Dorg.gradle.caching=false`，两处一起才彻底。
+      # ⚠️ 2027-01-02：Kotlin 2.5 期间本步必然失败（提取器拒绝，见 job 头注释）。
+      #   `continue-on-error` 放在**步骤级**而不是 job 级：job 级只会把 run 结论救绿，
+      #   PR 上 `Analyze (Kotlin)` 这个 check 依旧标红（实测 run 53274930725）。
       - name: Build for CodeQL extraction
+        continue-on-error: true
         run: ./gradlew :app:assembleFullDebug --no-daemon --no-build-cache -Dorg.gradle.caching=false --stacktrace
 
       - name: Stop Gradle Daemon
@@ -146,6 +149,7 @@ jobs:
         run: ./gradlew --stop || true
 
       - name: Perform CodeQL Analysis
+        continue-on-error: true
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:java-kotlin"
