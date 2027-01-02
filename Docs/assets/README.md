@@ -8,6 +8,7 @@
 | `social-preview.png` | GitHub **Social preview**（仓库社交分享卡片） | 1280×640 PNG · < 1 MB（GitHub 上限） |
 | `vaultix-icon.png` | App 启动器图标渲染件（由 `ic_launcher_*.xml` 矢量渲出） | 512×512 PNG |
 | `screenshots/` | README / 官网 / Banner 内嵌真机截图（含演示库紫罗兰首页 `home-violet.webp`） | WebP，演示数据全部虚构 |
+| `screenshots/promo-2027-01-02/` | **宣传视频素材包**：浅色 + 深色各 21 张真机 PNG（含 dev 专属页）、两张总览、逐张说明 `README.md` | 1256×2760 PNG；接力文档见 `.ai/PROMO-VIDEO-HANDOFF-2027-01-02.md` |
 
 ## 品牌标识与色板（2026-12-28 定稿）
 

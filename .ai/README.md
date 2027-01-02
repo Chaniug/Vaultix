@@ -2,7 +2,14 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-02 午后 · haze 2.3.0 适配落地（收口 #52/#49）：compose 统一 1.13.x + compileSdk 37.2）
+## 🔄 最新状态（2027-01-02 晚 · 图标 φ 重制 / 开发者设置页 / 宣传素材包）
+
+- **图标与 dev 标识**：折纸 V 按 φ 重制（36° 黄金三角、质心 (54,54)、底 `#1A295E` / 背光 `#6B88D0` / 受光 `#FFFFFF`），`generate_launcher_icon.py --write/--check` 全绿；dev 包图标加琥珀 `#FFB74D` `DEV` 吊牌（`app/src/debug/res/drawable/ic_launcher_foreground.xml`，仅 debug/preview）；Splash 换回真折纸 V（`VaultixFoldedV`，明暗自适应）。提交 `88fa66d3` / `e36adadb` / `88ca31a7`。
+- **玻璃与底栏**：装饰玻璃珠（52dp「+」）不再走 `hazeGlass`（`LiquidGlassLayer` Haze 分支收紧 `source != null`，`304ce31e`）；荣耀原生档「+」珠改走原生 `HnVisualEffectLayout`（`HonorNativeGlassBubble`，`d2317e04`）；已有 Haze 2.3 / 生态调研等见上方前序状态。
+- **开发者设置页（仅 dev）**：设置→关于→单行「开发者设置」→ 全屏页，按 环境测试 / 实验室功能（占位）/ 待上线功能 分组（`DeveloperSettingsScreen.kt`，`isDevBuild` 双重门禁，`4696eae8`）。
+- **宣传页与素材**：`site/index.html` 沉浸式改造（3D 轮播 / 速度仪表盘 / 滚动折叠 φ 舞台，`2b4ce244`）；真机宣传截图包 `Docs/assets/screenshots/promo-2027-01-02/`（light/dark 各 21 张 + 总览 + README），做片接力见 [`.ai/PROMO-VIDEO-HANDOFF-2027-01-02.md`](./PROMO-VIDEO-HANDOFF-2027-01-02.md)。
+
+## 🔄 前序状态（2027-01-02 午后 · haze 2.3.0 适配落地（收口 #52/#49）：compose 统一 1.13.x + compileSdk 37.2）
 
 - **Dependabot #52 构建失败已修（`ae695615`）**：根因是 AAR metadata —— haze 2.3.0 要 compileSdk 37.1、markdown-renderer 0.47.0 要 37.2，且两者都带 JetBrains compose 1.13.0（原子组约束强制 androidx 全家对齐 1.13.x，钉回 1.11.4 = symbol duplication，老 material3 alpha + 新 foundation = #239 闪退组合）。⇒ 统一升：haze 2.3.0、markdown-renderer 0.47.0、composeBom 2026.12.00、material3 **1.5.0 stable**（bom 内置；1.6.0-alpha03 会又顶 foundation 1.14-alpha 不用）、compileSdk **37.2**（`vaultixCompileSdkMinor`，AGP 9.5 DSL）。业务代码仅 3 行 import（`ExposedDropdownMenu` 由 scope 成员改顶层扩展，签名含 `expanded` 未变）。门禁：AAR check 10→0、编译 17→0、detekt+全量单测绿；本地 assemble 因沙箱 daemon OOM 未跑完，**build gate 以远端 CI 为准**。详档：[`.ai/SESSION-2027-01-02-haze-2.3-adaptation.md`](./SESSION-2027-01-02-haze-2.3-adaptation.md)。
 - **真机回归重点**：material3 alpha16 → 1.5.0 stable 跨整条 alpha 线——下拉框（PasskeyCreateActivity / ItemFormDialog / TotpCodesScreen 的 ExposedDropdownMenu 调用点）、TextField、菜单锚点。
