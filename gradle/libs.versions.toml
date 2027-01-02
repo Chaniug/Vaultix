@@ -147,7 +147,7 @@ zxing = "3.6.0"
 # 2026-12-24 真机栈溢出后按主流方案替换自研 GraphicsLayer 管线：
 # 一个 HazeState + 一处 hazeSource + 多个 hazeEffect/hazeBlur，业务零 GraphicsLayer。
 # 选 Sources 模式而非 Backdrop：官方 Pixel 8a 实测 Backdrop CPU P90 高 23–46% 且需 Android 37.2。
-haze = "2.1.0"
+haze = "2.3.0"
 
 # ---- 壁纸取色：纯 HCT / TonalPalette 算法，零 Compose 传递依赖 ----
 # 2026-12-31：系统动态取色读的是 ThemeOverlay 的 system_accent1_*，
@@ -197,7 +197,7 @@ materialColorUtilities = "2.1.1"
 #   ⇒ **一进含 OutlinedTextField 的页面就闪退**（#239）。
 #   0.45.0 及以前只依赖 androidx.compose（不再引入 jetbrains.compose 1.12.1），故锁 0.45.0。
 #   升级此库时必须同时确认：它的 foundation 传递依赖是否仍在 material3 的 minor 内。
-markdownRenderer = "0.45.0"
+markdownRenderer = "0.47.0"
 
 # ===== core:crypto 依赖版本 =====
 # Argon2id native 实现。锁 1.6.0（与 Bastion 完全一致）：
