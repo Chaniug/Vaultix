@@ -9,6 +9,7 @@
 - **根因（系统边界，非取色分支写反）**：Android 官方文档明确 `WallpaperManager.getDrawable()` 自 Android 13 起对第三方只返回默认壁纸、Android 14+ 必抛 `SecurityException`，除非持有 `MANAGE_EXTERNAL_STORAGE`；`getWallpaperColors()` 颜色由系统计算并持久化，Android 17 / 荣耀主题下可被钉成固定色（Android 12 正常重算，故两机表现不同）。
 - **用户拍板 B（已落地）**：Manifest 声明 `MANAGE_EXTERNAL_STORAGE`（默认不申请，外观页主动开启，仅读当前壁纸取色、不扫描/上传文件）；`SystemSettingsIntents.openAllFilesAccessSettings` 跳系统授权页；`WallpaperColorSource` 三档优先级 = 已授权像素直读（`getDrawable` → 128px 采样 → 官方 `WallpaperColors.fromBitmap`）> 回调携带色 > 双屏 `getWallpaperColors`；`rememberAllFilesAccess()` 在 `ON_RESUME` 刷新并作为 `rememberWallpaperSeed` 组合 key，授权回来即时生效。外观页新增「直读壁纸像素」行与 3 条文案；`WallpaperColorSource` debug 日志打印 `source/allFiles/sysId/lockId/两路色值`。
 - **门禁**：detekt + `:app:testFullDebugUnitTest` + `:data:repository:testDebugUnitTest` 全绿，孤儿串 112/112 未超，编译异味检查通过。详档与真机验收清单：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
+- **真机确认 Android 17 取色正常后两件跟进（已落地）**：① 修「固定色 → 壁纸色」闪烁 —— `rememberWallpaperSeed` 初值改为组合期间同步现读 `currentSeed`（开关切换 / 授权变化当帧即壁纸色，不再先回 `null` 一帧）；② 权限入口归属**权限管理页**（用户要求）—— 外观页权限行移除，权限页新增「壁纸直读取色」行（`optional = true`：Denied 不进顶部待办、不挡「一切就绪」，「去设置」跳系统授权页）；外观页副标题在 Android 13+ 开启且未授权时指引「设置 → 权限管理」。`summarizePermissions` 改按 `PermissionEntry` 计数（optional 不进待办）。
 - **合规提醒**：`MANAGE_EXTERNAL_STORAGE` 属敏感权限；Google Play 上架需声明用途且可能被政策限制，届时可回退 A（手动选图）/ C（接受系统限制）。
 
 ### 前序状态（2027-01-01 晚 · **v0.20.0 已正式发布（Latest）**：KDBX/Bitwarden 同步收尾与竞态补修）

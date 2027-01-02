@@ -17,12 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurLinear
 import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +51,6 @@ import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import androidx.compose.material.icons.filled.Shield
 import io.vaultix.vaultix.ui.theme.rememberAllFilesAccess
-import io.vaultix.vaultix.util.SystemSettingsIntents
 import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
 import io.vaultix.vaultix.ui.motionpreview.SharedViewPreviewActivity
 import io.vaultix.vaultix.ui.honorpreview.HonorSecuritySelfCheckActivity
@@ -124,8 +120,11 @@ private fun DisplaySection(
     //   取色分支共用 [supportsDynamicColor] 单一真源，别在这里另写一遍 SDK_INT 比较。
     val dynamicColorSupported = remember { supportsDynamicColor() }
     // 动态取色开启时显示当前生效的壁纸主色，便于区分「App 没生效」与「系统给的就是这个色」。
+    // ⚠️ Android 13+ 未授权「所有文件访问权限」时系统色值不可信（荣耀主题可钉死），
+    //    副标题改为指引去权限管理（2027-01-02：权限操作归属权限设置页）。
     val wallpaperSeed by rememberWallpaperSeed(enabled = dynamicColor == true)
     val seed = wallpaperSeed
+    val needsGrant = wallpaperGrantPending(dynamicColor, rememberAllFilesAccess())
     var showDisplayOptions by rememberSaveable { mutableStateOf(false) }
 
     SettingsGroupTitle(stringResource(R.string.appearance_section_theme))
@@ -154,6 +153,7 @@ private fun DisplaySection(
                 supported = dynamicColorSupported,
                 enabled = dynamicColor == true,
                 seed = seed,
+                needsGrant = needsGrant,
             ),
             enabled = dynamicColorSupported,
             trailing = {
@@ -164,7 +164,6 @@ private fun DisplaySection(
                 )
             },
         )
-        WallpaperPixelAccessRow(enabled = dynamicColor == true)
         SettingsDivider()
         SettingsRow(
             icon = { Icon(Icons.Filled.Contrast, contentDescription = null) },
@@ -275,8 +274,10 @@ private fun DisplaySection(
 /**
  * 动态取色行副标题（2026-12-31 抽出：`DisplaySection` 圈复杂度触顶 detekt 14）。
  *
- * 三态语义：
+ * 四态语义：
  * - 低版本不支持 → 禁用说明（不静默降级）；
+ * - Android 13+ 开启但未授权直读壁纸 → 指引去「权限管理」授权（此时系统给的色值
+ *   可能被荣耀主题钉死，不可信，故优先于色值显示）；
  * - 已开启且读到壁纸主色 → 显示当前生效的壁纸主色值（区分「App 没生效」与「系统给的就是这个色」）；
  * - 已开启但壁纸色不可用 → 说明已回退系统主题色。
  */
@@ -285,8 +286,10 @@ private fun dynamicColorSubtitle(
     supported: Boolean,
     enabled: Boolean,
     seed: Int?,
+    needsGrant: Boolean,
 ): String = when {
     !supported -> stringResource(R.string.setting_dynamic_color_unsupported)
+    enabled && needsGrant -> stringResource(R.string.setting_dynamic_color_need_grant)
     enabled && seed != null -> stringResource(
         R.string.setting_dynamic_color_wallpaper_fmt,
         "#%06X".format(java.util.Locale.US, seed and ARGB_RGB_MASK),
@@ -296,36 +299,12 @@ private fun dynamicColorSubtitle(
 }
 
 /**
- * 「直读壁纸像素」授权行（2027-01-02，用户拍板 B）。
- *
- * Android 13+ 封锁普通应用读取当前壁纸，只有 `MANAGE_EXTERNAL_STORAGE` 能让
- * [io.vaultix.vaultix.ui.theme.WallpaperColorSource] 按真实壁纸像素取主色 —— 否则高版本
- * 荣耀主题下 `getWallpaperColors()` 被钉成固定色，换壁纸不变色。
- * 默认不申请；仅动态取色开启且 Android 11+ 时显示，点击跳系统授权页，
- * `ON_RESUME` 回来即刷新授权与取色，无需重启 App。
+ * Android 13+ 开启动态取色但未授予「所有文件访问权限」⇒ 需要引导去权限管理。
+ * Android 12 的 `getWallpaperColors` 本就正常跟随，不打扰。
+ * （独立小函数：`DisplaySection` 圈复杂度贴着 detekt 14 上限，分支一律外移。）
  */
-@Composable
-private fun WallpaperPixelAccessRow(enabled: Boolean) {
-    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    val context = LocalContext.current
-    val granted = rememberAllFilesAccess()
-    SettingsDivider()
-    SettingsRow(
-        icon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
-        title = stringResource(R.string.setting_wallpaper_pixel_read),
-        subtitle = stringResource(
-            if (granted) R.string.setting_wallpaper_pixel_granted
-            else R.string.setting_wallpaper_pixel_denied,
-        ),
-        trailing = {
-            Icon(
-                if (granted) Icons.Filled.CheckCircle else Icons.Filled.ChevronRight,
-                contentDescription = null,
-            )
-        },
-        onClick = { SystemSettingsIntents.openAllFilesAccessSettings(context) },
-    )
-}
+private fun wallpaperGrantPending(enabled: Boolean?, allFilesAccess: Boolean): Boolean =
+    enabled == true && !allFilesAccess && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
  * 「荣耀原生能力」组（2026-12-30）：

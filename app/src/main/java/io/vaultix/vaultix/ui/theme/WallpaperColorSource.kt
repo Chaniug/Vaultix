@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -29,13 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.common.logging.VaultixLog
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOf
 import java.util.Locale
 
 private const val TAG = "WallpaperColorSource"
@@ -232,6 +231,15 @@ val LocalWallpaperSeed = compositionLocalOf<Int?> { null }
 /**
  * 动态取色开启且系统支持时订阅壁纸主色，否则返回 `null` 且不注册监听。
  *
+ * ## 首值同步现读（2027-01-02 修「固定色 → 壁纸色」闪烁）
+ *
+ * 用户真机反馈：授予「所有文件访问权限」后点开动态取色，会先闪一下固定色再到壁纸色。
+ * 根因是旧实现用 `collectAsStateWithLifecycle(initialValue = null)`：flow 重建后 State
+ * 先回到 `null`（⇒ [VaultixTheme] 落到系统动态色那一帧），下一个协程帧才收到壁纸色。
+ * 现在 `remember(key)` 的初值**在组合期间同步现读** `currentSeed`（128px 采样 +
+ * `WallpaperColors.fromBitmap`，主线程毫秒级），开关切换 / 授权变化的**当帧**就是壁纸色，
+ * 无中间帧。后续变化仍由 flow 实时推送。
+ *
  * `allFilesAccess` 作为组合 key：用户在系统设置页授予 / 撤销「所有文件访问权限」后，
  * 回到页面即重建取色流并立刻重读像素，无需重启 App。
  * 统一给 [MainActivity]、[VaultixStandaloneActivityTheme]、[MotionPreviewTheme] 使用，
@@ -241,12 +249,16 @@ val LocalWallpaperSeed = compositionLocalOf<Int?> { null }
 fun rememberWallpaperSeed(enabled: Boolean): State<Int?> {
     val context = LocalContext.current
     val allFilesAccess = rememberAllFilesAccess()
-    val flow = remember(context, enabled, allFilesAccess) {
-        if (enabled && supportsDynamicColor()) {
-            WallpaperColorSource.observeSeed(context)
+    val active = enabled && supportsDynamicColor()
+    val seed = remember(context, enabled, allFilesAccess) {
+        mutableStateOf(if (active) WallpaperColorSource.currentSeed(context) else null)
+    }
+    LaunchedEffect(context, enabled, allFilesAccess) {
+        if (active) {
+            WallpaperColorSource.observeSeed(context).collect { seed.value = it }
         } else {
-            flowOf(null)
+            seed.value = null
         }
     }
-    return flow.collectAsStateWithLifecycle(initialValue = null)
+    return seed
 }

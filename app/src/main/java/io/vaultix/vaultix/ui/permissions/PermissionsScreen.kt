@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -160,7 +161,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
     //   ⚠️ 不能把 ② 混进 ①（单测 `待办计数只数 Denied 不数 Unavailable` 的口径）：
     //   那会让没有指纹的设备永远显示「有 1 项待允许」、永远到不了「一切就绪」。
     //   但只数 Denied 又会让「一切就绪」和一行「设备不支持」同屏 ⇒ 拆成两个计数。
-    val summary = summarizePermissions(entries.map { it.state })
+    val summary = summarizePermissions(entries)
 
     SubpageShell(
         title = stringResource(R.string.permission_management_title),
@@ -258,7 +259,9 @@ private fun PermissionSummaryHeroCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        entries.filter { it.state == PermissionState.Denied }.forEach { item ->
+        // ⚠️ 待办只列**必选**权限（`!optional`）：壁纸直读取色这类可选增强不进来，
+        // 否则没用动态取色的用户永远消不掉顶部那颗「去设置」药丸。
+        entries.filter { it.state == PermissionState.Denied && !it.optional }.forEach { item ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -569,6 +572,7 @@ private fun openSystemPageFor(context: Context, id: String) {
         PermissionIds.CAMERA -> SystemSettingsIntents.openAppDetails(context)
         PermissionIds.NOTIFICATIONS -> SystemSettingsIntents.openAppNotificationSettings(context)
         PermissionIds.BIOMETRICS -> SystemSettingsIntents.openBiometricEnroll(context)
+        PermissionIds.WALLPAPER_PIXEL -> SystemSettingsIntents.openAllFilesAccessSettings(context)
         else -> SystemSettingsIntents.openAppDetails(context)
     }
 }
@@ -578,6 +582,7 @@ private fun iconFor(id: String): ImageVector = when (id) {
     PermissionIds.CAMERA -> Icons.Filled.PhotoCamera
     PermissionIds.NOTIFICATIONS -> Icons.Filled.Notifications
     PermissionIds.BIOMETRICS -> Icons.Filled.Fingerprint
+    PermissionIds.WALLPAPER_PIXEL -> Icons.Filled.Wallpaper
     PermissionIds.NETWORK -> Icons.Filled.Language
     else -> Icons.Filled.CheckCircle
 }

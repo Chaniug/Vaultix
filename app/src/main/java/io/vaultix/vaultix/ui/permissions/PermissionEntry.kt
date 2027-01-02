@@ -38,6 +38,9 @@ enum class PermissionState {
  *   遵循 `.ai` 文案纪律 —— 讲"后果"不讲"操作步骤"（"点这里开启"那类说明书口气是廉价感来源）。
  * @param state 当前状态。
  * @param runtimePermission 运行时权限名；`null` = 只能跳系统设置（如生物识别录入、自动填充服务）。
+ * @param optional 可选增强型权限（2027-01-02）：只服务某个**主动开启**的功能（如动态取色
+ *   的壁纸像素直读），默认用不到。`Denied` 时**不进顶部待办计数**、不挡「一切就绪」，
+ *   否则没用动态取色的用户会永远看到「有 1 项待允许」；行本身仍照常显示与可操作。
  */
 data class PermissionEntry(
     val id: String,
@@ -45,6 +48,7 @@ data class PermissionEntry(
     @StringRes val purposeRes: Int,
     val state: PermissionState,
     val runtimePermission: String? = null,
+    val optional: Boolean = false,
 ) {
     /** 是否可以就地弹系统授权框（能弹的才给"授予"按钮，其余走系统设置）。 */
     val canRequestInApp: Boolean get() = runtimePermission != null
@@ -56,4 +60,7 @@ object PermissionIds {
     const val NOTIFICATIONS = "notifications"
     const val BIOMETRICS = "biometrics"
     const val NETWORK = "network"
+
+    /** 动态取色直读壁纸像素（`MANAGE_EXTERNAL_STORAGE`，可选增强，2027-01-02）。 */
+    const val WALLPAPER_PIXEL = "wallpaper_pixel"
 }

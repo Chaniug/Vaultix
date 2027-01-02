@@ -66,12 +66,25 @@
 5. `adb logcat -d -s WallpaperColorSource:D | tail -40` 核对 `sysId/lockId` 与 `source=pixel(...)`。
 6. 撤销授权 → 回外观页应回退 `query`/`listener` 与系统主题色，不崩、不残留错误权限态。
 
+## 6.1 真机反馈跟进（2027-01-02 上午，B 方案生效后）
+
+真机确认 **Android 17 取色正常**。两件跟进，均已落地：
+
+1. **「固定色 → 新取色」闪烁**：旧 `rememberWallpaperSeed` 用 `collectAsStateWithLifecycle(initialValue = null)`，flow 重建（开关切换 / 授权变化）后 State 先回 `null` ⇒ `VaultixTheme` 落到系统动态色一帧，下一协程帧才收到壁纸色。改为 `remember(key)` 初值**在组合期间同步现读** `currentSeed`（128px 采样 + `WallpaperColors.fromBitmap`，毫秒级），后续变化仍走 flow；开关切换与授权变化的**当帧**即为壁纸色，无中间帧。
+2. **权限入口归属权限设置页（用户要求）**：外观页「直读壁纸像素」行移除；权限管理页新增「壁纸直读取色」行（`PermissionIds.WALLPAPER_PIXEL`，`optional = true`，Denied 不进顶部待办计数、不挡「一切就绪」，行尾「去设置」跳 `openAllFilesAccessSettings`）。外观页动态取色副标题在 Android 13+ 开启且未授权时显示 `setting_dynamic_color_need_grant`（指引「设置 → 权限管理」），此时系统色值可能被主题钉死不可信，故优先于色值显示；Android 12 未授权不受影响，正常显示色值。
+   - `summarizePermissions` 签名改为按 `PermissionEntry` 计数（`optional` 的 Denied 不进 pending）；顶部待办药丸列表同步过滤 optional。
+   - `PermissionStatusChecker` 新增函数式依赖 `hasAllFilesAccess`（生产实现 = `WallpaperColorSource.hasAllFilesAccess`）。
+
 ## 7. 门禁与涉及文件
 
-- 门禁：全项目 `detekt` 绿；`:app:testFullDebugUnitTest` + `:data:repository:testDebugUnitTest` 全绿；孤儿串 112/112 未超；编译异味检查通过。
+- 门禁：全项目 `detekt` 绿；`:app:testFullDebugUnitTest` 全绿；孤儿串 112/112 未超；编译异味检查通过。
 - `app/src/main/AndroidManifest.xml`：声明 `MANAGE_EXTERNAL_STORAGE`。
 - `app/src/main/java/io/vaultix/vaultix/util/SystemSettingsIntents.kt`：新增 `openAllFilesAccessSettings`。
-- `app/src/main/java/io/vaultix/vaultix/ui/theme/WallpaperColorSource.kt`：像素直读 + 三档优先级 + `rememberAllFilesAccess` + 权限态 key。
-- `app/src/main/java/io/vaultix/vaultix/ui/settings/AppearanceScreen.kt`：`WallpaperPixelAccessRow`。
-- `app/src/main/res/values/strings.xml`：3 条新文案。
-- `app/src/test/java/io/vaultix/vaultix/ui/theme/WallpaperColorSourceTest.kt`（新）：`pickPrimary` 3 条 + `sampleSize` 1 条。
+- `app/src/main/java/io/vaultix/vaultix/ui/theme/WallpaperColorSource.kt`：像素直读 + 三档优先级 + `rememberAllFilesAccess` + 权限态 key + **首值同步现读（修闪烁）**。
+- `app/src/main/java/io/vaultix/vaultix/ui/permissions/PermissionEntry.kt`：`optional` 字段 + `WALLPAPER_PIXEL` id。
+- `app/src/main/java/io/vaultix/vaultix/ui/permissions/PermissionStatusChecker.kt`：`hasAllFilesAccess` 依赖 + `wallpaperPixel()` 条目。
+- `app/src/main/java/io/vaultix/vaultix/ui/permissions/PermissionSummary.kt`：`summarizePermissions(entries)`，optional 不进待办。
+- `app/src/main/java/io/vaultix/vaultix/ui/permissions/PermissionsScreen.kt`：壁纸直读取色行（图标 / 跳转 / 待办过滤）。
+- `app/src/main/java/io/vaultix/vaultix/ui/settings/AppearanceScreen.kt`：移除权限行；副标题四态（未授权指引去权限管理）。
+- `app/src/main/res/values/strings.xml`：+3/-3 文案。
+- 单测：`WallpaperColorSourceTest`（4 条）、`PermissionStatusCheckerTest`（+壁纸取色条目）、`PermissionSummaryLogicTest`（optional 口径）。
