@@ -117,4 +117,20 @@ class HonorGlassDockRulesTest {
         assertTrue("库名必须显式声明 onSurface 颜色，防 LocalContentColor 默认黑",
             headerSlice.contains("color = MaterialTheme.colorScheme.onSurface"))
     }
+
+    @Test
+    fun `荣耀原生档加号珠走原生HnVisualEffectLayout_其他档仍自绘`() {
+        val surface = read("app/src/main/java/io/vaultix/vaultix/ui/shell/HonorGlassDockSurface.kt")
+        val dock = read("app/src/main/java/io/vaultix/vaultix/ui/shell/VaultixBottomDock.kt")
+        assertTrue("荣耀底栏 L2 必须给 DockRow 传 nativeBubble = true",
+            surface.contains("nativeBubble = true"))
+        assertTrue("必须提供原生玻璃珠组件且复用 createTouchThroughGlass（同一套材质/触摸穿透）",
+            surface.contains("fun HonorNativeGlassBubble(") &&
+                surface.contains("createTouchThroughGlass(ctx, radiusPx"))
+        assertTrue("AddButton 必须在 nativeBubble 时改用 HonorNativeGlassBubble",
+            dock.contains("if (nativeBubble)") &&
+                dock.contains("HonorNativeGlassBubble(modifier = Modifier.fillMaxSize())"))
+        assertTrue("非荣耀档仍必须保留自绘 LiquidGlassLayer（source = null）",
+            dock.contains("source = null"))
+    }
 }

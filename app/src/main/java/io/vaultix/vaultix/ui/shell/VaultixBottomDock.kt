@@ -640,6 +640,11 @@ internal fun DockRow(
     lensController: DockLensController? = null,
     /** true（默认，App 液态原行为）= 按住 120ms 未动也浮透镜；false（荣耀透镜）= 仅拖动达到阈值才浮出。 */
     lensShowOnHold: Boolean = true,
+    /**
+     * 荣耀原生档：`+` 珠改由荣耀 `HnVisualEffectLayout` 原生玻璃渲染（[HonorNativeGlassBubble]），
+     * 与底栏同材质。仅 [HonorGlassDockSurface] 的 L2 可见层传 true；其余档保持自绘 `LiquidGlassLayer`。
+     */
+    nativeBubble: Boolean = false,
 ) {
     // 2026-12-24：快速双击同一 Tab（≤350ms）→ 通知宿主「回到顶部」。
     // 用数组存上次点击时间与 ordinal，避免写 State 引起整行重组；判断只在点击回调里做。
@@ -726,6 +731,7 @@ internal fun DockRow(
                         currentTab = selected,
                         onAdd = onAdd,
                         glass = glass,
+                        nativeBubble = nativeBubble,
                     )
                 }
 
@@ -794,6 +800,8 @@ private fun AddButton(
     onAdd: (VaultixNavItem) -> Unit,
     /** true = 液态玻璃档：按钮底 = 嵌入式玻璃珠（同底栏的 [LiquidGlassLayer]）。 */
     glass: Boolean = false,
+    /** true = 荣耀原生档：珠底改由 [HonorNativeGlassBubble]（`HnVisualEffectLayout`）渲染。 */
+    nativeBubble: Boolean = false,
 ) {
     val addLabel = stringResource(R.string.nav_add)
     val interactionSource = remember { MutableInteractionSource() }
@@ -859,20 +867,27 @@ private fun AddButton(
         contentAlignment = Alignment.Center,
     ) {
         if (glass) {
-            LiquidGlassLayer(
-                shape = CircleShape,
-                enabled = true,
-                source = null,
-                style = bubbleStyle,
-                material = DockMaterial.Liquid,
-                press = bubblePress,
-                interactionSource = interactionSource,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                // 内容必须撑满 52×52：LiquidGlassLayer 的层 B 按内容量高，
-                // 只放一个 26dp 图标会让 shape 变成 52×26 的扁椭圆。
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    addIcon()
+            if (nativeBubble) {
+                // 2027-01-02 荣耀原生档：珠底走原生 HnVisualEffectLayout（与底栏 L1 同一材质），
+                // 图标仍由 Compose 画在其上；按压缩放由外层 graphicsLayer 负责。
+                HonorNativeGlassBubble(modifier = Modifier.fillMaxSize())
+                addIcon()
+            } else {
+                LiquidGlassLayer(
+                    shape = CircleShape,
+                    enabled = true,
+                    source = null,
+                    style = bubbleStyle,
+                    material = DockMaterial.Liquid,
+                    press = bubblePress,
+                    interactionSource = interactionSource,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    // 内容必须撑满 52×52：LiquidGlassLayer 的层 B 按内容量高，
+                    // 只放一个 26dp 图标会让 shape 变成 52×26 的扁椭圆。
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        addIcon()
+                    }
                 }
             }
         } else {
