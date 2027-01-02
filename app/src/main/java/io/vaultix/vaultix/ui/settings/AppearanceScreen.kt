@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
-import io.vaultix.vaultix.isDevBuild
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.items.DisplayOptionsSheet
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -46,15 +45,11 @@ import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
 import io.vaultix.vaultix.ui.theme.rememberWallpaperSeed
 import io.vaultix.vaultix.ui.theme.supportsDynamicColor
 import androidx.compose.material.icons.filled.Animation
-import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import androidx.compose.material.icons.filled.Shield
 import io.vaultix.vaultix.ui.theme.rememberAllFilesAccess
 import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
-import io.vaultix.vaultix.ui.motionpreview.SharedViewPreviewActivity
-import io.vaultix.vaultix.ui.honorpreview.HonorSecuritySelfCheckActivity
-import io.vaultix.vaultix.ui.honorpreview.HonorTranslucentPreviewActivity
 import io.vaultix.vaultix.ui.honorpreview.TranslucentBridge
 
 private const val ARGB_RGB_MASK = 0x00FFFFFF
@@ -265,10 +260,6 @@ private fun DisplaySection(
     }
 
     SharedViewTransitionSection(viewModel = viewModel)
-    // 荣耀原生能力体验/自检工具组：纯 dev 调试控制内容，正式 Release 包整组（含标题）不渲染。
-    if (isDevBuild) {
-        HonorCapabilitySection()
-    }
 }
 
 /**
@@ -307,53 +298,6 @@ private fun wallpaperGrantPending(enabled: Boolean?, allFilesAccess: Boolean): B
     enabled == true && !allFilesAccess && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
- * 「荣耀原生能力」组（2026-12-30）：
- * - 荣耀原生液态玻璃体验：按 `TransparencyFeatureConfig.isSupportTransparencyMaterial` 真实判定支持，
- *   不支持时整行禁用并给出原因；支持时展示官方返回的当前机器档位与系统材质；
- * - 设备与触控安全自检：Risk Detect Kit 纯本地接口（设备健康 / 前序风险来源 / 触控真伪采样），直接入口。
- */
-@Composable
-private fun HonorCapabilitySection() {
-    val context = LocalContext.current
-    val glassSupported = remember { TranslucentBridge.isSupported(context) }
-    val glassSubtitle = if (glassSupported) {
-        stringResource(
-            R.string.honor_glass_entry_desc_fmt,
-            stringResource(TranslucentBridge.levelLabelRes(TranslucentBridge.materialLevel(context))),
-            stringResource(TranslucentBridge.materialLabelRes(TranslucentBridge.currentMaterial(context))),
-        )
-    } else {
-        stringResource(R.string.honor_glass_entry_unsupported)
-    }
-
-    SettingsGroupTitle(stringResource(R.string.honor_capability_section))
-    SettingsGroupCard {
-        SettingsRow(
-            icon = { Icon(Icons.Filled.BlurOn, contentDescription = null) },
-            title = stringResource(R.string.honor_glass_entry_title),
-            subtitle = glassSubtitle,
-            enabled = glassSupported,
-            onClick = {
-                context.startActivity(
-                    android.content.Intent(context, HonorTranslucentPreviewActivity::class.java),
-                )
-            },
-        )
-        SettingsDivider()
-        SettingsRow(
-            icon = { Icon(Icons.Filled.Shield, contentDescription = null) },
-            title = stringResource(R.string.honor_self_check_entry_title),
-            subtitle = stringResource(R.string.honor_self_check_entry_desc),
-            onClick = {
-                context.startActivity(
-                    android.content.Intent(context, HonorSecuritySelfCheckActivity::class.java),
-                )
-            },
-        )
-    }
-}
-
-/**
  * 「过渡动画」组（2026-12-30 路线 S1，ITGSA SharedView Kit）：
  * - 「无缝过渡动画」**默认关闭**；开启判据接 `ViewAnimationManager.isViewAnimationSupported()` 真实检测，
  *   不支持时**整行 + 开关双 enabled 禁用**并显示原因（与上方液态玻璃 / 动态取色同一纪律，绝不做假开关）；
@@ -386,20 +330,6 @@ private fun SharedViewTransitionSection(viewModel: SettingsViewModel) {
                 )
             },
         )
-        // 「预览无缝过渡效果」纯调试试验田入口：只在 dev/preview 包显示，正式 Release 包隐藏（2026-12-30 用户拍板）。
-        if (isDevBuild && supported && sharedViewEnabled == true) {
-            SettingsDivider()
-            SettingsRow(
-                icon = { Icon(Icons.Filled.Slideshow, contentDescription = null) },
-                title = stringResource(R.string.setting_shared_view_preview_entry),
-                subtitle = stringResource(R.string.setting_shared_view_preview_entry_desc),
-                onClick = {
-                    context.startActivity(
-                        android.content.Intent(context, SharedViewPreviewActivity::class.java),
-                    )
-                },
-            )
-        }
     }
 }
 

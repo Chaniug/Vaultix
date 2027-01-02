@@ -468,6 +468,14 @@
             开发者两行并入「关于」卡，不再有独立组标题。不要因为"以前在"就加回来。 -->
     <string name="developer_logs_entry">查看与导出日志</string>
     <string name="developer_logs_entry_desc">排查问题时给开发者看（仅 debug 构建可见）</string>
+    <!-- 2027-01-02：dev 调试入口统一收进「开发者设置」全屏页（仅 preview/debug 可见，release 整段裁掉） -->
+    <string name="developer_settings_entry">开发者设置</string>
+    <string name="developer_settings_entry_desc">环境测试 · 实验室功能 · 待上线功能（仅预览版可见）</string>
+    <string name="developer_section_env">环境测试</string>
+    <string name="developer_section_lab">实验室功能</string>
+    <string name="developer_section_upcoming">待上线功能</string>
+    <string name="developer_lab_empty_title">暂无实验功能</string>
+    <string name="developer_lab_empty_desc">以后新增的实验性开关与试验能力会先出现在这里。</string>
     <!-- 2026-12-31：首次启动引导改为 dev 调试入口预览（仅 debug 构建可见，release 不展示） -->
     <string name="developer_onboarding_entry">首次启动引导（预览）</string>
     <string name="developer_onboarding_entry_desc">调试引导 3 页界面；正式版不展示（仅 debug 构建可见）</string>
@@ -2188,7 +2196,6 @@
     <string name="door_unlock_back_to_doors">返回快速解锁</string>
     <string name="pass_lock_input_label">解锁密码</string>
     <string name="door_unlock_backspace_desc">删除一位</string>
-    <string name="honor_capability_section">荣耀原生能力</string>
     <string name="honor_glass_entry_title">荣耀原生液态玻璃体验</string>
     <string name="honor_glass_entry_desc_fmt">支持通透材质 · 当前档位 %1$s · 系统材质 %2$s</string>
     <string name="honor_glass_entry_unsupported">当前设备未开启或不支持荣耀通透材质</string>
