@@ -117,7 +117,7 @@ class AutofillBrandIconTest {
     private companion object {
         const val SOURCE_EXTENT = 34.0
         const val SOURCE_LEFT = 37.0
-        const val SOURCE_TOP = 40.0
+        const val SOURCE_TOP = 39.12
         const val PANEL_EXTENT = 16.0
         const val PANEL_INSET = 4.0
         const val TOLERANCE = 0.011

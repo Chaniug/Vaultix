@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · C 方案 · 光照与细节</title>
+<style>
+  :root {
+    --bg: #F4F2EC; --card: #FFFFFF; --ink: #17181C; --muted: #6E6F76;
+    --line: #E3E0D8; --soft: #FAF8F3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased; line-height: 1.5;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 56px 24px 96px; }
+  .eyebrow { font-size: 12px; letter-spacing: .14em; color: var(--muted); font-weight: 600; }
+  h1 { font-size: 30px; margin: 8px 0 12px; letter-spacing: -.01em; }
+  .lede { margin: 0 0 8px; color: var(--muted); font-size: 15px; max-width: 700px; }
+  .lede b { color: var(--ink); font-weight: 600; }
+  h2 { font-size: 13px; letter-spacing: .1em; color: var(--muted); font-weight: 700; margin: 52px 0 18px; }
+
+  .grid { display: grid; gap: 16px; }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .grid.two { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 24px 18px 20px; display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
+  .big { width: 148px; height: 148px; border-radius: 34px; overflow: hidden; box-shadow: 0 12px 26px -12px rgba(20,30,71,.55); margin-bottom: 18px; }
+  .huge { width: 300px; height: 300px; border-radius: 68px; overflow: hidden; box-shadow: 0 22px 44px -20px rgba(20,30,71,.6); margin-bottom: 14px; }
+  .big svg, .huge svg, .sbox svg, .app svg { display: block; width: 100%; height: 100%; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  .card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+
+  .sizes { display: flex; flex-direction: column; gap: 10px; }
+  .srow {
+    display: flex; align-items: center; gap: 26px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px 20px;
+  }
+  .srow .nm { flex: 0 0 74px; font-size: 13px; font-weight: 600; }
+  .srow .set { display: flex; align-items: center; gap: 22px; }
+  .sbox { display: block; border-radius: 22%; overflow: hidden; flex: none; box-shadow: 0 4px 10px -6px rgba(20,30,71,.4); }
+
+  .homes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .homes { grid-template-columns: 1fr; } }
+  .home { border-radius: 20px; padding: 26px 18px; border: 1px solid var(--line); display: flex; justify-content: center; align-items: flex-start; gap: 18px; }
+  .home.dark { background: linear-gradient(160deg, #2E3252, #191C2E); }
+  .home.light { background: linear-gradient(160deg, #DDE3F3, #ECEEF6); }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 62px; }
+  .app .sq { width: 56px; height: 56px; border-radius: 22%; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 20px; }
+  .app .lb { font-size: 10.5px; white-space: nowrap; }
+  .home.dark .lb { color: #E6E8F2; }
+  .home.light .lb { color: #2A2C36; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .03em; }
+  tr:last-child td { border-bottom: none; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); }
+  .new { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #EAF0FF; color: #1B2B63; margin-right: 6px; vertical-align: 1px; }
+  .old { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); margin-right: 6px; vertical-align: 1px; }
+  footer { margin-top: 40px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · C 方案 · 光照与细节</div>
+    <h1>加上光，再加细节</h1>
+    <p class="lede">
+      一切顺着一个方向：<b>光从左上来</b>。光斑在左上、受光面在左半、孔缘左亮右暗、底部压暗、折缝被擦亮。
+      全图层没有新色相 —— 都是白 / 蓝 / 黑的透明度叠加。方案阶段，未改代码。
+    </p>
+  </header>
+
+  <h2>01 · 加光前 / 加光后</h2>
+  <div class="grid two">
+    <article class="card">
+      <div class="big" data-icon="c1"></div>
+      <h3>C 精修（无光照层）</h3>
+      <p>渐变 + 折缝细高光 + 臂顶边光 + 墨阱暗边</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="c2"></div>
+      <h3>C 精修 + 光照细节</h3>
+      <p>折缝辉光 · 折痕暗线 · 底部遮蔽 · 孔缘受光 · 微光点</p>
+    </article>
+  </div>
+
+  <h2>02 · 放大细看</h2>
+  <div class="grid two">
+    <article class="card">
+      <div class="huge" data-icon="c2"></div>
+      <p>左上是主光方向 · 光斑落点在左上角</p>
+    </article>
+    <article class="card">
+      <div class="huge" data-icon="c1"></div>
+      <p>对照：无光照层</p>
+    </article>
+  </div>
+
+  <h2>03 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow">
+      <span class="nm">C 精修</span>
+      <span class="set">
+        <span class="sbox" style="width:26px;height:26px" data-icon="c1"></span>
+        <span class="sbox" style="width:40px;height:40px" data-icon="c1"></span>
+        <span class="sbox" style="width:60px;height:60px" data-icon="c1"></span>
+        <span class="sbox" style="width:88px;height:88px" data-icon="c1"></span>
+      </span>
+    </div>
+    <div class="srow">
+      <span class="nm">C⁺ 光照</span>
+      <span class="set">
+        <span class="sbox" style="width:26px;height:26px" data-icon="c2"></span>
+        <span class="sbox" style="width:40px;height:40px" data-icon="c2"></span>
+        <span class="sbox" style="width:60px;height:60px" data-icon="c2"></span>
+        <span class="sbox" style="width:88px;height:88px" data-icon="c2"></span>
+      </span>
+    </div>
+  </div>
+
+  <h2>04 · 放进主屏幕（用 C⁺）</h2>
+  <div class="homes">
+    <div class="home dark">
+      <div class="app"><div class="sq" style="background:#4B5468">M</div><span class="lb">邮件</span></div>
+      <div class="app"><div class="sq" data-icon="c2"></div><span class="lb">Vaultix</span></div>
+      <div class="app"><div class="sq" style="background:#0E7A6E">W</div><span class="lb">天气</span></div>
+      <div class="app"><div class="sq" style="background:#7A46C9">S</div><span class="lb">相册</span></div>
+    </div>
+    <div class="home light">
+      <div class="app"><div class="sq" style="background:#4B5468">M</div><span class="lb">邮件</span></div>
+      <div class="app"><div class="sq" data-icon="c2"></div><span class="lb">Vaultix</span></div>
+      <div class="app"><div class="sq" style="background:#0E7A6E">W</div><span class="lb">天气</span></div>
+      <div class="app"><div class="sq" style="background:#7A46C9">S</div><span class="lb">相册</span></div>
+    </div>
+  </div>
+
+  <h2>05 · 加了几层光</h2>
+  <table>
+    <thead>
+      <tr><th style="width:22%">层</th><th style="width:48%">做法</th><th style="width:30%">值</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><span class="old">已有</span>主光斑</td><td>左上角径向光斑</td><td><code>#7C9BF0</code> 16% @ 26%,20%</td></tr>
+      <tr><td><span class="new">新增</span>折缝辉光</td><td>沿折缝的一条宽软光晕</td><td>白 10%，宽 7.6</td></tr>
+      <tr><td><span class="old">已有</span>折缝锐光</td><td>折缝中心细高光</td><td>白 55%，宽 3.6</td></tr>
+      <tr><td><span class="new">新增</span>折痕暗线</td><td>折缝右侧的一条细暗线（纸厚投影）</td><td><code>#050B26</code> 22%，0.5 宽</td></tr>
+      <tr><td><span class="new">新增</span>底部遮蔽</td><td>V 的底部压暗（AO）</td><td>纵向 0 → 28%</td></tr>
+      <tr><td><span class="old">已有</span>顶边光</td><td>两臂顶沿的 0.9px 亮边</td><td>白 / <code>#EAF0FF</code></td></tr>
+      <tr><td><span class="new">新增</span>孔缘受光</td><td>钥匙孔边缘做方向性描边：左上亮、右下暗</td><td><code>#D8E6FF</code> 60% → <code>#03081F</code> 65%</td></tr>
+      <tr><td><span class="new">新增</span>微光点</td><td>背景里两枚极淡的尘埃光点</td><td>白 22% / 14%</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    几何与 c1 相同（头 r 3.4 · 茎 3.2→2.2）；本页仅作方案对照，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+  var seq = 0;
+
+  function snap(v) {
+    var id = 'i' + (++seq);
+    var extra = v === 'c2';
+
+    var defs =
+      '<linearGradient id="' + id + 'bg" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="#263D78"/>' +
+        '<stop offset="0.5" stop-color="#1B2B63"/>' +
+        '<stop offset="1" stop-color="#0F1A42"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="' + id + 'gl" cx="0.26" cy="0.20" r="0.62">' +
+        '<stop offset="0" stop-color="#7C9BF0" stop-opacity="0.16"/>' +
+        '<stop offset="1" stop-color="#7C9BF0" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="' + id + 'l" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF"/>' +
+        '<stop offset="1" stop-color="#F7FAFF"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#6F89CE"/>' +
+        '<stop offset="1" stop-color="#5872BA"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'seam" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<clipPath id="' + id + 'cv"><path d="' + L + '"/><path d="' + R + '"/></clipPath>';
+
+    if (extra) {
+      defs +=
+        '<linearGradient id="' + id + 'halo" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>' +
+          '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.10"/>' +
+          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + id + 'ao" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#03081F" stop-opacity="0"/>' +
+          '<stop offset="1" stop-color="#03081F" stop-opacity="0.28"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + id + 'rim" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0" stop-color="#D8E6FF" stop-opacity="0.60"/>' +
+          '<stop offset="0.55" stop-color="#8FA6DA" stop-opacity="0.18"/>' +
+          '<stop offset="1" stop-color="#03081F" stop-opacity="0.65"/>' +
+        '</linearGradient>';
+    }
+
+    var g =
+      '<g clip-path="url(#' + id + 'cv)">';
+
+    if (extra) {
+      g += '<rect x="50.2" y="38" width="7.6" height="38" fill="url(#' + id + 'halo)"/>';
+    }
+
+    g += '<rect x="52.2" y="38" width="3.6" height="38" fill="url(#' + id + 'seam)"/>';
+
+    if (extra) {
+      g += '<line x1="55.9" y1="40" x2="55.9" y2="74" stroke="#050B26" stroke-width="0.5" opacity="0.22"/>';
+      g += '<rect x="30" y="60" width="48" height="20" fill="url(#' + id + 'ao)"/>';
+    }
+
+    g += '</g>';
+
+    var trap =
+      '<circle cx="54" cy="58.6" r="3.4" fill="#1B2B63"/>' +
+      '<path d="M52.4 60.8 L55.6 60.8 L55.1 69.6 L52.9 69.6 Z" fill="#1B2B63"/>';
+
+    var rim = extra
+      ? '<circle cx="54" cy="58.6" r="3.4" fill="none" stroke="url(#' + id + 'rim)" stroke-width="0.9"/>' +
+        '<path d="M52.4 60.8 L55.6 60.8 L55.1 69.6 L52.9 69.6 Z" fill="none" stroke="url(#' + id + 'rim)" stroke-width="0.9" stroke-linejoin="round"/>'
+      : '<circle cx="54" cy="58.6" r="3.4" fill="none" stroke="#050B26" stroke-width="0.8" opacity="0.5"/>' +
+        '<path d="M52.4 60.8 L55.6 60.8 L55.1 69.6 L52.9 69.6 Z" fill="none" stroke="#050B26" stroke-width="0.8" opacity="0.5"/>';
+
+    var specks = extra
+      ? '<circle cx="36.5" cy="31.5" r="1.1" fill="#FFFFFF" opacity="0.22"/>' +
+        '<circle cx="69" cy="29" r="0.7" fill="#FFFFFF" opacity="0.14"/>'
+      : '';
+
+    return (
+      '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs>' + defs + '</defs>' +
+        '<rect width="108" height="108" fill="url(#' + id + 'bg)"/>' +
+        '<rect width="108" height="108" fill="url(#' + id + 'gl)"/>' +
+        specks +
+        '<path d="' + L + '" fill="url(#' + id + 'l)" stroke="url(#' + id + 'l)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + R + '" fill="url(#' + id + 's)" stroke="url(#' + id + 's)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        g +
+        '<path d="M37.4 40.4 L47.5 40.4" stroke="#FFFFFF" stroke-width="0.9" opacity="0.95"/>' +
+        '<path d="M60.5 40.4 L70.6 40.4" stroke="#EAF0FF" stroke-width="0.9" opacity="0.85"/>' +
+        trap +
+        rim +
+      '</svg>'
+    );
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+  });
+})();
+</script>
+</body>
+</html>

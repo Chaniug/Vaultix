@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 折痕与锁孔的交界</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:1000px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:740px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:52px 0 18px; }
+
+  .grid { display:grid; gap:16px; }
+  .grid.three { grid-template-columns:repeat(3,1fr); }
+  .grid.two { grid-template-columns:1fr 1fr; }
+  @media (max-width:820px) { .grid.three, .grid.two { grid-template-columns:1fr; } }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 16px 18px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .big { width:150px; height:150px; border-radius:34px; overflow:hidden; box-shadow:0 12px 26px -12px rgba(20,30,71,.55); margin-bottom:8px; }
+  .big.xl { width:200px; height:200px; border-radius:44px; }
+  .big svg, .zoom svg, .sbox svg { display:block; width:100%; height:100%; }
+  .zoom { width:96px; height:150px; border-radius:12px; overflow:hidden; border:1px solid var(--line); margin:8px 0 10px; }
+  .card h3 { margin:0 0 5px; font-size:14px; }
+  .card p { margin:0; font-size:12px; color:var(--muted); line-height:1.6; }
+  .card p b { color:var(--ink); font-weight:600; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 70px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { padding:10px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:12px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 折痕 × 锁孔</div>
+    <h1>交界处的精修</h1>
+    <p class="lede">
+      之前折缝的亮线是<b>直直撞到孔边</b>、硬停；孔下方还留着一截残段；孔口也没有光。
+      这里以 K3 切面为载体，给「折痕穿过锁孔」这处交界做了三种修法（含组合）。
+    </p>
+  </header>
+
+  <h2>01 · 三招</h2>
+  <div class="grid three">
+
+    <article class="card">
+      <div class="big" data-icon="r1"></div>
+      <div class="zoom" data-icon="r1" data-zoom="1"></div>
+      <h3>R1 · 缝口渐隐</h3>
+      <p>亮线在离孔 4 个单位处开始收光，到孔口归零；孔下方不再硬起头，从 <b>35% 起始向下淡出</b>。</p>
+    </article>
+
+    <article class="card">
+      <div class="big" data-icon="r2"></div>
+      <div class="zoom" data-icon="r2" data-zoom="1"></div>
+      <h3>R2 · 缝开成孔</h3>
+      <p>孔的顶端向上延出一条 <b>6.6 单位长的细裂</b>，正好顶在折缝上 — 折缝不是撞上孔，是被孔<b>撕开</b>。</p>
+    </article>
+
+    <article class="card">
+      <div class="big" data-icon="r3"></div>
+      <div class="zoom" data-icon="r3" data-zoom="1"></div>
+      <h3>R3 · 孔口受光</h3>
+      <p>孔缘加 <b>0.6 薄边</b>：左上受光、右下背光 — 孔不再像贴纸，像在厚纸上切出来的。</p>
+    </article>
+  </div>
+
+  <h2>02 · 三招合起来（R4 · 推荐）</h2>
+  <div class="grid two">
+    <article class="card">
+      <div class="big xl" data-icon="r4"></div>
+      <p>R1 渐隐 + R2 裂缝 + R3 孔口受光</p>
+    </article>
+    <article class="card">
+      <div class="zoom" style="width:160px;height:250px" data-icon="r4" data-zoom="1"></div>
+      <p>放大看交界处</p>
+    </article>
+  </div>
+
+  <h2>03 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow"><span class="nm">基准（旧）</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="r0"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="r0"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="r0"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="r0"></span>
+    </span></div>
+    <div class="srow"><span class="nm">R4 组合</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="r4"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="r4"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="r4"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="r4"></span>
+    </span></div>
+  </div>
+
+  <h2>04 · 每一招在做什么</h2>
+  <table>
+    <thead>
+      <tr><th style="width:16%">招</th><th style="width:44%">做法</th><th style="width:40%">解决什么</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>R1</b> 渐隐</td><td>折缝高光在 y 38→54 从 55% 降到 0；孔下方从 35% 起，到 y 76 归零</td><td>硬折的「撞停感」与孔下那一截突兀的残段</td></tr>
+      <tr><td><b>R2</b> 裂缝</td><td>孔形上端沿中线向上延出一条细楔（y 47.2 → 53.8，宽 0 → 1.1），并入镂空遮罩</td><td>折缝与孔从「相交」变成「承接」，孔成为折缝的延续</td></tr>
+      <tr><td><b>R3</b> 受光</td><td>沿孔缘 0.6 的薄描边，以 x=54 分半：左侧亮（<code>#E3EEFF</code> 33%），右侧暗（<code>#040A22</code> 35%）</td><td>孔看起来有厚度（有口沿），不是平贴上去的</td></tr>
+      <tr><td><b>R4</b> 组合</td><td>三招全上</td><td>推荐版本</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    载体：K3 切面孔形（斜边与 V 内斜边同斜率）；其余材质沿用 C 精修版。方案阶段，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+  var D0 = 'M54 53.8 L56.59 61.05 L54 68.3 L51.41 61.05 Z';
+  var DCRACK = 'M54 47.2 L54.55 53.8 L56.59 61.05 L54 68.3 L51.41 61.05 L53.45 53.8 Z';
+
+  var seq = 0;
+
+  function snap(v) {
+    var id = 'i' + (++seq);
+    var fade = v === 'r1' || v === 'r4';
+    var crack = v === 'r2' || v === 'r4';
+    var bevel = v === 'r3' || v === 'r4';
+
+    var hole = crack ? DCRACK : D0;
+
+    var defs =
+      '<linearGradient id="' + id + 'bg" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="#263D78"/>' +
+        '<stop offset="0.5" stop-color="#1B2B63"/>' +
+        '<stop offset="1" stop-color="#0F1A42"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="' + id + 'gl" cx="0.26" cy="0.20" r="0.62">' +
+        '<stop offset="0" stop-color="#7C9BF0" stop-opacity="0.16"/>' +
+        '<stop offset="1" stop-color="#7C9BF0" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="' + id + 'l" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F7FAFF"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#6F89CE"/><stop offset="1" stop-color="#5872BA"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'seam" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'su" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'sd" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<clipPath id="' + id + 'cv"><path d="' + L + '"/><path d="' + R + '"/></clipPath>' +
+      '<mask id="' + id + 'mk">' +
+        '<rect width="108" height="108" fill="#fff"/>' +
+        '<path d="' + hole + '" fill="#000"/>' +
+      '</mask>';
+
+    if (fade) {
+      var seam;
+      var topStops = crack
+        ? '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+          '<stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.5"/>' +
+          '<stop offset="0.8" stop-color="#FFFFFF" stop-opacity="0"/>'
+        : '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+          '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>';
+      seam =
+        '<g clip-path="url(#' + id + 'cv)">' +
+          '<rect x="52.2" y="38" width="3.6" height="16" fill="url(#' + id + 'su)"/>' +
+          '<rect x="52.2" y="69" width="3.6" height="7" fill="url(#' + id + 'sd)"/>' +
+        '</g>';
+    } else {
+      seam =
+        '<g clip-path="url(#' + id + 'cv)">' +
+          '<rect x="52.2" y="38" width="3.6" height="38" fill="url(#' + id + 'seam)"/>' +
+        '</g>';
+    }
+
+    var out = '';
+
+    if (bevel) {
+      out +=
+        '<clipPath id="' + id + 'cl"><rect x="30" y="40" width="24" height="40"/></clipPath>' +
+        '<clipPath id="' + id + 'cr"><rect x="54" y="40" width="24" height="40"/></clipPath>';
+    }
+
+    var svg =
+      '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs>' + defs + '</defs>' +
+        '<rect width="108" height="108" fill="url(#' + id + 'bg)"/>' +
+        '<rect width="108" height="108" fill="url(#' + id + 'gl)"/>' +
+        '<g mask="url(#' + id + 'mk)">' +
+          '<path d="' + L + '" fill="url(#' + id + 'l)" stroke="url(#' + id + 'l)" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="' + R + '" fill="url(#' + id + 's)" stroke="url(#' + id + 's)" stroke-width="1.5" stroke-linejoin="round"/>' +
+          seam +
+          '<path d="M37.4 40.4 L47.5 40.4" stroke="#FFFFFF" stroke-width="0.9" opacity="0.95"/>' +
+          '<path d="M60.5 40.4 L70.6 40.4" stroke="#EAF0FF" stroke-width="0.9" opacity="0.85"/>' +
+        '</g>';
+
+    if (bevel) {
+      svg +=
+        '<g clip-path="url(#' + id + 'cl)">' +
+          '<path d="' + hole + '" fill="none" stroke="#E3EEFF" stroke-width="0.6" opacity="0.33"/>' +
+        '</g>' +
+        '<g clip-path="url(#' + id + 'cr)">' +
+          '<path d="' + hole + '" fill="none" stroke="#040A22" stroke-width="0.6" opacity="0.35"/>' +
+        '</g>';
+    }
+
+    svg += '</svg>';
+    return svg;
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+    if (el.hasAttribute('data-zoom')) {
+      var s = el.querySelector('svg');
+      if (s) s.setAttribute('viewBox', '45 43 18 30');
+    }
+  });
+})();
+</script>
+</body>
+</html>

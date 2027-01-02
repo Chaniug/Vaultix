@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 成品：φ + 光照 + 规范对齐</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:980px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:780px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:50px 0 16px; }
+
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:780px) { .grid2 { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px 18px 18px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .specbox { width:300px; height:300px; border-radius:6px; overflow:hidden; margin-bottom:10px; }
+  .cleanbox { width:180px; height:180px; border-radius:40px; overflow:hidden; box-shadow:0 14px 30px -14px rgba(20,30,71,.6); margin-bottom:10px; }
+  .specbox svg, .cleanbox svg, .sbox svg { display:block; width:100%; height:100%; }
+  .card h3 { margin:0 0 4px; font-size:14px; }
+  .card p { margin:0; font-size:12px; color:var(--muted); line-height:1.6; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 90px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { padding:10px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:12px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; background:var(--soft); padding:1px 5px; border-radius:5px; border:1px solid var(--line); }
+  .ok { color:#1E7A46; font-weight:600; }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:4px; margin-right:6px; vertical-align:-2px; border:1px solid rgba(0,0,0,.12); }
+  .note { font-size:12.5px; color:var(--muted); margin:10px 0 0; }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 成品</div>
+    <h1>φ + 光照 + 规范对齐</h1>
+    <p class="lede">
+      在 φ 版的基础上：<b>补回光照</b>（渐变 / 光斑 / 折缝高光 / 臂顶边光）；
+      按<b>面积质心</b>把图形对齐到画布中心（原质心 y=54.875，偏下 0.875 → 上移）；
+      用 <b>108 画布 / 72 可见 / 66 安全圈</b> 叠图核过。
+    </p>
+  </header>
+
+  <h2>01 · 成品 + 规范叠加</h2>
+  <div class="grid2">
+    <article class="card">
+      <div class="specbox" data-icon="spec"></div>
+      <h3>规范叠加</h3>
+      <p>外框 108 · 虚框 72 可见 · 圆 Ø66 安全圈（r33）· 十字 = 中心 (54,54)</p>
+    </article>
+    <article class="card">
+      <div class="cleanbox" data-icon="clean"></div>
+      <h3>成品（不加线）</h3>
+      <p>φ 色 + φ 三角（36° 黄金三角） + 光照</p>
+    </article>
+  </div>
+
+  <h2>02 · 对齐与规范核对</h2>
+  <table>
+    <thead>
+      <tr><th style="width:30%">项</th><th style="width:30%">值</th><th style="width:40%">结论</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>画布</td><td>108 × 108</td><td class="ok">规范</td></tr>
+      <tr><td>可见区（mask 前）</td><td>72 × 72（18–90）</td><td class="ok">规范</td></tr>
+      <tr><td>安全圈</td><td>Ø66（r=33），圆心 (54,54)</td><td class="ok">规范</td></tr>
+      <tr><td>图形包围盒</td><td>x 37–71 / y 39.125–73.125（34×34）</td><td>宽高不变</td></tr>
+      <tr><td>面积质心</td><td>(54.000, 54.000)</td><td class="ok">与画布中心重合（原为 y=54.875，上移 0.875）</td></tr>
+      <tr><td>最远点半径（含描边）</td><td>22.589 + 0.75 = <b>23.339</b></td><td class="ok">≤ 33，余量 9.66</td></tr>
+      <tr><td>左右留白</td><td>37 / 37</td><td class="ok">相等</td></tr>
+      <tr><td>24dp 下笔画</td><td>2.33dp</td><td class="ok">≥ 2dp</td></tr>
+    </tbody>
+  </table>
+
+  <h2>03 · 大小档：34 还是 40.8</h2>
+  <p class="note">按规范，图形只需落在 Ø66 的安全圈内；当前 34×34 只占安全圈直径的 52%。
+    一个刚好落到 φ 上的放大档：<b>66 ÷ φ = 40.8</b>（即放大 1.2×），仍留 5.1 余量。</p>
+  <div class="sizes">
+    <div class="srow"><span class="nm">34 · 现尺寸</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="clean"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="clean"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="clean"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="clean"></span>
+    </span></div>
+    <div class="srow"><span class="nm">40.8 · 66/φ</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="big"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="big"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="big"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="big"></span>
+    </span></div>
+  </div>
+  <table style="margin-top:14px">
+    <thead>
+      <tr><th style="width:20%">档</th><th style="width:20%">包围盒</th><th style="width:24%">最远半径（含描边）</th><th style="width:16%">安全圈余量</th><th style="width:20%">24dp 笔画</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>34</b> 现尺寸</td><td>34 × 34</td><td>23.34</td><td>9.66</td><td>2.33 dp</td></tr>
+      <tr><td><b>40.8</b> = 66/φ</td><td>40.8 × 40.8</td><td>27.86</td><td class="ok">5.14</td><td class="ok">2.80 dp</td></tr>
+    </tbody>
+  </table>
+
+  <h2>04 · 光照（在 φ 色上）</h2>
+  <table>
+    <thead>
+      <tr><th style="width:22%">层</th><th style="width:44%">做法</th><th style="width:34%">值</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>底</td><td>对角渐变 + 左上径向光斑</td><td><code>#253B73 → #1A295E → #0F1A3F</code> + <code>#7C9BF0</code> 16%</td></tr>
+      <tr><td>受光面</td><td>垂直微渐变</td><td><code>#FFFFFF → #F7FAFF</code></td></tr>
+      <tr><td>背光面</td><td>垂直渐变</td><td><code>#6B88D0 → #5872BA</code></td></tr>
+      <tr><td>折缝高光</td><td>中线细高光</td><td>白 55%</td></tr>
+      <tr><td>臂顶边光</td><td>两臂顶沿 0.9px</td><td>左 <code>#FFFFFF</code> / 右 <code>#EAF0FF</code></td></tr>
+    </tbody>
+  </table>
+  <p class="note">撤销掉的：微光点、折痕暗线、孔缘描边（上一轮你否的）。对比度：白/折顶 3.47、白底/折顶 3.31、折顶/底中 3.98、折底/底暗 3.65 —— 全部 ≥ 3。</p>
+
+  <footer>
+    质心对齐：图形上移 0.875（<code>LIGHT_POLY</code> y −0.875），φ 关系随缩放保持。
+    方案阶段，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  // 已按面积质心对齐（上移 0.875）的基准坐标
+  var LC = [[37,39.125],[47.5,39.125],[55,60.125],[55,73.125],[51.5,73.125]];
+  var TC = [[49.776,52.125],[58.224,52.125],[54,65.125]];
+
+  function mirror(pts) {
+    return pts.map(function (p) { return [108 - p[0], p[1]]; }).reverse();
+  }
+  function pathOf(pts) {
+    return 'M' + pts.map(function (p) { return p[0] + ' ' + p[1]; }).join(' L') + ' Z';
+  }
+  function scaled(pts, s) {
+    return pts.map(function (p) { return [54 + (p[0] - 54) * s, 54 + (p[1] - 54) * s]; });
+  }
+  var seq = 0;
+
+  function snap(variant) {
+    var id = 'i' + (++seq);
+    var s = variant === 'big' ? 1.2 : 1;
+    var spec = variant === 'spec';
+
+    var light = pathOf(scaled(LC, s));
+    var shade = pathOf(scaled(mirror(LC), s));
+    var trap  = pathOf(scaled(TC, s));
+
+    var topY = 54 + (39.125 - 54) * s;
+    var botY = 54 + (73.125 - 54) * s;
+    var seamW = 3.6 * s;
+    var seamH = botY - topY + 4 * s;
+
+    var eL1 = scaled([[37.6,39.5]], s)[0];
+    var eL2 = scaled([[47.5,39.5]], s)[0];
+    var eR1 = scaled([[60.5,39.5]], s)[0];
+    var eR2 = scaled([[70.4,39.5]], s)[0];
+
+    var defs =
+      '<linearGradient id="' + id + 'bg" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="#253B73"/>' +
+        '<stop offset="0.5" stop-color="#1A295E"/>' +
+        '<stop offset="1" stop-color="#0F1A3F"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="' + id + 'gl" cx="0.26" cy="0.20" r="0.62">' +
+        '<stop offset="0" stop-color="#7C9BF0" stop-opacity="0.16"/>' +
+        '<stop offset="1" stop-color="#7C9BF0" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="' + id + 'l" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F7FAFF"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#6B88D0"/><stop offset="1" stop-color="#5872BA"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'seam" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<clipPath id="' + id + 'cv"><path d="' + light + '"/><path d="' + shade + '"/></clipPath>' +
+      '<mask id="' + id + 'mk"><rect width="108" height="108" fill="#fff"/>' +
+        '<path d="' + trap + '" fill="#000"/></mask>';
+
+    var svg = '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' + defs + '</defs>' +
+      '<rect width="108" height="108" fill="url(#' + id + 'bg)"/>' +
+      '<rect width="108" height="108" fill="url(#' + id + 'gl)"/>' +
+      '<g mask="url(#' + id + 'mk)">' +
+        '<path d="' + light + '" fill="url(#' + id + 'l)" stroke="url(#' + id + 'l)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + shade + '" fill="url(#' + id + 's)" stroke="url(#' + id + 's)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<g clip-path="url(#' + id + 'cv)">' +
+          '<rect x="' + (54 - seamW / 2) + '" y="' + (topY - 2 * s) + '" width="' + seamW + '" height="' + seamH + '" fill="url(#' + id + 'seam)"/>' +
+        '</g>' +
+        '<path d="M' + eL1[0] + ' ' + eL1[1] + ' L' + eL2[0] + ' ' + eL2[1] + '" stroke="#FFFFFF" stroke-width="0.9" opacity="0.95"/>' +
+        '<path d="M' + eR1[0] + ' ' + eR1[1] + ' L' + eR2[0] + ' ' + eR2[1] + '" stroke="#EAF0FF" stroke-width="0.9" opacity="0.85"/>' +
+      '</g>';
+
+    if (spec) {
+      svg +=
+        '<rect x="0.5" y="0.5" width="107" height="107" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="0.6"/>' +
+        '<rect x="18" y="18" width="72" height="72" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="0.6" stroke-dasharray="2 2"/>' +
+        '<circle cx="54" cy="54" r="33" fill="none" stroke="#7FD4A8" stroke-opacity="0.9" stroke-width="0.7" stroke-dasharray="2.4 2.4"/>' +
+        '<line x1="54" y1="46" x2="54" y2="62" stroke="#FFD479" stroke-width="0.6" stroke-opacity="0.9"/>' +
+        '<line x1="46" y1="54" x2="62" y2="54" stroke="#FFD479" stroke-width="0.6" stroke-opacity="0.9"/>';
+    }
+
+    svg += '</svg>';
+    return svg;
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+  });
+})();
+</script>
+</body>
+</html>

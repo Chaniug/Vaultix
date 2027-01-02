@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>V 品牌图标美化方向 · 2027-01-02</title>
+<style>
+  :root{
+    --navy:#1B2B63; --shade:#7690D4; --bg:#F5F6FA; --ink:#1A1B1E;
+    --muted:#5A5F6B; --card:#FFFFFF; --line:#E3E6EE;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:28px 20px 48px}
+  h1{font-size:20px;margin-bottom:6px}
+  .sub{color:var(--muted);font-size:13px;line-height:1.75;margin-bottom:22px;max-width:820px}
+  .sub b{color:var(--ink)}
+  .row{display:flex;gap:18px;flex-wrap:wrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;width:340px;flex:1 1 300px}
+  .badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+  .b-base{background:#EEF1F8;color:#3A4358}
+  .b-mat{background:#E8F0E9;color:#2F6B3C}
+  .b-bgc{background:#E9EEF8;color:#2D4A8A}
+  .b-key{background:#F9EFE4;color:#8A5A1F}
+  .b-lay{background:#F1EAF7;color:#6B3FA0}
+  .b-combo{background:#E4F2F0;color:#1F6B5C}
+  .card h2{font-size:15px;margin-bottom:6px}
+  .card p{font-size:12.5px;color:var(--muted);line-height:1.75}
+  .card p b{color:var(--ink)}
+  .icons{display:flex;align-items:center;gap:14px;margin:10px 0 12px}
+  .wall{width:210px;height:120px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:14px}
+  .w-light{background:linear-gradient(160deg,#DDE4F2,#C9D3E8)}
+  .w-dark{background:linear-gradient(160deg,#232A3E,#141A2C)}
+  .cost{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:11px;border-radius:8px;padding:3px 9px;border:1px solid var(--line);color:#5A5F6B;background:#FAFBFE}
+  .chip.warn{border-color:#EAD3AE;background:#FDf6e9;color:#8A5A1F}
+  .chip.ok{border-color:#CFE6D4;background:#F0F9F1;color:#2F6B3C}
+  .note{margin-top:22px;background:#FFF;border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:1020px}
+  .note h2{font-size:15px;margin-bottom:8px}
+  .note p{font-size:12.5px;color:var(--muted);line-height:1.8}
+  .note code{background:#F0F2F8;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  svg{display:block}
+</style>
+</head>
+<body>
+<h1>V 品牌图标 · 美化空间盘点（四个维度）</h1>
+<p class="sub">
+  现状（2026-11-18 方案④）：背景<b>纯色 #1B2B63</b>、V 三档明度（白受光 / #7690D4 背光 / 蓝底）是画面<b>唯一</b>层次来源。
+  下面每个方向都标注了工程成本与「会不会推翻旧拍板」。只要<b>不动 V 两臂的几何</b>，主题图标（monochrome）与自动填充派生图标就完全不受影响。
+</p>
+
+<div class="row">
+  <!-- 0 现状基准 -->
+  <div class="card">
+    <span class="badge b-base">基准 · 现状</span>
+    <div class="icons">
+      <svg width="96" height="96" viewBox="0 0 108 108">
+        <defs><clipPath id="c0"><circle cx="54" cy="54" r="54"/></clipPath></defs>
+        <g clip-path="url(#c0)">
+          <rect width="108" height="108" fill="#1B2B63"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+          <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#1B2B63"/>
+        </g>
+      </svg>
+      <svg width="72" height="72" viewBox="0 0 108 108">
+        <defs><clipPath id="c0b"><rect x="0" y="0" width="108" height="108" rx="26"/></clipPath></defs>
+        <g clip-path="url(#c0b)">
+          <rect width="108" height="108" fill="#1B2B63"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+          <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#1B2B63"/>
+        </g>
+      </svg>
+    </div>
+    <h2>纯色底 + 平涂 V</h2>
+    <p>三档明度清晰、任何 OEM 遮罩下稳定；代价是「纸」没有体积，背景也没有纵深。下面所有方向都以它为对照。</p>
+  </div>
+
+  <!-- 1 材质 -->
+  <div class="card">
+    <span class="badge b-mat">方向一 · 材质：给「纸」受光</span>
+    <div class="icons">
+      <svg width="96" height="96" viewBox="0 0 108 108">
+        <defs>
+          <clipPath id="c1"><circle cx="54" cy="54" r="54"/></clipPath>
+          <linearGradient id="l1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5F8"/>
+          </linearGradient>
+          <linearGradient id="r1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8FA3DF"/><stop offset="1" stop-color="#5E78C2"/>
+          </linearGradient>
+        </defs>
+        <g clip-path="url(#c1)">
+          <rect width="108" height="108" fill="#1B2B63"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="url(#l1)"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="url(#r1)"/>
+          <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#1B2B63"/>
+          <path d="M53.15,61 L54.85,61 L54.85,74 L53.15,74 Z" fill="#FFFFFF" opacity="0.35"/>
+        </g>
+      </svg>
+      <div class="wall w-light">
+        <svg width="52" height="52" viewBox="0 0 108 108">
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#1B2B63"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+        </svg>
+        <svg width="52" height="52" viewBox="0 0 108 108" opacity="0.9">
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+        </svg>
+      </div>
+    </div>
+    <h2>双面纸感渐变 + 折缝微光</h2>
+    <p>受光面白→极浅蓝、背光面淡蓝→中蓝的<b>纵向微渐变</b>（纸面受光），折缝正中一条 35% 白的细光带。三档明度结构不变，只是每档内部多了「纸的体积」。</p>
+    <div class="cost">
+      <span class="chip ok">几何不动</span><span class="chip ok">monochrome / autofill 不受影响</span>
+      <span class="chip warn">推翻 11-18「平涂」拍板的一部分</span>
+    </div>
+  </div>
+
+  <!-- 2 背景 -->
+  <div class="card">
+    <span class="badge b-bgc">方向二 · 配色：背景深空微渐变</span>
+    <div class="icons">
+      <svg width="96" height="96" viewBox="0 0 108 108">
+        <defs>
+          <clipPath id="c2"><circle cx="54" cy="54" r="54"/></clipPath>
+          <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#243574"/><stop offset="1" stop-color="#131F4A"/>
+          </linearGradient>
+          <radialGradient id="glow2" cx="0.3" cy="0.22" r="0.8">
+            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.07"/><stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g clip-path="url(#c2)">
+          <rect width="108" height="108" fill="url(#bg2)"/>
+          <rect width="108" height="108" fill="url(#glow2)"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+          <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#182750"/>
+        </g>
+      </svg>
+      <div class="wall w-dark">
+        <svg width="52" height="52" viewBox="0 0 108 108">
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+        </svg>
+        <svg width="52" height="52" viewBox="0 0 108 108">
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#1B2B63"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+        </svg>
+      </div>
+    </div>
+    <h2>#1B2B63 → 深空对角渐变（±8% 亮度）</h2>
+    <p>只给背景加<b>极轻</b>的对角渐变 + 左上一粒 7% 光斑，纵深有了但不抢戏；V 的三档明度依然是主角。墨阱跟随背景取渐变中值，缺口依旧清晰。</p>
+    <div class="cost">
+      <span class="chip ok">几何不动</span><span class="chip ok">monochrome / autofill 不受影响</span>
+      <span class="chip warn">直接触碰 11-18「渐变底是 2022 套路」的否决 —— 需要你明确点头</span>
+    </div>
+  </div>
+
+  <!-- 3 点缀 -->
+  <div class="card">
+    <span class="badge b-key">方向三 · 点缀：墨阱 → 钥匙孔</span>
+    <div class="icons">
+      <svg width="96" height="96" viewBox="0 0 108 108">
+        <defs><clipPath id="c3"><circle cx="54" cy="54" r="54"/></clipPath></defs>
+        <g clip-path="url(#c3)">
+          <rect width="108" height="108" fill="#1B2B63"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+          <circle cx="54" cy="58.2" r="2.9" fill="#1B2B63"/>
+          <path d="M52.6,59.5 L55.4,59.5 L54.2,66.8 Z" fill="#1B2B63"/>
+        </g>
+      </svg>
+      <svg width="72" height="72" viewBox="0 0 108 108">
+        <defs><clipPath id="c3b"><rect width="108" height="108" rx="26"/></clipPath></defs>
+        <g clip-path="url(#c3b)">
+          <rect width="108" height="108" fill="#1B2B63"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+          <circle cx="54" cy="58.2" r="2.9" fill="#1B2B63"/>
+          <path d="M52.6,59.5 L55.4,59.5 L54.2,66.8 Z" fill="#1B2B63"/>
+        </g>
+      </svg>
+    </div>
+    <h2>把功能性墨阱升级成「钥匙孔」</h2>
+    <p>密码管理器最有资格用的隐喻：内角缺口本来就在 V 的咽喉处，改成「圆 + 楔」的钥匙孔剪影，功能不变（仍是拉尖负空间、保 24dp 可读），但品牌叙事立住了。</p>
+    <div class="cost">
+      <span class="chip warn">改 INK_TRAP 几何 ⇒ 走 generate 脚本 write+check</span>
+      <span class="chip ok">monochrome / autofill 派生不受影响</span>
+      <span class="chip">真机 24dp 可读性需验证</span>
+    </div>
+  </div>
+
+  <!-- 4 布局 -->
+  <div class="card">
+    <span class="badge b-lay">方向四 · 布局：V 放大贴安全圈</span>
+    <div class="icons">
+      <svg width="96" height="96" viewBox="0 0 108 108">
+        <defs>
+          <clipPath id="c4"><circle cx="54" cy="54" r="54"/></clipPath>
+          <clipPath id="s4"><rect width="108" height="108" rx="26"/></clipPath>
+        </defs>
+        <g clip-path="url(#c4)">
+          <rect width="108" height="108" fill="#1B2B63"/>
+          <g transform="translate(54,58.6) scale(1.24) translate(-54,-57)">
+            <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+            <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+            <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#1B2B63"/>
+          </g>
+        </g>
+      </svg>
+      <svg width="96" height="96" viewBox="0 0 108 108">
+        <rect width="108" height="108" fill="#1B2B63" rx="0"/>
+        <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+        <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+        <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#1B2B63"/>
+        <circle cx="54" cy="57" r="27" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1" stroke-dasharray="3 3"/>
+      </svg>
+    </div>
+    <h2>34 → 42 单位（质心不变）</h2>
+    <p>现在 V 只占安全圈的六成，桌面小尺寸下偏「秀气」。按脚本纪律「等比缩放 + 质心对齐」放大到贴 66dp 安全圈，桌面识别度立刻上来（左卡模拟，右图虚线 = 66dp 安全圈）。</p>
+    <div class="cost">
+      <span class="chip warn">改几何 ⇒ generate 脚本 write+check + 纪律①校验</span>
+      <span class="chip ok">monochrome / autofill 同步放大即可</span>
+      <span class="chip">解锁页 / Splash 的 76dp 用法同步核对</span>
+    </div>
+  </div>
+
+  <!-- 5 组合推荐 -->
+  <div class="card" style="border-color:#BFD8CF">
+    <span class="badge b-combo">组合推荐 · 方向一 + 二（不动几何）</span>
+    <div class="icons">
+      <svg width="96" height="96" viewBox="0 0 108 108">
+        <defs>
+          <clipPath id="c5"><circle cx="54" cy="54" r="54"/></clipPath>
+          <linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#243574"/><stop offset="1" stop-color="#131F4A"/>
+          </linearGradient>
+          <linearGradient id="l5" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE5F8"/>
+          </linearGradient>
+          <linearGradient id="r5" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8FA3DF"/><stop offset="1" stop-color="#5E78C2"/>
+          </linearGradient>
+        </defs>
+        <g clip-path="url(#c5)">
+          <rect width="108" height="108" fill="url(#bg5)"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="url(#l5)"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="url(#r5)"/>
+          <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#182750"/>
+          <path d="M53.15,61 L54.85,61 L54.85,74 L53.15,74 Z" fill="#FFFFFF" opacity="0.35"/>
+        </g>
+      </svg>
+      <svg width="72" height="72" viewBox="0 0 108 108">
+        <defs><clipPath id="c5b"><rect width="108" height="108" rx="26"/></clipPath></defs>
+        <g clip-path="url(#c5b)">
+          <rect width="108" height="108" fill="url(#bg5)"/>
+          <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="url(#l5)"/>
+          <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="url(#r5)"/>
+          <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#182750"/>
+          <path d="M53.15,61 L54.85,61 L54.85,74 L53.15,74 Z" fill="#FFFFFF" opacity="0.35"/>
+        </g>
+      </svg>
+    </div>
+    <h2>「深空底 × 纸感 V」一揽子</h2>
+    <p>背景微渐变给纵深、V 双面渐变给体积、折缝微光给工艺感——三者合成一个「一张深蓝纸上折出的 V」的完整材质叙事，且<b>零几何改动</b>。若你也要钥匙孔，再叠加方向三。</p>
+    <div class="cost">
+      <span class="chip ok">全部渲染层改动</span>
+      <span class="chip warn">需推翻 11-18 方案④的「纯色底」决定</span>
+      <span class="chip ok">unlock 页 / Splash 组件同步换肤即可</span>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <h2>事实与约束（拍板前请看）</h2>
+  <p>
+    ① <b>几何纪律</b>：V 两臂由 <code>tools/icon/generate_launcher_icon.py</code> 生成，改几何必须走 write + check 模式；monochrome 与 <code>ic_autofill_vaultix</code> 由两臂按公式派生（有测试钉住）。方向一 / 二只动渲染，全部测试无感；方向三改 INK_TRAP、方向四改缩放，需重跑脚本。<br>
+    ② <b>11-18 方案④的拍板</b>：纯色底的理由是「渐变底+白符号」在 2026 已品类饱和、且官方建议不要自己烘焙背景渐变。方向二属于<b>推翻这条</b>——如果你在意桌面辨识度多于「克制」，那是合理推翻；如果在意长期不过时，纯色其实更抗衰老。<br>
+    ③ <b>同步面</b>：改完图标后，解锁页 <code>VaultixFoldedV</code>、启动占位屏（昨天刚换的方案 B）、autofill 面板图标、promo 片头与官网 favicon 需要同步换肤，工作量主要在一致性核对。<br>
+    ④ 所有方向都不影响深浅色主题的 App 内 V（组件按背景亮度自适应），影响的只是<b>桌面图标</b>的底与材质。
+  </p>
+</div>
+</body>
+</html>

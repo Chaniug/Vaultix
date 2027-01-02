@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 墨阱换成等边三角形？</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:1000px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:760px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:52px 0 18px; }
+
+  .grid5 { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  @media (max-width:960px) { .grid5 { grid-template-columns:repeat(2,1fr); } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 10px 14px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .big { width:112px; height:112px; border-radius:24px; overflow:hidden; box-shadow:0 10px 22px -10px rgba(20,30,71,.55); margin-bottom:8px; }
+  .big svg, .zoom svg, .sbox svg { display:block; width:100%; height:100%; }
+  .zoom { width:84px; height:118px; border-radius:10px; overflow:hidden; border:1px solid var(--line); margin:4px 0 8px; }
+  .card h3 { margin:0 0 3px; font-size:13px; }
+  .card p { margin:0; font-size:11.5px; color:var(--muted); line-height:1.55; }
+  .card p b { color:var(--ink); font-weight:600; }
+  .pill { display:inline-block; font-size:10.5px; border-radius:999px; padding:1px 6px; background:var(--soft); border:1px solid var(--line); color:var(--muted); margin-top:5px; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 96px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { padding:9px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:11.5px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  .warn { color:#B23A2E; font-weight:600; }
+  .ok { color:#1E7A46; font-weight:600; }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 墨阱形状</div>
+    <h1>墨阱换成「正三角」吗</h1>
+    <p class="lede">
+      现在的墨阱是 <b>底 6.4 × 高 11</b> 的瘦高三角形（1.72:1）；正三角形的比值是 0.866:1。
+      要变正，要么<b>压矮</b>，要么<b>拉宽</b>——两条路都试了，下面按改法排。
+    </p>
+  </header>
+
+  <h2>01 · 五种等边改法</h2>
+  <div class="grid5">
+    <article class="card">
+      <div class="big" data-icon="t0"></div>
+      <div class="zoom" data-icon="t0" data-zoom="1"></div>
+      <h3>T0 · 现状</h3>
+      <p>底 6.4 · 高 11（1.72:1）</p>
+      <span class="pill">不是正三角</span>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="t1"></div>
+      <div class="zoom" data-icon="t1" data-zoom="1"></div>
+      <h3>T1 · 等边·保宽</h3>
+      <p>底 6.4 不变；高 11 → <b>5.54</b>，尖点 66 → 60.5</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="t2"></div>
+      <div class="zoom" data-icon="t2" data-zoom="1"></div>
+      <h3>T2 · 等边·折中</h3>
+      <p>底 <b>8.4</b> · 高 7.27，尖点 62.3</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="t3"></div>
+      <div class="zoom" data-icon="t3" data-zoom="1"></div>
+      <h3>T3 · 等边·保高</h3>
+      <p>高 11 不变；底 6.4 → <b>12.7</b>，吃掉两臂各 55%</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="t4"></div>
+      <div class="zoom" data-icon="t4" data-zoom="1"></div>
+      <h3>T4 · 等边·保尖</h3>
+      <p>尖点留在 66；整体<b>下移</b>，顶边 55 → 60.5</p>
+    </article>
+  </div>
+
+  <h2>02 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow"><span class="nm">T0 现状</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="t0"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="t0"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="t0"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="t0"></span>
+    </span></div>
+    <div class="srow"><span class="nm">T1 保宽</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="t1"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="t1"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="t1"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="t1"></span>
+    </span></div>
+    <div class="srow"><span class="nm">T2 折中</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="t2"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="t2"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="t2"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="t2"></span>
+    </span></div>
+    <div class="srow"><span class="nm">T4 保尖</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="t4"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="t4"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="t4"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="t4"></span>
+    </span></div>
+  </div>
+
+  <h2>03 · 数值（都过了脚本前三条：安全圈 / 对称 / 左右留白）</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:14%">款</th>
+        <th style="width:10%">底</th>
+        <th style="width:10%">高</th>
+        <th style="width:12%">尖点 y</th>
+        <th style="width:26%">顶边处左臂被吃</th>
+        <th style="width:28%">评价</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><b>T0 现状</b></td><td>6.4</td><td>11</td><td>66</td><td>2.06 / 9.46（22%）</td><td>基准：墨阱够深</td></tr>
+      <tr><td><b>T1 保宽</b></td><td>6.4</td><td>5.54</td><td>60.5</td><td>2.06 / 9.46（22%）</td><td class="ok">最保守的正三角：顶边位置不动，只压矮</td></tr>
+      <tr><td><b>T2 折中</b></td><td>8.4</td><td>7.27</td><td>62.3</td><td>3.06 / 9.46（32%）</td><td class="ok">比 T1 更有「挖深」感</td></tr>
+      <tr><td><b>T3 保高</b></td><td>12.7</td><td>11</td><td>66</td><td class="warn">5.21 / 9.46（55%）</td><td class="warn">两臂被啃掉一半，太宽</td></tr>
+      <tr><td><b>T4 保尖</b></td><td>6.4</td><td>5.54</td><td>66</td><td class="warn">4.01 / 9.08（44%）</td><td class="warn">顶边降到 60.5，内角上部没被切，墨阱失效</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    三角形均为同一套 V 几何（斜率 0.357，内角 39.3°）上算的；等边三角形顶角 60°，会比 V 的内角宽 21°。
+    本页仅方案对照，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+  var HOLES = {
+    t0: 'M50.8 55 L57.2 55 L54 66 Z',
+    t1: 'M50.8 55 L57.2 55 L54 60.54 Z',
+    t2: 'M49.8 55 L58.2 55 L54 62.27 Z',
+    t3: 'M47.65 55 L60.35 55 L54 66 Z',
+    t4: 'M50.8 60.46 L57.2 60.46 L54 66 Z'
+  };
+  var seq = 0;
+
+  function snap(k) {
+    var id = 'i' + (++seq);
+    return '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' +
+        '<mask id="' + id + 'mk">' +
+          '<rect width="108" height="108" fill="#fff"/>' +
+          '<path d="' + HOLES[k] + '" fill="#000"/>' +
+        '</mask>' +
+      '</defs>' +
+      '<rect width="108" height="108" fill="#1B2B63"/>' +
+      '<g mask="url(#' + id + 'mk)">' +
+        '<path d="' + L + '" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + R + '" fill="#7690D4" stroke="#7690D4" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '</g>' +
+    '</svg>';
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+    if (el.hasAttribute('data-zoom')) {
+      var s = el.querySelector('svg');
+      if (s) s.setAttribute('viewBox', '45 48 18 26');
+    }
+  });
+})();
+</script>
+</body>
+</html>

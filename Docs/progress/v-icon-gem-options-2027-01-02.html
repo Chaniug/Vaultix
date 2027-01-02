@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 墨阱 → 宝石</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:1000px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:760px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:52px 0 18px; }
+
+  .grid { display:grid; gap:16px; }
+  .grid.four { grid-template-columns:repeat(4,1fr); }
+  @media (max-width:900px) { .grid.four { grid-template-columns:repeat(2,1fr); } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 14px 18px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .big { width:138px; height:138px; border-radius:31px; overflow:hidden; box-shadow:0 12px 26px -12px rgba(20,30,71,.55); margin-bottom:10px; }
+  .big svg, .zoom svg, .sbox svg { display:block; width:100%; height:100%; }
+  .zoom { width:96px; height:150px; border-radius:12px; overflow:hidden; border:1px solid var(--line); margin:6px 0 10px; }
+  .card h3 { margin:0 0 4px; font-size:14px; }
+  .card p { margin:0; font-size:12px; color:var(--muted); line-height:1.6; }
+  .card p b { color:var(--ink); font-weight:600; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 74px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { padding:10px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:12px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  .good { color:#1E7A46; font-weight:600; }
+  .bad { color:#B23A2E; font-weight:600; }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 墨阱 → 宝石</div>
+    <h1>把内角那块抽成一颗宝石</h1>
+    <p class="lede">
+      原来的墨阱是一个三角形；把它<b>由负转正</b>——在折缝的中心放一颗刻面宝石。
+      三款（冰钻 / 折面钻 / 小冰钻），配上一版负形切面做对照。
+    </p>
+  </header>
+
+  <h2>01 · 三款宝石 + 对照</h2>
+  <div class="grid four">
+    <article class="card">
+      <div class="big" data-icon="k3"></div>
+      <div class="zoom" data-icon="k3" data-zoom="1"></div>
+      <h3>对照 · 负形切面</h3>
+      <p>上一版：把菱形<b>挖掉</b></p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="g1"></div>
+      <div class="zoom" data-icon="g1" data-zoom="1"></div>
+      <h3>G1 · 冰钻</h3>
+      <p>六面切工：台面 + 冠部 + 亭部<b>全刻面</b>，白 → 冰蓝</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="g2"></div>
+      <div class="zoom" data-icon="g2" data-zoom="1"></div>
+      <h3>G2 · 折面钻</h3>
+      <p>左右二分：<b>左受光、右背光</b>，与 V 同一折法</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="g3"></div>
+      <div class="zoom" data-icon="g3" data-zoom="1"></div>
+      <h3>G3 · 小冰钻</h3>
+      <p>缩一圈、三面极简，24dp 更稳</p>
+    </article>
+  </div>
+
+  <h2>02 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow"><span class="nm">对照 负形</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="k3"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="k3"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="k3"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="k3"></span>
+    </span></div>
+    <div class="srow"><span class="nm">G1 冰钻</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="g1"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="g1"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="g1"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="g1"></span>
+    </span></div>
+    <div class="srow"><span class="nm">G2 折面钻</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="g2"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="g2"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="g2"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="g2"></span>
+    </span></div>
+    <div class="srow"><span class="nm">G3 小冰钻</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="g3"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="g3"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="g3"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="g3"></span>
+    </span></div>
+  </div>
+
+  <h2>03 · 我的判断</h2>
+  <table>
+    <thead>
+      <tr><th style="width:20%">维度</th><th style="width:40%">好</th><th style="width:40%">要小心</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>寓意</b></td>
+        <td class="good">宝石 = 库里被守护的珍宝；中心有了焦点</td>
+        <td class="bad">「钻石 = 高级会员」是通用图标语义，易被读成付费/会员</td>
+      </tr>
+      <tr>
+        <td><b>材质</b></td>
+        <td class="good">G2 用同一套「左受光右背光」去刻面，与折纸同构</td>
+        <td class="bad">折纸（纸）vs 宝石（矿物），两种材质混在一起容易显拼贴</td>
+      </tr>
+      <tr>
+        <td><b>小尺寸</b></td>
+        <td class="good">亮点在深底上抓眼，比镂空更容易在 24dp 看到</td>
+        <td class="bad">六面在 24dp 会糊成一块白斑，只能用 3 面</td>
+      </tr>
+      <tr>
+        <td><b>功能</b></td>
+        <td class="good">亮宝石占住内角，同样能隔开两臂</td>
+        <td class="bad">不再是 ink trap 的「拉尖」，得重新验 24dp 是否还清晰</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <footer>
+    宝石为独立矢量层叠在 V 上；底/材质沿用 C 精修版。方案阶段，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+  var seq = 0;
+
+  // G1 冰钻几何
+  var G1 = {
+    table:  'M51.2 56 L56.8 56 L55.6 60 L52.4 60 Z',
+    crownL: 'M51.2 56 L52.4 60 L48 60 Z',
+    crownR: 'M56.8 56 L60 60 L55.6 60 Z',
+    pavL:   'M48 60 L52.4 60 L54 68.7 Z',
+    pavM:   'M52.4 60 L55.6 60 L54 68.7 Z',
+    pavR:   'M55.6 60 L60 60 L54 68.7 Z'
+  };
+  // G3 小冰钻几何（约 0.75 倍）
+  var G3 = {
+    table:  'M51.9 57.5 L56.1 57.5 L55.2 60.5 L52.8 60.5 Z',
+    crownL: 'M51.9 57.5 L52.8 60.5 L49.5 60.5 Z',
+    crownR: 'M56.1 57.5 L58.5 60.5 L55.2 60.5 Z',
+    pavL:   'M49.5 60.5 L52.8 60.5 L54 67 Z',
+    pavM:   'M52.8 60.5 L55.2 60.5 L54 67 Z',
+    pavR:   'M55.2 60.5 L58.5 60.5 L54 67 Z'
+  };
+
+  function gem(g) {
+    return '<path d="' + g.table  + '" fill="#FFFFFF"/>' +
+           '<path d="' + g.crownL + '" fill="#DDE9FF"/>' +
+           '<path d="' + g.crownR + '" fill="#A9BEEF"/>' +
+           '<path d="' + g.pavL   + '" fill="#93AAE2"/>' +
+           '<path d="' + g.pavM   + '" fill="#7C94D6"/>' +
+           '<path d="' + g.pavR   + '" fill="#5C74BC"/>';
+  }
+
+  function snap(v) {
+    var id = 'i' + (++seq);
+    var gemLayer = '';
+    var hole = null;
+
+    if (v === 'k3') {
+      hole = 'M54 53.8 L56.59 61.05 L54 68.3 L51.41 61.05 Z';
+    } else if (v === 'g1') {
+      gemLayer = gem(G1);
+    } else if (v === 'g2') {
+      gemLayer =
+        '<path d="M51.2 56 L56.8 56 L60 60 L54 68.7 L48 60 Z" fill="#7F97D6"/>' +
+        '<g clip-path="url(#' + id + 'gl)">' +
+          '<path d="M51.2 56 L56.8 56 L60 60 L54 68.7 L48 60 Z" fill="#FFFFFF"/>' +
+        '</g>' +
+        '<path d="M51.2 56 L56.8 56 L60 60 L54 68.7 L48 60 Z" fill="none" stroke="#FFFFFF" stroke-width="0.4" opacity="0.35"/>';
+    } else if (v === 'g3') {
+      gemLayer = gem(G3);
+    }
+
+    var defs =
+      '<linearGradient id="' + id + 'bg" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="#263D78"/>' +
+        '<stop offset="0.5" stop-color="#1B2B63"/>' +
+        '<stop offset="1" stop-color="#0F1A42"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="' + id + 'gl" cx="0.26" cy="0.20" r="0.62">' +
+        '<stop offset="0" stop-color="#7C9BF0" stop-opacity="0.16"/>' +
+        '<stop offset="1" stop-color="#7C9BF0" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="' + id + 'l" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F7FAFF"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#6F89CE"/><stop offset="1" stop-color="#5872BA"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'seam" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<clipPath id="' + id + 'cv"><path d="' + L + '"/><path d="' + R + '"/></clipPath>' +
+      '<clipPath id="' + id + 'gl"><rect x="0" y="0" width="54" height="108"/></clipPath>';
+
+    var mask = '';
+    if (hole) {
+      mask = '<mask id="' + id + 'mk"><rect width="108" height="108" fill="#fff"/>' +
+             '<path d="' + hole + '" fill="#000"/></mask>';
+    }
+
+    var seam =
+      '<g clip-path="url(#' + id + 'cv)">' +
+        '<rect x="52.2" y="38" width="3.6" height="22" fill="url(#' + id + 'seam)"/>' +
+      '</g>';
+
+    var body =
+      '<rect width="108" height="108" fill="url(#' + id + 'bg)"/>' +
+      '<rect width="108" height="108" fill="url(#' + id + 'gl)"/>';
+
+    if (hole) {
+      body +=
+        '<g mask="url(#' + id + 'mk)">' +
+          '<path d="' + L + '" fill="url(#' + id + 'l)" stroke="url(#' + id + 'l)" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="' + R + '" fill="url(#' + id + 's)" stroke="url(#' + id + 's)" stroke-width="1.5" stroke-linejoin="round"/>' +
+          seam +
+          '<path d="M37.4 40.4 L47.5 40.4" stroke="#FFFFFF" stroke-width="0.9" opacity="0.95"/>' +
+          '<path d="M60.5 40.4 L70.6 40.4" stroke="#EAF0FF" stroke-width="0.9" opacity="0.85"/>' +
+        '</g>';
+    } else {
+      body +=
+        '<path d="' + L + '" fill="url(#' + id + 'l)" stroke="url(#' + id + 'l)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + R + '" fill="url(#' + id + 's)" stroke="url(#' + id + 's)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        seam +
+        '<path d="M37.4 40.4 L47.5 40.4" stroke="#FFFFFF" stroke-width="0.9" opacity="0.95"/>' +
+        '<path d="M60.5 40.4 L70.6 40.4" stroke="#EAF0FF" stroke-width="0.9" opacity="0.85"/>' +
+        gemLayer;
+    }
+
+    return '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' + defs + mask + '</defs>' + body + '</svg>';
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+    if (el.hasAttribute('data-zoom')) {
+      var s = el.querySelector('svg');
+      if (s) s.setAttribute('viewBox', '45 49 18 25');
+    }
+  });
+})();
+</script>
+</body>
+</html>

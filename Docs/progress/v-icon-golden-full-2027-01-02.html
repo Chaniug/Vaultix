@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 整套黄金比例</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:960px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:780px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:50px 0 16px; }
+
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:780px) { .grid2 { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px 18px 18px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .big { width:150px; height:150px; border-radius:34px; overflow:hidden; box-shadow:0 12px 26px -12px rgba(20,30,71,.55); margin-bottom:10px; }
+  .big svg, .sbox svg { display:block; width:100%; height:100%; }
+  .card h3 { margin:0 0 4px; font-size:14px; }
+  .card p { margin:0; font-size:12px; color:var(--muted); line-height:1.6; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; margin-top:18px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 84px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { padding:10px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:12px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; background:var(--soft); padding:1px 5px; border-radius:5px; border:1px solid var(--line); }
+  .ok { color:#1E7A46; font-weight:600; }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:4px; margin-right:6px; vertical-align:-2px; border:1px solid rgba(0,0,0,.12); }
+  .note { font-size:12.5px; color:var(--muted); margin:10px 0 0; }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 整套黄金比例</div>
+    <h1>V、三角形、填色，都落在 φ 上</h1>
+    <p class="lede">
+      <b>V 本身就已经是 φ 构造的</b>：包围盒 34×34，内角把高度切成 <b>21:13</b>，顶宽是 <b>34/(2φ)</b>，底宽是 <b>34/φ⁴</b>。
+      三角形取 <b>36° 黄金三角</b>、顶边放在 34 的黄金分割点 <b>53</b>；填色按 <b>φ 明度阶梯</b>取 100 / 61.8 / 23.6。
+    </p>
+  </header>
+
+  <h2>01 · V 的几何：本来就在 φ 上</h2>
+  <table>
+    <thead>
+      <tr><th style="width:30%">关系</th><th style="width:20%">现行数值</th><th style="width:28%">φ 表达式</th><th style="width:22%">吻合</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>包围盒</td><td>34 × 34</td><td><code>21 + 13</code></td><td class="ok">34 = 34/φ + 34/φ²</td></tr>
+      <tr><td>内角高度（40 → 61）</td><td>21</td><td><code>34 / φ</code></td><td class="ok">21.06 ≈ 21</td></tr>
+      <tr><td>内角以下（61 → 74）</td><td>13</td><td><code>34 / φ²</code></td><td class="ok">12.99 ≈ 13</td></tr>
+      <tr><td>顶部横切宽（47.5 − 37）</td><td>10.5</td><td><code>34 / (2φ)</code></td><td class="ok">10.51 ≈ 10.5</td></tr>
+      <tr><td>底部横切宽（56.5 − 51.5）</td><td>5</td><td><code>34 / φ⁴</code></td><td class="ok">4.96 ≈ 5</td></tr>
+    </tbody>
+  </table>
+  <p class="note">结论：V 的几何不需要重画——它已经坐在 φ 上；只要把它写成 φ 表达式，后续任何尺寸都能按比例生成。</p>
+
+  <h2>02 · 三角形：36° 黄金三角 + 黄金分割定位</h2>
+  <table>
+    <thead>
+      <tr><th style="width:26%">参数</th><th style="width:22%">值</th><th style="width:52%">来源</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>顶边 y</td><td>53</td><td><code>40 + 34/φ²</code>（34 的黄金分割点）</td></tr>
+      <tr><td>高</td><td>13</td><td><code>34 / φ²</code></td></tr>
+      <tr><td>顶角</td><td>36°</td><td>黄金三角（五角星原生三角形）；V 内角 39.3°，只差 3.3°</td></tr>
+      <tr><td>底</td><td>8.45</td><td><code>2 × 13 × tan 18°</code></td></tr>
+      <tr><td>尖点 y</td><td>66</td><td><code>74 − 13/φ</code>（8.03）</td></tr>
+    </tbody>
+  </table>
+
+  <h2>03 · 填色：φ 明度阶梯</h2>
+  <table>
+    <thead>
+      <tr><th style="width:18%">层</th><th style="width:20%">现行 HSL 明度</th><th style="width:16%">φ 阶梯</th><th style="width:22%">新色值</th><th style="width:24%">对比（24dp 门槛 3:1）</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>受光面</td><td>100</td><td>100</td><td><span class="sw" style="background:#FFFFFF"></span><code>#FFFFFF</code></td><td>基准</td></tr>
+      <tr><td>背光面</td><td>64.7</td><td>61.8</td><td><span class="sw" style="background:#6B88D0"></span><code>#6B88D0</code></td><td class="ok">白 / 背 = 3.47（现 3.13）</td></tr>
+      <tr><td>底</td><td>24.7</td><td>23.6</td><td><span class="sw" style="background:#1A295E"></span><code>#1A295E</code></td><td class="ok">背 / 底 = 3.98（现 4.27）</td></tr>
+    </tbody>
+  </table>
+  <p class="note">色相与饱和度不动（背光 H223 S52、底 H227 S57），只把明度拉到 100 → 61.8 → 23.6 的 φ 级数；对比度三档全过 3:1。</p>
+
+  <h2>04 · 合起来</h2>
+  <div class="grid2">
+    <article class="card">
+      <div class="big" data-icon="cur"></div>
+      <h3>现状</h3>
+      <p>三角 6.4×11 · 底 <code>#1B2B63</code> · 背 <code>#7690D4</code></p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="phi"></div>
+      <h3>φ 版</h3>
+      <p>三角 8.45×13（36°）· 底 <code>#1A295E</code> · 背 <code>#6B88D0</code></p>
+    </article>
+  </div>
+
+  <div class="sizes">
+    <div class="srow"><span class="nm">现状</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="cur"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="cur"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="cur"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="cur"></span>
+    </span></div>
+    <div class="srow"><span class="nm">φ 版</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="phi"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="phi"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="phi"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="phi"></span>
+    </span></div>
+  </div>
+
+  <footer>
+    φ = (1+√5)/2 = 1.618；本页数字均按此换算。方案阶段，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+  var V = {
+    cur: { hole: 'M50.8 55 L57.2 55 L54 66 Z', bg: '#1B2B63', shade: '#7690D4' },
+    phi: { hole: 'M49.78 53 L58.23 53 L54 66 Z', bg: '#1A295E', shade: '#6B88D0' }
+  };
+  var seq = 0;
+
+  function snap(k) {
+    var id = 'i' + (++seq);
+    var v = V[k];
+    return '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><mask id="' + id + 'mk">' +
+        '<rect width="108" height="108" fill="#fff"/>' +
+        '<path d="' + v.hole + '" fill="#000"/>' +
+      '</mask></defs>' +
+      '<rect width="108" height="108" fill="' + v.bg + '"/>' +
+      '<g mask="url(#' + id + 'mk)">' +
+        '<path d="' + L + '" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + R + '" fill="' + v.shade + '" stroke="' + v.shade + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '</g>' +
+    '</svg>';
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+  });
+})();
+</script>
+</body>
+</html>

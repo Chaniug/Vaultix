@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 回到原三角形</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:1000px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:760px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:52px 0 18px; }
+
+  .grid { display:grid; gap:16px; }
+  .grid.four { grid-template-columns:repeat(4,1fr); }
+  @media (max-width:900px) { .grid.four { grid-template-columns:repeat(2,1fr); } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 14px 18px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .big { width:132px; height:132px; border-radius:29px; overflow:hidden; box-shadow:0 12px 26px -12px rgba(20,30,71,.55); margin-bottom:8px; }
+  .big svg, .zoom svg, .sbox svg { display:block; width:100%; height:100%; }
+  .zoom { width:92px; height:144px; border-radius:12px; overflow:hidden; border:1px solid var(--line); margin:4px 0 10px; }
+  .card h3 { margin:0 0 4px; font-size:13.5px; }
+  .card p { margin:0; font-size:12px; color:var(--muted); line-height:1.6; }
+  .card p b { color:var(--ink); font-weight:600; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 80px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { padding:10px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:12px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 回到原三角形</div>
+    <h1>空着，才是对的</h1>
+    <p class="lede">
+      原三角形是<b>负空间</b>——纸被折出内角、透出背后的底。填一颗宝石是加法，把它变成了「纸上贴的石头」。
+      所以回到原三角形：<b>形状不动</b>，只试两件事 —— 换精修的材质、修它和折缝的交界。
+    </p>
+  </header>
+
+  <h2>01 · 四步对照</h2>
+  <div class="grid four">
+    <article class="card">
+      <div class="big" data-icon="o0"></div>
+      <div class="zoom" data-icon="o0" data-zoom="1"></div>
+      <h3>O0 · 生产现状</h3>
+      <p>原三角 + 纯色 + 原配色</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="o1"></div>
+      <div class="zoom" data-icon="o1" data-zoom="1"></div>
+      <h3>O1 · 换材质</h3>
+      <p>原三角不动 + 精修配色 / 渐变 / 折缝高光</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="o2"></div>
+      <div class="zoom" data-icon="o2" data-zoom="1"></div>
+      <h3>O2 · 加交界</h3>
+      <p>O1 + 折缝在三角口<b>渐隐</b>，尖点下方留一丝</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="o3"></div>
+      <div class="zoom" data-icon="o3" data-zoom="1"></div>
+      <h3>O3 · 再给孔口光</h3>
+      <p>O2 + 孔缘薄边：左受光 / 右背光</p>
+    </article>
+  </div>
+
+  <h2>02 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow"><span class="nm">O0 现状</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="o0"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="o0"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="o0"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="o0"></span>
+    </span></div>
+    <div class="srow"><span class="nm">O1 换材质</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="o1"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="o1"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="o1"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="o1"></span>
+    </span></div>
+    <div class="srow"><span class="nm">O2 加交界</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="o2"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="o2"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="o2"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="o2"></span>
+    </span></div>
+    <div class="srow"><span class="nm">O3 孔口光</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="o3"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="o3"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="o3"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="o3"></span>
+    </span></div>
+  </div>
+
+  <h2>03 · 差异说明</h2>
+  <table>
+    <thead>
+      <tr><th style="width:16%">步</th><th style="width:48%">做了什么</th><th style="width:36%">相对上一步多出来的</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>O0</b> 现状</td><td>原三角形 <code>M50.8 55 L57.2 55 L54 66 Z</code> + 纯色底 <code>#1B2B63</code>、白 / <code>#7690D4</code></td><td>—（对照基准）</td></tr>
+      <tr><td><b>O1</b> 换材质</td><td>三角形与位置一字不动；底换渐变 <code>#263D78→#1B2B63→#0F1A42</code>、光斑 16%、双面渐变、折缝高光、臂顶边光</td><td>材质，不动几何</td></tr>
+      <tr><td><b>O2</b> 加交界</td><td>折缝高光在三角口（y 55）收光归零；尖点下方（y 66→74）只留 20% 起始、向下淡出</td><td>缝不再硬撞三角口</td></tr>
+      <tr><td><b>O3</b> 孔口光</td><td>沿三角边加 0.6 薄边：x&lt;54 的边亮（<code>#E3EEFF</code> 33%），x≥54 的边暗（<code>#040A22</code> 35%）</td><td>空有口沿的厚度</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    三角形状与坐标沿用 <code>tools/icon/generate_launcher_icon.py</code> 的 INK_TRAP；本页只做方案对照，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+  var TRI = 'M50.8 55 L57.2 55 L54 66 Z';
+  var seq = 0;
+
+  function snap(v) {
+    var id = 'i' + (++seq);
+    var flat = v === 'o0';
+    var fade = v === 'o2' || v === 'o3';
+    var bevel = v === 'o3';
+
+    var bgDefs = flat
+      ? ''
+      : '<linearGradient id="' + id + 'bg" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0" stop-color="#263D78"/>' +
+          '<stop offset="0.5" stop-color="#1B2B63"/>' +
+          '<stop offset="1" stop-color="#0F1A42"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="' + id + 'gl" cx="0.26" cy="0.20" r="0.62">' +
+          '<stop offset="0" stop-color="#7C9BF0" stop-opacity="0.16"/>' +
+          '<stop offset="1" stop-color="#7C9BF0" stop-opacity="0"/>' +
+        '</radialGradient>' +
+        '<linearGradient id="' + id + 'l" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F7FAFF"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#6F89CE"/><stop offset="1" stop-color="#5872BA"/>' +
+        '</linearGradient>';
+
+    var seamDefs =
+      '<linearGradient id="' + id + 'su" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'sd" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'seam" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.55"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>';
+
+    var clipDefs =
+      '<clipPath id="' + id + 'cv"><path d="' + L + '"/><path d="' + R + '"/></clipPath>';
+
+    var lightFill = flat ? '#FFFFFF' : 'url(#' + id + 'l)';
+    var shadeFill = flat ? '#7690D4' : 'url(#' + id + 's)';
+
+    var seam = '';
+    if (!flat) {
+      if (fade) {
+        seam =
+          '<g clip-path="url(#' + id + 'cv)">' +
+            '<rect x="52.2" y="38" width="3.6" height="17" fill="url(#' + id + 'su)"/>' +
+            '<rect x="52.2" y="66" width="3.6" height="8" fill="url(#' + id + 'sd)"/>' +
+          '</g>';
+      } else {
+        seam =
+          '<g clip-path="url(#' + id + 'cv)">' +
+            '<rect x="52.2" y="38" width="3.6" height="38" fill="url(#' + id + 'seam)"/>' +
+          '</g>';
+      }
+    }
+
+    var edges = flat ? '' :
+      '<path d="M37.4 40.4 L47.5 40.4" stroke="#FFFFFF" stroke-width="0.9" opacity="0.95"/>' +
+      '<path d="M60.5 40.4 L70.6 40.4" stroke="#EAF0FF" stroke-width="0.9" opacity="0.85"/>';
+
+    var bevelSvg = '';
+    if (bevel) {
+      bevelSvg =
+        '<clipPath id="' + id + 'cl"><rect x="30" y="40" width="24" height="40"/></clipPath>' +
+        '<clipPath id="' + id + 'cr"><rect x="54" y="40" width="24" height="40"/></clipPath>' +
+        '<g clip-path="url(#' + id + 'cl)">' +
+          '<path d="' + TRI + '" fill="none" stroke="#E3EEFF" stroke-width="0.6" opacity="0.33"/>' +
+        '</g>' +
+        '<g clip-path="url(#' + id + 'cr)">' +
+          '<path d="' + TRI + '" fill="none" stroke="#040A22" stroke-width="0.6" opacity="0.35"/>' +
+        '</g>';
+    }
+
+    var bg = flat
+      ? '<rect width="108" height="108" fill="#1B2B63"/>'
+      : '<rect width="108" height="108" fill="url(#' + id + 'bg)"/>' +
+        '<rect width="108" height="108" fill="url(#' + id + 'gl)"/>';
+
+    return '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' + bgDefs + seamDefs + clipDefs +
+        '<mask id="' + id + 'mk"><rect width="108" height="108" fill="#fff"/>' +
+        '<path d="' + TRI + '" fill="#000"/></mask>' +
+      '</defs>' +
+      bg +
+      '<g mask="url(#' + id + 'mk)">' +
+        '<path d="' + L + '" fill="' + lightFill + '" stroke="' + lightFill + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + R + '" fill="' + shadeFill + '" stroke="' + shadeFill + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+        seam + edges +
+      '</g>' + bevelSvg +
+    '</svg>';
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+    if (el.hasAttribute('data-zoom')) {
+      var s = el.querySelector('svg');
+      if (s) s.setAttribute('viewBox', '45 48 18 26');
+    }
+  });
+})();
+</script>
+</body>
+</html>

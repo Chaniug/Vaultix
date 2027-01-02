@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 不要光照之后：边缘还是背景</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:1000px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:780px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:50px 0 16px; }
+
+  .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  @media (max-width:900px) { .grid4 { grid-template-columns:repeat(2,1fr); } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 14px 16px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .big { width:126px; height:126px; border-radius:28px; overflow:hidden; box-shadow:0 12px 26px -12px rgba(20,30,71,.55); margin-bottom:10px; }
+  .big svg, .sbox svg { display:block; width:100%; height:100%; }
+  .card h3 { margin:0 0 4px; font-size:13.5px; }
+  .card p { margin:0; font-size:11.5px; color:var(--muted); line-height:1.55; }
+  .card p b { color:var(--ink); font-weight:600; }
+  .pill { display:inline-block; font-size:10.5px; border-radius:999px; padding:1px 7px; background:var(--soft); border:1px solid var(--line); color:var(--muted); margin-top:6px; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 96px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  .verdict { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:780px) { .verdict { grid-template-columns:1fr; } }
+  .vcard { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 20px; }
+  .vcard h3 { margin:0 0 8px; font-size:14px; }
+  .vcard p { margin:0; font-size:12.5px; color:var(--muted); line-height:1.7; }
+  .vcard p b { color:var(--ink); }
+  .no { color:#B23A2E; font-weight:700; }
+  .yes { color:#1E7A46; font-weight:700; }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin-top:14px; }
+  th, td { padding:9px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:11.5px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; background:var(--soft); padding:1px 5px; border-radius:5px; border:1px solid var(--line); }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 去掉光照之后</div>
+    <h1>不给「光」，给哪一处？</h1>
+    <p class="lede">
+      光照类大词（渐变 / 光斑 / 边光）在 34 单位的图形上只会把三档明度弄脏，24dp 下也看不见 —— 撤掉是对的。
+      剩下的可调项只剩两个：<b>边缘</b>或<b>背景色</b>。我的判断是：<b>只动背景</b>。
+    </p>
+  </header>
+
+  <h2>01 · 为什么不是边缘</h2>
+  <div class="verdict">
+    <div class="vcard">
+      <h3>边缘 <span class="no">不建议</span></h3>
+      <p>描边 = 给折纸镶一圈金属线，纸的干净边界没了；0.6–1px 的线在 24dp 下会被抗锯齿吞掉，只剩脏边。
+      之前试过的孔缘渐变描边、臂顶边光，都被你判「不好看」——同一条路。</p>
+    </div>
+    <div class="vcard">
+      <h3>背景色 <span class="yes">唯一值得动</span></h3>
+      <p>背景占画面 85%，改一档明度就能改「重量」：<b>更沉</b>像保险库、更稳；<b>更亮</b>更轻快。
+      不碰形状、不碰三档明度、不引入渐变，24dp 依旧干净。</p>
+    </div>
+  </div>
+
+  <h2>02 · 背景四档（纯平涂，不加任何光）</h2>
+  <div class="grid4">
+    <article class="card">
+      <div class="big" data-icon="b0"></div>
+      <h3>B0 · 现状</h3>
+      <p><code>#1A295E</code><br>φ 版原色</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="b1"></div>
+      <h3>B1 · 沉一档</h3>
+      <p><code>#141F48</code><br>白/底 15.9 · 折/底 4.59</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="b2"></div>
+      <h3>B2 · 抬一档</h3>
+      <p><code>#24386F</code><br>白/底 11.2 · 折/底 3.24</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="b3"></div>
+      <h3>B3 · 近墨</h3>
+      <p><code>#0F1638</code><br>白/底 17.6 · 折/底 5.08</p>
+    </article>
+  </div>
+
+  <h2>03 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow"><span class="nm">B0 现状</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="b0"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="b0"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="b0"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="b0"></span>
+    </span></div>
+    <div class="srow"><span class="nm">B1 沉一档</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="b1"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="b1"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="b1"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="b1"></span>
+    </span></div>
+    <div class="srow"><span class="nm">B2 抬一档</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="b2"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="b2"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="b2"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="b2"></span>
+    </span></div>
+    <div class="srow"><span class="nm">B3 近墨</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="b3"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="b3"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="b3"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="b3"></span>
+    </span></div>
+  </div>
+
+  <h2>04 · 边缘方案（试一版，确认不要）</h2>
+  <div class="grid4">
+    <article class="card">
+      <div class="big" data-icon="e1"></div>
+      <h3>E1 · 亮描边 0.8</h3>
+      <p>沿 V 轮廓加一圈 <code>#A9BCEF</code> 40%</p>
+      <span class="pill">看起来像贴纸</span>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="e2"></div>
+      <h3>E2 · 暗描边 0.8</h3>
+      <p>沿 V 轮廓加一圈 <code>#050B26</code> 45%</p>
+      <span class="pill">24dp 变成脏边</span>
+    </article>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th style="width:14%">档</th><th style="width:18%">背景</th><th style="width:20%">白/底</th><th style="width:20%">折/底</th><th style="width:28%">气质</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>B0 现状</td><td><code>#1A295E</code></td><td>13.79</td><td>3.98</td><td>φ 版原色，中性</td></tr>
+      <tr><td><b>B1 沉一档</b></td><td><code>#141F48</code></td><td class="ok">15.92</td><td class="ok">4.59</td><td>最稳、最像保险库，白 V 更跳</td></tr>
+      <tr><td>B2 抬一档</td><td><code>#24386F</code></td><td>11.23</td><td>3.24</td><td>轻快一点，但折/底贴门槛</td></tr>
+      <tr><td>B3 近墨</td><td><code>#0F1638</code></td><td class="ok">17.61</td><td class="ok">5.08</td><td>最沉，像「墨」；白 V 极醒目</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    均为 φ 版平涂：<code>#FFFFFF</code> / <code>#6B88D0</code> / 36° 黄金三角 / 质心对齐。
+    仅换背景色，无渐变无光晕。方案阶段，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var LC = [[37,39.125],[47.5,39.125],[55,60.125],[55,73.125],[51.5,73.125]];
+  var TC = [[49.776,52.125],[58.224,52.125],[54,65.125]];
+  function pathOf(p) { return 'M' + p.map(function (q) { return q[0] + ' ' + q[1]; }).join(' L') + ' Z'; }
+  function mirror(p) { return p.map(function (q) { return [108 - q[0], q[1]]; }).reverse(); }
+  var LP = pathOf(LC), RP = pathOf(mirror(LC)), TRP = pathOf(TC);
+  var BG = { b0:'#1A295E', b1:'#141F48', b2:'#24386F', b3:'#0F1638', e1:'#1A295E', e2:'#1A295E' };
+  var seq = 0;
+
+  function snap(k) {
+    var id = 'i' + (++seq);
+    var bg = BG[k] || '#1A295E';
+    var edge = '';
+    if (k === 'e1') edge = '<g fill="none" stroke="#A9BCEF" stroke-opacity="0.4" stroke-width="0.8" stroke-linejoin="round"><path d="' + LP + '"/><path d="' + RP + '"/></g>';
+    if (k === 'e2') edge = '<g fill="none" stroke="#050B26" stroke-opacity="0.45" stroke-width="0.8" stroke-linejoin="round"><path d="' + LP + '"/><path d="' + RP + '"/></g>';
+    return '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><mask id="' + id + 'mk"><rect width="108" height="108" fill="#fff"/>' +
+      '<path d="' + TRP + '" fill="#000"/></mask></defs>' +
+      '<rect width="108" height="108" fill="' + bg + '"/>' +
+      '<g mask="url(#' + id + 'mk)">' +
+        '<path d="' + LP + '" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + RP + '" fill="#6B88D0" stroke="#6B88D0" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '</g>' + edge + '</svg>';
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+  });
+})();
+</script>
+</body>
+</html>
