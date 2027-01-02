@@ -10,7 +10,7 @@
     "render:wide": "remotion render src/index.tsx PromoWide out/promo-wide.mp4 --codec=h264 --crf=21 --pixel-format=yuv420p --concurrency=8"
   },
   "dependencies": {
-    "@fontsource/inter": "5.2.5",
+    "@fontsource/inter": "5.3.2",
     "@fontsource/noto-sans-sc": "5.2.5",
     "@remotion/cli": "4.0.552",
     "@remotion/renderer": "4.0.552",
