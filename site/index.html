@@ -105,7 +105,8 @@
   .stat { text-align: center; padding: 4px 18px; border-right: 1px solid var(--line); }
   .stat:last-child { border-right: 0; }
   .stat b { display: block; font-size: clamp(30px, 3.4vw, 44px); font-weight: 900; letter-spacing: -.04em; line-height: 1.1; color: var(--ink); }
-  .stat b span { color: var(--brand); font-size: .6em; margin-left: 3px; }
+  .stat b .cnt { display: inline-block; font-variant-numeric: tabular-nums; }
+  .stat b i { font-style: normal; color: var(--brand); font-size: .6em; margin-left: 3px; }
   .stat small { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); font-weight: 500; }
 
   .cinema { padding: 30px 0 100px; }
@@ -122,8 +123,6 @@
   .play-overlay:hover .play-ring { transform: scale(1.08); }
   .play-ring svg { width: 36px; height: 36px; margin-left: 5px; fill: #fff; }
   .play-label { font-size: 16px; font-weight: 700; letter-spacing: .04em; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
-  .video-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 22px; position: relative; }
-  .video-meta { font-size: 13px; color: #a49bc8; }
 
   section.block { padding: 96px 0; }
   .dual-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
@@ -167,19 +166,135 @@
   .mini-feature .shot-box img { width: 225px; border-radius: 26px 26px 0 0; border: 5px solid #1d1933; border-bottom: 0; cursor: zoom-in; transition: transform .45s ease; }
   .mini-feature:hover .shot-box img { transform: translateY(-10px); }
 
-  .gallery-sec { padding: 30px 0 96px; }
-  .gallery-bar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 18px; margin-bottom: 34px; }
+  /* ===== 04 · 真机直出：3D 环形舞台轮播（2027-01-02 重制） ===== */
+  .gallery-sec { padding: 30px 0 88px; }
+  .gallery-bar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 18px; margin-bottom: 6px; }
   .gal-nav { display: flex; gap: 10px; }
-  .gal-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; transition: background .2s, border-color .2s; }
-  .gal-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); }
-  .gallery { display: flex; gap: 22px; overflow-x: auto; padding: 12px 4px 24px; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .gallery::-webkit-scrollbar { display: none; }
-  .g-item { flex: 0 0 224px; scroll-snap-align: start; text-align: center; cursor: zoom-in; background: none; border: 0; padding: 0; }
-  .g-item .g-ph { padding: 6px; border-radius: 36px; background: linear-gradient(155deg, #4a4268, #19142e 50%, #2d2550); box-shadow: 0 20px 40px -18px rgba(28,18,70,.35); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
-  .g-item img { width: 100%; border-radius: 30px; }
-  .g-item:hover .g-ph { transform: translateY(-8px); }
-  .g-item b { display: block; margin-top: 16px; font-size: 14.5px; font-weight: 700; }
-  .g-item small { font-size: 12.5px; color: var(--muted); }
+  .gal-btn { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; transition: background .2s, border-color .2s, color .2s, transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
+  .gal-btn:hover { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgba(109,74,255,.45); }
+  .gal-btn:active { transform: scale(.93); }
+
+  .flow { position: relative; margin-top: 4px; }
+  .flow-glow { position: absolute; left: 50%; top: 46%; width: 820px; height: 820px; margin: -410px 0 0 -410px; border-radius: 50%; background: radial-gradient(circle, rgba(124,58,237,.20) 0%, rgba(109,74,255,.09) 36%, transparent 66%); filter: blur(6px); pointer-events: none; }
+  .flow-stage { position: relative; height: 604px; perspective: 1700px; perspective-origin: 50% 44%; transform-style: preserve-3d; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .flow.dragging .flow-stage { cursor: grabbing; }
+  .flow-floor { position: absolute; left: 50%; bottom: 12px; width: min(620px, 66%); height: 34px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(40,26,110,.20), transparent 70%); filter: blur(8px); pointer-events: none; }
+
+  .g-item { position: absolute; left: 50%; top: 50%; width: var(--g-w, 236px); margin: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; will-change: transform, opacity; transform: translate(-50%, -50%); -webkit-tap-highlight-color: transparent; }
+  .g-item .g-ph { padding: 7px; border-radius: 40px; background: linear-gradient(155deg, #544c78, #19142e 46%, #332b5a); box-shadow: 0 42px 84px -32px rgba(18,10,56,.55), inset 0 1px 0 rgba(255,255,255,.26); transition: box-shadow .45s ease; }
+  .g-item img { display: block; width: 100%; border-radius: 33px; pointer-events: none; }
+  .g-item.is-active .g-ph { box-shadow: 0 58px 110px -36px rgba(28,14,96,.62), 0 0 96px -12px rgba(124,58,237,.42), inset 0 1px 0 rgba(255,255,255,.34); animation: cardFloat 6.5s ease-in-out infinite; }
+  @keyframes cardFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  .flow-meta { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-top: 2px; padding: 0 6px; min-height: 64px; }
+  .flow-cap { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .flow-idx { display: flex; align-items: baseline; gap: 3px; font-variant-numeric: tabular-nums; flex: none; }
+  .flow-idx .cur { font-size: 38px; font-weight: 900; letter-spacing: -.05em; line-height: 1; color: var(--ink); display: inline-block; }
+  .flow-idx i { font-style: normal; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .flow-text { transition: opacity .28s ease, transform .34s cubic-bezier(.2,.8,.2,1); }
+  .flow-text.swap { opacity: 0; transform: translateY(9px); }
+  .flow-text b { display: block; font-size: 16.5px; font-weight: 800; letter-spacing: -.02em; }
+  .flow-text small { display: block; font-size: 13px; color: var(--muted); }
+  .flow-dots { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+  .flow-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: rgba(23,19,48,.16); cursor: pointer; transition: width .36s cubic-bezier(.2,.8,.2,1), background .3s ease; }
+  .flow-dots button.on { width: 28px; background: var(--brand); }
+
+  @media (max-width: 1024px) { .flow-stage { height: 524px; } }
+  @media (max-width: 680px) {
+    .gallery-sec { padding-bottom: 62px; }
+    .flow-stage { height: 474px; perspective: 1100px; }
+    .g-item { --g-w: 194px; }
+    .g-item .g-ph { padding: 6px; border-radius: 32px; }
+    .g-item img { border-radius: 27px; }
+    .flow-meta { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .flow-dots { justify-content: flex-start; }
+    .flow-idx .cur { font-size: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flow-stage { display: flex; gap: 18px; height: auto; overflow-x: auto; padding: 8px 4px 16px; perspective: none; transform-style: flat; cursor: default; }
+    .g-item { position: relative; left: auto; top: auto; flex: 0 0 var(--g-w, 220px); transform: none !important; opacity: 1 !important; }
+    .flow-glow, .flow-floor, .flow-dots { display: none; }
+    .g-item.is-active .g-ph { animation: none; }
+  }
+
+  /* ===== 05 · 速度：数字仪表盘 ===== */
+  .speed-sec { padding: 6px 0 96px; }
+  .speed-grid { display: grid; grid-template-columns: .86fr 1.14fr; gap: 52px; align-items: center; }
+  .speed-copy h2 { margin: 20px 0 18px; }
+  .speed-list { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 14px; }
+  .speed-list li { display: flex; gap: 14px; align-items: flex-start; font-size: 14.5px; line-height: 1.7; color: var(--ink-2); }
+  .speed-list li i { flex: none; margin-top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px rgba(109,74,255,.14); }
+  .speed-list li b { display: block; color: var(--ink); font-weight: 800; font-size: 15px; letter-spacing: -.01em; }
+  .speed-note { margin-top: 22px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+
+  .dash { position: relative; border-radius: 32px; padding: 26px 28px 22px; color: #E8EEFF; overflow: hidden;
+    background: radial-gradient(120% 100% at 18% 0%, #1b2a63 0%, #0f1636 46%, #090d20 100%);
+    border: 1px solid rgba(160,185,255,.16);
+    box-shadow: 0 42px 90px -36px rgba(14,16,60,.6), inset 0 1px 0 rgba(255,255,255,.08); }
+  .dash::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(200,215,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(200,215,255,.05) 1px, transparent 1px);
+    background-size: 34px 34px;
+    -webkit-mask-image: radial-gradient(80% 70% at 50% 40%, #000, transparent 78%);
+    mask-image: radial-gradient(80% 70% at 50% 40%, #000, transparent 78%); }
+  .dash-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .dash-title { display: inline-flex; align-items: center; gap: 9px; font-size: 11px; font-weight: 800; letter-spacing: .16em; color: rgba(200,216,255,.62); }
+  .dash-title i { width: 7px; height: 7px; border-radius: 50%; background: #6EE7B7; box-shadow: 0 0 0 4px rgba(110,231,183,.16); animation: dashPulse 2.4s ease-in-out infinite; }
+  @keyframes dashPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  .dash-badge { font-size: 11.5px; font-weight: 600; color: rgba(205,220,255,.55); padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(180,200,255,.16); background: rgba(255,255,255,.04); white-space: nowrap; }
+
+  .dash-main { position: relative; display: grid; grid-template-columns: 212px 1fr; gap: 26px; align-items: center; margin-top: 8px; }
+  .dash-dial { position: relative; width: 212px; height: 212px; }
+  .dash-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .dial-track { fill: none; stroke: rgba(190,210,255,.13); stroke-width: 9; stroke-linecap: round; }
+  .dial-val { fill: none; stroke: url(#dashArc); stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 10px rgba(124,155,240,.55)); transition: stroke-dashoffset 1.6s cubic-bezier(.16,.9,.24,1); }
+  .dial-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+  .dial-num { display: flex; align-items: baseline; gap: 4px; }
+  .dial-num b { font-size: 52px; font-weight: 900; letter-spacing: -.05em; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 28px rgba(124,155,240,.5); }
+  .dial-num i { font-style: normal; font-size: 14px; font-weight: 700; color: rgba(190,210,255,.6); }
+  .dial-cap { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: rgba(200,216,255,.62); }
+  .dial-scale text { font-family: Inter, ui-monospace, Menlo, monospace; font-size: 8px; font-weight: 700; fill: rgba(180,200,255,.42); }
+
+  .dash-bars { display: grid; gap: 15px; min-width: 0; }
+  .bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .bar-top span { font-size: 13.5px; font-weight: 700; color: rgba(232,238,255,.92); }
+  .bar-top b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
+  .bar-top b i { font-style: normal; font-size: 11px; font-weight: 700; color: rgba(190,210,255,.55); margin-left: 3px; }
+  .bar { height: 6px; margin-top: 8px; border-radius: 99px; background: rgba(190,210,255,.10); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; border-radius: 99px; transform-origin: 0 50%; transform: scaleX(0); transition: transform 1.4s cubic-bezier(.16,.9,.24,1); background: linear-gradient(90deg, #6F8CE6, #A78BFA); }
+  .bar-row.warm .bar i { background: linear-gradient(90deg, #F0B85A, #FFD479); }
+  .bar-row small { display: block; margin-top: 6px; font-size: 11.5px; color: rgba(186,204,255,.5); }
+  .dash-axis { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px dashed rgba(180,200,255,.14); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: rgba(170,190,240,.45); }
+  .dash-foot { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; margin-top: 14px; font-size: 11.5px; color: rgba(190,208,255,.55); line-height: 1.6; }
+
+  @media (max-width: 1140px) and (min-width: 681px) { .nav-links { gap: 17px; font-size: 13.5px; } }
+  @media (max-width: 1024px) { .speed-grid { grid-template-columns: 1fr; gap: 36px; } }
+  @media (max-width: 680px) {
+    .dash { padding: 20px 18px 18px; border-radius: 26px; }
+    .dash-main { grid-template-columns: 1fr; gap: 18px; justify-items: center; }
+    .dash-bars { width: 100%; }
+    .dial-num b { font-size: 46px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dash-title i { animation: none; }
+    .dial-val, .bar i { transition: none; }
+  }
+
+  /* ===== 设计巧思（速度节下方） ===== */
+  .clever { margin-top: 48px; }
+  .clever-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .clever-head h3 { font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -.03em; }
+  .clever-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .clever-card { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 20px 22px 24px; box-shadow: var(--shadow-card); transition: transform .4s cubic-bezier(.2,.8,.2,1), box-shadow .4s; }
+  .clever-card:hover { transform: translateY(-4px); }
+  .clever-art { height: 96px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(109,74,255,.08), rgba(109,74,255,.02)); color: var(--brand); }
+  .clever-art svg { width: 100%; max-width: 236px; height: auto; }
+  .clever-card b { display: block; font-size: 15.5px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 6px; }
+  .clever-card p { font-size: 13.5px; color: var(--ink-2); line-height: 1.75; }
+  .flow-dash { animation: dashFlow 2.2s linear infinite; }
+  @keyframes dashFlow { to { stroke-dashoffset: -18; } }
+  @media (max-width: 1024px) { .clever-grid { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .flow-dash { animation: none; } }
+
 
   .privacy-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-card); padding: clamp(30px, 4.5vw, 58px); }
   .privacy-grid { display: grid; grid-template-columns: .95fr 1.05fr; gap: 64px; align-items: center; margin-top: 22px; }
@@ -212,6 +327,121 @@
 
   .reveal { opacity: 0; transform: translateY(26px); transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); }
   .reveal.in { opacity: 1; transform: none; }
+
+
+  /* ===== 2027-01-02 · 展示增强 + 图标章节 ===== */
+  .watch-only { display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:#c4b5fd; background:rgba(167,139,250,.12); border:1px solid rgba(167,139,250,.25); padding:8px 14px; border-radius:999px; }
+  .watch-only i { width:6px; height:6px; border-radius:50%; background:#8b5cf6; box-shadow:0 0 0 4px rgba(139,92,246,.18); }
+
+  @keyframes gradShift { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+  .grad-text { background-size: 220% 100%; animation: gradShift 7s ease-in-out infinite alternate; }
+
+  .reveal { filter: blur(6px); transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1), filter .8s ease; }
+  .reveal.in { filter: none; }
+
+  .card, .dl { position: relative; }
+  .card::after, .dl::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), rgba(109,74,255,.13), transparent 62%); opacity:0; transition: opacity .45s ease; }
+  .card:hover::after, .dl:hover::after { opacity:1; }
+
+  /* 三格截图：完整比例 + 悬浮点亮 */
+  .mini-feature .shot-box { max-height:none; overflow:visible; perspective:900px; }
+  .mini-feature .shot-box img { width:200px; height:auto; transform-origin:50% 100%; box-shadow:0 26px 52px -26px rgba(30,18,80,.45); }
+  .mini-feature:hover .shot-box img { transform: translateY(-10px) rotateX(3deg); }
+
+  /* ===== 06 · 图标：φ 折叠舞台（滚动驱动的沉浸式） ===== */
+  .icon-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .icon-facts li { display: flex; gap: 14px; align-items: baseline; padding: 13px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); }
+  .icon-facts b { flex: none; min-width: 132px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .icon-swatches { display: flex; gap: 14px; margin-top: 20px; flex-wrap: wrap; }
+  .icon-swatches span { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .icon-swatches i { width: 22px; height: 22px; border-radius: 7px; border: 1px solid rgba(0,0,0,.12); }
+
+  #icon { scroll-margin-top: -90px; }
+  .cine { position: relative; padding: 30px 0 0; }
+  .cine-track { position: relative; height: 360vh; }
+  .cine-pin { --cp: 0; --lock: 0; position: sticky; top: 0; height: 100vh; height: 100svh; margin: 0 10px; border-radius: 40px; overflow: hidden; display: flex; align-items: center; isolation: isolate;
+    background: radial-gradient(130% 90% at 72% 34%, #1f3170 0%, #0d1430 46%, #070a1a 100%); color: #EAF0FF; }
+  .cine-bg { position: absolute; inset: 0; pointer-events: none; }
+  .cine-orb { position: absolute; width: 920px; height: 920px; right: -120px; top: 50%; margin-top: -500px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(96,132,240,.36) 0%, rgba(56,84,180,.14) 40%, transparent 68%); filter: blur(6px);
+    transform: translate3d(0, calc((0.5 - var(--cp)) * 96px), 0) scale(calc(.92 + var(--cp) * .16)); will-change: transform; }
+  .cine-grid { position: absolute; inset: -12%;
+    background-image: radial-gradient(rgba(190,210,255,.11) 1.1px, transparent 1.3px); background-size: 46px 46px;
+    -webkit-mask-image: radial-gradient(65% 60% at 62% 46%, #000 0%, transparent 78%); mask-image: radial-gradient(65% 60% at 62% 46%, #000 0%, transparent 78%);
+    transform: translate3d(0, calc(var(--cp) * -64px), 0); }
+  .cine-phi { position: absolute; right: 1%; top: 50%; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: min(74vh, 640px); line-height: .8; color: rgba(130,160,245,.06); transform: translateY(-50%) translateY(calc((0.5 - var(--cp)) * 70px)); user-select: none; }
+
+  .cine-inner { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); gap: 28px; align-items: center; padding-top: 86px; padding-bottom: 66px; }
+  .cine-copy h2 { margin: 20px 0 18px; font-size: clamp(36px, 4.6vw, 64px); line-height: 1.06; letter-spacing: -.045em; color: #fff; }
+  .cine-grad { background: linear-gradient(100deg, #A7BDFF 0%, #FFFFFF 34%, #C3D2FF 56%, #7E9BF0 82%, #A7BDFF 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: gradShift 8s ease-in-out infinite alternate; }
+  .cine-lede { color: rgba(226,234,255,.68); font-size: clamp(15px, 1.15vw, 17px); line-height: 1.8; max-width: 480px; }
+  .cine-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 0; padding: 0; }
+  .cine-steps li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(180,200,255,.14); background: rgba(255,255,255,.035); font-size: 12px; font-weight: 600; color: rgba(214,226,255,.5); letter-spacing: .01em; transition: color .35s ease, border-color .35s ease, background .35s ease, box-shadow .35s ease; }
+  .cine-steps li b { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 10.5px; letter-spacing: .06em; color: rgba(140,168,245,.72); transition: color .35s ease; }
+  .cine-steps li.on { color: #fff; border-color: rgba(140,170,255,.55); background: rgba(110,145,245,.18); box-shadow: 0 0 26px -8px rgba(110,145,245,.65); }
+  .cine-steps li.on b { color: #FFD479; }
+
+  .cine-stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .cine-halo { position: absolute; top: 40%; left: 50%; width: min(64vh, 560px); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(calc(.9 + var(--lock) * .18)); background: radial-gradient(circle, rgba(104,140,245,.36) 0%, rgba(60,92,200,.12) 46%, transparent 70%); filter: blur(4px); pointer-events: none; }
+  .cine-frame { position: relative; width: min(100%, 44vh, 420px); aspect-ratio: 1 / 1; border-radius: 26%; overflow: hidden; background: #1A295E; box-shadow: 0 46px 100px -36px rgba(0,0,0,.9), 0 0 0 1px rgba(200,220,255,.10), 0 0 120px -10px rgba(84,120,230,.45); transform-origin: 50% 50%; will-change: transform; }
+  .cine-frame svg { display: block; width: 100%; height: 100%; }
+  .cine-caps { display: grid; width: min(100%, 440px); margin-top: 26px; }
+  .cine-cap { grid-area: 1 / 1; margin: 0; text-align: center; font-size: 13.5px; line-height: 1.65; color: rgba(214,226,255,.66); opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .5s ease; }
+  .cine-cap.on { opacity: 1; transform: none; }
+  .cine-cap b { color: #fff; font-weight: 700; }
+  .cine-progress { position: absolute; z-index: 3; left: 50%; bottom: 26px; width: min(360px, 52vw); height: 2px; transform: translateX(-50%); border-radius: 2px; background: rgba(200,215,255,.14); overflow: hidden; }
+  .cine-progress i { display: block; width: 100%; height: 100%; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #7C9BF0, #FFD479); }
+  .cine-cue { position: absolute; z-index: 3; left: 34px; bottom: 24px; display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: .08em; color: rgba(190,208,255,.5); opacity: calc(1 - var(--cp) * 2.6); }
+  .cine-cue::before { content: ""; width: 22px; height: 1px; background: currentColor; }
+
+  .cine-notes { padding: 26px 0 104px; }
+  .cine-notes-grid { display: grid; grid-template-columns: .82fr 1.18fr; gap: 44px; align-items: start; }
+  .cine-notes h3 { margin: 18px 0 14px; font-size: clamp(24px, 2.4vw, 34px); letter-spacing: -.035em; }
+  .cine-notes p { color: var(--ink-2); font-size: 14.5px; line-height: 1.8; }
+  .cine-notes-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
+
+  header .brand, header .nav-links, header .btn-ghost { transition: color .35s ease, background .35s ease, border-color .35s ease; }
+  body.on-cine header.scrolled { background: rgba(8,12,30,.66); box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+  body.on-cine header .brand { color: #fff; }
+  body.on-cine header .brand img { box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 8px 20px rgba(0,0,0,.45); }
+  body.on-cine header .nav-links { color: rgba(226,234,255,.76); }
+  body.on-cine header .nav-links a:hover { color: #fff; }
+  body.on-cine header .btn-ghost { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); color: #EAF0FF; }
+
+  @media (max-width: 1024px) {
+    .cine-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 22px; padding-top: 88px; padding-bottom: 62px; }
+    .cine-lede { margin-inline: auto; }
+    .cine-steps { justify-content: center; }
+    .cine-notes-grid { grid-template-columns: 1fr; gap: 28px; }
+  }
+  @media (max-width: 700px) {
+    .cine-track { height: 300vh; }
+    .cine-pin { margin: 0 8px; border-radius: 28px; }
+    .cine-inner { padding-top: 82px; padding-bottom: 54px; }
+    .cine-copy h2 { font-size: clamp(28px, 8vw, 38px); margin: 14px 0 0; }
+    .cine-lede, .cine-steps { display: none; }
+    .cine-frame { width: min(62vw, 32vh, 300px); }
+    .cine-caps { margin-top: 18px; }
+    .cine-cap { font-size: 12.5px; }
+    .cine-cue { display: none; }
+    .cine-phi { display: none; }
+    .cine-progress { bottom: 18px; width: 56vw; }
+    .cine-notes { padding-top: 20px; padding-bottom: 70px; }
+  }
+  @media (max-height: 780px) and (min-width: 701px) {
+    .cine-steps { display: none; }
+    .cine-inner { padding-top: 78px; padding-bottom: 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cine-track { height: auto; }
+    .cine-pin { position: relative; height: auto; min-height: 0; padding: 80px 0 60px; align-items: flex-start; }
+    .cine-inner { padding-top: 0; padding-bottom: 0; }
+    .cine-caps { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+    .cine-cap { grid-area: auto; opacity: 1; transform: none; }
+    .cine-progress, .cine-cue, .cine-notes-actions { display: none; }
+    .cine-grad { animation: none; }
+  }
+
 
   @media (max-width: 1024px) {
     .hero-grid, .autofill-grid, .privacy-grid { grid-template-columns: 1fr; gap: 56px; }
@@ -248,7 +478,6 @@
     .tri-grid .mini-feature:last-child { grid-column: auto; }
     .af-pop { left: 0; bottom: 50px; width: 262px; padding: 14px 16px; }
     .af-visual .ph { width: 252px; }
-    .g-item { flex-basis: 180px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -268,6 +497,8 @@
       <a href="#dual">双生态</a>
       <a href="#autofill">自动填充</a>
       <a href="#screens">实机界面</a>
+      <a href="#speed">速度</a>
+      <a href="#icon">图标</a>
       <a href="#privacy">安全</a>
     </div>
     <div class="nav-actions">
@@ -321,10 +552,10 @@
   <section class="stats">
     <div class="wrap">
       <div class="stats-card reveal">
-        <div class="stat"><b class="num">2<span>套</span></b><small>Bitwarden 与 KeePass 双生态</small></div>
-        <div class="stat"><b class="num">229<span>枚</span></b><small>内置品牌矢量图标</small></div>
-        <div class="stat"><b class="num">0<span>台</span></b><small>我们运营的服务器</small></div>
-        <div class="stat"><b class="num">1000<span>+</span></b><small>单元测试守护每次提交</small></div>
+        <div class="stat"><b class="num"><span class="cnt" data-count="2">2</span><i>套</i></b><small>Bitwarden 与 KeePass 双生态</small></div>
+        <div class="stat"><b class="num"><span class="cnt" data-count="229">229</span><i>枚</i></b><small>内置品牌矢量图标</small></div>
+        <div class="stat"><b class="num"><span class="cnt" data-count="0">0</span><i>台</i></b><small>我们运营的服务器</small></div>
+        <div class="stat"><b class="num"><span class="cnt" data-count="1000" data-dur="1500">1000</span><i>+</i></b><small>单元测试守护每次提交</small></div>
       </div>
     </div>
   </section>
@@ -336,26 +567,16 @@
           <div>
             <div class="eyebrow on-night"><span class="dot"></span>OFFICIAL FILM · 品牌宣传片</div>
             <h2>36 秒，看懂 Vaultix。</h2>
-            <p>双生态多库、自动填充与通行密钥、TOTP 与卡包、密码安全中心与主题个性化——配上卡点配乐一次看完。</p>
+            <p>双生态多库、自动填充与通行密钥、TOTP 与卡包、密码安全中心与主题个性化。</p>
           </div>
-          <a class="btn btn-onnight" href="assets/promo-vertical.mp4" download="Vaultix-宣传片-竖屏1080p.mp4">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-            下载 9:16 竖屏版（适合朋友圈）
-          </a>
+          <span class="watch-only"><i></i>在线观看 · 不作下载</span>
         </div>
         <div class="player-wrap">
           <video id="promo-video" src="assets/promo-wide.mp4" poster="assets/promo-poster.jpg" preload="metadata" playsinline controls></video>
-          <button class="play-overlay" id="play-overlay" type="button" aria-label="播放 Vaultix 宣传片（带配乐）">
+          <button class="play-overlay" id="play-overlay" type="button" aria-label="播放 Vaultix 宣传片">
             <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>
-            <span class="play-label">点击播放 · 开启声音体验卡点配乐</span>
+            <span class="play-label">点击播放</span>
           </button>
-        </div>
-        <div class="video-bar">
-          <div class="video-meta">1080p 全高清 · 120 BPM 原创合成配乐 · 转场踩点剪辑</div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button class="btn btn-onnight btn-sm" id="sound-btn" type="button">🔊 声音开关</button>
-            <a class="btn btn-onnight btn-sm" href="assets/promo-wide.mp4" download="Vaultix-宣传片-横屏1080p.mp4">下载横屏 MP4</a>
-          </div>
         </div>
       </div>
     </div>
@@ -385,8 +606,8 @@
           <p>修改先写加密 WAL 日志并刷入磁盘，列表毫秒级更新；后台合并编码、自检后带条件写保护上传到 OneDrive / WebDAV。</p>
           <div class="pill-list"><span>KDBX 4.x</span><span>加密 WAL 秒回</span><span>OneDrive / WebDAV</span></div>
           <div class="feature-shot">
-            <img src="assets/screenshots/violet-06-vault-mgmt.webp" alt="密码库管理与多来源添加入口" loading="lazy" />
-            <div class="side-note">Bitwarden、本地 KDBX、网盘库一键直达，多库互不干扰</div>
+            <img src="assets/screenshots/violet-01-list.webp" alt="本地 KDBX 库列表：条目、验证码与卡片状态一目了然" loading="lazy" />
+            <div class="side-note">写入即刷盘 —— 改完这一秒，列表里就已经是新的</div>
           </div>
         </article>
       </div>
@@ -459,26 +680,297 @@
         <div>
           <div class="eyebrow"><span class="dot"></span>04 · REAL SCREENSHOTS</div>
           <h2 style="margin-top:18px;">每一屏，都是真机直出。</h2>
-          <p class="lede" style="margin-top:10px;">以下截图全部来自演示库（数据均为虚构示例），点击任意图片可放大查看。</p>
+          <p class="lede" style="margin-top:10px;">截图全部来自演示库（数据为虚构示例）· 拖动旋转，点中间的图可放大。</p>
         </div>
         <div class="gal-nav">
-          <button class="gal-btn" id="gal-prev" type="button" aria-label="向左滑动">
+          <button class="gal-btn" id="gal-prev" type="button" aria-label="上一张">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <button class="gal-btn" id="gal-next" type="button" aria-label="向右滑动">
+          <button class="gal-btn" id="gal-next" type="button" aria-label="下一张">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
       </div>
-      <div class="gallery reveal" id="gallery">
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-01-list.webp"><div class="g-ph"><img src="assets/screenshots/violet-01-list.webp" alt="密码库列表" loading="lazy" /></div><b>密码库列表</b><small>彩色图标 · 液态玻璃 Dock</small></button>
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-02-detail.webp"><div class="g-ph"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情" loading="lazy" /></div><b>条目详情</b><small>2FA 标签 · 标签与字段</small></button>
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-03-totp.webp"><div class="g-ph"><img src="assets/screenshots/violet-03-totp.webp" alt="验证码列表" loading="lazy" /></div><b>验证码</b><small>TOTP 倒计时进度条</small></button>
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-04-wallet.webp"><div class="g-ph"><img src="assets/screenshots/violet-04-wallet.webp" alt="卡包" loading="lazy" /></div><b>卡包</b><small>银行卡 · 身份信息</small></button>
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-10-autofill.webp"><div class="g-ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置" loading="lazy" /></div><b>自动填充设置</b><small>能力状态一眼掌握</small></button>
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-07-security.webp"><div class="g-ph"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心" loading="lazy" /></div><b>密码安全中心</b><small>本地体检 · 泄露排查</small></button>
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-08-autolock.webp"><div class="g-ph"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定" loading="lazy" /></div><b>自动锁定</b><small>胶囊流与门禁开关</small></button>
-        <button class="g-item" type="button" data-full="assets/screenshots/violet-09-appearance.webp"><div class="g-ph"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设置" loading="lazy" /></div><b>外观设计</b><small>紫罗兰色点一键换色</small></button>
+
+      <div class="flow" id="flow" role="region" aria-roledescription="轮播" aria-label="真机界面截图轮播">
+        <div class="flow-glow" aria-hidden="true"></div>
+        <div class="flow-stage" id="flow-stage">
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-01-list.webp" data-title="密码库列表" data-sub="彩色图标 · 液态玻璃 Dock"><div class="g-ph"><img src="assets/screenshots/violet-01-list.webp" alt="密码库列表" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-02-detail.webp" data-title="条目详情" data-sub="2FA 标签 · 标签与字段"><div class="g-ph"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-03-totp.webp" data-title="验证码" data-sub="TOTP 倒计时进度条"><div class="g-ph"><img src="assets/screenshots/violet-03-totp.webp" alt="验证码" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-04-wallet.webp" data-title="卡包" data-sub="银行卡 · 身份信息"><div class="g-ph"><img src="assets/screenshots/violet-04-wallet.webp" alt="卡包" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-10-autofill.webp" data-title="自动填充设置" data-sub="能力状态一眼掌握"><div class="g-ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-07-security.webp" data-title="密码安全中心" data-sub="本地体检 · 泄露排查"><div class="g-ph"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-08-autolock.webp" data-title="自动锁定" data-sub="胶囊流与门禁开关"><div class="g-ph"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-09-appearance.webp" data-title="外观设计" data-sub="紫罗兰色点一键换色"><div class="g-ph"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设计" loading="lazy" /></div></button>
+        </div>
+        <div class="flow-floor" aria-hidden="true"></div>
+      </div>
+
+      <div class="flow-meta reveal">
+        <div class="flow-cap">
+          <div class="flow-idx"><span class="cur" id="flow-cur">01</span><i>/ <span id="flow-total">08</span></i></div>
+          <div class="flow-text" id="flow-text"><b id="flow-title">密码库列表</b><small id="flow-sub">彩色图标 · 液态玻璃 Dock</small></div>
+        </div>
+        <div class="flow-dots" id="flow-dots" aria-label="选择截图"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="speed-sec" id="speed">
+    <div class="wrap">
+      <div class="speed-grid">
+        <div class="speed-copy reveal">
+          <div class="eyebrow"><span class="dot"></span>05 · SPEED</div>
+          <h2>一把门锁，<br /><span class="grad-text">把每个库开成毫秒级。</span></h2>
+          <p class="lede">Argon2 只在第一次解锁时跑一次。之后指纹或 PIN 过的是「门锁」，每个库另配一把缓存的房间钥匙（KV2 信封）—— 切库不再重跑 KDF，也不必再经过解锁页。</p>
+          <ul class="speed-list">
+            <li><i></i><span><b>只解锁一次</b>门锁开了，库按需开：切到哪个库，才开哪个库。</span></li>
+            <li><i></i><span><b>切库不闪解锁页</b>房钥匙在手时直接进库，常驻收集器并行补开，不会闪一下锁定空态。</span></li>
+            <li><i></i><span><b>自动填充只开命中的库</b>不在后台把所有库扇出预开，填完即走。</span></li>
+          </ul>
+          <p class="speed-note">数字来自真机日志（HONOR 设备 · Debug 包 · 2026-12），耗时随库大小浮动。</p>
+        </div>
+
+        <div class="dash reveal" id="dash">
+          <div class="dash-head">
+            <span class="dash-title"><i></i>UNLOCK · SWITCH · FILL</span>
+            <span class="dash-badge">真机实测 · 单位 ms</span>
+          </div>
+
+          <div class="dash-main">
+            <div class="dash-dial">
+              <svg viewBox="0 0 200 200" role="img" aria-label="切库并打开耗时 176 毫秒">
+                <defs>
+                  <linearGradient id="dashArc" x1="0" y1="1" x2="1" y2="0">
+                    <stop offset="0" stop-color="#7C9BF0"/>
+                    <stop offset=".55" stop-color="#A78BFA"/>
+                    <stop offset="1" stop-color="#FFD479"/>
+                  </linearGradient>
+                </defs>
+                <g id="dashTicks"></g>
+                <circle class="dial-track" cx="100" cy="100" r="78" stroke-dasharray="367.57 999" transform="rotate(135 100 100)" />
+                <circle class="dial-val" id="dialArc" cx="100" cy="100" r="78" data-val="176" transform="rotate(135 100 100)" />
+                <g class="dial-scale">
+                  <text x="52" y="163" text-anchor="middle">0</text>
+                  <text x="100" y="34" text-anchor="middle">120</text>
+                  <text x="148" y="163" text-anchor="middle">240</text>
+                </g>
+              </svg>
+              <div class="dial-face">
+                <span class="dial-num"><b data-count="176" data-dur="1500">176</b><i>ms</i></span>
+                <span class="dial-cap">切库并打开一个库</span>
+              </div>
+            </div>
+
+            <div class="dash-bars">
+              <div class="bar-row">
+                <div class="bar-top"><span>重开演示库（9 条）</span><b><span data-count="35" data-dur="1100">35</span><i>ms</i></b></div>
+                <div class="bar"><i data-bar="35"></i></div>
+                <small>钥匙坯 KV2 直接开，跳过 Argon2</small>
+              </div>
+              <div class="bar-row">
+                <div class="bar-top"><span>自动填充只开命中库</span><b><span data-count="44" data-dur="1100">44</span><i>ms</i></b></div>
+                <div class="bar"><i data-bar="44"></i></div>
+                <small>fanout → Opened，不在后台扇出预开</small>
+              </div>
+              <div class="bar-row">
+                <div class="bar-top"><span>自动填充组装候选</span><b><span data-count="50" data-dur="1100">50</span><i>ms</i></b></div>
+                <div class="bar"><i data-bar="50"></i></div>
+                <small>matched=5 · datasets=5</small>
+              </div>
+              <div class="bar-row warm">
+                <div class="bar-top"><span>冷启动到首帧</span><b><span data-count="597" data-dur="1500">597</span><i>ms</i></b></div>
+                <div class="bar"><i data-bar="597"></i></div>
+                <small>am start 体检 · Debug 包（含 dex 装载）</small>
+              </div>
+              <div class="dash-axis"><span>0</span><span>200</span><span>400</span><span>600 ms</span></div>
+            </div>
+          </div>
+
+          <div class="dash-foot">
+            <span>Argon2 只在首次解锁跑一次 · 后续开库 9 / 26 / 35 ms（9–217 条）</span>
+            <span>切 Tab p95 77 ms · 滚动掉帧 2.44%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="clever">
+        <div class="clever-head reveal">
+          <div class="eyebrow"><span class="dot"></span>DESIGN NOTES</div>
+          <h3>做得快，是因为结构简单。</h3>
+        </div>
+        <div class="clever-grid">
+          <article class="clever-card reveal">
+            <div class="clever-art" aria-hidden="true">
+              <svg viewBox="0 0 232 84" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="34" cy="42" r="20"/>
+                <circle cx="34" cy="37" r="4.4"/>
+                <path d="M34 41.5v10"/>
+                <path class="flow-dash" d="M60 42h34" stroke-width="1.6" stroke-dasharray="4 5"/>
+                <path d="M113 42l-13-6v12z" fill="currentColor" stroke="none" opacity=".85"/>
+                <circle cx="136" cy="42" r="8"/>
+                <path d="M144 42h24M159 42v6M166 42v4"/>
+                <path class="flow-dash" d="M174 42c8 0 8-23 16-23M174 42h16M174 42c8 0 8 23 16 23" stroke-width="1.4" stroke-dasharray="3 4" opacity=".6"/>
+                <rect x="192" y="10" width="30" height="18" rx="5"/>
+                <rect x="192" y="33" width="30" height="18" rx="5"/>
+                <rect x="192" y="56" width="30" height="18" rx="5"/>
+              </svg>
+            </div>
+            <b>两级钥匙：一把门锁，每个库一把房钥匙</b>
+            <p>指纹 / PIN 只负责开「门」；每个库另有一封由房钥匙加密的 KV2 信封。开门之后开库不再跑 Argon2，也不接触主密码。</p>
+          </article>
+          <article class="clever-card reveal">
+            <div class="clever-art" aria-hidden="true">
+              <svg viewBox="0 0 232 84" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M26 14h30l14 14v42H26z"/>
+                <path d="M56 14v14h14"/>
+                <text x="33" y="56" font-family="Inter, Menlo, monospace" font-size="10" font-weight="800" fill="currentColor" stroke="none" letter-spacing=".5">KDBX</text>
+                <path class="flow-dash" d="M84 42h34" stroke-width="1.6" stroke-dasharray="4 5"/>
+                <path d="M133 42l-13-6v12z" fill="currentColor" stroke="none" opacity=".85"/>
+                <path d="M164 62h48a13 13 0 0 0 2.6-25.7 19 19 0 0 0-36.6-4.8A15 15 0 0 0 164 62z"/>
+                <path d="M182 44l6 6 10-11" stroke-width="2"/>
+              </svg>
+            </div>
+            <b>库就是文件：没有我们的服务器</b>
+            <p>本地库是一个 .kdbx 文件；云端库也只是 OneDrive / WebDAV 上的同一个文件。删掉 Vaultix，KeePass 照样打得开。</p>
+          </article>
+          <article class="clever-card reveal">
+            <div class="clever-art" aria-hidden="true">
+              <svg viewBox="0 0 232 84" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="10" y="14" width="66" height="22" rx="9"/>
+                <rect x="10" y="48" width="66" height="22" rx="9"/>
+                <path class="flow-dash" d="M80 25c18 0 14 17 30 17M80 59c18 0 14-17 30-17" stroke-width="1.5" stroke-dasharray="4 5"/>
+                <rect x="114" y="16" width="106" height="52" rx="16"/>
+                <circle cx="140" cy="42" r="5"/>
+                <circle cx="167" cy="42" r="5"/>
+                <circle cx="194" cy="42" r="5"/>
+              </svg>
+            </div>
+            <b>一套界面，两套引擎</b>
+            <p>Bitwarden / Vaultwarden 与 KeePass KDBX 共用同一套界面、自动填充与通行密钥引擎 —— 换库不换习惯。</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cine" id="icon" aria-labelledby="cine-title">
+    <div class="cine-track" id="cine-track">
+      <div class="cine-pin" id="cine-pin">
+        <div class="cine-bg" aria-hidden="true">
+          <span class="cine-orb"></span>
+          <span class="cine-grid"></span>
+          <span class="cine-phi">φ</span>
+        </div>
+
+        <div class="cine-inner wrap">
+          <div class="cine-copy">
+            <div class="eyebrow on-night"><span class="dot"></span>06 · THE ICON</div>
+            <h2 id="cine-title">把黄金分割，<br /><span class="cine-grad">折进一个 V 里。</span></h2>
+            <p class="cine-lede">图标不是画出来的，是折出来的：一张 34×34 的方纸沿 φ 对折、收拢成 V，内角留一枚 36° 的黄金三角。</p>
+            <ul class="cine-steps" id="cine-steps">
+              <li><b>01</b>展开</li>
+              <li><b>02</b>对折 · 21:13</li>
+              <li><b>03</b>定形</li>
+              <li><b>04</b>墨阱 36°</li>
+              <li><b>05</b>成标 · (54, 54)</li>
+            </ul>
+          </div>
+
+          <div class="cine-stage">
+            <div class="cine-halo" aria-hidden="true"></div>
+            <div class="cine-frame" id="cine-frame">
+              <svg id="cine-svg" viewBox="0 0 108 108" role="img" aria-label="黄金比例折纸 V 图标的折叠过程">
+                <defs>
+                  <linearGradient id="cvSweepGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+                    <stop offset=".5" stop-color="#FFFFFF" stop-opacity=".85"/>
+                    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+                  </linearGradient>
+                  <clipPath id="cvVClip">
+                    <path d="M37 39.125L47.5 39.125L55 60.125L55 73.125L51.5 73.125Z"/>
+                    <path d="M71 39.125L60.5 39.125L53 60.125L53 73.125L56.5 73.125Z"/>
+                  </clipPath>
+                </defs>
+
+                <rect width="108" height="108" fill="#1A295E"/>
+
+                <g id="cvGuides">
+                  <circle cx="54" cy="54" r="33" fill="none" stroke="#AFC4F0" stroke-opacity=".30" stroke-width=".34" stroke-dasharray="1.5 1.6"/>
+                  <rect x="37" y="39.125" width="34" height="34" fill="none" stroke="#8FA7E0" stroke-opacity=".62" stroke-width="0.34"/>
+                  <line x1="54" y1="30.5" x2="54" y2="81" stroke="#FFFFFF" stroke-opacity=".26" stroke-width=".3" stroke-dasharray="1.1 1.4"/>
+                  <line id="cvRatio" x1="54" y1="60.125" x2="54" y2="60.125" stroke="#FFD479" stroke-opacity=".92" stroke-width=".38" stroke-dasharray="1.4 1.1"/>
+                  <line x1="37" y1="82" x2="71" y2="82" stroke="#8FA7E0" stroke-opacity=".45" stroke-width=".28"/>
+                  <line x1="37" y1="80.4" x2="37" y2="83.6" stroke="#8FA7E0" stroke-opacity=".62" stroke-width=".28"/>
+                  <line x1="71" y1="80.4" x2="71" y2="83.6" stroke="#8FA7E0" stroke-opacity=".62" stroke-width=".28"/>
+                </g>
+
+                <g id="cvV">
+                  <path id="cvL" d="M37 39.125L47.5 39.125L55 60.125L55 73.125L51.5 73.125Z" fill="#FFFFFF"/>
+                  <path id="cvR" d="M71 39.125L60.5 39.125L53 60.125L53 73.125L56.5 73.125Z" fill="#6B88D0"/>
+                  <g clip-path="url(#cvVClip)">
+                    <rect id="cvSweep" x="0" y="-14" width="15" height="136" fill="url(#cvSweepGrad)" opacity="0"/>
+                  </g>
+                </g>
+
+                <path id="cvTrap" d="M49.776 52.125L58.224 52.125L54 65.125Z" fill="#1A295E"/>
+
+                <g id="cvLabels" font-family="Inter, 'Noto Sans SC', sans-serif" font-weight="800" opacity="0">
+                  <text x="73.8" y="51.4" font-size="3.1" fill="#FFD479">21</text>
+                  <text x="73.8" y="70" font-size="3.1" fill="#DFE8FF">13</text>
+                  <text x="54" y="88.8" font-size="2.7" fill="#9DB4EE" text-anchor="middle">34</text>
+                </g>
+                <g id="cvLblTrap" opacity="0">
+                  <line x1="45.2" y1="56.1" x2="50.4" y2="56.1" stroke="#FFD479" stroke-opacity=".7" stroke-width=".3"/>
+                  <text x="43.9" y="57" font-family="Inter, 'Noto Sans SC', sans-serif" font-weight="800" font-size="3" fill="#FFD479" text-anchor="end">36°</text>
+                </g>
+                <g id="cvSafe" opacity="0">
+                  <circle cx="54" cy="54" r="33" fill="none" stroke="#BFD2FF" stroke-opacity=".55" stroke-width=".4" stroke-dasharray="1.7 1.6"/>
+                  <circle cx="54" cy="54" r="1.1" fill="#FFD479"/>
+                </g>
+              </svg>
+            </div>
+
+            <div class="cine-caps" id="cine-caps">
+              <p class="cine-cap on" data-cap="0"><b>展开</b> · 一张 34 × 34 的方纸，落在 108 的画布中央。</p>
+              <p class="cine-cap" data-cap="1"><b>对折</b> · 34 = 21 + 13，折痕落在黄金分割点 —— 正好是 V 的内角。</p>
+              <p class="cine-cap" data-cap="2"><b>定形</b> · 两臂在 (54, 60.125) 相接，左白右蓝，一明一暗。</p>
+              <p class="cine-cap" data-cap="3"><b>墨阱</b> · 内角挖出一枚 36° 的黄金三角，与 V 的内角只差 3.3°。</p>
+              <p class="cine-cap" data-cap="4"><b>成标</b> · 收拢成图标：质心 (54, 54)，安全圈 Ø66，明度每级 ÷ φ。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="cine-progress" aria-hidden="true"><i id="cine-bar"></i></div>
+        <div class="cine-cue" aria-hidden="true">向下滚动 · 折叠成形</div>
+      </div>
+    </div>
+
+    <div class="cine-notes">
+      <div class="wrap">
+        <div class="cine-notes-grid">
+          <div>
+            <div class="eyebrow"><span class="dot"></span>设计规格 · φ = 1.6180339887</div>
+            <h3>一张方纸，五次折叠。</h3>
+            <p>以上每一步都能回到图标本身：轮廓、内角、配色与对齐，全部由 φ 推出，没有一个数是手调出来的。</p>
+            <div class="icon-swatches">
+              <span><i style="background:#FFFFFF"></i>#FFFFFF</span>
+              <span><i style="background:#6B88D0"></i>#6B88D0</span>
+              <span><i style="background:#1A295E"></i>#1A295E</span>
+            </div>
+            <div class="cine-notes-actions">
+              <button class="btn btn-ghost btn-sm" id="icon-replay" type="button">↻ 重播折叠过程</button>
+            </div>
+          </div>
+          <ul class="icon-facts">
+            <li><b>34 = 21 + 13</b><span>包围盒按 φ 对折，折痕落在 60.125 —— 正好是 V 的内角</span></li>
+            <li><b>10.5 · 5</b><span>顶部横切 = 34 ÷ 2φ；底部横切 ≈ 34 ÷ φ⁴</span></li>
+            <li><b>36°</b><span>墨阱取五角星里的黄金三角，与 V 内角 39.3° 只差 3.3°</span></li>
+            <li><b>100 → 61.8 → 23.6</b><span>白 / 折面 / 底 的 HSL 明度阶梯，每级 ÷ φ</span></li>
+            <li><b>(54, 54)</b><span>面积质心与画布中心重合，收在 66dp 安全圈内</span></li>
+          </ul>
+        </div>
       </div>
     </div>
   </section>
@@ -486,7 +978,7 @@
   <section class="block" id="privacy" style="padding-top:20px;">
     <div class="wrap">
       <div class="privacy-card reveal">
-        <div class="eyebrow"><span class="dot"></span>05 · YOURS, ONLY</div>
+        <div class="eyebrow"><span class="dot"></span>07 · YOURS, ONLY</div>
         <div class="privacy-grid">
           <div>
             <h2>你的数据，<br />不经过我们。</h2>
@@ -509,7 +1001,7 @@
   <section class="block" id="download" style="padding-top:20px;">
     <div class="wrap">
       <div class="sec-head reveal">
-        <div class="eyebrow"><span class="dot"></span>06 · DOWNLOAD</div>
+        <div class="eyebrow"><span class="dot"></span>08 · DOWNLOAD</div>
         <h2>选一个版本开始用。</h2>
         <p class="lede">全部由 GitHub Actions 从源码构建。需要 Android 8.0（API 26）或更高版本，升级不会清除已有密码库。</p>
       </div>
@@ -586,12 +1078,10 @@
 
     var video = document.getElementById('promo-video');
     var overlay = document.getElementById('play-overlay');
-    var soundBtn = document.getElementById('sound-btn');
     var hasPlayedOnce = false;
     function syncOverlay() {
       if (!video.paused) hasPlayedOnce = true;
       overlay.classList.toggle('hidden', hasPlayedOnce);
-      soundBtn.textContent = video.muted ? '🔇 当前静音（点击开声音）' : '🔊 声音已开启';
     }
     overlay.addEventListener('click', function () {
       video.muted = false;
@@ -603,12 +1093,6 @@
     });
     video.addEventListener('play', syncOverlay);
     video.addEventListener('pause', syncOverlay);
-    video.addEventListener('volumechange', syncOverlay);
-    soundBtn.addEventListener('click', function () {
-      video.muted = !video.muted;
-      if (video.paused) video.play().catch(function () {});
-      syncOverlay();
-    });
     if ('IntersectionObserver' in window) {
       var vo = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) { if (!e.isIntersecting && !video.paused) video.pause(); });
@@ -616,20 +1100,437 @@
       vo.observe(video);
     }
 
-    var gallery = document.getElementById('gallery');
-    document.getElementById('gal-prev').addEventListener('click', function () { gallery.scrollBy({ left: -500, behavior: 'smooth' }); });
-    document.getElementById('gal-next').addEventListener('click', function () { gallery.scrollBy({ left: 500, behavior: 'smooth' }); });
+    /* ===== 04 · 真机直出：3D 环形舞台轮播 ===== */
+    (function () {
+      var flow = document.getElementById('flow');
+      var stage = document.getElementById('flow-stage');
+      if (!flow || !stage) return;
+      var items = Array.prototype.slice.call(stage.querySelectorAll('.g-item'));
+      var n = items.length;
+      if (!n) return;
+      var prevBtn = document.getElementById('gal-prev');
+      var nextBtn = document.getElementById('gal-next');
+
+      if (reduce) {
+        if (prevBtn) prevBtn.addEventListener('click', function () { stage.scrollBy({ left: -260, behavior: 'smooth' }); });
+        if (nextBtn) nextBtn.addEventListener('click', function () { stage.scrollBy({ left: 260, behavior: 'smooth' }); });
+        return;
+      }
+
+      var cap = document.getElementById('flow-text');
+      var titleEl = document.getElementById('flow-title');
+      var subEl = document.getElementById('flow-sub');
+      var curEl = document.getElementById('flow-cur');
+      var totalEl = document.getElementById('flow-total');
+      var dotsWrap = document.getElementById('flow-dots');
+      var info = items.map(function (el) {
+        return { t: el.getAttribute('data-title') || '', s: el.getAttribute('data-sub') || '' };
+      });
+      if (totalEl) totalEl.textContent = (n < 10 ? '0' : '') + n;
+      var dots = info.map(function (_, i) {
+        var d = document.createElement('button');
+        d.type = 'button';
+        d.setAttribute('aria-label', '查看第 ' + (i + 1) + ' 张截图');
+        d.addEventListener('click', function () { goTo(i); });
+        dotsWrap.appendChild(d);
+        return d;
+      });
+
+      var pos = 0, target = 0, active = -1, raf = 0, swapTimer = 0;
+      var dragging = false, dragX = 0, dragPos = 0, moved = 0, muteClick = 0;
+
+      function mod(a) { return ((a % n) + n) % n; }
+      function goTo(i) { target = i + Math.round((pos - i) / n) * n; kick(); }
+
+      function geom() {
+        var w = stage.clientWidth || 900;
+        var cw = items[0].offsetWidth || 236;
+        var small = w < 700;
+        return {
+          small: small,
+          cw: cw,
+          step: (small ? 19 : 21) * Math.PI / 180,
+          R: small ? Math.max(cw * 1.24, w * 0.6) : Math.min(620, Math.max(430, w * 0.5)),
+          cutoff: small ? 2.35 : 3.35
+        };
+      }
+
+      function render() {
+        var g = geom();
+        for (var i = 0; i < n; i++) {
+          var o = mod(i - pos);
+          if (o > n / 2) o -= n;
+          var abs = Math.abs(o);
+          var ang = o * g.step;
+          var x = g.R * Math.sin(ang);
+          var z = g.R * Math.cos(ang) - g.R;
+          var vis = abs > g.cutoff ? 0 : Math.max(0, 1 - Math.pow(abs / g.cutoff, 1.45)) * 0.96;
+          var sc = 1 + 0.05 * Math.max(0, 1 - abs * 1.2);
+          var el = items[i];
+          el.style.transform = 'translate(-50%,-50%) translate3d(' + x.toFixed(1) + 'px,0px,' + z.toFixed(1) + 'px) rotateY(' + (ang * 180 / Math.PI).toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+          el.style.opacity = vis.toFixed(3);
+          el.style.zIndex = String(200 - Math.round(abs * 20));
+          el.style.pointerEvents = abs > g.cutoff ? 'none' : 'auto';
+          el.classList.toggle('is-active', abs < 0.5);
+        }
+      }
+
+      function setActive(i) {
+        if (i === active) return;
+        active = i;
+        if (curEl) curEl.textContent = (i < 9 ? '0' : '') + (i + 1);
+        dots.forEach(function (d, k) { d.classList.toggle('on', k === i); });
+        if (cap) cap.classList.add('swap');
+        window.clearTimeout(swapTimer);
+        swapTimer = window.setTimeout(function () {
+          if (titleEl) titleEl.textContent = info[i].t;
+          if (subEl) subEl.textContent = info[i].s;
+          if (cap) cap.classList.remove('swap');
+        }, 150);
+      }
+
+      function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+      function tick() {
+        raf = 0;
+        if (!dragging) {
+          var d = target - pos;
+          if (Math.abs(d) < 0.0008) {
+            pos = mod(target);
+            target = pos;
+          } else {
+            pos += d * 0.13;
+          }
+        }
+        render();
+        setActive(mod(Math.round(pos)));
+        if (!dragging && target !== pos) raf = requestAnimationFrame(tick);
+      }
+
+      if (prevBtn) prevBtn.addEventListener('click', function () { target -= 1; kick(); });
+      if (nextBtn) nextBtn.addEventListener('click', function () { target += 1; kick(); });
+
+      stage.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        dragging = true;
+        moved = 0;
+        dragX = e.clientX;
+        dragPos = pos;
+        flow.classList.add('dragging');
+        if (stage.setPointerCapture) { try { stage.setPointerCapture(e.pointerId); } catch (err) {} }
+      });
+      stage.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        var dx = e.clientX - dragX;
+        if (Math.abs(dx) > moved) moved = Math.abs(dx);
+        var g = geom();
+        pos = dragPos - dx / Math.max(96, g.cw * 0.9);
+        render();
+        setActive(mod(Math.round(pos)));
+      });
+      function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        flow.classList.remove('dragging');
+        if (moved > 8) muteClick = Date.now() + 90;
+        target = Math.round(pos);
+        kick();
+      }
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+
+      items.forEach(function (el, i) {
+        el.addEventListener('click', function (e) {
+          if (Date.now() < muteClick) { e.preventDefault(); return; }
+          var o = mod(i - target);
+          if (o > n / 2) o -= n;
+          if (Math.abs(o) > 0.5) { e.preventDefault(); goTo(i); return; }
+          openLb(el.getAttribute('data-full'));
+        });
+      });
+
+      flow.setAttribute('tabindex', '0');
+      flow.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); target -= 1; kick(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); target += 1; kick(); }
+      });
+
+      var hovered = false, inView = false;
+      flow.addEventListener('pointerenter', function () { hovered = true; });
+      flow.addEventListener('pointerleave', function () { hovered = false; });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) { inView = e.isIntersecting; });
+        }, { threshold: 0.25 }).observe(flow);
+      } else { inView = true; }
+      window.setInterval(function () {
+        if (!inView || hovered || dragging || document.hidden) return;
+        if (Date.now() < muteClick) return;
+        target += 1; kick();
+      }, 4200);
+
+      window.addEventListener('resize', function () { render(); });
+      render();
+      setActive(0);
+    })();
+
 
     var lb = document.getElementById('lightbox');
     var lbImg = document.getElementById('lightbox-img');
     function openLb(src) { lbImg.src = src; lb.classList.add('open'); document.body.style.overflow = 'hidden'; }
     function closeLb() { lb.classList.remove('open'); document.body.style.overflow = ''; }
-    document.querySelectorAll('[data-full], .shot-box img').forEach(function (el) {
+    document.querySelectorAll('.shot-box img').forEach(function (el) {
       el.addEventListener('click', function () { openLb(el.getAttribute('data-full') || el.src); });
     });
     document.getElementById('lightbox-close').addEventListener('click', closeLb);
     lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLb(); });
+
+    /* ===== 06 · 图标：滚动驱动的 φ 折叠舞台 ===== */
+    (function () {
+      var track = document.getElementById('cine-track');
+      var pin = document.getElementById('cine-pin');
+      if (!track || !pin) return;
+      var frame = document.getElementById('cine-frame');
+      var vGroup = document.getElementById('cvV');
+      var vL = document.getElementById('cvL');
+      var vR = document.getElementById('cvR');
+      var vTrap = document.getElementById('cvTrap');
+      var gGuides = document.getElementById('cvGuides');
+      var gRatio = document.getElementById('cvRatio');
+      var gLabels = document.getElementById('cvLabels');
+      var gLblTrap = document.getElementById('cvLblTrap');
+      var gSafe = document.getElementById('cvSafe');
+      var sweep = document.getElementById('cvSweep');
+      var barEl = document.getElementById('cine-bar');
+      var steps = document.querySelectorAll('#cine-steps li');
+      var caps = document.querySelectorAll('#cine-caps .cine-cap');
+
+      var SL = [[37, 39.125], [54, 39.125], [54, 60.125], [54, 73.125], [37, 73.125]];
+      var TL = [[37, 39.125], [47.5, 39.125], [55, 60.125], [55, 73.125], [51.5, 73.125]];
+      var SR = [[71, 39.125], [54, 39.125], [54, 60.125], [54, 73.125], [71, 73.125]];
+      var TR = [[71, 39.125], [60.5, 39.125], [53, 60.125], [53, 73.125], [56.5, 73.125]];
+
+      function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+      function seg(v, a, b) { return clamp01((v - a) / (b - a)); }
+      function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+      function easeInOut(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+      function easeOutBack(t) { var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+      function poly(S, T, t) {
+        var d = '';
+        for (var i = 0; i < S.length; i++) {
+          var x = S[i][0] + (T[i][0] - S[i][0]) * t;
+          var y = S[i][1] + (T[i][1] - S[i][1]) * t;
+          d += (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2);
+        }
+        return d + 'Z';
+      }
+
+      var lastPhase = -1;
+      function render(raw) {
+        var p = clamp01(raw);
+
+        var tIn = easeOut(seg(p, 0, 0.12));
+        var sIn = 0.9 + 0.1 * tIn;
+        vGroup.setAttribute('transform', 'translate(54 54) scale(' + sIn.toFixed(4) + ') translate(-54 -54)');
+        vGroup.setAttribute('opacity', (0.72 + 0.28 * tIn).toFixed(3));
+
+        var tFold = easeInOut(seg(p, 0.12, 0.44));
+        vL.setAttribute('d', poly(SL, TL, tFold));
+        vR.setAttribute('d', poly(SR, TR, tFold));
+
+        var tRatio = easeOut(seg(p, 0.16, 0.34));
+        gRatio.setAttribute('x1', (54 - 24 * tRatio).toFixed(2));
+        gRatio.setAttribute('x2', (54 + 24 * tRatio).toFixed(2));
+
+        var outG = easeInOut(seg(p, 0.74, 0.86));
+        gGuides.setAttribute('opacity', (1 - outG).toFixed(3));
+        gLabels.setAttribute('opacity', (easeOut(seg(p, 0.22, 0.36)) * (1 - outG)).toFixed(3));
+
+        var tTrap = seg(p, 0.50, 0.62);
+        var sTrap = tTrap <= 0 ? 0 : easeOutBack(tTrap);
+        vTrap.setAttribute('transform', 'translate(54 56.46) scale(' + sTrap.toFixed(4) + ') translate(-54 -56.46)');
+        gLblTrap.setAttribute('opacity', (easeOut(seg(p, 0.56, 0.68)) * (1 - outG)).toFixed(3));
+
+        var tSweep = seg(p, 0.80, 0.94);
+        if (tSweep > 0 && tSweep < 1) {
+          sweep.setAttribute('opacity', (Math.sin(Math.PI * tSweep) * 0.5).toFixed(3));
+          sweep.setAttribute('transform', 'translate(' + (-34 + 150 * tSweep).toFixed(1) + ' 0) skewX(-16)');
+        } else {
+          sweep.setAttribute('opacity', '0');
+        }
+
+        var tLock = easeInOut(seg(p, 0.86, 1));
+        frame.style.transform = 'scale(' + (1 - 0.23 * tLock).toFixed(4) + ')';
+        gSafe.setAttribute('opacity', (easeOut(seg(p, 0.88, 0.99)) * 0.9).toFixed(3));
+        pin.style.setProperty('--lock', tLock.toFixed(3));
+        pin.style.setProperty('--cp', p.toFixed(4));
+        if (barEl) barEl.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+
+        var phase = p < 0.12 ? 0 : p < 0.44 ? 1 : p < 0.56 ? 2 : p < 0.84 ? 3 : 4;
+        if (phase !== lastPhase) {
+          lastPhase = phase;
+          for (var i = 0; i < steps.length; i++) steps[i].classList.toggle('on', i === phase);
+          for (var j = 0; j < caps.length; j++) caps[j].classList.toggle('on', j === phase);
+        }
+      }
+
+      if (reduce) { render(1); return; }
+
+      function progress() {
+        var r = track.getBoundingClientRect();
+        var total = track.offsetHeight - window.innerHeight;
+        return total > 0 ? clamp01(-r.top / total) : 1;
+      }
+      function syncHeader() {
+        var r = pin.getBoundingClientRect();
+        var on = r.top <= 6 && r.bottom >= Math.min(window.innerHeight, r.height) * 0.7;
+        document.body.classList.toggle('on-cine', on);
+      }
+      var ticking = false;
+      function update() {
+        ticking = false;
+        render(progress());
+        syncHeader();
+      }
+      window.addEventListener('scroll', function () {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(update);
+      }, { passive: true });
+      window.addEventListener('resize', update);
+      render(progress());
+      syncHeader();
+
+      /* 重播：以滚动位置为时间轴逐帧滚动，结束后真实滚动位置与进度天然一致 */
+      var replay = document.getElementById('icon-replay');
+      var playRaf = 0;
+      function stopPlay() {
+        if (playRaf) { cancelAnimationFrame(playRaf); playRaf = 0; }
+        document.documentElement.style.scrollBehavior = '';
+      }
+      ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) {
+        window.addEventListener(ev, stopPlay, { passive: true });
+      });
+      function scrollTween(from, to, dur, done) {
+        document.documentElement.style.scrollBehavior = 'auto';
+        var t0 = 0;
+        function step(now) {
+          if (!t0) t0 = now;
+          var t = Math.min(1, (now - t0) / dur);
+          window.scrollTo(0, from + (to - from) * easeInOut(t));
+          if (t < 1) playRaf = requestAnimationFrame(step);
+          else { playRaf = 0; if (done) done(); }
+        }
+        playRaf = requestAnimationFrame(step);
+      }
+      if (replay) {
+        replay.addEventListener('click', function () {
+          stopPlay();
+          var cur = window.pageYOffset;
+          var top = window.pageYOffset + track.getBoundingClientRect().top;
+          var total = track.offsetHeight - window.innerHeight;
+          scrollTween(cur, top, 560, function () {
+            var t0 = 0, dur = 5400;
+            function step(now) {
+              if (!t0) t0 = now;
+              var t = Math.min(1, (now - t0) / dur);
+              window.scrollTo(0, top + total * t);
+              if (t < 1) playRaf = requestAnimationFrame(step);
+              else { playRaf = 0; document.documentElement.style.scrollBehavior = ''; }
+            }
+            playRaf = requestAnimationFrame(step);
+          });
+        });
+      }
+    })();
+
+    /* ===== 数字滚动（统计条 + 仪表盘） ===== */
+    (function () {
+      var els = Array.prototype.slice.call(document.querySelectorAll('[data-count]'));
+      if (!els.length) return;
+      function run(el) {
+        if (el.getAttribute('data-run')) return;
+        el.setAttribute('data-run', '1');
+        var to = parseFloat(el.getAttribute('data-count')) || 0;
+        var dur = parseInt(el.getAttribute('data-dur') || '1200', 10);
+        if (reduce || to === 0) { el.textContent = String(Math.round(to)); return; }
+        var t0 = 0;
+        function step(now) {
+          if (!t0) t0 = now;
+          var t = Math.min(1, (now - t0) / dur);
+          var e = 1 - Math.pow(1 - t, 4);
+          el.textContent = String(Math.round(to * e));
+          if (t < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+      if (!('IntersectionObserver' in window)) { els.forEach(run); return; }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { run(e.target); io.unobserve(e.target); }
+        });
+      }, { threshold: 0.5 });
+      els.forEach(function (el) { io.observe(el); });
+    })();
+
+    /* ===== 05 · 仪表盘：弧表 / 刻度 / 条形 ===== */
+    (function () {
+      var dash = document.getElementById('dash');
+      if (!dash) return;
+      var arc = document.getElementById('dialArc');
+      var C = 490.09, ARC = 367.57, MAX = 240;
+      if (arc) {
+        arc.style.strokeDasharray = C;
+        arc.style.strokeDashoffset = C;
+      }
+      var bars = Array.prototype.slice.call(dash.querySelectorAll('[data-bar]'));
+      bars.forEach(function (b) { b.style.transform = 'scaleX(0)'; });
+
+      function fire() {
+        dash.classList.add('in');
+        if (arc) {
+          var frac = Math.min(1, (parseFloat(arc.getAttribute('data-val')) || 176) / MAX);
+          arc.style.strokeDashoffset = (C - ARC * frac).toFixed(2);
+        }
+        bars.forEach(function (b) {
+          var v = parseFloat(b.getAttribute('data-bar')) || 0;
+          b.style.transform = 'scaleX(' + Math.min(1, v / 600).toFixed(4) + ')';
+        });
+      }
+      if (reduce || !('IntersectionObserver' in window)) { fire(); }
+      else {
+        var io = new IntersectionObserver(function (es) {
+          es.forEach(function (e) { if (e.isIntersecting) { fire(); io.disconnect(); } });
+        }, { threshold: 0.35 });
+        io.observe(dash);
+      }
+
+      var ticks = document.getElementById('dashTicks');
+      if (ticks) {
+        var NS = 'http://www.w3.org/2000/svg';
+        for (var i = 0; i <= 36; i++) {
+          var major = i % 6 === 0;
+          var ln = document.createElementNS(NS, 'line');
+          ln.setAttribute('x1', '100');
+          ln.setAttribute('y1', major ? '10' : '13');
+          ln.setAttribute('x2', '100');
+          ln.setAttribute('y2', '18');
+          ln.setAttribute('stroke', major ? 'rgba(205,220,255,.55)' : 'rgba(170,192,255,.22)');
+          ln.setAttribute('stroke-width', major ? '1.2' : '0.8');
+          ln.setAttribute('transform', 'rotate(' + (225 + i * 7.5) + ' 100 100)');
+          ticks.appendChild(ln);
+        }
+      }
+    })();
+
+    /* 卡片聚光（鼠标跟随） */
+    document.querySelectorAll('.card, .dl').forEach(function (el) {
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      });
+    });
 
     fetch('https://api.github.com/repos/Chaniug/Vaultix/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
