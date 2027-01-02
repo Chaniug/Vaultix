@@ -35,6 +35,10 @@ val kotlinMetadataVersion: String = libs.versions.kotlin.get()
 // 升级 SDK 或 JDK 要改 11 处、漏一处就出现模块口径分叉。统一收编到此处单一真源；
 // 各模块只保留 namespace 与自己的依赖。
 val vaultixCompileSdk = 37
+// 2027-01-02（#52 适配）：haze 2.3.0 要 37.1、markdown-renderer 0.47.0 要 37.2，
+// AAR metadata 门禁卡 checkFullDebugAarMetadata ⇒ compileSdk 需 37.2（minor SDK）。
+// targetSdk/minSdk 不动：compileSdk 只决定能看见的 API，不影响安装目标。
+val vaultixCompileSdkMinor = 2
 val vaultixMinSdk = 26
 val vaultixTargetSdk = 37
 
@@ -42,6 +46,7 @@ subprojects {
     plugins.withId("com.android.application") {
         extensions.configure<ApplicationExtension> {
             compileSdk = vaultixCompileSdk
+            compileSdkMinor = vaultixCompileSdkMinor
             defaultConfig {
                 minSdk = vaultixMinSdk
                 targetSdk = vaultixTargetSdk
@@ -56,6 +61,7 @@ subprojects {
     plugins.withId("com.android.library") {
         extensions.configure<LibraryExtension> {
             compileSdk = vaultixCompileSdk
+            compileSdkMinor = vaultixCompileSdkMinor
             defaultConfig { minSdk = vaultixMinSdk }
             compileOptions {
                 sourceCompatibility = JavaVersion.VERSION_17

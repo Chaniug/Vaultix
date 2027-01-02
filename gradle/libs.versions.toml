@@ -48,10 +48,16 @@ ksp = "2.3.16"
 #     3. `bom` 只是约束，**不是命令**。任何传递依赖都能顶上去 ⇒
 #        **依赖对齐是「解析结果」的属性，不是「声明」的属性**。
 #     4. 能解析 ≠ 二进制兼容；能编译 ≠ 运行时安全。
-composeBom = "2026.06.01"
-# 刻意保留 alpha16：alpha27 会引发 70 处编译失败（menuAnchor() 无参重载被移除、
-# ExposedDropdownMenu 引用失效），属业务代码改造而非版本切换，需单独立项。
-material3 = "1.5.0-alpha16"
+composeBom = "2026.12.00"
+# 🔴 2027-01-02（#52 适配）：haze 2.3.0 与 markdown-renderer 0.47.0 都带 JetBrains
+# compose 1.13.0（Android 上转发 androidx 1.13.0），原子组约束强制全家对齐 1.13.x
+# —— 钉回 1.11.4 会触发 symbol duplication，且「老 material3 alpha + 新 foundation」
+# 正是 #239 的 AbstractMethodError 崩溃组合，别无选择必须统一升。
+# bom 2026.12.00 内置 material3 **1.5.0 stable**（1.6.0-alpha03 会又顶 foundation
+# 1.14.0-alpha03，不用）；alpha16 → stable 的 API 变化（menuAnchor 等）已同步改造。
+# ⚠️ composeBom 与 material3 仍【硬绑定】，且任何带 JetBrains compose 的 UI 库
+#     （haze / markdown-renderer / materialkolor…）升级前必须先查它带的 compose 版本。
+material3 = "1.5.0"
 
 androidxAutofill = "1.3.0"
 coreKtx = "1.20.0"
@@ -147,7 +153,7 @@ zxing = "3.6.0"
 # 2026-12-24 真机栈溢出后按主流方案替换自研 GraphicsLayer 管线：
 # 一个 HazeState + 一处 hazeSource + 多个 hazeEffect/hazeBlur，业务零 GraphicsLayer。
 # 选 Sources 模式而非 Backdrop：官方 Pixel 8a 实测 Backdrop CPU P90 高 23–46% 且需 Android 37.2。
-haze = "2.1.0"
+haze = "2.3.0"
 
 # ---- 壁纸取色：纯 HCT / TonalPalette 算法，零 Compose 传递依赖 ----
 # 2026-12-31：系统动态取色读的是 ThemeOverlay 的 system_accent1_*，
@@ -197,7 +203,7 @@ materialColorUtilities = "2.1.1"
 #   ⇒ **一进含 OutlinedTextField 的页面就闪退**（#239）。
 #   0.45.0 及以前只依赖 androidx.compose（不再引入 jetbrains.compose 1.12.1），故锁 0.45.0。
 #   升级此库时必须同时确认：它的 foundation 传递依赖是否仍在 material3 的 minor 内。
-markdownRenderer = "0.45.0"
+markdownRenderer = "0.47.0"
 
 # ===== core:crypto 依赖版本 =====
 # Argon2id native 实现。锁 1.6.0（与 Bastion 完全一致）：

@@ -2,9 +2,14 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-02 上午 · Dependabot `ws` 高危告警 #71 已收口；动态取色真机确认正常）
+## 🔄 最新状态（2027-01-02 午后 · haze 2.3.0 适配落地（收口 #52/#49）：compose 统一 1.13.x + compileSdk 37.2）
 
-- **Dependabot #71（GHSA-8862-65x6-997w / CVE-2026-162250，High 7.5）已修**：`promo/package-lock.json` 的 `ws@8.23.0`（`@remotion/renderer@4.0.552` 精确锁）→ `promo/package.json` 加 `overrides.ws=8.23.4` + lock 最小三行更新；`npm audit` 6 项高危归零，`npm ci --dry-run` 通过。**仅影响本地 Remotion 宣传视频工具，不进 Android APK / CI**。`.github/dependabot.yml` 补 `/promo` npm 更新通道（原注释误称「无 npm 清单」，导致告警只亮红无 PR）。详档：[`.ai/SESSION-2027-01-02-dependabot-ws.md`](./SESSION-2027-01-02-dependabot-ws.md)。
+- **Dependabot #52 构建失败已修（`ae695615`）**：根因是 AAR metadata —— haze 2.3.0 要 compileSdk 37.1、markdown-renderer 0.47.0 要 37.2，且两者都带 JetBrains compose 1.13.0（原子组约束强制 androidx 全家对齐 1.13.x，钉回 1.11.4 = symbol duplication，老 material3 alpha + 新 foundation = #239 闪退组合）。⇒ 统一升：haze 2.3.0、markdown-renderer 0.47.0、composeBom 2026.12.00、material3 **1.5.0 stable**（bom 内置；1.6.0-alpha03 会又顶 foundation 1.14-alpha 不用）、compileSdk **37.2**（`vaultixCompileSdkMinor`，AGP 9.5 DSL）。业务代码仅 3 行 import（`ExposedDropdownMenu` 由 scope 成员改顶层扩展，签名含 `expanded` 未变）。门禁：AAR check 10→0、编译 17→0、detekt+全量单测绿；本地 assemble 因沙箱 daemon OOM 未跑完，**build gate 以远端 CI 为准**。详档：[`.ai/SESSION-2027-01-02-haze-2.3-adaptation.md`](./SESSION-2027-01-02-haze-2.3-adaptation.md)。
+- **真机回归重点**：material3 alpha16 → 1.5.0 stable 跨整条 alpha 线——下拉框（PasskeyCreateActivity / ItemFormDialog / TotpCodesScreen 的 ExposedDropdownMenu 调用点）、TextField、菜单锚点。
+
+### 前序状态（2027-01-02 上午 · Dependabot `ws` 高危告警 #71 已收口；动态取色真机确认正常）
+
+- **Dependabot #71（GHSA-8862-65x6-997w / CVE-2026-162250，High 7.5）已修并全量复核闭环**：`promo/package-lock.json` 的 `ws@8.23.0`（`@remotion/renderer@4.0.552` 精确锁）→ `promo/package.json` 加 `overrides.ws=8.23.4` + lock 最小三行更新；`npm audit` 6 项高危归零，`npm ci --dry-run` 通过。**仅影响本地 Remotion 宣传视频工具，不进 Android APK / CI**。`.github/dependabot.yml` 补 `/promo` npm 更新通道（原注释误称「无 npm 清单」，导致告警只亮红无 PR，推送后自动开出 #48–#51）。push hook 的「4 high」为依赖图快照滞后：SBOM 确认 `ws@8.23.4` 已上图，OSV 对 952 个包 0 命中，空提交 `eaf4b6c9` 推送时 hook 不再提示 ⇒ Security 告警已自动关闭。详档：[`.ai/SESSION-2027-01-02-dependabot-ws.md`](./SESSION-2027-01-02-dependabot-ws.md)。
 - **动态取色真机进度**：用户确认 Android 17 已能正常取色；两件跟进已落地于 `e56b5474` —— 修开关/授权瞬间「固定色 → 壁纸色」闪烁（初值同步现读 `currentSeed`），权限入口移到权限管理页（`optional = true` 不进待办计数）。详档：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
 
 ### 前序状态（2027-01-02 凌晨 · 动态取色 Android 17 不跟随：用户拍板 B，已落地「所有文件访问权限」直读壁纸像素）
