@@ -14,11 +14,15 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="https://vaultix.valkjin.top/assets/og.jpg" />
 <link rel="icon" type="image/svg+xml" href="assets/vaultix-icon.svg" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" /></noscript>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter-latin-700.woff2" crossorigin />
 <style>
+  /* 2027-01-02：自托管 Inter（latin 子集，4 档共 ~95KB）替代 Google Fonts 外链（国内常被墙/拖慢首屏）；
+     中文回落到系统字体（PingFang SC / HarmonyOS Sans SC / Noto Sans SC / Microsoft YaHei），不再下载 ~MB 级 CJK 字体分片。 */
+  @font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url("assets/fonts/inter-latin-500.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("assets/fonts/inter-latin-600.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url("assets/fonts/inter-latin-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter"; font-style: normal; font-weight: 800; font-display: swap; src: url("assets/fonts/inter-latin-800.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
   :root {
     --bg: #f6f5fb; --surface: #ffffff; --surface-2: #efedf8;
     --ink: #171330; --ink-2: #433d63; --muted: #77718f;
@@ -491,7 +495,7 @@
 
 <header id="top">
   <nav class="wrap nav" aria-label="主导航">
-    <a class="brand" href="#top"><img src="assets/vaultix-icon.svg" alt="Vaultix 图标" />Vaultix</a>
+    <a class="brand" href="#top"><img src="assets/vaultix-icon.svg" alt="Vaultix 图标" decoding="async" />Vaultix</a>
     <div class="nav-links">
       <a href="#film">宣传片</a>
       <a href="#dual">双生态</a>
@@ -535,8 +539,8 @@
 
       <div class="hero-visual reveal" aria-label="Vaultix 紫罗兰主题实机截图">
         <div class="hero-glow"></div>
-        <div class="ph hero-ph-back"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情与两步验证界面" /></div>
-        <div class="ph hero-ph-main"><img src="assets/screenshots/violet-01-list.webp" alt="Vaultix 密码库列表界面" /></div>
+        <div class="ph hero-ph-back"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情与两步验证界面" decoding="async" /></div>
+        <div class="ph hero-ph-main"><img src="assets/screenshots/violet-01-list.webp" alt="Vaultix 密码库列表界面" fetchpriority="high" decoding="async" /></div>
         <div class="float-badge fb-1">
           <div class="fb-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
           <div>5 档主题色随心换<small>紫罗兰 · 蓝 · 松石青 · 石墨 · 靛蓝</small></div>
@@ -572,7 +576,7 @@
           <span class="watch-only"><i></i>在线观看 · 不作下载</span>
         </div>
         <div class="player-wrap">
-          <video id="promo-video" src="assets/promo-wide.mp4" poster="assets/promo-poster.jpg" preload="metadata" playsinline controls></video>
+          <video id="promo-video" src="assets/promo-wide.mp4" poster="assets/promo-poster.webp" preload="none" playsinline controls></video>
           <button class="play-overlay" id="play-overlay" type="button" aria-label="播放 Vaultix 宣传片">
             <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>
             <span class="play-label">点击播放</span>
@@ -596,7 +600,7 @@
           <p>走官方新版 API，兼容 Vaultwarden 自建服务。条目端到端加密，在线同步与本地缓存无感衔接。</p>
           <div class="pill-list"><span>官方新版 API</span><span>自建服务器友好</span><span>附件与自定义字段</span></div>
           <div class="feature-shot">
-            <img src="assets/screenshots/violet-02-detail.webp" alt="条目详情页支持 2FA 标签与自定义字段" loading="lazy" />
+            <img src="assets/screenshots/violet-02-detail.webp" alt="条目详情页支持 2FA 标签与自定义字段" loading="lazy" decoding="async" />
             <div class="side-note">详情页内置标签、2FA、密码生成与站点图标自定义</div>
           </div>
         </article>
@@ -606,7 +610,7 @@
           <p>修改先写加密 WAL 日志并刷入磁盘，列表毫秒级更新；后台合并编码、自检后带条件写保护上传到 OneDrive / WebDAV。</p>
           <div class="pill-list"><span>KDBX 4.x</span><span>加密 WAL 秒回</span><span>OneDrive / WebDAV</span></div>
           <div class="feature-shot">
-            <img src="assets/screenshots/violet-01-list.webp" alt="本地 KDBX 库列表：条目、验证码与卡片状态一目了然" loading="lazy" />
+            <img src="assets/screenshots/violet-01-list.webp" alt="本地 KDBX 库列表：条目、验证码与卡片状态一目了然" loading="lazy" decoding="async" />
             <div class="side-note">写入即刷盘 —— 改完这一秒，列表里就已经是新的</div>
           </div>
         </article>
@@ -636,7 +640,7 @@
         </div>
       </div>
       <div class="af-visual reveal">
-        <div class="ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置摘要卡与状态胶囊" loading="lazy" /></div>
+        <div class="ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置摘要卡与状态胶囊" loading="lazy" decoding="async" /></div>
         <div class="af-pop">
           <div class="top">
             <div class="avatar">G</div>
@@ -658,17 +662,17 @@
         <article class="card mini-feature reveal">
           <h3>密码安全中心</h3>
           <p>弱密码、复用与泄露排查集中一处；点风险胶囊直接筛选，HIBP 哈希前缀检测保护隐私。</p>
-          <div class="shot-box"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心摘要卡" loading="lazy" /></div>
+          <div class="shot-box"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心摘要卡" loading="lazy" decoding="async" /></div>
         </article>
         <article class="card mini-feature reveal">
           <h3>灵活自动锁定</h3>
           <p>胶囊化时长选择、自定义分钟与系统锁屏联动；「从不」档可单独开启进入 App 仍需验证。</p>
-          <div class="shot-box"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定胶囊设置页" loading="lazy" /></div>
+          <div class="shot-box"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定胶囊设置页" loading="lazy" decoding="async" /></div>
         </article>
         <article class="card mini-feature reveal">
           <h3>五档主题色</h3>
           <p>紫罗兰、品牌蓝、松石青、石墨蓝灰、靛蓝——点一下色点直接换色，深浅模式自由切换。</p>
-          <div class="shot-box"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设置五档色点直选" loading="lazy" /></div>
+          <div class="shot-box"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设置五档色点直选" loading="lazy" decoding="async" /></div>
         </article>
       </div>
     </div>
@@ -695,14 +699,14 @@
       <div class="flow" id="flow" role="region" aria-roledescription="轮播" aria-label="真机界面截图轮播">
         <div class="flow-glow" aria-hidden="true"></div>
         <div class="flow-stage" id="flow-stage">
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-01-list.webp" data-title="密码库列表" data-sub="彩色图标 · 液态玻璃 Dock"><div class="g-ph"><img src="assets/screenshots/violet-01-list.webp" alt="密码库列表" loading="lazy" /></div></button>
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-02-detail.webp" data-title="条目详情" data-sub="2FA 标签 · 标签与字段"><div class="g-ph"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情" loading="lazy" /></div></button>
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-03-totp.webp" data-title="验证码" data-sub="TOTP 倒计时进度条"><div class="g-ph"><img src="assets/screenshots/violet-03-totp.webp" alt="验证码" loading="lazy" /></div></button>
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-04-wallet.webp" data-title="卡包" data-sub="银行卡 · 身份信息"><div class="g-ph"><img src="assets/screenshots/violet-04-wallet.webp" alt="卡包" loading="lazy" /></div></button>
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-10-autofill.webp" data-title="自动填充设置" data-sub="能力状态一眼掌握"><div class="g-ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置" loading="lazy" /></div></button>
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-07-security.webp" data-title="密码安全中心" data-sub="本地体检 · 泄露排查"><div class="g-ph"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心" loading="lazy" /></div></button>
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-08-autolock.webp" data-title="自动锁定" data-sub="胶囊流与门禁开关"><div class="g-ph"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定" loading="lazy" /></div></button>
-          <button class="g-item" type="button" data-full="assets/screenshots/violet-09-appearance.webp" data-title="外观设计" data-sub="紫罗兰色点一键换色"><div class="g-ph"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设计" loading="lazy" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-01-list.webp" data-title="密码库列表" data-sub="彩色图标 · 液态玻璃 Dock"><div class="g-ph"><img src="assets/screenshots/violet-01-list.webp" alt="密码库列表" loading="lazy" decoding="async" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-02-detail.webp" data-title="条目详情" data-sub="2FA 标签 · 标签与字段"><div class="g-ph"><img src="assets/screenshots/violet-02-detail.webp" alt="条目详情" loading="lazy" decoding="async" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-03-totp.webp" data-title="验证码" data-sub="TOTP 倒计时进度条"><div class="g-ph"><img src="assets/screenshots/violet-03-totp.webp" alt="验证码" loading="lazy" decoding="async" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-04-wallet.webp" data-title="卡包" data-sub="银行卡 · 身份信息"><div class="g-ph"><img src="assets/screenshots/violet-04-wallet.webp" alt="卡包" loading="lazy" decoding="async" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-10-autofill.webp" data-title="自动填充设置" data-sub="能力状态一眼掌握"><div class="g-ph"><img src="assets/screenshots/violet-10-autofill.webp" alt="自动填充设置" loading="lazy" decoding="async" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-07-security.webp" data-title="密码安全中心" data-sub="本地体检 · 泄露排查"><div class="g-ph"><img src="assets/screenshots/violet-07-security.webp" alt="密码安全中心" loading="lazy" decoding="async" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-08-autolock.webp" data-title="自动锁定" data-sub="胶囊流与门禁开关"><div class="g-ph"><img src="assets/screenshots/violet-08-autolock.webp" alt="自动锁定" loading="lazy" decoding="async" /></div></button>
+          <button class="g-item" type="button" data-full="assets/screenshots/violet-09-appearance.webp" data-title="外观设计" data-sub="紫罗兰色点一键换色"><div class="g-ph"><img src="assets/screenshots/violet-09-appearance.webp" alt="外观设计" loading="lazy" decoding="async" /></div></button>
         </div>
         <div class="flow-floor" aria-hidden="true"></div>
       </div>
@@ -1034,7 +1038,7 @@
 
 <footer>
   <div class="wrap foot">
-    <a class="brand" href="#top"><img src="assets/vaultix-icon.svg" alt="" />Vaultix</a>
+    <a class="brand" href="#top"><img src="assets/vaultix-icon.svg" alt="" decoding="async" />Vaultix</a>
     <div class="foot-links">
       <a href="https://github.com/Chaniug/Vaultix" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/Chaniug/Vaultix/wiki" target="_blank" rel="noopener">Wiki</a>
@@ -1047,7 +1051,7 @@
 
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="查看大图">
   <button class="lightbox-close" id="lightbox-close" type="button" aria-label="关闭大图">×</button>
-  <img id="lightbox-img" src="" alt="放大的应用截图" />
+  <img id="lightbox-img" src="" alt="放大的应用截图" decoding="async" />
 </div>
 
 <script>
