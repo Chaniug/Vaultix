@@ -30,7 +30,13 @@
 | `npm view ws@8.23.4 dist.integrity --registry=https://registry.npmmirror.com` | 与 lock 中 sha512 一致 |
 | `.ai/tools/check_md_links.py` / `check_no_fix_register.py` 等文档门禁 | 全绿 |
 
-## 4. 接力备注
+## 4. 远端联动与待核实项
+
+- 推送 `b16e1071` 后 Dependabot 立即识别 `/promo` npm 通道并自动开出 4 个版本升级 PR（#48–#51，字体与 TypeScript 等；**未合并**，不影响 `main`）；`.github/dependabot.yml` 校验通过。
+- `main` 全部门禁绿：Android CI（Debug）、Sandbox unit tests、Docs consistency、Dependabot config validation。
+- ⚠️ push hook 仍提示「4 high vulnerabilities on default branch」。本地复核结果：`npm audit` 0、OSV 对 300 个实际解析后的 Gradle 依赖 0 命中（告警池里的 5 条 GHSA 全是旧传递版本或 medium，Guava 已解析到修复版 `33.7.2-android`）。因此这 4 条大概率是 GitHub 依赖图快照刷新滞后 / 其他 ecosystem 的历史告警；待 Dependabot npm 作业完成后若 Security 页仍亮红，需按页面具体条目再逐条收口（本环境 `gh` 未认证，无法直接读 `/dependabot/alerts` API）。
+
+## 5. 接力备注
 
 - 后续若升级 Remotion，保留 `overrides` 直到上游把 `ws` 提到 `>=8.23.4` 再移除。
 - 若 GitHub Security 页仍有其他 `ws` 或 npm 告警且无 PR：先确认 `dependabot.yml` 的 npm 通道是否已生效，再按本篇最小 diff 方式处理，**不要全量重写 `promo/package-lock.json`**。
