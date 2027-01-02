@@ -30,7 +30,18 @@
 | `npm view ws@8.23.4 dist.integrity --registry=https://registry.npmmirror.com` | 与 lock 中 sha512 一致 |
 | `.ai/tools/check_md_links.py` / `check_no_fix_register.py` 等文档门禁 | 全绿 |
 
-## 4. 接力备注
+## 4. 远端联动与复核结论（已闭环）
+
+- 推送 `b16e1071` 后 Dependabot 立即识别 `/promo` npm 通道并自动开出 4 个版本升级 PR（#48–#51，字体与 TypeScript 等；**未合并**，不影响 `main`）；`.github/dependabot.yml` 校验通过。
+- `main` 全部门禁绿：Android CI（Debug）、Sandbox unit tests、Docs consistency、Dependabot config validation。
+- push hook 曾提示「4 high vulnerabilities」——与 `ws@8.23.0` 名下的 4 条 GHSA（GHSA-8862-65x6-997w / GHSA-25qv-j4h4-x525 / GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr，全 high）数量吻合，判定为依赖图快照滞后。
+- **复核结论（2027-01-02 09:45）**：`dependency-graph/sbom`（公开 API）确认 `ws@8.23.4` 已上图；OSV 对 SBOM 全部 952 个可扫包（Maven 665 + npm 287）**0 命中**；空提交 `eaf4b6c9` 推送时 hook **不再出现任何漏洞提示** ⇒ Security 页告警已随依赖图刷新自动关闭。本机 `gh` 无 token，无法逐条读 `/dependabot/alerts` 关闭状态，以 hook 与 OSV 双重复核为准。
+
+## 5. 接力备注
 
 - 后续若升级 Remotion，保留 `overrides` 直到上游把 `ws` 提到 `>=8.23.4` 再移除。
 - 若 GitHub Security 页仍有其他 `ws` 或 npm 告警且无 PR：先确认 `dependabot.yml` 的 npm 通道是否已生效，再按本篇最小 diff 方式处理，**不要全量重写 `promo/package-lock.json`**。
+- Dependabot 自动 PR 盘点（2027-01-02 09:50，均**未合并**，等用户拍板）：
+  - **#52 `other` 组**：haze `2.1.0 → 2.3.0`（跨两个 minor）+ markdown-renderer `0.45.0 → 0.47.0`，**Android CI debug build 失败** —— haze 2.2/2.3 引入 Glass API 变更（`continuousShape`、`fallbackColor`、`ContinuousRoundedCornerShape` 等），需人工适配后再升；与主工程玻璃模糊链路（`topBarHazeBackdrop` 等）强相关，不可盲合。
+  - **#49 `compose` 组**：compose-bom `2026.06.01 → 2026.12.00`、material3 `1.5.0-alpha16 → 1.6.0-alpha03`，**alpha 跨半年**，合并前需跑门禁 + 真机 UI 回归。
+  - **#48 / #50 / #51（promo 字体 / TypeScript）**：仅影响宣传视频工具，CI 绿；要合随时可合。
