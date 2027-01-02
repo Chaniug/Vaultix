@@ -41,3 +41,7 @@
 
 - 后续若升级 Remotion，保留 `overrides` 直到上游把 `ws` 提到 `>=8.23.4` 再移除。
 - 若 GitHub Security 页仍有其他 `ws` 或 npm 告警且无 PR：先确认 `dependabot.yml` 的 npm 通道是否已生效，再按本篇最小 diff 方式处理，**不要全量重写 `promo/package-lock.json`**。
+- Dependabot 自动 PR 盘点（2027-01-02 09:50，均**未合并**，等用户拍板）：
+  - **#52 `other` 组**：haze `2.1.0 → 2.3.0`（跨两个 minor）+ markdown-renderer `0.45.0 → 0.47.0`，**Android CI debug build 失败** —— haze 2.2/2.3 引入 Glass API 变更（`continuousShape`、`fallbackColor`、`ContinuousRoundedCornerShape` 等），需人工适配后再升；与主工程玻璃模糊链路（`topBarHazeBackdrop` 等）强相关，不可盲合。
+  - **#49 `compose` 组**：compose-bom `2026.06.01 → 2026.12.00`、material3 `1.5.0-alpha16 → 1.6.0-alpha03`，**alpha 跨半年**，合并前需跑门禁 + 真机 UI 回归。
+  - **#48 / #50 / #51（promo 字体 / TypeScript）**：仅影响宣传视频工具，CI 绿；要合随时可合。
