@@ -751,7 +751,14 @@ fun LiquidGlassLayer(
     // 2026-12-24 质感升级：底栏改为 Haze 2.1.0 Glass，复用主壳同一 HazeState，
     // 不再额外录整屏 contentLayer / 整屏 effectLayer；自研链路保留作无 HazeState 的回退。
     val hazeState = LocalVaultixHazeState.current
-    if (blur && hazeState != null) {
+    // ⚠️ 2027-01-02：只有**自己采样背景**的层（`source != null`，如底栏胶囊）才走 Haze Glass。
+    //    `source == null` 的调用方是「叠在已有玻璃层之上的装饰珠」（底栏中央 52dp「+」）——
+    //    它的契约是**不采样**、只画装饰（见 [VaultixBottomDock] 的 AddButton 注：珠就叠在底栏
+    //    已经模糊过的玻璃上）。此前这里只判了 `hazeState != null`，把玻璃珠也塞进 hazeGlass：
+    //    ① 会再采一次页面**原始**背景（与底栏玻璃里透出的不是同一张）；② 再画一套 specular
+    //    rim + edgeShadow + 边缘折射带。在 52dp 小圆上这套「第二层边」读成玻璃珠外圈包了
+    //    一圈发虚的环（深/浅色都出现，真机截图即此）。⇒ 这类层继续走下方自绘 drawGlass。
+    if (blur && hazeState != null && source != null) {
         // 2026-12-24 晚（用户反馈「底栏脏兮兮、光照光强不对、灰暗」）：
         // ① 底色不再用主题冷灰 `style.fill`（浅色 0.52 的灰白 + 浅色板偏灰 ⇒ 整条发灰；
         //    深色 0.64 的深灰叠在暗底上 ⇒ 发脏）。改为 Haze 官方口径的**中性 tint**：

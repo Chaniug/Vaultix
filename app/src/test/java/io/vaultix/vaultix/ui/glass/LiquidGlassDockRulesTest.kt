@@ -749,5 +749,28 @@ class LiquidGlassDockRulesTest {
             dock.contains(".matchParentSize()") && dock.contains(".padding(horizontal = Spec.rowPaddingX)"))
     }
 
+    /**
+     * 2027-01-02：**只有「自己采样背景」的层（`source != null`，如底栏胶囊）才允许走 hazeGlass。**
+     *
+     * 底栏中央 52dp「+」玻璃珠传 `source = null`，契约是「叠在底栏已模糊过的玻璃上、只画装饰」。
+     * Haze 分支一度只判 `hazeState != null` ⇒ 玻璃珠被再套一次 hazeGlass：重新采样页面原始背景，
+     * 并再画一套 specular rim / edgeShadow / 边缘折射带；在 52dp 小圆上就是玻璃珠外圈「包了一层
+     * 发虚的环」（深 / 浅色都出现，用户真机截图）。⇒ 源码钉死：Haze 分支条件必须带 `source != null`。
+     */
+    @Test
+    fun `装饰玻璃珠不得走 hazeGlass_仅采样层走 Haze 分支`() {
+        val source = glassSource("LiquidGlass.kt")
+        val body = functionBodyWithReceiver(source, "LiquidGlassLayer")
+        assertTrue("找不到 LiquidGlassLayer 函数体", body.isNotEmpty())
+        assertTrue(
+            "Haze 分支必须同时要求 source != null（否则 source = null 的玻璃珠会再采样 + 第二套 rim）",
+            body.contains("if (blur && hazeState != null && source != null)"),
+        )
+        // 玻璃珠（AddButton）仍必须传 source = null，走自绘 drawGlass 分支
+        val dock = dockSource()
+        assertTrue("底栏中央玻璃珠必须保持 source = null（不自行采样）",
+            dock.contains("source = null"))
+    }
+
 
 }
