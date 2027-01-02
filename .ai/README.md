@@ -2,7 +2,12 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-02 凌晨 · 动态取色 Android 17 不跟随：用户拍板 B，已落地「所有文件访问权限」直读壁纸像素）
+## 🔄 最新状态（2027-01-02 上午 · Dependabot `ws` 高危告警 #71 已收口；动态取色真机确认正常）
+
+- **Dependabot #71（GHSA-8862-65x6-997w / CVE-2026-162250，High 7.5）已修**：`promo/package-lock.json` 的 `ws@8.23.0`（`@remotion/renderer@4.0.552` 精确锁）→ `promo/package.json` 加 `overrides.ws=8.23.4` + lock 最小三行更新；`npm audit` 6 项高危归零，`npm ci --dry-run` 通过。**仅影响本地 Remotion 宣传视频工具，不进 Android APK / CI**。`.github/dependabot.yml` 补 `/promo` npm 更新通道（原注释误称「无 npm 清单」，导致告警只亮红无 PR）。详档：[`.ai/SESSION-2027-01-02-dependabot-ws.md`](./SESSION-2027-01-02-dependabot-ws.md)。
+- **动态取色真机进度**：用户确认 Android 17 已能正常取色；两件跟进已落地于 `e56b5474` —— 修开关/授权瞬间「固定色 → 壁纸色」闪烁（初值同步现读 `currentSeed`），权限入口移到权限管理页（`optional = true` 不进待办计数）。详档：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
+
+### 前序状态（2027-01-02 凌晨 · 动态取色 Android 17 不跟随：用户拍板 B，已落地「所有文件访问权限」直读壁纸像素）
 
 - **已拉取最新远端**：`main = origin/main = 68ee837f` 起步（v0.20.0 已正式发布 Latest，详见下方前序状态）；本轮提交 `7a9288fc`（取色加固与诊断）→ B 方案提交。
 - **用户反馈**：动态取色设成取壁纸色后一直停在同一个颜色，换壁纸不变；**Android 12 可跟随，Android 17 不行**。
