@@ -2,7 +2,14 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-02 深夜 · 宣传片 V3「折纸的光」成片：48s 竖+横双版 / 新配乐 / 折页转场）
+## 🔄 最新状态（2027-01-02 深夜 · 宣传片 V4「七色一库」重制：章节配色 / 真实音色配乐 / 发布会级排版）
+
+- **用户否决 V3 后重制 V4**（原话「太丑、配乐难听、色彩太单一、要灵动活泼、视觉冲击强，参考 OpenAI / 苹果发布会」）：`promo/src/v4/`（Composition `PromoV4Vertical` / `PromoV4Wide`），52s / 96BPM / 10 幕 ×5s + 2s 尾音，声画共用 `src/v4/timeline.json`。**章节配色系统**取代单一暗蓝：曜石黑 → 暖白钴蓝 → 深靛电光 → 翡翠薄荷 → 紫/橙/青/绿 1.25s 四色快切（四机并列陈列）→ 粉黄薄荷呼吸 → 冰川通透 → 纯黑冷银「0」→ 暖白三承诺卡 → 四色收束落版；大字 112px 紧字距、左文右机严格分区、`Device` 金属边框 + zoom ≤1.06 不再裁断界面文字，竖版独立重排。
+- **配乐彻底重做**：`scripts/generate-v4-music.py` 用 FluidSynth + FluidR3_GM.sf2 演奏真实钢琴/弦乐/低音/钟琴 + 干爽 kick/rim/shaker，96BPM 渐进式情绪弧线（RMS 0.061→0.184），与 5s 切点零误差；修正 MIDI tick 换算 `t*480/BEAT` 坑（初版压成 32.5s/153.6BPM）。克隆后先装 `fluidsynth fluid-soundfont-gm` 并跑配乐脚本再渲染。
+- **合规与门禁**：dev 专属画面（09–11/12/13/19）加极克制角标、荣耀玻璃标「荣耀设备 · 开发预览」，未改动截图原文；`npx tsc --noEmit` 全绿，逐幕关键帧 + 转场逐帧复核（修正色带中点跳变）。详档：[`.ai/SESSION-2027-01-02-promo-video-v4.md`](./SESSION-2027-01-02-promo-video-v4.md)。渲染：`cd promo && python3.11 scripts/generate-v4-music.py && node scripts/render-v4.mjs`。
+- **V4 成片已上传用户云库「我的资料」**：横版 `promo-v4-wide.mp4`（1920×1080 / 52.0s / 9.3MB）https://www.workbuddy.cn/space/d/9pR9IPqNaPIWcPMPRqim7D 、竖版 `promo-v4-vertical.mp4`（1080×1920 / 52.0s / 9.5MB）https://www.workbuddy.cn/space/d/YypKytzDLLf4Bjh4T8SgRA ；封面 横 https://www.workbuddy.cn/space/d/G8tY9cYfBkhI0J0z2SZnHO / 竖 https://www.workbuddy.cn/space/d/I5wGoKVzKYHdfbEgKK0UaO 。
+
+### 前序状态（2027-01-02 晚 · 宣传片 V3「折纸的光」成片：48s 竖+横双版 / 新配乐 / 折页转场）
 
 - **V3 宣传片成片**（`promo/src/v3/`，Composition `PromoV3Vertical` / `PromoV3Wide`）：概念「折纸的光」——一条光贯穿全片，转场皆从折纸 V 生长（`FoldOutTail` 对折合拢 / `ZoomThroughTail` 穿越放大 / `FoldEnter` 冲击进入）；暗场玻璃 + rim light 悬浮真机截图 + Apple 式超大字宣言。12 段 48s 全部落 30 帧网格，声画共享 `src/v3/timeline.json`（误差 0 帧）。**新配乐** `scripts/generate-v3-music.mjs`（Am–F–C–G，签名音=纸张折叠唰声，Break 段真空 0.2s 后重落；WAV 不入库，克隆后先跑此脚本再渲染）。动画演示全用矢量浮层（TOTP 倒计时环、复制涟漪、打字机、light↔dark 分屏光刃、荣耀段真实 backdrop-filter 跨窗玻璃 + DEV 角标），红线全守（无 P 图改字、库名/更多菜单未用）。渲染 `node scripts/render-v3.mjs`（须用 Remotion 自管 headless shell，沙箱 google-chrome 已移除 old headless）。成片已上传用户云库；详档：[`.ai/SESSION-2027-01-02-promo-video-v3.md`](./SESSION-2027-01-02-promo-video-v3.md)。
 

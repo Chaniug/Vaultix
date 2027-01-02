@@ -1,0 +1,126 @@
+{
+  "fps": 30,
+  "bpm": 96,
+  "durationInFrames": 1560,
+  "durationSec": 52,
+  "actFrames": 150,
+  "concept": "七色一库 · Seven Hues, One Vault —— 色彩不是装饰，是 Vaultix 的功能本身（动态取色 / 十二种条目形态 / 原生通透）",
+  "music": "scripts/generate-v4-music.py · FluidSynth 真实钢琴/弦乐/低音/钟琴 + 干爽节拍 · 96BPM · 5s 一幕",
+  "acts": [
+    {
+      "id": "opening",
+      "start": 0, "dur": 150,
+      "eyebrow": "VAULTIX · 2027",
+      "title": ["把秘密，", "交还给自己"],
+      "highlight": 1,
+      "sub": "开源 · 免费 · 本地优先",
+      "bg": "#0A0B0F", "bg2": "#151B30", "accent": "#C9D6FF", "ink": "#FFFFFF", "mode": "dark",
+      "shot": null
+    },
+    {
+      "id": "vault",
+      "start": 150, "dur": 150,
+      "eyebrow": "01 / YOUR VAULT",
+      "title": ["一切，", "井然有序"],
+      "highlight": 1,
+      "sub": "密码、卡包、验证码，各归其位",
+      "bg": "#F7F5F0", "bg2": "#ECE9E1", "accent": "#2A4BD7", "ink": "#15171D", "mode": "light",
+      "shots": [{ "src": "shots/promo012/light/01-items-list.webp", "zoom": 1.03, "focusY": 0.10, "ken": 0.04 }]
+    },
+    {
+      "id": "onetap",
+      "start": 300, "dur": 150,
+      "eyebrow": "02 / ONE TAP",
+      "title": ["轻触，", "即刻复制"],
+      "highlight": 1,
+      "sub": "不打扰，不留存",
+      "bg": "#11224F", "bg2": "#22469E", "accent": "#84B8FF", "ink": "#FFFFFF", "mode": "dark",
+      "shots": [{ "src": "shots/promo012/dark/14-detail.webp", "zoom": 1.06, "focusY": 0.18, "ken": 0.04 }]
+    },
+    {
+      "id": "totp",
+      "start": 450, "dur": 150,
+      "eyebrow": "03 / TOTP",
+      "title": ["两步验证，", "一眼即读"],
+      "highlight": 0,
+      "sub": "30 秒一轮，进度可见",
+      "bg": "#06332D", "bg2": "#0D6152", "accent": "#6EE7C8", "ink": "#FFFFFF", "mode": "dark",
+      "shots": [{ "src": "shots/promo012/dark/04-totp-codes.webp", "zoom": 1.04, "focusY": 0.04, "ken": 0.04 }]
+    },
+    {
+      "id": "forms",
+      "start": 600, "dur": 150,
+      "eyebrow": "04 / TWELVE FORMS",
+      "title": ["十二种形态，", "随心而建"],
+      "highlight": 1,
+      "sub": "登录 · 卡包 · WiFi · 身份",
+      "bg": "#7A5CFF", "bg2": "#5B3AD9", "accent": "#FFFFFF", "ink": "#FFFFFF", "mode": "dark",
+      "palette": [
+        { "t": 0,   "bg": "#7A5CFF", "bg2": "#5B3AD9", "tag": "登录",   "src": "shots/promo012/dark/01-items-list.webp" },
+        { "t": 38,  "bg": "#FF7847", "bg2": "#E14D24", "tag": "卡包",   "src": "shots/promo012/light/05-card-wallet.webp" },
+        { "t": 75,  "bg": "#13B7C6", "bg2": "#0A8C9B", "tag": "验证码", "src": "shots/promo012/light/04-totp-codes.webp" },
+        { "t": 112, "bg": "#49C47D", "bg2": "#249B57", "tag": "外观",   "src": "shots/promo012/light/07-appearance.webp" }
+      ]
+    },
+    {
+      "id": "color",
+      "start": 750, "dur": 150,
+      "eyebrow": "05 / LIVING COLOR",
+      "title": ["它，随你的", "壁纸而变"],
+      "highlight": 1,
+      "sub": "动态取色，明暗与色彩实时跟进",
+      "bg": "#FCE8F2", "bg2": "#E4F5E9", "accent": "#C2377C", "ink": "#241A22", "mode": "light",
+      "shots": [
+        { "src": "shots/promo012/light/07-appearance.webp", "zoom": 1.05, "focusY": 0.24, "ken": 0.03 },
+        { "src": "shots/promo012/dark/07-appearance.webp", "zoom": 1.05, "focusY": 0.24, "ken": 0.03 }
+      ]
+    },
+    {
+      "id": "glass",
+      "start": 900, "dur": 150,
+      "eyebrow": "06 / TRUE GLASS",
+      "title": ["真通透，", "不是贴图"],
+      "highlight": 1,
+      "sub": "跨窗原生材质，看见背后的世界",
+      "bg": "#E6F5F8", "bg2": "#C5E6F0", "accent": "#0E6E80", "ink": "#0B2530", "mode": "light",
+      "shots": [
+        { "src": "shots/promo012/light/13-honor-cross-window-dialog.webp", "zoom": 1.04, "focusY": 0.22, "ken": 0.03 },
+        { "src": "shots/promo012/dark/12-honor-glass-preview.webp", "zoom": 1.04, "focusY": 0.24, "ken": 0.03 }
+      ]
+    },
+    {
+      "id": "security",
+      "start": 1050, "dur": 150,
+      "eyebrow": "07 / VERIFIED",
+      "title": ["自检通过，", "返回码 0"],
+      "highlight": 1,
+      "sub": "硬件加密 · 生物识别 · 自动锁定",
+      "bg": "#08090C", "bg2": "#12151E", "accent": "#9EE8FF", "ink": "#FFFFFF", "mode": "dark",
+      "shots": [{ "src": "shots/promo012/dark/19-security-self-check.webp", "zoom": 1.06, "focusY": 0.48, "ken": 0.03 }]
+    },
+    {
+      "id": "promises",
+      "start": 1200, "dur": 150,
+      "eyebrow": "08 / THREE PROMISES",
+      "title": ["三个承诺"],
+      "highlight": 0,
+      "sub": "",
+      "bg": "#F8F6F1", "bg2": "#EDEAE2", "accent": "#15171D", "ink": "#15171D", "mode": "light",
+      "cards": [
+        { "tag": "只你打得开", "src": "shots/promo012/dark/09-onboarding-1.webp", "color": "#FF7847", "focusY": 0.45 },
+        { "tag": "云端 + 本地", "src": "shots/promo012/dark/10-onboarding-2.webp", "color": "#2A4BD7", "focusY": 0.45 },
+        { "tag": "替你自动填充", "src": "shots/promo012/dark/11-onboarding-3.webp", "color": "#49C47D", "focusY": 0.45 }
+      ]
+    },
+    {
+      "id": "outro",
+      "start": 1350, "dur": 210,
+      "eyebrow": "OPEN SOURCE · FREE",
+      "title": ["Vaultix"],
+      "highlight": 0,
+      "sub": "把密码，放回自己手里",
+      "bg": "#0A0B0F", "bg2": "#131A2E", "accent": "#C9D6FF", "ink": "#FFFFFF", "mode": "dark",
+      "shot": null
+    }
+  ]
+}

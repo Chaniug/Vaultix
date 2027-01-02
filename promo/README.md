@@ -1,5 +1,24 @@
 # Vaultix 宣传视频工程（Remotion）
 
+## 当前版本：V4「七色一库」（2027-01-02）
+
+- `PromoV4Vertical`：1080×1920（9:16，30fps，52 秒），竖版独立重排。
+- `PromoV4Wide`：1920×1080（16:9，30fps，52 秒），发布会级章节配色 + 真机陈列排版。
+- 配乐：真实音色（FluidSynth + `FluidR3_GM.sf2`）钢琴/弦乐/低音/钟琴 + 96BPM 干爽节拍。
+
+```bash
+sudo apt-get install fluidsynth fluid-soundfont-gm   # 首次准备真实音色库
+cd promo
+npm ci
+python3.11 scripts/generate-v4-music.py             # 生成 public/audio/bgm-v4-52s.wav
+node scripts/render-v4.mjs                          # 输出 out/promo-v4-{wide,vertical}.mp4
+# 快速预览：STILLS=225,650,975 node scripts/render-v4.mjs  或  ONLY=wide FRAMES=0-150 ...
+```
+
+概念、分镜、配色与合规说明见 [`.ai/SESSION-2027-01-02-promo-video-v4.md`](../.ai/SESSION-2027-01-02-promo-video-v4.md)。以下是历史版本（V1）留存说明。
+
+---
+
 用 React + Remotion 代码驱动帧级动画，一次渲染两种画幅：
 
 - `PromoVertical`：1080×1920（9:16，30fps，36 秒），用于朋友圈、视频号、小红书等。
