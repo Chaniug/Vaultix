@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,8 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +65,7 @@ import io.vaultix.vaultix.ui.totp.TotpCodesScreen
 import io.vaultix.vaultix.ui.trash.TrashScreen
 import io.vaultix.vaultix.ui.unlock.UnlockScreen
 import io.vaultix.vaultix.ui.unlock.UnlockViewModel
+import io.vaultix.vaultix.ui.unlock.VaultixFoldedV
 import io.vaultix.vaultix.ui.vaultlist.VaultListScreen
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterTransition
@@ -245,15 +243,11 @@ fun VaultixApp(
  * |---|---|---|---|
  * | 11-09 23:33 | 「闪一帧白底 + 灰转圈」 | `VaultixWavyProgress` 居中 | 白底 → `windowBackground` 分亮暗；转圈 → 品牌标记 |
  * | 11-10 00:13 | 「能看到蓝色 V，但有点显眼」 | 96dp 品牌蓝圆角方块 + 折纸 V | 去掉方块，只留**单色层的 V 剪影** |
+ * | 01-02 | 「这个 V 和项目的不太一样」（单色剪影读作普通字母） | 单色剪影，无折痕无缺口 | **方案 B**：换回真折纸 V（[VaultixFoldedV]，双色 + 墨阱 + 明暗自适应），仍无任何容器底 |
  *
- * 为什么去掉方块有效：方块本身是一整块高饱和色，在白底上的「重量」远大于笔画。
- * 单色层的 V 与桌面「折纸 V」同形（pathData 由生成脚本保证逐字符一致），
- * 但没有硬边容器 —— 视觉重量只剩笔画本身。
- *
- * ⚠️ 用固定品牌蓝而不是 `colorScheme.primary`：动态取色下 primary 可能是绿 / 紫，
- *    V 是品牌符号，不该跟着壁纸变色（8.8 §6② 允许品牌色出现在图标类元素上）。
- * ⚠️ 动画**只播一次**（180ms 淡入 + 94%→100% 缩放），绝不循环：
- *    这块随时会被真实路由替换掉，循环动画会打断自己的退场。
+ * 去方块的原因依旧成立：方块是一整块高饱和色，视觉重量远大于笔画。
+ * 现在的折纸 V 是纯 V、无容器，双色与墨阱是品牌签名而非「显眼」来源；
+ * 且 [VaultixFoldedV] 按背景亮度自适应深浅色，冷启动落在哪个主题都正确。
  */
 @Composable
 private fun SplashScreen() {
@@ -275,18 +269,17 @@ private fun SplashScreen() {
             .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center,
     ) {
-        // 只用**单色层的 V 剪影**，不加方块底。
+        // 2027-01-02 用户拍板（方案 B）：换成**真折纸 V** —— 与解锁页 / 桌面图标
+        // 同源的 [VaultixFoldedV] 组件：双色折叠（深海军蓝 × 淡蓝）+ 内角墨阱缺口，
+        // 且自带明暗自适应（深色启动 = 白 V + 淡蓝折面；浅色启动 = 深蓝 V + 淡蓝折面），
+        // 深浅色主题自动跟随，无需这里再判断。
         //
-        // 2026-11-10 00:13 用户反馈「能看到蓝色 V，但标记还是有点显眼」——
-        // 上一版是 96dp 的品牌蓝圆角方块 + 前景层，方块本身是一整块高饱和色，
-        // 在白底上比重很大。单色层的 V 与桌面「折纸 V」同形，但**没有硬边容器**，
-        // 视觉重量只剩笔画本身，观感上更「无缝」。
-        Icon(
-            painter = painterResource(R.drawable.ic_launcher_monochrome),
-            contentDescription = null,
-            tint = colorResource(R.color.ic_launcher_background),
+        // 演化脉络：11-10 去掉的是「96dp 品牌蓝方块底」——显眼的来源是那一整块
+        // 高饱和方块，不是 V 的双色本身；此后一直用单色剪影过渡，但平面 V 读起来
+        // 像普通字母，品牌感断掉 ⇒ 换回同源折纸 V（仍是纯 V、无任何容器底）。
+        VaultixFoldedV(
             modifier = Modifier
-                .size(SPLASH_MARK_BOX)
+                .size(SPLASH_MARK_VISIBLE)
                 .graphicsLayer {
                     alpha = reveal.value
                     val scale = SPLASH_MARK_START_SCALE +
@@ -299,13 +292,13 @@ private fun SplashScreen() {
 }
 
 /**
- * 启动标记的**画布**尺寸（不是 V 的可见尺寸）。
+ * 启动 V 的**可见**尺寸（折纸 V 的几何包围盒 = 34/108，x 37–71 / y 40–74）。
  *
- * 单色层里 V 只占 108 画布的 31%（x 37–71 / y 40–74），所以 196dp 画布上
- * V 实际约 61dp —— 与上一版蓝方块方案里 58dp 的 V 视觉大小相当，
- * 但去掉了 96dp 的实色方块，白底上的压迫感小得多。
+ * 旧单色层方案是 196dp 画布 × 31% ≈ 61dp；[VaultixFoldedV] 会把包围盒放大到
+ * 整个 modifier，所以这里直接给 62dp —— 视觉大小与旧版一致，只是多了
+ * 双色折面与墨阱缺口，依旧没有 96dp 方块底那种「一整块色」的压迫感。
  */
-private val SPLASH_MARK_BOX = 196.dp
+private val SPLASH_MARK_VISIBLE = 62.dp
 
 /** 淡入时长：短到不觉得在等，又足够让 V「落」下来而不是硬闪。 */
 private const val SPLASH_REVEAL_MS = 180

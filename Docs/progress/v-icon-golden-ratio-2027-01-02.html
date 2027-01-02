@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · 墨阱的黄金比例</title>
+<style>
+  :root { --bg:#F4F2EC; --card:#FFFFFF; --ink:#17181C; --muted:#6E6F76; --line:#E3E0D8; --soft:#FAF8F3; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
+  .wrap { max-width:1000px; margin:0 auto; padding:56px 24px 96px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; color:var(--muted); font-weight:600; }
+  h1 { font-size:30px; margin:8px 0 12px; letter-spacing:-.01em; }
+  .lede { margin:0 0 8px; color:var(--muted); font-size:15px; max-width:780px; }
+  .lede b { color:var(--ink); font-weight:600; }
+  h2 { font-size:13px; letter-spacing:.1em; color:var(--muted); font-weight:700; margin:52px 0 18px; }
+  .fact { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; font-size:13px; color:var(--muted); line-height:1.8; margin:18px 0 0; }
+  .fact b { color:var(--ink); }
+  .fact code { background:var(--soft); border:1px solid var(--line); border-radius:5px; padding:1px 5px; font-size:12px; }
+
+  .grid5 { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  @media (max-width:960px) { .grid5 { grid-template-columns:repeat(2,1fr); } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 10px 14px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .big { width:112px; height:112px; border-radius:24px; overflow:hidden; box-shadow:0 10px 22px -10px rgba(20,30,71,.55); margin-bottom:8px; }
+  .big svg, .zoom svg, .sbox svg { display:block; width:100%; height:100%; }
+  .zoom { width:84px; height:118px; border-radius:10px; overflow:hidden; border:1px solid var(--line); margin:4px 0 8px; }
+  .card h3 { margin:0 0 3px; font-size:13px; }
+  .card p { margin:0; font-size:11.5px; color:var(--muted); line-height:1.55; }
+  .card p b { color:var(--ink); font-weight:600; }
+
+  .sizes { display:flex; flex-direction:column; gap:8px; }
+  .srow { display:flex; align-items:center; gap:22px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+  .srow .nm { flex:0 0 100px; font-size:12.5px; font-weight:600; }
+  .srow .set { display:flex; align-items:center; gap:20px; }
+  .sbox { display:block; border-radius:22%; overflow:hidden; flex:none; box-shadow:0 4px 10px -6px rgba(20,30,71,.4); }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { padding:9px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:11.5px; color:var(--muted); font-weight:700; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  .ok { color:#1E7A46; font-weight:600; }
+  footer { margin-top:40px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · 墨阱的黄金比例</div>
+    <h1>用 φ 来定这个三角形</h1>
+    <p class="lede">
+      「和谐」不能只靠眼缘，可以落到<b>已有尺寸</b>上：V 的包围盒正好是 <b>34 × 34</b> 的正方形，
+      它的黄金分割是 <b>34 ÷ φ = 21.0</b>、<b>34 ÷ φ² = 13.0</b>；V 的内角 <b>39.3°</b>，
+      而五角星里的「黄金三角」顶角正好 <b>36°</b>。四条路都从这几个数里来。
+    </p>
+  </header>
+
+  <h2>01 · 五款</h2>
+  <div class="grid5">
+    <article class="card">
+      <div class="big" data-icon="t0"></div>
+      <div class="zoom" data-icon="t0" data-zoom="1"></div>
+      <h3>T0 · 现状</h3>
+      <p>底 6.4 · 高 11 · 1.72:1<br>顶角 32.3°</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="h1"></div>
+      <div class="zoom" data-icon="h1" data-zoom="1"></div>
+      <h3>H1 · 黄金三角</h3>
+      <p>顶角 <b>36°</b>（五角星）· 高 11 不变 → 底 7.15<br><b>贴近 V 的 39.3°</b></p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="h2"></div>
+      <div class="zoom" data-icon="h2" data-zoom="1"></div>
+      <h3>H2 · φ 比值</h3>
+      <p>高 : 底 = <b>φ : 1</b> → 底 6.8 · 高 11<br>（微调，几乎看不出）</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="h3"></div>
+      <div class="zoom" data-icon="h3" data-zoom="1"></div>
+      <h3>H3 · φ 定位</h3>
+      <p>顶边放在 <b>40 + 13（= 34/φ²）</b>· 高 13 · 底 8.03（高:底 = φ）</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="h4"></div>
+      <div class="zoom" data-icon="h4" data-zoom="1"></div>
+      <h3>H4 · 双 φ</h3>
+      <p>H1 的 36° + H3 的顶边 53 → 底 8.45 · 高 13</p>
+    </article>
+  </div>
+
+  <div class="fact">
+    <b>几个数怎么来的：</b> V 包围盒 = 34 × 34（x 37–71 / y 40–74）→ <code>34÷φ = 21.0</code>、<code>34÷φ² = 13.0</code>；
+    墨阱顶边放在 <code>40 + 13 = 53</code> 就是「黄金分割切出来的位置」；<b>黄金三角</b> = 顶角 36° 的等腰三角（五角星的原生三角形），
+    与 V 内角（<code>2·atan(0.3571) = 39.3°</code>）只差 <b>3.3°</b>，放在一起不会「撑」。
+  </div>
+
+  <h2>02 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow"><span class="nm">T0 现状</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="t0"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="t0"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="t0"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="t0"></span>
+    </span></div>
+    <div class="srow"><span class="nm">H1 黄金三角</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="h1"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="h1"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="h1"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="h1"></span>
+    </span></div>
+    <div class="srow"><span class="nm">H2 φ 比值</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="h2"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="h2"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="h2"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="h2"></span>
+    </span></div>
+    <div class="srow"><span class="nm">H3 φ 定位</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="h3"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="h3"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="h3"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="h3"></span>
+    </span></div>
+    <div class="srow"><span class="nm">H4 双 φ</span><span class="set">
+      <span class="sbox" style="width:26px;height:26px" data-icon="h4"></span>
+      <span class="sbox" style="width:40px;height:40px" data-icon="h4"></span>
+      <span class="sbox" style="width:60px;height:60px" data-icon="h4"></span>
+      <span class="sbox" style="width:88px;height:88px" data-icon="h4"></span>
+    </span></div>
+  </div>
+
+  <h2>03 · 数值</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:14%">款</th><th style="width:9%">底</th><th style="width:8%">高</th>
+        <th style="width:10%">顶边 y</th><th style="width:10%">尖点 y</th>
+        <th style="width:10%">高/底</th><th style="width:10%">顶角</th>
+        <th style="width:29%">备注</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><b>T0 现状</b></td><td>6.40</td><td>11</td><td>55</td><td>66</td><td>1.72</td><td>32.3°</td><td>基准</td></tr>
+      <tr><td><b>H1 黄金三角</b></td><td>7.15</td><td>11</td><td>55</td><td>66</td><td>1.54</td><td class="ok">36°</td><td>顶角贴 V 的 39.3°，只加宽 0.75</td></tr>
+      <tr><td><b>H2 φ 比值</b></td><td>6.80</td><td>11</td><td>55</td><td>66</td><td class="ok">1.618</td><td>34.4°</td><td>最保守，几乎看不出</td></tr>
+      <tr><td><b>H3 φ 定位</b></td><td>8.03</td><td>13</td><td class="ok">53</td><td>66</td><td class="ok">1.618</td><td>35.3°</td><td>位置与比例都落在 φ 上</td></tr>
+      <tr><td><b>H4 双 φ</b></td><td>8.45</td><td>13</td><td class="ok">53</td><td>66</td><td>1.54</td><td class="ok">36°</td><td>H1 × H3 合体</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    计算依据：V 包围盒 34×34（x 37–71 / y 40–74），内斜边斜率 0.3571（内角 39.3°）。本页仅方案对照，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+  var HOLES = {
+    t0: 'M50.8 55 L57.2 55 L54 66 Z',
+    h1: 'M50.43 55 L57.57 55 L54 66 Z',
+    h2: 'M50.6 55 L57.4 55 L54 66 Z',
+    h3: 'M49.99 53 L58.02 53 L54 66 Z',
+    h4: 'M49.78 53 L58.23 53 L54 66 Z'
+  };
+  var seq = 0;
+
+  function snap(k) {
+    var id = 'i' + (++seq);
+    return '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' +
+        '<mask id="' + id + 'mk">' +
+          '<rect width="108" height="108" fill="#fff"/>' +
+          '<path d="' + HOLES[k] + '" fill="#000"/>' +
+        '</mask>' +
+      '</defs>' +
+      '<rect width="108" height="108" fill="#1B2B63"/>' +
+      '<g mask="url(#' + id + 'mk)">' +
+        '<path d="' + L + '" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + R + '" fill="#7690D4" stroke="#7690D4" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '</g>' +
+    '</svg>';
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+    if (el.hasAttribute('data-zoom')) {
+      var s = el.querySelector('svg');
+      if (s) s.setAttribute('viewBox', '45 47 18 26');
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -59,12 +59,13 @@ private fun buildPath(vararg points: Float): Path = Path().apply {
 }
 
 // 与 tools/icon 生成的 ic_launcher_foreground 路径逐点一致（仅外层容器坐标，未改几何）。
-private val LEFT_V_PATH = buildPath(37f, 40f, 47.5f, 40f, 55f, 61f, 55f, 74f, 51.5f, 74f)
-private val RIGHT_V_PATH = buildPath(56.5f, 74f, 53f, 74f, 53f, 61f, 60.5f, 40f, 71f, 40f)
-private val INK_TRAP_PATH = buildPath(50.8f, 55f, 57.2f, 55f, 54f, 66f)
+// 2027-01-02 φ 版：整组上移 0.875 使面积质心对齐中心，墨阱为 36° 黄金三角。
+private val LEFT_V_PATH = buildPath(37f, 39.125f, 47.5f, 39.125f, 55f, 60.125f, 55f, 73.125f, 51.5f, 73.125f)
+private val RIGHT_V_PATH = buildPath(56.5f, 73.125f, 53f, 73.125f, 53f, 60.125f, 60.5f, 39.125f, 71f, 39.125f)
+private val INK_TRAP_PATH = buildPath(49.78f, 52.125f, 58.22f, 52.125f, 54f, 65.125f)
 
-// V 外接正方形（V 在 108 容器中 x∈[37,71], y∈[40,74]，边长 34）。
+// V 外接正方形（V 在 108 容器中 x∈[37,71], y∈[39.125,73.125]，边长 34）。
 private const val V_BBOX_LEFT = 37f
-private const val V_BBOX_TOP = 40f
+private const val V_BBOX_TOP = 39.125f
 private const val V_BBOX_SIDE = 34f
 private const val DARK_BG_LUMINANCE = 0.5f

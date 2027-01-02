@@ -148,6 +148,32 @@ object SystemSettingsIntents {
         }.onFailure { openAppDetails(context) }
     }
 
+    /**
+     * 系统「所有文件访问权限」设置页（动态取色直读壁纸像素所需）。
+     *
+     * Android 11+ 才有这个特殊权限页；优先带 `package:` 直接落到本应用的开关，
+     * 部分 ROM 裁掉专用 action 时退回总开关页，再退回应用信息页。
+     * 与其余跳转一样不返回成功与否：调用方在 `ON_RESUME` 重新检测授权状态。
+     */
+    fun openAllFilesAccessSettings(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            openAppDetails(context)
+            return
+        }
+        val direct = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val opened = runCatching { context.startActivity(direct) }.isSuccess
+        if (opened) return
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { openAppDetails(context) }
+    }
+
     /** 用外部浏览器 / 应用打开一个 URL（源码页、发布页等）。 */
     fun openUrl(context: Context, url: String) {
         runCatching {

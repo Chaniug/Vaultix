@@ -119,6 +119,27 @@ private fun releaseTouchThroughGlass(wrapper: FrameLayout) {
     }
 }
 
+/**
+ * 荣耀原生「+」玻璃珠（2027-01-02 用户拍板）：只在荣耀原生液态玻璃档使用。
+ *
+ * 与底栏 L1 同一套 [createTouchThroughGlass]（`HnVisualEffectLayout` 静态材质、`setInteractive(false)`、
+ * 触摸穿透），尺寸 = [Spec.bubbleSize] 正方形、半径 = 半边长 ⇒ 正圆。
+ * 由 [AddButton] 作为底层背景叠在 `+` 图标之下；点击、按压缩放仍走外层 Compose `clickable`，
+ * 所以这里必须触摸穿透（`TouchThroughFrameLayout`）——否则 AndroidView 会抢走命中测试。
+ */
+@Composable
+internal fun HonorNativeGlassBubble(modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val radiusPx = with(density) { (Spec.bubbleSize / 2f).roundToPx() }
+    AndroidView(
+        modifier = modifier.clearAndSetSemantics {},
+        factory = { ctx ->
+            createTouchThroughGlass(ctx, radiusPx, HnWidgetSize.SMALL, HnSceneType.IMMERSIVE)
+        },
+        onRelease = { wrapper -> releaseTouchThroughGlass(wrapper) },
+    )
+}
+
 @Composable
 fun HonorGlassDockSurface(
     tabs: List<VaultixNavItem>,
@@ -190,6 +211,8 @@ fun HonorGlassDockSurface(
                 onAdd = {},
                 onTabReselect = {},
                 glass = true,
+                // 2027-01-02：荣耀原生档的「+」珠也走原生玻璃（与底栏 L1 同材质）。
+                nativeBubble = true,
                 lens = DockLensHandlers(),
                 lensController = null,
                 lensShowOnHold = false,

@@ -15,6 +15,7 @@ import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.core.content.ContextCompat
 import io.vaultix.vaultix.R
+import io.vaultix.vaultix.ui.theme.WallpaperColorSource
 
 /**
  * 「设备有没有生物识别能力」的探测口径（抽成接口 ⇒ 单测可注入假实现）。
@@ -50,11 +51,14 @@ fun interface BiometricCapability {
  * @param permissionGranted 某运行时权限是否已授予（生产实现 = `ContextCompat.checkSelfPermission`）。
  * @param hasCamera 设备是否有摄像头（无则相机项显示为"设备不支持"）。
  * @param biometric 生物识别能力探测。
+ * @param hasAllFilesAccess 特殊权限 `MANAGE_EXTERNAL_STORAGE` 是否已授予
+ *   （生产实现 = `WallpaperColorSource.hasAllFilesAccess`；2027-01-02 新增壁纸直读取色项）。
  */
 class PermissionStatusChecker(
     private val permissionGranted: (String) -> Boolean,
     private val hasCamera: () -> Boolean,
     private val biometric: BiometricCapability,
+    private val hasAllFilesAccess: () -> Boolean = { false },
 ) {
 
     /** 真实设备实现（页面用这个）。 */
@@ -64,13 +68,15 @@ class PermissionStatusChecker(
         },
         hasCamera = { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) },
         biometric = { canAuthenticate(context) },
+        hasAllFilesAccess = { WallpaperColorSource.hasAllFilesAccess(context) },
     )
 
-    /** 采集当前所有权限项（**顺序即页面展示顺序**：相机 / 通知 / 指纹 / 网络）。 */
+    /** 采集当前所有权限项（**顺序即页面展示顺序**：相机 / 通知 / 指纹 / 壁纸取色 / 网络）。 */
     fun entries(): List<PermissionEntry> = listOf(
         camera(),
         notifications(),
         biometrics(),
+        wallpaperPixel(),
         network(),
     )
 
@@ -121,6 +127,28 @@ class PermissionStatusChecker(
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> PermissionState.Denied
             else -> PermissionState.Unavailable
         },
+    )
+
+    /**
+     * 壁纸直读取色（2027-01-02，用户拍板 B）。
+     *
+     * `MANAGE_EXTERNAL_STORAGE` 是**特殊权限**，没有运行时弹框，只能跳系统
+     * 「所有文件访问权限」页 ⇒ [PermissionEntry.runtimePermission] 为 null。
+     * ⚠️ `optional = true`：它只服务「外观 → 动态取色」这一个**主动开启**的功能，
+     * 不该让没用动态取色的用户永远看到「有 1 项待允许」。
+     * Android 11（R）以下没有这个特殊权限页 ⇒ 显示「设备不支持」；
+     * 低版本动态取色走 `getWallpaperColors` 本就正常，无需此权限。
+     */
+    private fun wallpaperPixel(): PermissionEntry = PermissionEntry(
+        id = PermissionIds.WALLPAPER_PIXEL,
+        titleRes = R.string.permission_wallpaper_pixel_title,
+        purposeRes = R.string.permission_wallpaper_pixel_purpose,
+        state = when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> PermissionState.Unavailable
+            hasAllFilesAccess() -> PermissionState.Granted
+            else -> PermissionState.Denied
+        },
+        optional = true,
     )
 
     /**

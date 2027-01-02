@@ -20,13 +20,13 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M37.00,40.00 L47.50,40.00 L55.00,61.00 L55.00,74.00 L51.50,74.00 Z"
+        android:pathData="M37.00,39.12 L47.50,39.12 L55.00,60.12 L55.00,73.12 L51.50,73.12 Z"
         android:fillColor="#FFFFFFFF"
         android:strokeColor="#FFFFFFFF"
         android:strokeWidth="1.5"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M56.50,74.00 L53.00,74.00 L53.00,61.00 L60.50,40.00 L71.00,40.00 Z"
+        android:pathData="M56.50,73.12 L53.00,73.12 L53.00,60.12 L60.50,39.12 L71.00,39.12 Z"
         android:fillColor="#FFFFFFFF"
         android:strokeColor="#FFFFFFFF"
         android:strokeWidth="1.5"

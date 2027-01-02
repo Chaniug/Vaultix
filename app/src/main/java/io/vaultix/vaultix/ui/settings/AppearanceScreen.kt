@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.R
-import io.vaultix.vaultix.isDevBuild
 import io.vaultix.vaultix.ui.glass.isLiquidGlassBlurSupported
 import io.vaultix.vaultix.ui.items.DisplayOptionsSheet
 import io.vaultix.vaultix.ui.theme.Spacing
@@ -46,13 +45,11 @@ import io.vaultix.vaultix.ui.theme.VaultixAccentPalette
 import io.vaultix.vaultix.ui.theme.rememberWallpaperSeed
 import io.vaultix.vaultix.ui.theme.supportsDynamicColor
 import androidx.compose.material.icons.filled.Animation
-import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.ui.platform.LocalContext
+import android.os.Build
 import androidx.compose.material.icons.filled.Shield
+import io.vaultix.vaultix.ui.theme.rememberAllFilesAccess
 import io.vaultix.vaultix.ui.motionpreview.SharedViewBridge
-import io.vaultix.vaultix.ui.motionpreview.SharedViewPreviewActivity
-import io.vaultix.vaultix.ui.honorpreview.HonorSecuritySelfCheckActivity
-import io.vaultix.vaultix.ui.honorpreview.HonorTranslucentPreviewActivity
 import io.vaultix.vaultix.ui.honorpreview.TranslucentBridge
 
 private const val ARGB_RGB_MASK = 0x00FFFFFF
@@ -118,8 +115,11 @@ private fun DisplaySection(
     //   取色分支共用 [supportsDynamicColor] 单一真源，别在这里另写一遍 SDK_INT 比较。
     val dynamicColorSupported = remember { supportsDynamicColor() }
     // 动态取色开启时显示当前生效的壁纸主色，便于区分「App 没生效」与「系统给的就是这个色」。
+    // ⚠️ Android 13+ 未授权「所有文件访问权限」时系统色值不可信（荣耀主题可钉死），
+    //    副标题改为指引去权限管理（2027-01-02：权限操作归属权限设置页）。
     val wallpaperSeed by rememberWallpaperSeed(enabled = dynamicColor == true)
     val seed = wallpaperSeed
+    val needsGrant = wallpaperGrantPending(dynamicColor, rememberAllFilesAccess())
     var showDisplayOptions by rememberSaveable { mutableStateOf(false) }
 
     SettingsGroupTitle(stringResource(R.string.appearance_section_theme))
@@ -148,6 +148,7 @@ private fun DisplaySection(
                 supported = dynamicColorSupported,
                 enabled = dynamicColor == true,
                 seed = seed,
+                needsGrant = needsGrant,
             ),
             enabled = dynamicColorSupported,
             trailing = {
@@ -259,17 +260,15 @@ private fun DisplaySection(
     }
 
     SharedViewTransitionSection(viewModel = viewModel)
-    // 荣耀原生能力体验/自检工具组：纯 dev 调试控制内容，正式 Release 包整组（含标题）不渲染。
-    if (isDevBuild) {
-        HonorCapabilitySection()
-    }
 }
 
 /**
  * 动态取色行副标题（2026-12-31 抽出：`DisplaySection` 圈复杂度触顶 detekt 14）。
  *
- * 三态语义：
+ * 四态语义：
  * - 低版本不支持 → 禁用说明（不静默降级）；
+ * - Android 13+ 开启但未授权直读壁纸 → 指引去「权限管理」授权（此时系统给的色值
+ *   可能被荣耀主题钉死，不可信，故优先于色值显示）；
  * - 已开启且读到壁纸主色 → 显示当前生效的壁纸主色值（区分「App 没生效」与「系统给的就是这个色」）；
  * - 已开启但壁纸色不可用 → 说明已回退系统主题色。
  */
@@ -278,8 +277,10 @@ private fun dynamicColorSubtitle(
     supported: Boolean,
     enabled: Boolean,
     seed: Int?,
+    needsGrant: Boolean,
 ): String = when {
     !supported -> stringResource(R.string.setting_dynamic_color_unsupported)
+    enabled && needsGrant -> stringResource(R.string.setting_dynamic_color_need_grant)
     enabled && seed != null -> stringResource(
         R.string.setting_dynamic_color_wallpaper_fmt,
         "#%06X".format(java.util.Locale.US, seed and ARGB_RGB_MASK),
@@ -289,51 +290,12 @@ private fun dynamicColorSubtitle(
 }
 
 /**
- * 「荣耀原生能力」组（2026-12-30）：
- * - 荣耀原生液态玻璃体验：按 `TransparencyFeatureConfig.isSupportTransparencyMaterial` 真实判定支持，
- *   不支持时整行禁用并给出原因；支持时展示官方返回的当前机器档位与系统材质；
- * - 设备与触控安全自检：Risk Detect Kit 纯本地接口（设备健康 / 前序风险来源 / 触控真伪采样），直接入口。
+ * Android 13+ 开启动态取色但未授予「所有文件访问权限」⇒ 需要引导去权限管理。
+ * Android 12 的 `getWallpaperColors` 本就正常跟随，不打扰。
+ * （独立小函数：`DisplaySection` 圈复杂度贴着 detekt 14 上限，分支一律外移。）
  */
-@Composable
-private fun HonorCapabilitySection() {
-    val context = LocalContext.current
-    val glassSupported = remember { TranslucentBridge.isSupported(context) }
-    val glassSubtitle = if (glassSupported) {
-        stringResource(
-            R.string.honor_glass_entry_desc_fmt,
-            stringResource(TranslucentBridge.levelLabelRes(TranslucentBridge.materialLevel(context))),
-            stringResource(TranslucentBridge.materialLabelRes(TranslucentBridge.currentMaterial(context))),
-        )
-    } else {
-        stringResource(R.string.honor_glass_entry_unsupported)
-    }
-
-    SettingsGroupTitle(stringResource(R.string.honor_capability_section))
-    SettingsGroupCard {
-        SettingsRow(
-            icon = { Icon(Icons.Filled.BlurOn, contentDescription = null) },
-            title = stringResource(R.string.honor_glass_entry_title),
-            subtitle = glassSubtitle,
-            enabled = glassSupported,
-            onClick = {
-                context.startActivity(
-                    android.content.Intent(context, HonorTranslucentPreviewActivity::class.java),
-                )
-            },
-        )
-        SettingsDivider()
-        SettingsRow(
-            icon = { Icon(Icons.Filled.Shield, contentDescription = null) },
-            title = stringResource(R.string.honor_self_check_entry_title),
-            subtitle = stringResource(R.string.honor_self_check_entry_desc),
-            onClick = {
-                context.startActivity(
-                    android.content.Intent(context, HonorSecuritySelfCheckActivity::class.java),
-                )
-            },
-        )
-    }
-}
+private fun wallpaperGrantPending(enabled: Boolean?, allFilesAccess: Boolean): Boolean =
+    enabled == true && !allFilesAccess && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
  * 「过渡动画」组（2026-12-30 路线 S1，ITGSA SharedView Kit）：
@@ -368,20 +330,6 @@ private fun SharedViewTransitionSection(viewModel: SettingsViewModel) {
                 )
             },
         )
-        // 「预览无缝过渡效果」纯调试试验田入口：只在 dev/preview 包显示，正式 Release 包隐藏（2026-12-30 用户拍板）。
-        if (isDevBuild && supported && sharedViewEnabled == true) {
-            SettingsDivider()
-            SettingsRow(
-                icon = { Icon(Icons.Filled.Slideshow, contentDescription = null) },
-                title = stringResource(R.string.setting_shared_view_preview_entry),
-                subtitle = stringResource(R.string.setting_shared_view_preview_entry_desc),
-                onClick = {
-                    context.startActivity(
-                        android.content.Intent(context, SharedViewPreviewActivity::class.java),
-                    )
-                },
-            )
-        }
     }
 }
 

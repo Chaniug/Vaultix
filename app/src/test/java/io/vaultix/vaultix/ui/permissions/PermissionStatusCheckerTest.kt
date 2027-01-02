@@ -35,15 +35,17 @@ import org.junit.Test
  */
 class PermissionStatusCheckerTest {
 
-    /** 造一个检查器。默认：有相机、权限全拒、生物识别可用。 */
+    /** 造一个检查器。默认：有相机、权限全拒、生物识别可用、未授权所有文件访问。 */
     private fun checker(
         granted: Set<String> = emptySet(),
         hasCamera: Boolean = true,
         biometricCode: Int = BiometricManager.BIOMETRIC_SUCCESS,
+        hasAllFilesAccess: Boolean = false,
     ) = PermissionStatusChecker(
         permissionGranted = { it in granted },
         hasCamera = { hasCamera },
         biometric = { biometricCode },
+        hasAllFilesAccess = { hasAllFilesAccess },
     )
 
     private fun List<PermissionEntry>.byId(id: String): PermissionEntry =
@@ -54,13 +56,14 @@ class PermissionStatusCheckerTest {
     @Test
     fun `条目顺序即页面展示顺序`() {
         val ids = checker().entries().map { it.id }
-        // 顺序是产品决定（相机最常用 → 通知 → 指纹 → 网络是陈述性收尾），
+        // 顺序是产品决定（相机最常用 → 通知 → 指纹 → 壁纸取色 → 网络是陈述性收尾），
         // 不是数据结构副产品：有人改动列表顺序时应当被这条拦下。
         assertEquals(
             listOf(
                 PermissionIds.CAMERA,
                 PermissionIds.NOTIFICATIONS,
                 PermissionIds.BIOMETRICS,
+                PermissionIds.WALLPAPER_PIXEL,
                 PermissionIds.NETWORK,
             ),
             ids,
@@ -68,11 +71,12 @@ class PermissionStatusCheckerTest {
     }
 
     @Test
-    fun `只列出真正用得到的四项`() {
+    fun `只列出真正用得到的五项`() {
         // NFC / USE_FINGERPRINT / DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION 都在合并清单里，
         // 但它们不是 Vaultix 自己要的（详见 PermissionStatusChecker KDoc）。
         // 这条用例防的是「照着合并清单一把梭」的回归。
-        assertEquals(4, checker().entries().size)
+        // 2027-01-02：新增第 5 项「壁纸直读取色」（动态取色的可选增强权限）。
+        assertEquals(5, checker().entries().size)
     }
 
     // ---------------------------------------------------------------- 相机
@@ -174,6 +178,23 @@ class PermissionStatusCheckerTest {
         assertNull(entry.runtimePermission)
     }
 
+    // ---------------------------------------------------------------- 壁纸直读取色
+
+    /**
+     * ⚠️ 纯 JVM 下 `SDK_INT = 0 < R(30)` ⇒ 只能测到「低版本 → Unavailable」这一支；
+     * Android 11+ 的 Granted / Denied 分支靠真机验收（同通知项的处理方式）。
+     */
+    @Test
+    fun `低版本壁纸取色为设备不支持且是可选增强`() {
+        val entry = checker().entries().byId(PermissionIds.WALLPAPER_PIXEL)
+        assertEquals(PermissionState.Unavailable, entry.state)
+        // 特殊权限没有运行时弹框，只能跳系统「所有文件访问权限」页。
+        assertNull(entry.runtimePermission)
+        assertFalse(entry.canRequestInApp)
+        // optional=true：Denied 不进顶部待办计数（见 PermissionSummary 口径）。
+        assertTrue(entry.optional)
+    }
+
     // ---------------------------------------------------------------- 汇总口径
 
     @Test
@@ -184,7 +205,8 @@ class PermissionStatusCheckerTest {
         // 而那一项**用户无论怎么做都消不掉** —— 页面从此永远无法到达"一切就绪"。
         //
         // 本用例在纯 JVM 下跑（`SDK_INT = 0`）⇒ 通知项走低版本分支恒为 Granted，
-        // 于是「未授予」只剩相机一项，「设备不支持」是相机（无硬件）+ 指纹（无硬件）。
+        // 壁纸取色走低版本分支恒为 Unavailable，
+        // 于是「未授予」只剩相机一项，「设备不支持」是相机（无硬件）+ 指纹（无硬件）+ 壁纸取色。
         val entries = checker(
             granted = emptySet(),
             hasCamera = false,
@@ -192,7 +214,7 @@ class PermissionStatusCheckerTest {
         ).entries()
 
         assertEquals(0, entries.count { it.state == PermissionState.Denied })
-        assertEquals(2, entries.count { it.state == PermissionState.Unavailable })
+        assertEquals(3, entries.count { it.state == PermissionState.Unavailable })
     }
 
     @Test

@@ -17,20 +17,22 @@
       ⚠️ App 内主题色按拍板**仍是低饱和蓝 `#3B5BC4`**（见 VaultixBrandColor），
          本色值只管「图标类品牌露出」（8.8 §6②）。
       历史：2026-11-09 曾把更旧的 `#3B5BDB`(69%) 降饱和对齐 primary。
+      2027-01-02（φ 版）：底色 #1B2B63→#1A295E、背光 #7690D4→#6B88D0（同色相/饱和度，
+      HSL 明度 100 → 61.8 → 23.6 的 φ 阶梯）；对比 白/折 3.47、折/底 3.98、白/底 13.79。
     -->
-    <color name="ic_launcher_background">#1B2B63</color>
+    <color name="ic_launcher_background">#1A295E</color>
     <!--
       折纸 V 的**受光面**：必须是全图最高明度，仍是纯白，不随底色调整。
       折纸层次靠「白 > 中蓝 > 深蓝底」三档明度成立。
     -->
     <color name="ic_launcher_foreground_light">#FFFFFF</color>
     <!--
-      折纸 V 的**背光面**：`#7690D4`（中明度蓝）。旧值 `#B9C6F0` 太接近白，
-      24dp 下折痕消失；新值与白 3.13:1、与深底 4.27:1，两档都过线。
+      折纸 V 的**背光面**：`#6B88D0`（中明度蓝，φ 版；2026-11-18 的 `#7690D4`）。
+      旧值 `#B9C6F0` 太接近白，24dp 下折痕消失；现值与白 3.47:1、与深底 3.98:1，两档都过线。
       旧的金色第二色相（`ic_launcher_accent` / `_dark`）与三档渐变
       （`ic_launcher_bg_top/mid/bottom`）已随旧图形一并移除。
     -->
-    <color name="ic_launcher_foreground_shade">#7690D4</color>
+    <color name="ic_launcher_foreground_shade">#6B88D0</color>
     <!--
       自动填充下拉行的**底色**（浅色面板）。
 

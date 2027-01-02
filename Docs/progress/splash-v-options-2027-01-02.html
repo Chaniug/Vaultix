@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>启动占位屏 V 的三种渲染 · 2027-01-02</title>
+<style>
+  :root{
+    --navy:#1B2B63; --shade:#7690D4; --bg:#F5F6FA; --ink:#1A1B1E;
+    --muted:#5A5F6B; --card:#FFFFFF; --line:#E3E6EE;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:28px 20px 48px}
+  h1{font-size:20px;margin-bottom:6px}
+  .sub{color:var(--muted);font-size:13px;line-height:1.7;margin-bottom:24px;max-width:760px}
+  .row{display:flex;gap:20px;flex-wrap:wrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;width:300px;flex:1 1 280px;max-width:320px}
+  .phone{width:100%;aspect-ratio:9/17.5;border-radius:18px;border:1px solid var(--line);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .phone.light{background:#FFFFFF}
+  .phone.dark{background:#101322}
+  .badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+  .b-a{background:#EEF1F8;color:#3A4358}
+  .b-b{background:#E8F0E9;color:#2F6B3C}
+  .b-c{background:#F4EEE1;color:#8A6A1F}
+  .card h2{font-size:15px;margin-bottom:8px}
+  .card p{font-size:12.5px;color:var(--muted);line-height:1.75}
+  .card p b{color:var(--ink)}
+  .meta{margin-top:10px;font-size:11.5px;color:#8A90A0;line-height:1.6}
+  .chip{display:inline-block;font-size:11px;color:#8A90A0;border:1px dashed var(--line);border-radius:8px;padding:2px 8px;margin-top:8px;margin-right:6px}
+  .verdict{margin-top:26px;background:#FFF;border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:980px}
+  .verdict h2{font-size:15px;margin-bottom:8px}
+  .verdict p{font-size:12.5px;color:var(--muted);line-height:1.8}
+  .verdict code{background:#F0F2F8;border-radius:4px;padding:1px 5px;font-size:11.5px}
+  svg{display:block;width:132px;height:132px;margin:0 auto}
+</style>
+</head>
+<body>
+<h1>启动占位屏的 V · 三种渲染对比（同一几何）</h1>
+<p class="sub">
+  场景：冷启动且默认库是 KDBX 时，<code>RootNavState.Splash</code> 期间停留几百毫秒的启动占位屏（当前只有 180ms 淡入 + 轻微放大，不循环）。<br>
+  三个方案的 <b>pathData 完全一致</b>（左半 37,40→47.5,40→55,61→55,74→51.5,74；右半镜像），差别只在「渲染几层」。
+</p>
+
+<div class="row">
+  <!-- A 现状 -->
+  <div class="card">
+    <span class="badge b-a">方案 A · 现状（单色剪影）</span>
+    <div class="phone light">
+      <svg viewBox="0 0 108 108">
+        <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#1B2B63"/>
+        <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#1B2B63"/>
+      </svg>
+    </div>
+    <h2>单色层剪影，无折痕无缺口</h2>
+    <p><b>就是现在线上这个</b>。11-10 你反馈「有点显眼」后拍板：去方块、只留单色剪影。代价是看起来像普通字母 V，品牌折纸感断掉。</p>
+    <div class="meta">观感权重：最低 · 与解锁页折纸 V：仅同形不同质感</div>
+  </div>
+
+  <!-- B 折纸双色 -->
+  <div class="card">
+    <span class="badge b-b">方案 B · 真折纸 V（推荐）</span>
+    <div class="phone light">
+      <svg viewBox="0 0 108 108">
+        <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#1B2B63"/>
+        <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+        <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#FFFFFF"/>
+      </svg>
+    </div>
+    <div class="phone dark" style="margin-top:10px">
+      <svg viewBox="0 0 108 108">
+        <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#FFFFFF"/>
+        <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#7690D4"/>
+        <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#101322"/>
+      </svg>
+    </div>
+    <h2>双色折叠 + 墨阱缺口</h2>
+    <p>直接复用解锁页的 <b>VaultixFoldedV</b>（同一组件、明暗自适应：深底白+淡蓝 / 浅底深蓝+淡蓝）。启动 → 解锁页 → 图标三处品牌完全同源，折纸感不断。</p>
+    <div class="meta">观感权重：比 A 高一点（多一档淡蓝 + 缺口）· 11-10 你嫌「显眼」的是<b>方块底</b>，不是 V 本身</div>
+  </div>
+
+  <!-- C 单色+缺口 -->
+  <div class="card">
+    <span class="badge b-c">方案 C · 单色 + 墨阱缺口</span>
+    <div class="phone light">
+      <svg viewBox="0 0 108 108">
+        <path d="M37,40 L47.5,40 L55,61 L55,74 L51.5,74 Z" fill="#1B2B63"/>
+        <path d="M56.5,74 L53,74 L53,61 L60.5,40 L71,40 Z" fill="#1B2B63"/>
+        <path d="M50.8,55 L57.2,55 L54,66 Z" fill="#FFFFFF"/>
+      </svg>
+    </div>
+    <h2>保持单色，只补品牌缺口</h2>
+    <p>视觉权重几乎不变（仍是一个颜色），但内角缺口是折纸 V 最独特的签名，扫一眼就知道是 Vaultix 而不是随便一个 V。</p>
+    <div class="meta">折中 · 缺口只有 6.4×11 单位，启动那一瞬（约 60dp）能看清但不算抢眼</div>
+  </div>
+</div>
+
+<div class="verdict">
+  <h2>判断要点（帮你拍板）</h2>
+  <p>
+    ① 11-10 你否掉的是「96dp 品牌蓝<b>方块底</b> + 折纸 V」——显眼的来源是那一整块高饱和方块，不是 V 的双色。
+    方案 B 并不会把方块请回来。<br>
+    ② Splash 只停留几百毫秒且不循环，B 的额外视觉权重实际暴露时间很短。<br>
+    ③ 三个方案的代码落点都在 <code>VaultixApp.kt</code> 的 <code>SplashScreen()</code>：A 是现状（画
+    <code>ic_launcher_monochrome</code>）；B 换成复用 <code>VaultixFoldedV</code>（顺带获得明暗自适应，深色启动也正确）；C 在 A 基础上把墨阱三角用背景色补画（或 monochrome 资源加 evenOdd）。<br>
+    ④ 无论选哪个，180ms 淡入 + 94%→100% 缩放的入场动画保持不变。
+  </p>
+</div>
+</body>
+</html>

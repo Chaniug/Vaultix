@@ -25,14 +25,12 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
@@ -58,8 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.vaultix.vaultix.ui.common.LocalScrollTopTick
@@ -72,7 +68,6 @@ import io.vaultix.vaultix.ui.common.deviceCanAuthenticate
 import io.vaultix.vaultix.ui.common.DialogCloseButton
 import io.vaultix.vaultix.ui.common.DialogOutlinedActionButton
 import io.vaultix.vaultix.ui.items.DisplayOptionsSheet
-import io.vaultix.vaultix.ui.onboarding.OnboardingScreen
 import io.vaultix.vaultix.ui.common.TopBarTitle
 import io.vaultix.vaultix.ui.common.VaultixExpressiveTopBar
 import io.vaultix.vaultix.ui.common.rememberImmersiveBarPadding
@@ -199,11 +194,9 @@ fun SettingsScreen(
     //    精简，许可内容搬进 [AboutAppScreen]，本页那个对话框**再也无人触发** ——
     //    留着它就是一段不可达代码（detekt 的 `UnusedParameter` 顺着 `onShowLicense`
     //    把它揪了出来）。已整体删除，别再在设置首页重建。
-    // 开发者日志对话框（2026-09-21）。⚠️ 状态本身不区分构建类型；**入口**才做 debug 门禁，
-    // 这样 release 包里既看不到入口、也不会多一条可达路径。
-    var showDeveloperLogs by rememberSaveable { mutableStateOf(false) }
-    // 2026-12-31：首次启动引导改为 dev 调试入口预览（仅 isDevBuild 可达，release 不展示）。
-    var showOnboardingPreview by rememberSaveable { mutableStateOf(false) }
+    // 开发者设置（2027-01-02）：日志 / 保持不锁 / 引导预览 / 荣耀调试等全部收进一个全屏页。
+    // ⚠️ 状态本身不区分构建类型；**入口**才做 isDevBuild 门禁，release 里整段不可达。
+    var showDeveloperSettings by rememberSaveable { mutableStateOf(false) }
 
     // 「检查更新」：一次手动检查，结论只活在这一次打开对话框期间。
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
@@ -312,11 +305,9 @@ fun SettingsScreen(
                     updateError = null
                     showUpdateDialog = true
                 },
-                // ★ 2026-11-10：开发者两行并入「关于」卡（用户要求「关于与开发者放一块」）。
-                //   release 包由 AboutSection 内部按 BuildConfig.DEBUG 拦掉，连分隔线都不画。
-                viewModel = viewModel,
-                onOpenLogs = { showDeveloperLogs = true },
-                onOpenOnboarding = { showOnboardingPreview = true },
+                // ★ 2027-01-02：开发者调试入口统一收进「开发者设置」全屏页（仅 dev 包可见）。
+                //   release 包由 AboutSection 内部按 isDevBuild 拦掉，连分隔线都不画。
+                onOpenDeveloperSettings = { showDeveloperSettings = true },
             )
             Spacer(Modifier.height(Spacing.xxl))
             // 底部留出叠层悬浮底栏的高度（顶部的让位见上方 Spacer(barPadding)）：
@@ -331,27 +322,13 @@ fun SettingsScreen(
         }
     }
 
-    if (showDeveloperLogs) {
-        DeveloperLogsDialog(onDismiss = { showDeveloperLogs = false })
-    }
-    if (isDevBuild && showOnboardingPreview) {
-        // 2026-12-31：引导界面只在 dev 包供调试预览（release 不展示、不自动进入）。
-        // 全屏 Dialog 不脱离设置页上下文：跳过 / 开始使用只关闭预览，不写 onboarding_seen、
-        // 不切根路由，方便反复看 3 页与窄屏 / 大字号表现。
-        Dialog(
-            onDismissRequest = { showOnboardingPreview = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            OnboardingScreen(
-                onFinished = { showOnboardingPreview = false },
-                onOpenAutofillSettings = {
-                    SystemSettingsIntents.openAutofillSettings(context)
-                },
-            )
-        }
+    if (isDevBuild && showDeveloperSettings) {
+        // 2027-01-02：日志 / 保持不锁 / 引导预览 / 荣耀调试全部收进这一个全屏页
+        // （环境测试 · 实验室功能 · 待上线功能），只在 dev 包可达。
+        DeveloperSettingsDialog(
+            onDismiss = { showDeveloperSettings = false },
+            viewModel = viewModel,
+        )
     }
     if (showUpdateDialog) {
         UpdateCheckDialog(
@@ -832,9 +809,7 @@ private fun AboutSection(
     buildNumber: Int,
     onOpenAbout: () -> Unit,
     onCheckUpdate: () -> Unit,
-    viewModel: SettingsViewModel,
-    onOpenLogs: () -> Unit,
-    onOpenOnboarding: () -> Unit,
+    onOpenDeveloperSettings: () -> Unit,
 ) {
     SettingsGroupTitle(stringResource(R.string.group_about))
     SettingsGroupCard {
@@ -876,87 +851,19 @@ private fun AboutSection(
             subtitle = stringResource(R.string.about_entry_desc),
             onClick = onOpenAbout,
         )
-        // ★ 2026-11-10：开发者两行并入同一张卡（见上方 KDoc）。
+        // 2027-01-02：开发者入口合并为一行「开发者设置」（内容在独立全屏页，分类管理）。
         // ⚠️ release 包连分隔线都不画 —— `isDevBuild`（DEBUG || PREVIEW_BUILD）是编译期常量，
         //    R8 会把整段裁掉，不存在"多一条可达路径"。
         if (isDevBuild) {
             SettingsDivider()
-            DeveloperRows(
-                viewModel = viewModel,
-                onOpenLogs = onOpenLogs,
-                onOpenOnboarding = onOpenOnboarding,
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                title = stringResource(R.string.developer_settings_entry),
+                subtitle = stringResource(R.string.developer_settings_entry_desc),
+                onClick = onOpenDeveloperSettings,
             )
         }
     }
-}
-
-/**
- * 「关于」卡底部的**开发者行**（**仅 debug 构建**渲染，2026-09-21；2026-11-10 并入关于卡）。
- *
- * 原先是独立的一组（带自己的组标题与卡片）。合并理由见 [AboutSection] 的 KDoc：
- * 用户要求「关于与开发者放一块」，而两个 2 行组并排只会把页尾切碎。
- * 本函数现在只负责**行**，标题与外壳由 [AboutSection] 提供。
- *
- * ## 2026-10-30：收纳「开发时别老弹指纹」这件事
- *
- * 用户原话：「开发的时候避免 app 频繁上锁，保持不锁状态也有好处，只是开发预览版
- * 是否要加一个开发者设置，在里面把日志、上锁的和完全不锁的功能都放到里面」。
- *
- * ⇒ 本组现在承载两件事，都不进产品语义：
- * 1. **日志**（既有）：查看/导出 + 清空；
- * 2. **保持不锁**（新增）：`OnAppRestart` 档位在开发构建里退化成「不锁」。
- *
- * ⚠️ **不把「自动锁定」整行搬进来**。它已经是「锁与安全」页里的一等设置
- * （2026-09-30 晚用户拍板的位置），搬进 debug-only 的组会让同一设置出现两份入口 ——
- * 而 debug 包恰好是天天在用的那个，两份必然漂移。这里的第二行只是**一个开发辅助开关**，
- * 副标题直接写明"正式版没有这一行"，避免被当成产品档位。
- */
-@Composable
-private fun DeveloperRows(
-    viewModel: SettingsViewModel,
-    onOpenLogs: () -> Unit,
-    onOpenOnboarding: () -> Unit,
-) {
-    val relaxScreenLock by viewModel.devRelaxScreenLock.collectAsStateWithLifecycle()
-    SettingsRow(
-        icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-        title = stringResource(R.string.developer_logs_entry),
-        subtitle = stringResource(R.string.developer_logs_entry_desc),
-        onClick = onOpenLogs,
-    )
-    SettingsDivider()
-    SettingsRow(
-        icon = { Icon(Icons.Filled.LockOpen, contentDescription = null) },
-        title = stringResource(R.string.developer_relax_lock_title),
-        // 副标题随开关变化 —— 说清"现在到底是什么行为"，而不是只描述开关本身。
-        // ⚠️ `== true` 而不是 `!= false`：`null`（偏好还没读出来）时按"与正式版一致"说，
-        //    与下面开关的占位态一致 —— 占位期点击等于"打开"，文案不该先说"已关闭验证"。
-        subtitle = if (relaxScreenLock == true) {
-            stringResource(R.string.developer_relax_lock_desc_relaxed)
-        } else {
-            stringResource(R.string.developer_relax_lock_desc_normal)
-        },
-        trailing = {
-            SettingsSwitch(
-                value = relaxScreenLock,
-                // ★ 2026-10-30 修正（#213）：**不要再取反**。
-                //   `Switch` 回调传进来的已经是"新值"（即 `!checked`），
-                //   这里若写成 `setDevRelaxScreenLock(!relax)`，语义上又把偏好
-                //   当成"是否要验证"，两个负号相消 ⇒ 每次点击都写回**旧值**，
-                //   开关永远停在原位（用户报的"始终是打开状态"就是这么来的）。
-                //   现在偏好与开关同向（true = 保持不锁），直接透传即可。
-                onCheckedChange = viewModel::setDevRelaxScreenLock,
-            )
-        },
-    )
-    SettingsDivider()
-    // 2026-12-31：首次启动引导不再从启动链路自动展示，改在这里手动预览（仅 dev 包）。
-    SettingsRow(
-        icon = { Icon(Icons.Filled.School, contentDescription = null) },
-        title = stringResource(R.string.developer_onboarding_entry),
-        subtitle = stringResource(R.string.developer_onboarding_entry_desc),
-        onClick = onOpenOnboarding,
-    )
 }
 
 /**

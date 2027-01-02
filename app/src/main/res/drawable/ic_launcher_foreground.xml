@@ -12,8 +12,10 @@
   - Android 自适应图标：108x108dp、中心 66dp 安全圈、外层 18dp 留给遮罩；clean edges，
     轮廓周围不得有遮罩或背景阴影；矢量优先。
   - 单色层由系统着色，故彩色层的折叠与墨阱在单色层退化为纯剪影（见 monochrome 文件头）。
-  - 配色（2026-11-18 方案④）：底色 #1B2B63（深海军蓝，不再与 App 内 primary 同值），
-    受光面 #FFFFFF、背光面 #7690D4；三档明度 13.36 / 3.13 / 4.27 是本图形成立的前提。
+  - 配色（2027-01-02 φ 版，接 2026-11-18 方案④）：底色 #1A295E、受光面 #FFFFFF、
+    背光面 #6B88D0；三档明度 13.79 / 3.47 / 3.98。φ 阶梯：HSL 明度 100 / 61.8 / 23.6。
+  - 几何（2027-01-02）：按**面积质心**对齐画布中心（上移 0.875，质心 (54,54)）；
+    墨阱改为 36° 黄金三角（顶边 53=40+34/φ²、高 13、底 8.45、尖点 66）。
 
   历史：旧的「徽章盾 + 金 V」经 V1 至 V5 五轮几何校准，已随该图形退役。
   原文归档在 Docs/progress/app-icon-geometry-history.md；两条纪律仍适用：
@@ -28,20 +30,20 @@
     android:viewportHeight="108">
     <!-- 受光面（左半）：明度最高，折纸层次的第一档 -->
     <path
-        android:pathData="M37.00,40.00 L47.50,40.00 L55.00,61.00 L55.00,74.00 L51.50,74.00 Z"
+        android:pathData="M37.00,39.12 L47.50,39.12 L55.00,60.12 L55.00,73.12 L51.50,73.12 Z"
         android:fillColor="@color/ic_launcher_foreground_light"
         android:strokeColor="@color/ic_launcher_foreground_light"
         android:strokeWidth="1.5"
         android:strokeLineJoin="round" />
     <!-- 背光面（右半）：由左半镜像生成，同色相但低一档明度 -->
     <path
-        android:pathData="M56.50,74.00 L53.00,74.00 L53.00,61.00 L60.50,40.00 L71.00,40.00 Z"
+        android:pathData="M56.50,73.12 L53.00,73.12 L53.00,60.12 L60.50,39.12 L71.00,39.12 Z"
         android:fillColor="@color/ic_launcher_foreground_shade"
         android:strokeColor="@color/ic_launcher_foreground_shade"
         android:strokeWidth="1.5"
         android:strokeLineJoin="round" />
     <!-- 功能性墨阱：用背景色实心覆盖，不是 evenOdd 挖洞 -->
     <path
-        android:pathData="M50.80,55.00 L57.20,55.00 L54.00,66.00 Z"
+        android:pathData="M49.78,52.12 L58.22,52.12 L54.00,65.12 Z"
         android:fillColor="@color/ic_launcher_background" />
 </vector>

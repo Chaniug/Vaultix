@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaultix · C 方案精修（钥匙孔）</title>
+<style>
+  :root {
+    --bg: #F4F2EC; --card: #FFFFFF; --ink: #17181C; --muted: #6E6F76;
+    --line: #E3E0D8; --soft: #FAF8F3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased; line-height: 1.5;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 56px 24px 96px; }
+  .eyebrow { font-size: 12px; letter-spacing: .14em; color: var(--muted); font-weight: 600; }
+  h1 { font-size: 30px; margin: 8px 0 12px; letter-spacing: -.01em; }
+  .lede { margin: 0 0 8px; color: var(--muted); font-size: 15px; max-width: 680px; }
+  .lede b { color: var(--ink); font-weight: 600; }
+  h2 { font-size: 13px; letter-spacing: .1em; color: var(--muted); font-weight: 700; margin: 52px 0 18px; }
+
+  .grid { display: grid; gap: 16px; }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .grid.two { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 24px 18px 20px; display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
+  .big { width: 148px; height: 148px; border-radius: 34px; overflow: hidden; box-shadow: 0 12px 26px -12px rgba(20,30,71,.55); margin-bottom: 18px; }
+  .big svg, .sbox svg, .app svg { display: block; width: 100%; height: 100%; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  .card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .card .vs { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .sizes { display: flex; flex-direction: column; gap: 10px; }
+  .srow {
+    display: flex; align-items: center; gap: 26px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px 20px;
+  }
+  .srow .nm { flex: 0 0 70px; font-size: 13px; font-weight: 600; }
+  .srow .set { display: flex; align-items: center; gap: 22px; }
+  .sbox { display: block; border-radius: 22%; overflow: hidden; flex: none; box-shadow: 0 4px 10px -6px rgba(20,30,71,.4); }
+
+  .homes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .homes { grid-template-columns: 1fr; } }
+  .home { border-radius: 20px; padding: 26px 18px; border: 1px solid var(--line); display: flex; justify-content: center; align-items: flex-start; gap: 18px; }
+  .home.dark { background: linear-gradient(160deg, #2E3252, #191C2E); }
+  .home.light { background: linear-gradient(160deg, #DDE3F3, #ECEEF6); }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 62px; }
+  .app .sq { width: 56px; height: 56px; border-radius: 22%; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 20px; }
+  .app .lb { font-size: 10.5px; white-space: nowrap; }
+  .home.dark .lb { color: #E6E8F2; }
+  .home.light .lb { color: #2A2C36; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { background: var(--soft); font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .03em; }
+  tr:last-child td { border-bottom: none; }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; border: 1px solid rgba(0,0,0,.12); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); }
+  .good { color: #1E7A46; font-weight: 600; }
+  .bad { color: #B23A2E; font-weight: 600; }
+  footer { margin-top: 40px; font-size: 12px; color: var(--muted); }
+  .notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .notes li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 13px; line-height: 1.65; }
+  .notes li b { font-weight: 650; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">VAULTIX · 折纸 V · C 方案精修</div>
+    <h1>钥匙孔，精修版</h1>
+    <p class="lede">
+      把钥匙孔的<b>比例与位置</b>、以及<b>整套配色</b>各校一轮。
+      原版 B/C 的渐变亮端把「白 vs 折面」压到 2.17（低于 3:1 门槛）；精修后全线 ≥ 3.1。
+      方案阶段，未改代码。
+    </p>
+  </header>
+
+  <h2>01 · 精修前后</h2>
+  <div class="grid two">
+    <article class="card">
+      <div class="big" data-icon="c0"></div>
+      <h3>C 原版</h3>
+      <p>头 r 3.25 · 茎 3.4 → 1.8 · 底 y 67.5</p>
+      <p class="vs">圆偏上，茎细</p>
+    </article>
+    <article class="card">
+      <div class="big" data-icon="c1"></div>
+      <h3>C 精修</h3>
+      <p>头 r 3.4 · 茎 3.2 → 2.2 · 底 y 69.6</p>
+      <p class="vs">圆下移 1.2 · 茎加粗 · 头茎比 3.1 : 1</p>
+    </article>
+  </div>
+
+  <h2>02 · 缩到桌面尺寸</h2>
+  <div class="sizes">
+    <div class="srow">
+      <span class="nm">C 原版</span>
+      <span class="set">
+        <span class="sbox" style="width:26px;height:26px" data-icon="c0"></span>
+        <span class="sbox" style="width:40px;height:40px" data-icon="c0"></span>
+        <span class="sbox" style="width:60px;height:60px" data-icon="c0"></span>
+        <span class="sbox" style="width:88px;height:88px" data-icon="c0"></span>
+      </span>
+    </div>
+    <div class="srow">
+      <span class="nm">C 精修</span>
+      <span class="set">
+        <span class="sbox" style="width:26px;height:26px" data-icon="c1"></span>
+        <span class="sbox" style="width:40px;height:40px" data-icon="c1"></span>
+        <span class="sbox" style="width:60px;height:60px" data-icon="c1"></span>
+        <span class="sbox" style="width:88px;height:88px" data-icon="c1"></span>
+      </span>
+    </div>
+  </div>
+
+  <h2>03 · 放进主屏幕</h2>
+  <div class="homes">
+    <div class="home dark">
+      <div class="app"><div class="sq" style="background:#4B5468">M</div><span class="lb">邮件</span></div>
+      <div class="app"><div class="sq" data-icon="c1"></div><span class="lb">Vaultix</span></div>
+      <div class="app"><div class="sq" style="background:#0E7A6E">W</div><span class="lb">天气</span></div>
+      <div class="app"><div class="sq" style="background:#7A46C9">S</div><span class="lb">相册</span></div>
+    </div>
+    <div class="home light">
+      <div class="app"><div class="sq" style="background:#4B5468">M</div><span class="lb">邮件</span></div>
+      <div class="app"><div class="sq" data-icon="c1"></div><span class="lb">Vaultix</span></div>
+      <div class="app"><div class="sq" style="background:#0E7A6E">W</div><span class="lb">天气</span></div>
+      <div class="app"><div class="sq" style="background:#7A46C9">S</div><span class="lb">相册</span></div>
+    </div>
+  </div>
+
+  <h2>04 · 配色精修（数值）</h2>
+  <table>
+    <thead>
+      <tr><th style="width:22%">色层</th><th style="width:39%">C 原版</th><th style="width:39%">C 精修</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>底 · 左上</td><td><span class="sw" style="background:#2A4384"></span><code>#2A4384</code></td><td><span class="sw" style="background:#263D78"></span><code>#263D78</code></td></tr>
+      <tr><td>底 · 中</td><td><span class="sw" style="background:#1B2B63"></span><code>#1B2B63</code></td><td><span class="sw" style="background:#1B2B63"></span><code>#1B2B63</code></td></tr>
+      <tr><td>底 · 右下</td><td><span class="sw" style="background:#0B1236"></span><code>#0B1236</code></td><td><span class="sw" style="background:#0F1A42"></span><code>#0F1A42</code></td></tr>
+      <tr><td>光斑</td><td>#89A9F2 @ 20%</td><td>#7C9BF0 @ 16%</td></tr>
+      <tr><td>受光面（纵）</td><td>#FFFFFF → #D7E1FF</td><td>#FFFFFF → #F7FAFF</td></tr>
+      <tr><td>背光面（纵）</td><td>#98AFEB → #5871B9</td><td>#6F89CE → #5872BA</td></tr>
+      <tr><td>折缝高光</td><td>白 62%</td><td>白 55%</td></tr>
+    </tbody>
+  </table>
+
+  <p class="lede" style="margin-top:16px;font-size:13px">
+    关键对比度（越小越糊；3:1 是 24dp 非文字门槛）：
+  </p>
+  <table>
+    <thead>
+      <tr><th style="width:36%">对比对</th><th style="width:22%">C 原版</th><th style="width:22%">C 精修</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>白 / 折面（顶）</td><td class="bad">2.17</td><td class="good">3.42</td></tr>
+      <tr><td>受光面底 / 折面顶</td><td class="bad">1.67</td><td class="good">3.27</td></tr>
+      <tr><td>折面顶 / 底顶</td><td>4.33</td><td>3.66</td></tr>
+      <tr><td>折面底 / 底底</td><td>3.88</td><td>3.12</td></tr>
+      <tr><td>白 / 底顶</td><td>9.40</td><td class="good">12.52</td></tr>
+    </tbody>
+  </table>
+
+  <h2>05 · 改了什么</h2>
+  <ul class="notes">
+    <li><b>钥匙孔下移 1.2、略放大</b>：圆从 y 57.4 挪到 58.6、r 3.25 → 3.4。让圆头落进 V 的实心胯部更多，读成「在 V 上挖出的孔」，而不是「缺口」。</li>
+    <li><b>茎加粗、收窄更缓</b>：顶 3.4 → 3.0、底 1.8 → 2.2；底宽在 24dp 下从 0.40dp 抬到 0.49dp，小尺寸不容易糊没。</li>
+    <li><b>底色渐变收窄</b>：原版亮端 #2A4384 把白/折压到 2.17；两端各收一档到 #263D78 / #0F1A42，中点仍是 #1B2B63。</li>
+    <li><b>受光面只做微渐变</b>：原版把底部推到 #D7E1FF，跟折面顶撞成 1.67；精修收在 #F7FAFF，亮度留给折缝高光来给。</li>
+    <li><b>背光面整段压深</b>：#98AFEB → #5871B9 换成 #6F89CE → #5872BA，保证从顶到底都过 3:1。</li>
+    <li><b>光斑 20% → 16%，高光 62% → 55%</b>：减一档，不和主体的三档明度争。</li>
+  </ul>
+
+  <footer>
+    几何沿用 tools/icon/generate_launcher_icon.py 的 LIGHT_POLY；钥匙孔为圆 + 楔（10 个形状点）。本页仅作方案对照，未改源码。
+  </footer>
+</div>
+
+<script>
+(function () {
+  var L = 'M37 40 L47.5 40 L55 61 L55 74 L51.5 74 Z';
+  var R = 'M56.5 74 L53 74 L53 61 L60.5 40 L71 40 Z';
+
+  var seq = 0;
+
+  function snap(v) {
+    var id = 'i' + (++seq);
+    var c1 = v === 'c1';
+
+    var bg = c1
+      ? { a: '#263D78', m: '#1B2B63', b: '#0F1A42', glow: '#7C9BF0', ga: 0.16 }
+      : { a: '#2A4384', m: '#1B2B63', b: '#0B1236', glow: '#89A9F2', ga: 0.20 };
+
+    var lightStops = c1
+      ? '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F7FAFF"/>'
+      : '<stop offset="0" stop-color="#FFFFFF"/><stop offset="0.56" stop-color="#F4F7FF"/><stop offset="1" stop-color="#D7E1FF"/>';
+
+    var shadeStops = c1
+      ? '<stop offset="0" stop-color="#6F89CE"/><stop offset="1" stop-color="#5872BA"/>'
+      : '<stop offset="0" stop-color="#98AFEB"/><stop offset="0.56" stop-color="#7A93D7"/><stop offset="1" stop-color="#5871B9"/>';
+
+    var seamA = c1 ? 0.55 : 0.62;
+    var edgeCol = c1 ? '#EAF0FF' : '#E4ECFF';
+    var edgeA = c1 ? 0.85 : 0.9;
+
+    var defs =
+      '<linearGradient id="' + id + 'bg" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="' + bg.a + '"/>' +
+        '<stop offset="0.5" stop-color="' + bg.m + '"/>' +
+        '<stop offset="1" stop-color="' + bg.b + '"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="' + id + 'gl" cx="0.26" cy="0.20" r="0.62">' +
+        '<stop offset="0" stop-color="' + bg.glow + '" stop-opacity="' + bg.ga + '"/>' +
+        '<stop offset="1" stop-color="' + bg.glow + '" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="' + id + 'l" x1="0" y1="0" x2="0" y2="1">' + lightStops + '</linearGradient>' +
+      '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1">' + shadeStops + '</linearGradient>' +
+      '<linearGradient id="' + id + 'seam" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>' +
+        '<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="' + seamA + '"/>' +
+        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '<clipPath id="' + id + 'c"><path d="' + L + '"/><path d="' + R + '"/></clipPath>';
+
+    var trap;
+    if (c1) {
+      trap =
+        '<circle cx="54" cy="58.6" r="3.4" fill="#1B2B63"/>' +
+        '<path d="M52.4 60.8 L55.6 60.8 L55.1 69.6 L52.9 69.6 Z" fill="#1B2B63"/>';
+    } else {
+      trap =
+        '<circle cx="54" cy="57.4" r="3.25" fill="#1B2B63"/>' +
+        '<path d="M52.3 59.2 L55.7 59.2 L54.9 67.5 L53.1 67.5 Z" fill="#1B2B63"/>';
+    }
+
+    var rim = c1
+      ? '<circle cx="54" cy="58.6" r="3.4" fill="none" stroke="#050B26" stroke-width="0.8" opacity="0.5"/>' +
+        '<path d="M52.4 60.8 L55.6 60.8 L55.1 69.6 L52.9 69.6 Z" fill="none" stroke="#050B26" stroke-width="0.8" opacity="0.5"/>'
+      : '<circle cx="54" cy="57.4" r="3.25" fill="none" stroke="#050B26" stroke-width="0.8" opacity="0.5"/>' +
+        '<path d="M52.3 59.2 L55.7 59.2 L54.9 67.5 L53.1 67.5 Z" fill="none" stroke="#050B26" stroke-width="0.8" opacity="0.5"/>';
+
+    return (
+      '<svg viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs>' + defs + '</defs>' +
+        '<rect width="108" height="108" fill="url(#' + id + 'bg)"/>' +
+        '<rect width="108" height="108" fill="url(#' + id + 'gl)"/>' +
+        '<path d="' + L + '" fill="url(#' + id + 'l)" stroke="url(#' + id + 'l)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="' + R + '" fill="url(#' + id + 's)" stroke="url(#' + id + 's)" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<g clip-path="url(#' + id + 'c)">' +
+          '<rect x="52.2" y="38" width="3.6" height="38" fill="url(#' + id + 'seam)"/>' +
+        '</g>' +
+        '<path d="M37.4 40.4 L47.5 40.4" stroke="#FFFFFF" stroke-width="0.9" opacity="0.95"/>' +
+        '<path d="M60.5 40.4 L70.6 40.4" stroke="' + edgeCol + '" stroke-width="0.9" opacity="' + edgeA + '"/>' +
+        trap + rim +
+      '</svg>'
+    );
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.innerHTML = snap(el.getAttribute('data-icon'));
+  });
+})();
+</script>
+</body>
+</html>

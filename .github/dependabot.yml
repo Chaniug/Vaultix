@@ -3,8 +3,11 @@ version: 2
 # 依赖更新策略（2026-11-03 引入）
 #
 # 为什么是这个形状：
-#   - 本仓库只有 Gradle（版本目录 `gradle/libs.versions.toml`，115 条）与 GitHub Actions
-#     两类依赖，没有 npm/pip 清单 ⇒ 只开两个 ecosystem，多开只会报 "no dependency files"。
+#   - 主 App 是 Gradle（版本目录 `gradle/libs.versions.toml`，115 条）+ GitHub Actions；
+#     `promo/` 另有宣传视频的 npm 清单（Remotion，本地工具，不进 APK）。
+#     Dependabot alerts 读依赖图，能自动识别 `promo/package-lock.json` 并报 npm CVE；
+#     但「自动开 PR」只覆盖下面声明的 ecosystem ⇒ 2027-01-02 的 ws GHSA-8862-65x6-997w
+#     只有告警没有 PR，因此补上 `/promo` 的 npm 更新通道。
 #   - **只自动升 minor / patch**：`com.android.*`（AGP）、`org.jetbrains.kotlin*`、Gradle
 #     wrapper 的大版本在本项目是「硬约束」级别的东西（见 `.ai/conventions/8.6-工程质量.md`：
 #     版本只有一个来源，升级要连带动 compileSdk / AGP / KSP 一起走）。让机器人直接开
@@ -70,5 +73,23 @@ updates:
       # ⚠️ 升级 AGP / Kotlin / Gradle 三件套时，务必按 `.ai/conventions/8.7-环境.md`
       #    的顺序：先改 wrapper properties，再改 AGP，再改 compileSdk，
       #    最后跑 `:app:compileFullDebugKotlin` 与 `detekt`。
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # ---- npm（promo/ 宣传视频工具，不参与 App 构建 / APK 出包）----
+  # 安全告警由依赖图自动识别；此处补的是自动 minor/patch PR。
+  # Remotion 主版本跨版本差异大，major 仍人工处理。
+  - package-ecosystem: "npm"
+    directory: "/promo"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    commit-message:
+      prefix: "chore(promo)"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "promo"]
+    ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

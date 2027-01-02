@@ -23,12 +23,31 @@ class DebugOnlyToolsGuardTest {
     }
 
     @Test
-    fun `设置页预览入口与荣耀能力组仅在isDevBuild下显示`() {
-        val s = src("ui/settings/AppearanceScreen.kt")
-        assertTrue("预览无缝过渡效果入口必须受 isDevBuild 控制",
-            s.contains("if (isDevBuild && supported && sharedViewEnabled == true)"))
-        assertTrue("荣耀原生能力整组必须只在 isDevBuild 时渲染",
-            s.contains("if (isDevBuild) {\n        HonorCapabilitySection()\n    }"))
+    fun `调试入口统一收进开发者设置且只在isDevBuild下发`() {
+        val appearance = src("ui/settings/AppearanceScreen.kt")
+        assertTrue("外观页不得再保留 dev 调试入口（荣耀能力组与过渡预览已迁入开发者设置）",
+            !appearance.contains("HonorCapabilitySection") &&
+                !appearance.contains("setting_shared_view_preview_entry") &&
+                !appearance.contains("isDevBuild"))
+        val settings = src("ui/settings/SettingsScreen.kt")
+        assertTrue("开发者设置入口与宿主必须受 isDevBuild 控制",
+            settings.contains("if (isDevBuild && showDeveloperSettings)") &&
+                settings.contains("DeveloperSettingsDialog("))
+        val dev = src("ui/settings/DeveloperSettingsScreen.kt")
+        assertTrue("开发者设置弹窗自身必须有 isDevBuild 硬守卫", dev.contains("if (!isDevBuild) return"))
+        listOf(
+            "HonorTranslucentPreviewActivity",
+            "HonorSecuritySelfCheckActivity",
+            "SharedViewPreviewActivity",
+            "OnboardingScreen",
+            "DeveloperLogsDialog",
+            "developer_section_env",
+            "developer_section_lab",
+            "developer_section_upcoming",
+            "devRelaxScreenLock",
+        ).forEach { token ->
+            assertTrue("开发者设置页缺 $token", dev.contains(token))
+        }
     }
 
     @Test

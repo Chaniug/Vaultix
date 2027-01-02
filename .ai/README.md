@@ -2,12 +2,39 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-01 · KDBX「锁屏/解锁/移除/重加」链路排查方案已出，未改代码，待真机实机校验接力）
+## 🔄 最新状态（2027-01-02 晚 · 图标 φ 重制 / 开发者设置页 / 宣传素材包）
 
-- **本轮只做排查与记录，零代码改动**。用户场景「只有 KDBX 云库 + 同步正常 → 锁屏 → 解锁 → 移除库 → 重新添加」全链路代码审计完成：**无主线程阻塞路径**；找出移除收尾缺口 **F1–F7**（keyfile 记录不清 / SAF 持久授权不释放 / `kdbx_base` 密文基线孤儿 / 协调器与上传器 per-vault 表无清理 / 后台复查可写回缓存 / 在途上传不取消 / WAL 空目录）与两个候选 **G1**（移除后重加网盘库要全量重下 + 无进度反馈，体感卡）、**G2**（锁屏超时后亮屏，0ms 锁定任务可能被 `onAppForegrounded` 撤掉 ⇒ 库没锁）。
-- **方案与真机校验清单**：[`.ai/PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md`](./PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md)——§5 修复分批（A 收尾 / B 防串台 / C 时序加固 / D 体验），**§6 是接力的主任务**：真机步骤表、`run-as` 残留检查命令、logcat TAG 过滤、每条 F/G 的实证判据。实机结果回填 §7 后再施工。
-- **竞品调研存档**（Keyguard v4.0.0/v4.1.0、KeePassDX 4.6.3、Bitwarden 无新版本）：结论「本轮暂不引入、不借鉴」，详见 [`.ai/EVAL-三项目近期更新借鉴-2027-01-01.md`](./EVAL-三项目近期更新借鉴-2027-01-01.md)（含用户拍板 §5）。
-- **仓库现状**：`main = 64198ecf`（本轮文档提交）；**v0.19.0 已于 12-31 19:37 正式发布（Latest）**——`rele` 分支 merge `3bc442ba` 触发 `Android Stable Release` run `52956611723` ✅ success，tag `v0.19.0`、`draft=false`、资产 `Vaultix-v0.19.0.apk`（8,084,347 B）+ `checksums-sha256.txt`，URL `https://github.com/Chaniug/Vaultix/releases/tag/v0.19.0`。12-31 大提交 `f960da68`（UI 精修 / 荣耀弹窗玻璃 U1 / 玻璃文字自适应 U3 / 壁纸色高光 U5 / 透镜同帧修复 / 动态取色 surface 中性化 / 不分组散卡 / 首启引导收归 dev 调试入口）已随 v0.19.0 发布；真机校验可直接装 v0.19.0 正式包（或最新 preview 包，残留检查需 run-as ⇒ 建议 preview/debug 包）。
+- **图标与 dev 标识**：折纸 V 按 φ 重制（36° 黄金三角、质心 (54,54)、底 `#1A295E` / 背光 `#6B88D0` / 受光 `#FFFFFF`），`generate_launcher_icon.py --write/--check` 全绿；dev 包图标加琥珀 `#FFB74D` `DEV` 吊牌（`app/src/debug/res/drawable/ic_launcher_foreground.xml`，仅 debug/preview）；Splash 换回真折纸 V（`VaultixFoldedV`，明暗自适应）。提交 `88fa66d3` / `e36adadb` / `88ca31a7`。
+- **玻璃与底栏**：装饰玻璃珠（52dp「+」）不再走 `hazeGlass`（`LiquidGlassLayer` Haze 分支收紧 `source != null`，`304ce31e`）；荣耀原生档「+」珠改走原生 `HnVisualEffectLayout`（`HonorNativeGlassBubble`，`d2317e04`）；已有 Haze 2.3 / 生态调研等见上方前序状态。
+- **开发者设置页（仅 dev）**：设置→关于→单行「开发者设置」→ 全屏页，按 环境测试 / 实验室功能（占位）/ 待上线功能 分组（`DeveloperSettingsScreen.kt`，`isDevBuild` 双重门禁，`4696eae8`）。
+- **宣传页与素材**：`site/index.html` 沉浸式改造（3D 轮播 / 速度仪表盘 / 滚动折叠 φ 舞台，`2b4ce244`）；真机宣传截图包 `Docs/assets/screenshots/promo-2027-01-02/`（light/dark 各 21 张 + 总览 + README），做片接力见 [`.ai/PROMO-VIDEO-HANDOFF-2027-01-02.md`](./PROMO-VIDEO-HANDOFF-2027-01-02.md)。
+
+## 🔄 前序状态（2027-01-02 午后 · haze 2.3.0 适配落地（收口 #52/#49）：compose 统一 1.13.x + compileSdk 37.2）
+
+- **Dependabot #52 构建失败已修（`ae695615`）**：根因是 AAR metadata —— haze 2.3.0 要 compileSdk 37.1、markdown-renderer 0.47.0 要 37.2，且两者都带 JetBrains compose 1.13.0（原子组约束强制 androidx 全家对齐 1.13.x，钉回 1.11.4 = symbol duplication，老 material3 alpha + 新 foundation = #239 闪退组合）。⇒ 统一升：haze 2.3.0、markdown-renderer 0.47.0、composeBom 2026.12.00、material3 **1.5.0 stable**（bom 内置；1.6.0-alpha03 会又顶 foundation 1.14-alpha 不用）、compileSdk **37.2**（`vaultixCompileSdkMinor`，AGP 9.5 DSL）。业务代码仅 3 行 import（`ExposedDropdownMenu` 由 scope 成员改顶层扩展，签名含 `expanded` 未变）。门禁：AAR check 10→0、编译 17→0、detekt+全量单测绿；本地 assemble 因沙箱 daemon OOM 未跑完，**build gate 以远端 CI 为准**。详档：[`.ai/SESSION-2027-01-02-haze-2.3-adaptation.md`](./SESSION-2027-01-02-haze-2.3-adaptation.md)。
+- **真机回归重点**：material3 alpha16 → 1.5.0 stable 跨整条 alpha 线——下拉框（PasskeyCreateActivity / ItemFormDialog / TotpCodesScreen 的 ExposedDropdownMenu 调用点）、TextField、菜单锚点。
+
+### 前序状态（2027-01-02 上午 · Dependabot `ws` 高危告警 #71 已收口；动态取色真机确认正常）
+
+- **Dependabot #71（GHSA-8862-65x6-997w / CVE-2026-162250，High 7.5）已修并全量复核闭环**：`promo/package-lock.json` 的 `ws@8.23.0`（`@remotion/renderer@4.0.552` 精确锁）→ `promo/package.json` 加 `overrides.ws=8.23.4` + lock 最小三行更新；`npm audit` 6 项高危归零，`npm ci --dry-run` 通过。**仅影响本地 Remotion 宣传视频工具，不进 Android APK / CI**。`.github/dependabot.yml` 补 `/promo` npm 更新通道（原注释误称「无 npm 清单」，导致告警只亮红无 PR，推送后自动开出 #48–#51）。push hook 的「4 high」为依赖图快照滞后：SBOM 确认 `ws@8.23.4` 已上图，OSV 对 952 个包 0 命中，空提交 `eaf4b6c9` 推送时 hook 不再提示 ⇒ Security 告警已自动关闭。详档：[`.ai/SESSION-2027-01-02-dependabot-ws.md`](./SESSION-2027-01-02-dependabot-ws.md)。
+- **动态取色真机进度**：用户确认 Android 17 已能正常取色；两件跟进已落地于 `e56b5474` —— 修开关/授权瞬间「固定色 → 壁纸色」闪烁（初值同步现读 `currentSeed`），权限入口移到权限管理页（`optional = true` 不进待办计数）。详档：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
+
+### 前序状态（2027-01-02 凌晨 · 动态取色 Android 17 不跟随：用户拍板 B，已落地「所有文件访问权限」直读壁纸像素）
+
+- **已拉取最新远端**：`main = origin/main = 68ee837f` 起步（v0.20.0 已正式发布 Latest，详见下方前序状态）；本轮提交 `7a9288fc`（取色加固与诊断）→ B 方案提交。
+- **用户反馈**：动态取色设成取壁纸色后一直停在同一个颜色，换壁纸不变；**Android 12 可跟随，Android 17 不行**。
+- **根因（系统边界，非取色分支写反）**：Android 官方文档明确 `WallpaperManager.getDrawable()` 自 Android 13 起对第三方只返回默认壁纸、Android 14+ 必抛 `SecurityException`，除非持有 `MANAGE_EXTERNAL_STORAGE`；`getWallpaperColors()` 颜色由系统计算并持久化，Android 17 / 荣耀主题下可被钉成固定色（Android 12 正常重算，故两机表现不同）。
+- **用户拍板 B（已落地）**：Manifest 声明 `MANAGE_EXTERNAL_STORAGE`（默认不申请，外观页主动开启，仅读当前壁纸取色、不扫描/上传文件）；`SystemSettingsIntents.openAllFilesAccessSettings` 跳系统授权页；`WallpaperColorSource` 三档优先级 = 已授权像素直读（`getDrawable` → 128px 采样 → 官方 `WallpaperColors.fromBitmap`）> 回调携带色 > 双屏 `getWallpaperColors`；`rememberAllFilesAccess()` 在 `ON_RESUME` 刷新并作为 `rememberWallpaperSeed` 组合 key，授权回来即时生效。外观页新增「直读壁纸像素」行与 3 条文案；`WallpaperColorSource` debug 日志打印 `source/allFiles/sysId/lockId/两路色值`。
+- **门禁**：detekt + `:app:testFullDebugUnitTest` + `:data:repository:testDebugUnitTest` 全绿，孤儿串 112/112 未超，编译异味检查通过。详档与真机验收清单：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
+- **真机确认 Android 17 取色正常后两件跟进（已落地）**：① 修「固定色 → 壁纸色」闪烁 —— `rememberWallpaperSeed` 初值改为组合期间同步现读 `currentSeed`（开关切换 / 授权变化当帧即壁纸色，不再先回 `null` 一帧）；② 权限入口归属**权限管理页**（用户要求）—— 外观页权限行移除，权限页新增「壁纸直读取色」行（`optional = true`：Denied 不进顶部待办、不挡「一切就绪」，「去设置」跳系统授权页）；外观页副标题在 Android 13+ 开启且未授权时指引「设置 → 权限管理」。`summarizePermissions` 改按 `PermissionEntry` 计数（optional 不进待办）。
+- **合规提醒**：`MANAGE_EXTERNAL_STORAGE` 属敏感权限；Google Play 上架需声明用途且可能被政策限制，届时可回退 A（手动选图）/ C（接受系统限制）。
+
+### 前序状态（2027-01-01 晚 · **v0.20.0 已正式发布（Latest）**：KDBX/Bitwarden 同步收尾与竞态补修）
+
+- **正式版 Latest**：`Vaultix v0.20.0`（tag `v0.20.0` → `rele` merge `9de93688`，PR #47；`main` `2104decb`；正式流水线 run `53145319215` ✅ success）。资产 `Vaultix-v0.20.0.apk`（8,084,343 B）+ `checksums-sha256.txt`，`releases/latest = v0.20.0`。**未代下/代装正式包**，由用户自行下载覆盖。
+- **本轮落地（`00d5df7f`）**：KDBX 后台校验内容指纹对账（重编码同内容不误报「远程有改动」）；移除/退出库收尾（清 keyfile、释放 SAF 授权、`baseSnapshots.clear`、协调器三表 + 上传器空闲锁、WAL 空目录）；`CachedKdbxFileSource` 全写缓存路径 `isVaultAlive` 守卫；`KdbxAutoUploader.forgetVault` 不删在持锁；Bitwarden 设置页移除/退出 `clearVault` + 编排器 per-vault 代次丢弃旧结果；`onScreenOn` 到期直接锁（G2）。同步补单测 4 条（含 `clearVaultDuringInFlightSyncDropsStaleStatus`、库已移除不写缓存 ×2、在途锁不被清）。
+- **仍未修（未拍板不动）**：KDBX **F6**（同步/上传在途移除并重加同文件 → 旧代次结果写新行，需 orchestrator 全链 generation）；**G1**（重加网盘库全量重下无阶段提示）；Bitwarden 409 冲突只留队无三方合并 UI；本地库→云端仍只有「放到网盘」三步说明页（无真实上传 / 云端新建 KDBX / 已有条目跨库搬迁）。
+- **计划文档**：[`.ai/PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md`](./PLAN-KDBX移除重加与锁屏时序排查-2027-01-01.md)（F1–F4/F5/F7/G2 已在本轮落地）；[`EVAL-三项目近期更新借鉴`](./EVAL-三项目近期更新借鉴-2027-01-01.md) 结论「暂不借鉴」。
 
 ### 前序状态（2026-12-31 下午 · 动态取色改为壁纸直读 + WiFi 全屏分享亮度收敛，待 dev 包真机验收）
 
