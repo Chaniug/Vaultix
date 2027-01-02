@@ -63,6 +63,21 @@ jobs:
     name: Analyze (Kotlin)
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # ★ 2027-01-02：Kotlin 2.5.0 期间对提取器不兼容**暂时放行**。
+    #
+    # 现象：编译阶段即失败 —— `Kotlin version 2.5.0 is too recent.
+    # CodeQL currently supports versions below 2.4.30`（:core:common/:core:model
+    # 的 compileDebugKotlin 全炸）。这是 CodeQL 提取器跟不上语言版本，
+    # **不是我们代码的问题**：
+    #   - 官方支持页当前只列 Kotlin 1.8.0–2.4.1x；
+    #   - 2.5.0 支持曾合入又回滚（github/codeql#23402 "needs more work"），
+    #     callable references 支持仍在开放（github/codeql#23511）；
+    #   - 最新 bundle v2.27.7（2026-12-14）依旧拒绝 ⇒ `tools: latest` 也不解决。
+    # CodeQL 本来就不是门禁（只产出告警，见文件头），但持续红会淹没
+    # Dependabot PR 的真实信号 —— 全部 4 个分支同时红，没人再看得见真红。
+    # ⇒ analyze-kotlin 标记 continue-on-error：失败照常留日志与结论标记，
+    #   但不再把 PR / schedule 判红。**官方支持 2.5 后必须摘掉这一行**。
+    continue-on-error: true
     env:
       # ★ 必须整条禁掉 Gradle build cache —— 注意有两个入口，缺一不可：
       #   ① 命令行 --no-build-cache（Build 步骤已带）；
