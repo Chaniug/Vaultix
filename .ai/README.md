@@ -4,7 +4,7 @@
 
 ## 🔄 最新状态（2027-01-02 上午 · Dependabot `ws` 高危告警 #71 已收口；动态取色真机确认正常）
 
-- **Dependabot #71（GHSA-8862-65x6-997w / CVE-2026-162250，High 7.5）已修**：`promo/package-lock.json` 的 `ws@8.23.0`（`@remotion/renderer@4.0.552` 精确锁）→ `promo/package.json` 加 `overrides.ws=8.23.4` + lock 最小三行更新；`npm audit` 6 项高危归零，`npm ci --dry-run` 通过。**仅影响本地 Remotion 宣传视频工具，不进 Android APK / CI**。`.github/dependabot.yml` 补 `/promo` npm 更新通道（原注释误称「无 npm 清单」，导致告警只亮红无 PR）。详档：[`.ai/SESSION-2027-01-02-dependabot-ws.md`](./SESSION-2027-01-02-dependabot-ws.md)。
+- **Dependabot #71（GHSA-8862-65x6-997w / CVE-2026-162250，High 7.5）已修并全量复核闭环**：`promo/package-lock.json` 的 `ws@8.23.0`（`@remotion/renderer@4.0.552` 精确锁）→ `promo/package.json` 加 `overrides.ws=8.23.4` + lock 最小三行更新；`npm audit` 6 项高危归零，`npm ci --dry-run` 通过。**仅影响本地 Remotion 宣传视频工具，不进 Android APK / CI**。`.github/dependabot.yml` 补 `/promo` npm 更新通道（原注释误称「无 npm 清单」，导致告警只亮红无 PR，推送后自动开出 #48–#51）。push hook 的「4 high」为依赖图快照滞后：SBOM 确认 `ws@8.23.4` 已上图，OSV 对 952 个包 0 命中，空提交 `eaf4b6c9` 推送时 hook 不再提示 ⇒ Security 告警已自动关闭。详档：[`.ai/SESSION-2027-01-02-dependabot-ws.md`](./SESSION-2027-01-02-dependabot-ws.md)。
 - **动态取色真机进度**：用户确认 Android 17 已能正常取色；两件跟进已落地于 `e56b5474` —— 修开关/授权瞬间「固定色 → 壁纸色」闪烁（初值同步现读 `currentSeed`），权限入口移到权限管理页（`optional = true` 不进待办计数）。详档：[`.ai/SESSION-2027-01-02-wallpaper-color-android17.md`](./SESSION-2027-01-02-wallpaper-color-android17.md)。
 
 ### 前序状态（2027-01-02 凌晨 · 动态取色 Android 17 不跟随：用户拍板 B，已落地「所有文件访问权限」直读壁纸像素）

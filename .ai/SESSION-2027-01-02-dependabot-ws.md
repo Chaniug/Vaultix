@@ -30,11 +30,12 @@
 | `npm view ws@8.23.4 dist.integrity --registry=https://registry.npmmirror.com` | 与 lock 中 sha512 一致 |
 | `.ai/tools/check_md_links.py` / `check_no_fix_register.py` 等文档门禁 | 全绿 |
 
-## 4. 远端联动与待核实项
+## 4. 远端联动与复核结论（已闭环）
 
 - 推送 `b16e1071` 后 Dependabot 立即识别 `/promo` npm 通道并自动开出 4 个版本升级 PR（#48–#51，字体与 TypeScript 等；**未合并**，不影响 `main`）；`.github/dependabot.yml` 校验通过。
 - `main` 全部门禁绿：Android CI（Debug）、Sandbox unit tests、Docs consistency、Dependabot config validation。
-- ⚠️ push hook 仍提示「4 high vulnerabilities on default branch」。本地复核结果：`npm audit` 0、OSV 对 300 个实际解析后的 Gradle 依赖 0 命中（告警池里的 5 条 GHSA 全是旧传递版本或 medium，Guava 已解析到修复版 `33.7.2-android`）。因此这 4 条大概率是 GitHub 依赖图快照刷新滞后 / 其他 ecosystem 的历史告警；待 Dependabot npm 作业完成后若 Security 页仍亮红，需按页面具体条目再逐条收口（本环境 `gh` 未认证，无法直接读 `/dependabot/alerts` API）。
+- push hook 曾提示「4 high vulnerabilities」——与 `ws@8.23.0` 名下的 4 条 GHSA（GHSA-8862-65x6-997w / GHSA-25qv-j4h4-x525 / GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr，全 high）数量吻合，判定为依赖图快照滞后。
+- **复核结论（2027-01-02 09:45）**：`dependency-graph/sbom`（公开 API）确认 `ws@8.23.4` 已上图；OSV 对 SBOM 全部 952 个可扫包（Maven 665 + npm 287）**0 命中**；空提交 `eaf4b6c9` 推送时 hook **不再出现任何漏洞提示** ⇒ Security 页告警已随依赖图刷新自动关闭。本机 `gh` 无 token，无法逐条读 `/dependabot/alerts` 关闭状态，以 hook 与 OSV 双重复核为准。
 
 ## 5. 接力备注
 
