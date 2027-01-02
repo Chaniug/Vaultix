@@ -20,7 +20,13 @@
  *    `const val` 与 `val` 在 JVM 里都读成 0，行为层区分不出来 —— 那时反证由
  *    `CloudAccountsResourceIdRulesTest` 的源码门禁 + 字节码 `javap` 承担。
  * ---------------------------------------------------------------------------
+ *
+ * ⚠️ 本类名首字母按字母序排在 Compose 单测类最前：CI 曾在此类上报
+ *    `UncaughtExceptionsBeforeTest`（2027-01-02，#52 适配后的首次 CI）——
+ *    异常源头在**之前**的测试类泄漏，不是本类；本地强制全量重跑 1120 例 0 失败，
+ *    判定为偶发。若再复现，先查上一个类（字母序）的协程/Compose 泄漏，别改本类。
  */
+
 package io.vaultix.vaultix.ui.settings
 
 import android.content.Context
