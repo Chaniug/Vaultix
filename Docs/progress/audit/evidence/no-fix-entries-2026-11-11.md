@@ -28,9 +28,6 @@
 <!-- NO_FIX_REGISTER_BEGIN -->
 | ID | 项 | 分型 | 锚点 | 判定理由 | 触发转修条件 | 禁止重新表述 |
 |---|---|---|---|---|---|---|
-| A01 | `composeBom` / `material3` / `markdownRenderer` 三项冻结 | A | `gradle/libs.versions.toml` → `composeBom = "2026.06.01"` | #239 真机 `AbstractMethodError` 的硬绑定专项，三项必须一起动；当前组合是知情选择不是技术债 | 出现针对该组合的安全公告，或 `material3` stable 追上 foundation 1.12.x，且已完成 S1 解析门禁 | 升级 composeBom；单独升级 material3；顺手升级 markdownRenderer |
-| A02 | `material3` 刻意保留 `1.5.0-alpha16` | A | `gradle/libs.versions.toml` → `刻意保留 alpha16` | alpha27 会引发 70 处编译失败（`menuAnchor()` 无参重载被移除），属业务代码改造而非版本切换 | 愿意单独立项改 70 处调用点，且 CI 门禁 S1 已上线 | 替换 alpha 组件；升级到 alpha27 |
-| A03 | `markdownRenderer` 锁 `0.45.0` | A | `gradle/libs.versions.toml` → `markdownRenderer = "0.45.0"` | 0.46.0 是分界线，Android 变体 POM 带入 `foundation-android:1.12.1` 顶掉 bom 约束 | 与 A01 同批专项一起动，且先跑 `dependencyInsight` | 升级 markdown 渲染器 |
 | A04 | `biometric` 留在 `1.4.0-alpha` 线 | A | `gradle/libs.versions.toml` → `稳定版 1.1.0 比 alpha 线更旧` | 最新 stable 反而更旧；升 beta 涉及指纹与 Keystore，需真机回归，无收益驱动 | 上游发 stable 且带来明确 bugfix，或指纹解锁出现真机缺陷 | 升 biometric 到稳定版 |
 | A05 | `argon2kt` 锁 `1.6.0` | A | `gradle/libs.versions.toml` → `上游无更高稳定版` | 上游即最新；`rawHashAsByteArray()` 等 API 被清零逻辑依赖，升级收益为零 | 上游发布新稳定版且 API 兼容 | 升级 argon2kt |
 | A06 | MSAL 不配 client secret | A | `gradle/libs.versions.toml` → `不配 client secret` | public client + PKCE 是移动端唯一正确做法；配 secret 反而是错的 | 上游改为要求机密客户端（与移动端威胁模型冲突，需重新决策） | 给 MSAL 配 client secret |
@@ -82,13 +79,21 @@
 | E03 | `catch (ignored: ...)` 命名豁免 | E | `app/src/main/java/io/vaultix/vaultix/ui/qr/QrScannerContent.kt` → `allowedExceptionNameRegex` | 扫码每帧「未识别到二维码」是常态；变量名 `ignored` 走 detekt `allowedExceptionNameRegex` 放行，注释已写明 | detekt 配置移除该放行规则 | 改扫码异常变量名 |
 <!-- NO_FIX_REGISTER_END -->
 
-> 表格共 **A 13 / B 12 / C 12 / D 12 / E 3 = 52 条**。编号按分型分段，新增条目取该段最大序号 +1。
+### D.2.1 已转修条目（移出登记表的台账）
+
+| 原ID | 原条目 | 转修日期 | 触发与去向 |
+|---|---|---|---|
+| A01 | `composeBom`/`material3`/`markdownRenderer` 三项冻结 | 2027-01-02 | 依赖 **#52** 适配（haze 2.3.0 + markdown-renderer 0.47.0 带入 JetBrains compose 1.13 原子组约束，钉回旧版必触发 #239 同款崩溃）⇒ composeBom 2026.12.00 + material3 1.5.0 stable + markdownRenderer 0.47.0 一批同动，先跑 `dependencyInsight` 实测。详档 `.ai/SESSION-2027-01-02-haze-2.3-adaptation.md` |
+| A02 | `material3` 刻意保留 `1.5.0-alpha16` | 2027-01-02 | 同上；升到 **1.5.0 stable**（不是 alpha27）。实际业务改造仅 3 行 import（`ExposedDropdownMenu` scope 成员 → 顶层扩展），远低于预估的 70 处 |
+| A03 | `markdownRenderer` 锁 `0.45.0` | 2027-01-02 | 同上升到 0.47.0；`dependencyInsight` 确认 foundation 仍由 bom 2026.12.00 仲裁为 1.13.1，未复现 0.46.0 的顶替事故 |
+
+> 表格共 **A 10 / B 12 / C 12 / D 12 / E 3 = 49 条**（A01–A03 于 2027-01-02 转修移出，见 D.2.1）。编号按分型分段，新增条目取该段最大序号 +1。
 
 ## D.3 逐条证据原文索引
 
 | ID 段 | 证据出处 | 关键原文 |
 |---|---|---|
-| A01–A07 | `gradle/libs.versions.toml` 注释 16–52 / 79 / 110–172 行 | 「⚠️ composeBom 与 material3 是【硬绑定】，禁止只升级其中一个」「刻意的知情选择」「0.46.0 是分界线」 |
+| A04–A07 | `gradle/libs.versions.toml` 注释 79 / 110–172 行 | 「稳定版 1.1.0 比 alpha 线更旧」「上游无更高稳定版」「不配 client secret」等（A01–A03 的 toml 锚点随 2027-01-02 转修失效，已移出） |
 | A08 | `Docs/progress/decisions.md:31` | 「只构建/发布 full；offline flavor 暂停参与构建（用户拍板）…… flavor 定义与 `AppFlavor` 分支代码保留在仓库」 |
 | A09 | `gradle/libs.versions.toml:149-152` | 「⚠️ 已知代价（知情选择，2026-09-28 用户拍板）：会拉入 Markdown 解析器 → APK 体积增加」 |
 | A11 | `.ai/decisions/条目页-M3-视觉方案.md:332-336` | 「## 附：不做的事（明确排除）」下 4 条 |
