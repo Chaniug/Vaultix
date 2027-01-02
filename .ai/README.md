@@ -2,7 +2,11 @@
 
 > 供 **AI 接力**使用。开工前必读，收工后必更新。
 
-## 🔄 最新状态（2027-01-02 晚 · 图标 φ 重制 / 开发者设置页 / 宣传素材包）
+## 🔄 最新状态（2027-01-02 深夜 · 宣传片 V3「折纸的光」成片：48s 竖+横双版 / 新配乐 / 折页转场）
+
+- **V3 宣传片成片**（`promo/src/v3/`，Composition `PromoV3Vertical` / `PromoV3Wide`）：概念「折纸的光」——一条光贯穿全片，转场皆从折纸 V 生长（`FoldOutTail` 对折合拢 / `ZoomThroughTail` 穿越放大 / `FoldEnter` 冲击进入）；暗场玻璃 + rim light 悬浮真机截图 + Apple 式超大字宣言。12 段 48s 全部落 30 帧网格，声画共享 `src/v3/timeline.json`（误差 0 帧）。**新配乐** `scripts/generate-v3-music.mjs`（Am–F–C–G，签名音=纸张折叠唰声，Break 段真空 0.2s 后重落；WAV 不入库，克隆后先跑此脚本再渲染）。动画演示全用矢量浮层（TOTP 倒计时环、复制涟漪、打字机、light↔dark 分屏光刃、荣耀段真实 backdrop-filter 跨窗玻璃 + DEV 角标），红线全守（无 P 图改字、库名/更多菜单未用）。渲染 `node scripts/render-v3.mjs`（须用 Remotion 自管 headless shell，沙箱 google-chrome 已移除 old headless）。成片已上传用户云库；详档：[`.ai/SESSION-2027-01-02-promo-video-v3.md`](./SESSION-2027-01-02-promo-video-v3.md)。
+
+### 前序状态（2027-01-02 晚 · 图标 φ 重制 / 开发者设置页 / 宣传素材包）
 
 - **v0.21.0 已正式发布（Latest）**：PR #53（main→rele）→ merge `e635ad8e` → `Android Stable Release` run `53297165822` ✅；tag `v0.21.0`，`Vaultix-v0.21.0.apk`（8,134,969 B）+ `checksums-sha256.txt`，`releases/latest = v0.21.0`。发布说明 `Docs/release-notes/v0.21.0.md`；本地 `rele` 已同步 `e635ad8e`（release 包由 GitHub 流水线构建，未本地代装）。
 
